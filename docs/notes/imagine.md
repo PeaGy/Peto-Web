@@ -49,7 +49,8 @@ a second billed batch. Conflicting reuse is 409; a deleted original request is 4
 in sessionStorage until checked. No automatic paid retry happens on timeout, restart or lost provider response.
 
 The runner uses the existing `admission` limiter under `imagine:<owner>` and the batch timeout. SQLite serializes
-acceptance, allowing one active image job per owner and at most `MAX_CONCURRENT + MAX_QUEUE` accepted image jobs.
+acceptance, allowing one running plus `PETO_IMAGINE_OWNER_QUEUE` waiting jobs per owner (see "Style chip, owner queue and
+variations") and at most `MAX_CONCURRENT + MAX_QUEUE` accepted image jobs.
 Run the backend as a **single process**, as already required by voice: its background tasks are process-local.
 Startup marks orphan queued/running rows unknown, and graceful shutdown cancels tracked tasks without replay.
 Outputs are only exposed when complete; partial save failure removes them while retaining source snapshots and
@@ -223,3 +224,50 @@ the existing background/idempotency/uncertain-request path, without issuing a re
 Edits submitted from the viewer remain there while pending and select the saved result on completion.
 No segmentation, AI mask/inpainting guarantee, transparent-background removal, video or tag manager is
 implemented here; do not add placeholder buttons that pretend those features are available.
+
+### Style chip, owner queue and variations (2026-11-28)
+
+The owner asked for a survey of open-source image apps (Fooocus, Easy Diffusion, InvokeAI, LobeHub), then picked
+three of the proposed ideas from live mockups (`.claude/skills/prototype`): "Lưới ảnh" for styles, "Trong dòng ảnh"
+for the queue and "Trong khung xem" for variations. The mockup harness was deleted after the pick.
+
+- **Style chip.** `StyleMenu.tsx` adds a "Phong cách" chip after Tỉ lệ. It opens a 4-column grid: "Không" plus six
+  styles with real sample thumbnails in `frontend/public/imagine-styles/*.webp`. All six are xAI outputs of one prompt
+  (an orange cat asleep on a rainy windowsill), generated on 2026-11-28 through the owner's account and shrunk to
+  192 px. The first four styles share their labels with the brush styles (`EDIT_STYLES` in `ImageWorkspace.tsx`);
+  Pixel and 3D are new. Keys follow StudioMenu: focus starts on the current item, up/down move a whole row, and
+  Escape returns to the chip. The menu is anchored to the options row rather than the chip, so on phones it spans
+  the composer width. The choice is stored in `peto-imagine-style`. Requests send `style`; the server
+  (`IMAGINE_STYLES` in `features/imagine/api.py`) appends the Vietnamese style sentence only to the provider prompt,
+  so the saved prompt stays as the user typed it. `imagine_jobs.style` stores the style, the feed shows it as a tag
+  with its thumbnail, and "Tạo thêm" / "Dùng lại mô tả" keep it. xAI has no separate style field; this is prompt text.
+- **Owner queue.** An account may have one running job plus `PETO_IMAGINE_OWNER_QUEUE` waiting jobs (default 3; 0
+  restores the old one-at-a-time rule). The global `MAX_CONCURRENT + MAX_QUEUE` cap still applies. Over the cap
+  the server returns 429 with "Bạn đã có 4 lượt…". A per-owner `asyncio.Lock` (`_owner_turn`, FIFO) runs one owner's
+  jobs in acceptance order. Waiting jobs enter admission with `cooldown=False`, because the cooldown would otherwise
+  fail a job that starts right after the previous one.
+  - **Claim and cancel.** `claim_imagine_job` atomically moves `queued → running` just before the provider call.
+    `DELETE /api/imagine/{id}` on a queued job calls `cancel_queued_imagine_job`, which deletes the job and its
+    reference files in one write transaction and returns `cancelled: true`. Only one side can win the race; a job
+    that has already started returns 409. A cancelled job never reaches the provider and is never charged.
+  - **Not-sent message.** Queued jobs were never sent, so a shutdown or restart now marks them `failed` with
+    `QUEUED_NOT_SENT` ("Lượt này dừng trước khi được gửi đi…"). Running and saving jobs stay `unknown` as before.
+  - **Frontend.** The composer stays usable while jobs run. The prompt box is `readOnly` (not `disabled`) during a
+    POST, so focus stays in it for the next prompt. Sending is blocked only when four of the user's jobs are
+    pending (`MAX_PENDING`; the server decides). A waiting job shows "Đang chờ · thứ N" and "Chờ N lượt phía
+    trước" (or "Đang chờ đến lượt…" when only other users are ahead), plus a "Bỏ lượt" button in place of
+    "Dùng lại mô tả"/"Xóa". The running timer counts from `updated_at`, which is when the job was claimed.
+- **Variations in the viewer.** `ImageWorkspace` shows a "1 · 2 · 4 + Tạo biến thể" row above "Thêm làm tham chiếu",
+  on desktop and in the phone sheet. It is not shown for reference/source images. It is disabled while crop or
+  brush edits are unsaved, and while the queue is full.
+  - **Request.** A variation is a new root job, not an edit-history child: `variation: true`, `source_image_id` of
+    the viewed output, and the original job's quality, resolution, ratio and style. An edit child takes the root
+    job's prompt. The server checks that the source is exactly one complete output in the owner's library
+    (`_check_variation`) and appends `VARIATION_INSTRUCTION` before the style sentence.
+  - **Live xAI test.** Variations were tried for real on 2026-11-28 with a 3:4 café image: the same subject and mood,
+    a new angle and details, not a copy.
+  - **Display and repeat.** The viewer closes and the gallery scrolls to the new pending job, whose blurred source
+    shows behind the tiles. The feed labels it "Biến thể" instead of "Đã chỉnh sửa". "Tạo thêm" repeats the
+    variation.
+- Tests: `backend/tests/test_imagine_queue_style.py`, `frontend/tests/ImagineQueueStyle.test.tsx`; the old
+  "second job is 429" assertion in `test_imagine_studio.py` now expects a queued job that can be cancelled.

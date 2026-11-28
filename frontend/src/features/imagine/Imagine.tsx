@@ -12,6 +12,8 @@ import ImageWorkspace from "./ImageWorkspace";
 import GenerationPreview from './GenerationPreview';
 import type { ImageVersion } from "./ImageVersionRail";
 import StudioMenu from "./StudioMenu";
+import StyleMenu from "./StyleMenu";
+import { IMAGINE_STYLES, imagineStyle, type ImagineStyle } from "./imagineStyles";
 import StudioIcon from "./studioIcons";
 import { LoadingIndicator } from '../../shared/ui/LoadingIndicator';
 import { COMPACT_QUERY } from "../companion/characters/characterView";
@@ -22,6 +24,9 @@ const QUALITY_KEY = "peto-imagine-quality";
 const RATIO_KEY = "peto-imagine-ratio";
 const RES_KEY = "peto-imagine-res";
 const COUNT_KEY = "peto-imagine-n";
+const STYLE_KEY = "peto-imagine-style";
+// Một lượt chạy và ba lượt chờ, như mặc định PETO_IMAGINE_OWNER_QUEUE; máy chủ vẫn là nơi quyết định (báo 429).
+const MAX_PENDING = 4;
 const MAX_SOURCE_BYTES = 8 * 1024 * 1024;
 type DraftSource = { name: string; preview: string; draftId?: string; size?: number; upload?: { data: string }; imageId?: string };
 const RATIOS = ["auto", "1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3", "2:1", "1:2", "19.5:9", "9:19.5", "20:9", "9:20", "21:9", "5:2"];
@@ -175,6 +180,8 @@ export default function Imagine({ active, onUnauthorized, onOpenSidebar, onJobsC
   const [resolution, setResolution] = useState<ImagineResolution>(() => readStored(RES_KEY, ["1k", "2k"], "1k"));
   const [aspect, setAspect] = useState(() => readStored(RATIO_KEY, RATIOS, "auto"));
   const [count, setCount] = useState(() => Number(readStored(COUNT_KEY, ["1", "2", "3", "4"], "1")));
+  const [style, setStyle] = useState<ImagineStyle | null>(() => imagineStyle(readStored<string>(STYLE_KEY, IMAGINE_STYLES.map(item => item.value), ""))?.value ?? null);
+  const [cancellingId, setCancellingId] = useState<string | null>(null);
   const [jobs, setJobs] = useState<ImagineJob[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -373,10 +380,11 @@ export default function Imagine({ active, onUnauthorized, onOpenSidebar, onJobsC
   useEffect(() => writeStored(RES_KEY, resolution), [resolution]);
   useEffect(() => writeStored(RATIO_KEY, aspect), [aspect]);
   useEffect(() => writeStored(COUNT_KEY, String(count)), [count]);
+  useEffect(() => writeStored(STYLE_KEY, style ?? ""), [style]);
   useEffect(() => setLikeError(null), [lightbox]);
 
   async function chooseSource(files: FileList | File[]) {
-    if (inFlight.current || pendingIds || uncertainRequest || readingRef.current || files.length === 0) return;
+    if (inFlight.current || uncertainRequest || readingRef.current || files.length === 0) return;
     if (sources.length + files.length > 5) { setError("Mỗi lượt sửa nhận tối đa 5 ảnh tham chiếu."); return; }
     const chosen = Array.from(files);
     if (chosen.some(file => !/^image\/(png|jpeg|webp)$/i.test(file.type) && !(file.type === "" && /\.(png|jpe?g|webp)$/i.test(file.name)))) {
@@ -450,6 +458,22 @@ export default function Imagine({ active, onUnauthorized, onOpenSidebar, onJobsC
     } finally { setCheckingRequest(false); }
   }
   const pendingIds = jobs.filter(imaginePending).map(job => job.id).sort().join(",");
+  // Hàng chờ (28/11/2026): lượt của mình chạy lần lượt theo thứ tự gửi, tối đa MAX_PENDING lượt chạy và chờ cùng lúc.
+  const pendingOrder = jobs.filter(imaginePending).sort((a, b) => (a.created_at ?? 0) - (b.created_at ?? 0) || a.id.localeCompare(b.id));
+  const queueFull = pendingOrder.length >= MAX_PENDING;
+  const waitingOrder = pendingOrder.filter(job => job.status === "queued");
+  /** "Bỏ lượt": lượt chưa tới lượt chạy thì chưa gửi đi, bỏ ngay không tốn gì. Vừa kịp chạy thì máy chủ báo 409. */
+  async function cancelQueued(job: ImagineJob) {
+    if (cancellingId) return;
+    setCancellingId(job.id); setError(null);
+    try {
+      await deleteImagineJob(job.id);
+      setJobs(prev => prev.filter(item => item.id !== job.id));
+    } catch (err) {
+      if (err instanceof UnauthorizedError) return onUnauthorized();
+      setError(err instanceof Error ? err.message : "Chưa bỏ được lượt này. Thử lại nhé.");
+    } finally { setCancellingId(null); }
+  }
   useEffect(() => {
     if (!pendingIds) { setPollError(false); return; }
     const controller = new AbortController();
@@ -505,7 +529,7 @@ export default function Imagine({ active, onUnauthorized, onOpenSidebar, onJobsC
     textareaRef.current?.focus();
   }
   async function submitWorkspaceEdit(job: ImagineJob, image: ImagineImage, text: string, ratio: string, data?: string) {
-    if (controlsDisabled || inFlight.current) return;
+    if (controlsDisabled || queueFull || inFlight.current) return;
     const draft = workspaceSource(image, data);
     inFlight.current = true; setGenerating(true); setSubmittingImageId(image.id); setError(null);
     try {
@@ -569,26 +593,37 @@ export default function Imagine({ active, onUnauthorized, onOpenSidebar, onJobsC
     flushSync(() => setExpanded(true));
     optionsRef.current?.querySelector<HTMLButtonElement>("button[aria-pressed='true']")?.focus();
   }
-  async function generate(repeat?: ImagineJob) {
-    const text = (repeat?.prompt ?? prompt).trim();
-    if (!text || inFlight.current || pendingIds || uncertainRequest || loading || loadFailed || readingSource) return;
+  /** Mô tả gốc để làm biến thể: bản sửa trong lịch sử mang câu lệnh sửa, nên lấy mô tả của ảnh chính. */
+  function variationPrompt(job: ImagineJob) {
+    if (!job.root_image_id) return job.prompt;
+    return workspace?.root_image_id === job.root_image_id ? workspace.root_job.prompt : job.prompt;
+  }
+  async function generate(repeat?: ImagineJob, vary?: { job: ImagineJob; image: ImagineImage; count: number }) {
+    const text = (vary ? variationPrompt(vary.job) : repeat?.prompt ?? prompt).trim();
+    if (!text || inFlight.current || queueFull || uncertainRequest || loading || loadFailed || readingSource) return;
     if (repeat && (imaginePending(repeat) || repeat.status === 'failed' || repeat.status === 'unknown' || !repeat.images.length)) return;
     const references = repeat ? imagineSources(repeat) : [];
-    const request: Parameters<typeof createImagineJob>[0] = repeat
+    // Lượt cũ giữ phong cách và kiểu biến thể của nó; bản nháp dùng phong cách đang chọn.
+    const kept = (job: ImagineJob) => ({ ...(job.style ? { style: job.style } : {}), ...(job.variation ? { variation: true } : {}) });
+    const request: Parameters<typeof createImagineJob>[0] = vary
+      ? { prompt: text, quality: vary.job.quality, resolution: vary.job.resolution, aspect_ratio: vary.job.aspect_ratio, n: vary.count,
+        source_image_id: vary.image.id, variation: true, ...(vary.job.style ? { style: vary.job.style } : {}) }
+      : repeat
       ? { prompt: text, quality: repeat.quality, resolution: repeat.resolution, aspect_ratio: repeat.aspect_ratio, n: jobCount(repeat),
         ...(references.length > 1 ? { source_images: references.map(image => ({ image_id: image.id })) }
-          : references[0] ? { source_image_id: references[0].id } : {}) }
+          : references[0] ? { source_image_id: references[0].id } : {}), ...kept(repeat) }
       : { prompt: text, quality, resolution, aspect_ratio: aspect, n: count,
         ...(sources.length > 1 ? { source_images: sources.map(image => image.upload ?? { image_id: image.imageId! }) }
-          : source?.upload ? { source_image: source.upload } : source?.imageId ? { source_image_id: source.imageId } : {}) };
+          : source?.upload ? { source_image: source.upload } : source?.imageId ? { source_image_id: source.imageId } : {}),
+        ...(style ? { style } : {}) };
     inFlight.current = true;
     setError(null);
     setGenerating(true);
     // Điện thoại: gửi rồi thì thu thanh lại và ẩn bàn phím để thấy ảnh đang tạo.
-    const editing = !repeat && lightbox && !lightbox.original && lightbox.using ? lightbox.job.images[lightbox.index] : null;
+    const editing = !repeat && !vary && lightbox && !lightbox.original && lightbox.using ? lightbox.job.images[lightbox.index] : null;
     if (editing && sources.length && (source.upload || source.imageId === editing.id)) request.edit_parent_image_id = editing.id;
     // Chụp cấu hình lượt gửi, không thay bản nháp khi tạo thêm từ lượt cũ.
-    setSubmissionPreview({ ...request, sourceUrl: repeat ? references[0]?.url : source?.preview });
+    setSubmissionPreview({ ...request, sourceUrl: vary ? vary.image.url : repeat ? references[0]?.url : source?.preview });
     if (editing) setSubmittingImageId(editing.id);
     if (!editing) closeImage();
     setLibraryOpen(false);
@@ -643,6 +678,7 @@ export default function Imagine({ active, onUnauthorized, onOpenSidebar, onJobsC
     setResolution(job.resolution);
     setAspect(job.aspect_ratio);
     setCount(jobCount(job));
+    setStyle(imagineStyle(job.style)?.value ?? null);
     textareaRef.current?.focus();
   }
   const lightboxImage = lightbox?.original ? imagineSources(lightbox.job)[lightbox.sourceIndex ?? 0] : lightbox?.job.images[lightbox.index];
@@ -658,7 +694,7 @@ export default function Imagine({ active, onUnauthorized, onOpenSidebar, onJobsC
   const listedImage = lightboxImage && jobs.flatMap(job => job.images).find(image => image.id === lightboxImage.id);
   const lightboxLiked = !!lightboxImage && (previewLikes[lightboxImage.id] ?? listedImage?.liked ?? lightboxImage.liked ?? false);
   const latestImage = rootJobs.find((job) => job.images.length > 0)?.images[0];
-  const controlsDisabled = generating || !!pendingIds || !!uncertainRequest || loading || loadFailed || readingSource;
+  const controlsDisabled = generating || !!uncertainRequest || loading || loadFailed || readingSource;
   const usingImage = !!lightbox?.using;
   // Như Grok: thanh thu gọn mời gõ, còn khung đang mở thì nói rõ cần nhập gì.
   const showFull = expanded || !compact;
@@ -675,6 +711,7 @@ export default function Imagine({ active, onUnauthorized, onOpenSidebar, onJobsC
       options={COUNTS.map((n) => ({ value: n, label: `${n} ảnh` }))} />
     <StudioMenu label="Tỉ lệ" value={aspect} icon={<RatioIcon value={aspect} />} disabled={controlsDisabled} onChange={setAspect}
       columns={2} align="end" options={RATIOS.map((ratio) => ({ value: ratio, label: ratioLabel(ratio), description: ratio === "auto" && !source ? "Peto chọn khung hình" : RATIO_HINTS[ratio], icon: <RatioIcon value={ratio} /> }))} />
+    <StyleMenu value={style} disabled={controlsDisabled} onChange={setStyle} />
   </div>;
 
   const studioDock = <div ref={dockRef} className={"studio-dock" + (expanded ? " expanded" : "") + (usingImage ? " workspace-studio" : "")}>
@@ -699,10 +736,11 @@ export default function Imagine({ active, onUnauthorized, onOpenSidebar, onJobsC
             <img src={image.preview} alt={sources.length === 1 ? "Ảnh gốc để chỉnh sửa" : `Ảnh tham chiếu ${index + 1}`} />
             {sources.length > 1 && <span className="source-index" aria-hidden="true">{index + 1}</span>}
             {index > 0 && <button type="button" className="source-first" aria-label="Đặt làm ảnh đầu" data-tip disabled={controlsDisabled} onClick={() => moveSourceFirst(index)}><StudioIcon name="arrowUp" /></button>}
-            <button type="button" className="source-remove" disabled={generating || !!pendingIds} aria-label={sources.length === 1 ? "Gỡ ảnh gốc" : `Gỡ ảnh ${index + 1}`} onClick={() => clearSource(index)}><StudioIcon name="close" /></button>
+            <button type="button" className="source-remove" disabled={generating} aria-label={sources.length === 1 ? "Gỡ ảnh gốc" : `Gỡ ảnh ${index + 1}`} onClick={() => clearSource(index)}><StudioIcon name="close" /></button>
           </div>)}</div></div>}
+          {/* Chỉ khóa gõ (không tắt) trong lúc gửi, để focus ở lại ô nhập và gõ được lượt chờ tiếp theo ngay. */}
           <textarea id="image-prompt" ref={textareaRef} value={prompt} rows={2} aria-label={source ? "Bạn muốn sửa gì trong ảnh?" : "Bức ảnh bạn muốn tạo"} placeholder={placeholder}
-            disabled={generating || !!pendingIds} onFocus={() => setExpanded(true)} onChange={(event) => setPrompt(event.target.value)}
+            readOnly={generating} aria-busy={generating || undefined} onFocus={() => setExpanded(true)} onChange={(event) => setPrompt(event.target.value)}
             onPaste={(event) => { if (event.clipboardData.files.length) { event.preventDefault(); void chooseSource(event.clipboardData.files); } }} onKeyDown={(event) => {
             if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void generate(); }
           }} />
@@ -716,7 +754,8 @@ export default function Imagine({ active, onUnauthorized, onOpenSidebar, onJobsC
               {(["1k", "2k"] as const).map((value) => <button type="button" key={value} className={resolution === value ? "on" : ""} aria-pressed={resolution === value} disabled={controlsDisabled} onClick={() => setResolution(value)}>{value.toUpperCase()}</button>)}
             </div>
             {usingImage && studioOptions}
-            <button type="submit" className="studio-send" aria-label={sendLabel} data-tip disabled={!prompt.trim() || controlsDisabled}>
+            <button type="submit" className="studio-send" aria-label={sendLabel} data-tip={queueFull && !generating ? `Đã có ${MAX_PENDING} lượt đang chạy và chờ` : true}
+              disabled={!prompt.trim() || controlsDisabled || queueFull}>
               {generating ? <span aria-hidden="true"><LoadingIndicator variant="icon" label="Đang tạo ảnh" /></span> : <ArrowUpIcon />}
             </button>
           </div>
@@ -753,29 +792,39 @@ export default function Imagine({ active, onUnauthorized, onOpenSidebar, onJobsC
       </section>}
       {jobs.some(job => job.root_image_id && imaginePending(job)) && <p className="workspace-history-status" role="status">Peto đang chỉnh sửa ảnh. Mở ảnh chính để xem lịch sử và kết quả.</p>}
       {rootJobs.length > 0 && <div className="studio-library-head"><h1>Ảnh của bạn</h1><span>{rootJobs.length} lượt đã tải</span><button type="button" className="studio-text-button" onClick={() => setLibraryOpen(true)}>Thư viện</button></div>}
-      {rootJobs.map((job) => <section key={job.id} data-job-id={job.id} className="imagine-job">
+      {rootJobs.map((job) => {
+        const jobStyle = imagineStyle(job.style);
+        const waiting = job.status === "queued";
+        // Số lượt của mình phải xong trước lượt này (đang chạy và đang chờ, gửi trước).
+        const ahead = pendingOrder.findIndex(item => item.id === job.id);
+        return <section key={job.id} data-job-id={job.id} className={"imagine-job" + (waiting ? " waiting" : "")}>
         <div className="imagine-job-head">
           <div className="imagine-job-copy"><p className="imagine-prompt">{job.prompt}</p><div className="imagine-meta">
             <span>{qualityLabel(job.quality)}</span><span>{job.resolution.toUpperCase()}</span><span>{ratioLabel(job.aspect_ratio)}</span><span>{imaginePending(job) ? jobCount(job) : job.images.length} ảnh</span>
-            {job.source_image && <span>Đã chỉnh sửa</span>}
+            {jobStyle && <span className="imagine-style-tag"><img src={jobStyle.image} alt="" />{jobStyle.label}</span>}
+            {job.variation ? <span>Biến thể</span> : job.source_image && <span>Đã chỉnh sửa</span>}
+            {waiting && <span className="imagine-queue-tag">Đang chờ · thứ {waitingOrder.findIndex(item => item.id === job.id) + 1}</span>}
             {job.created_at && <time dateTime={new Date(job.created_at * 1000).toISOString()}>{new Date(job.created_at * 1000).toLocaleDateString("vi-VN", { day: "numeric", month: "short" })}</time>}
           </div></div>
           <div className="imagine-job-actions">
+            {waiting ? <button type="button" disabled={cancellingId === job.id} aria-label={"Bỏ lượt đang chờ: " + job.prompt} onClick={() => void cancelQueued(job)}>{cancellingId === job.id ? "Đang bỏ…" : "Bỏ lượt"}</button> : <>
             <button type="button" disabled={controlsDisabled} onClick={() => reuse(job)}>Dùng lại mô tả</button>
             <button type="button" className="imagine-delete" disabled={imaginePending(job)} aria-label={"Xóa lượt ảnh: " + job.prompt} onClick={() => { setDeleteError(null); setDeleteTarget(job); }}>Xóa</button>
+            </>}
           </div>
         </div>
         <div className="job-sources">{imagineSources(job).map((image, sourceIndex) => <button key={image.id} className="job-source" type="button" onClick={() => setLightbox({ job, index: 0, original: true, sourceIndex })}><img src={image.url} alt="" loading="lazy" /><span>{imagineSources(job).length === 1 ? "Xem ảnh gốc" : `Ảnh tham chiếu ${sourceIndex + 1}`}</span></button>)}</div>
         {imagineSources(job).some(image => image.parent_job_id) && <EditHistory job={job} jobs={rootJobs} onOpen={openImage} onUnauthorized={onUnauthorized} />}
         {(job.status === "failed" || job.status === "unknown") && <p className="error">{job.error || "Chưa có kết quả cho lượt này."}{job.status === "unknown" && " Lượt này không được tự gửi lại."}</p>}
         <GenerationPreview images={job.images} count={jobCount(job)} aspect={job.aspect_ratio} sourceUrl={imagineSources(job)[0]?.url}
-          pending={imaginePending(job)} paused={!active || pollError || job.status === 'queued'} prompt={job.prompt}
-          status={pollError ? 'Đang kết nối lại…' : job.status === 'queued' ? 'Đang chờ đến lượt…' : `Đang tạo ${jobCount(job)} ảnh…`}
-          elapsed={<JobElapsed createdAt={job.created_at} />} onOpen={index => openImage({ job, index })} />
+          pending={imaginePending(job)} paused={!active || pollError || waiting} prompt={job.prompt}
+          status={pollError ? 'Đang kết nối lại…' : waiting ? (ahead > 0 ? `Chờ ${ahead} lượt phía trước` : 'Đang chờ đến lượt…') : `Đang tạo ${jobCount(job)} ảnh…`}
+          elapsed={waiting ? undefined : <JobElapsed createdAt={job.status === 'running' ? job.updated_at ?? job.created_at : job.created_at} />} onOpen={index => openImage({ job, index })} />
         {job.images.length > 0 && (!job.status || job.status === 'complete') && <div className="imagine-result-actions">
-          <button type="button" disabled={controlsDisabled} data-tip="Tạo lượt mới với cùng mô tả, ảnh tham chiếu và tùy chọn" onClick={() => void generate(job)}><SparkleIcon />Tạo thêm</button>
+          <button type="button" disabled={controlsDisabled || queueFull} data-tip="Tạo lượt mới với cùng mô tả, ảnh tham chiếu và tùy chọn" onClick={() => void generate(job)}><SparkleIcon />Tạo thêm</button>
         </div>}
-      </section>)}
+      </section>;
+      })}
       {hasMore && <button type="button" className="load-more" disabled={loadingMore} onClick={() => void loadMore()}>{loadingMore ? "Đang tải…" : "Xem ảnh cũ hơn"}</button>}
     </div>
 
@@ -810,7 +859,8 @@ export default function Imagine({ active, onUnauthorized, onOpenSidebar, onJobsC
         onLike={() => void toggleLike(lightboxImage.id, !lightboxLiked)}
         onUse={data => prepareWorkspaceSource(lightbox.job, lightboxImage, data, false)}
         onAdd={data => prepareWorkspaceSource(lightbox.job, lightboxImage, data, true)}
-        onSubmit={(text, ratio, data) => submitWorkspaceEdit(lightbox.job, lightboxImage, text, ratio, data)} />}
+        onSubmit={(text, ratio, data) => submitWorkspaceEdit(lightbox.job, lightboxImage, text, ratio, data)}
+        onVary={lightbox.original ? undefined : count => void generate(undefined, { job: lightbox.job, image: lightboxImage, count })} varyBlocked={queueFull} />}
 
     </dialog>
     <dialog ref={deleteRef} className="confirm-dialog" aria-labelledby="delete-images-title" onCancel={(event) => { event.preventDefault(); if (!deleting) setDeleteTarget(null); }}>

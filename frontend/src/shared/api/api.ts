@@ -719,6 +719,10 @@ export interface ImagineJob {
   root_image_id?: string | null;
   edit_parent_image_id?: string | null;
   edit_kind?: "ai" | "crop" | "brush" | null;
+  /** Chip Phong cách (28/11/2026): mã phong cách, mô tả lưu lại vẫn là chữ người dùng gõ. */
+  style?: string | null;
+  /** Lượt biến thể từ một ảnh trong thư viện (ảnh đó là ảnh tham chiếu duy nhất). */
+  variation?: boolean;
 }
 
 export interface ImagineWorkspace {
@@ -779,6 +783,8 @@ export async function createImagineJob(payload: {
   source_image_id?: string;
   source_images?: ({ data: string } | { image_id: string })[];
   edit_parent_image_id?: string;
+  style?: string;
+  variation?: boolean;
 }): Promise<ImagineJob> {
   const requestId = crypto.randomUUID();
   try { sessionStorage.setItem("peto-imagine-unconfirmed", requestId); } catch {}
@@ -829,9 +835,10 @@ export async function getImagineJob(jobId: string, signal?: AbortSignal): Promis
   return (await readImagine<{ job: ImagineJob }>(`/api/imagine/${encodeURIComponent(jobId)}`, signal)).job;
 }
 
+/** Xóa một lượt ảnh; lượt còn đang chờ (chưa gửi đi) thì đây là "Bỏ lượt". */
 export async function deleteImagineJob(jobId: string): Promise<void> {
   const response = await fetch(`/api/imagine/${jobId}`, { method: "DELETE" });
-  await json<{ deleted: boolean }>(response);
+  await json<{ deleted: boolean; cancelled?: boolean }>(response);
 }
 
 /** Xóa một ảnh trong thư viện. `job_deleted` báo đó là ảnh cuối nên cả lượt bị xóa theo. */
