@@ -195,6 +195,8 @@ line once it has been tried, and record the result in the area's note file. Paid
 
 - [ ] Multi-image edits on the current xAI account (paid call) — `imagine.md`, "Imagine (image generation)".
 - [ ] Phone keyboard, safe areas and touch feel on physical phones — `imagine.md`, "Imagine (image generation)".
+- [ ] Style chip, owner queue and variations on the live site with real xAI calls (several queued jobs in a row, "Bỏ lượt" on a real waiting job, a real variation from the viewer, style thumbnails on a phone) — `imagine.md`, "Style chip, owner queue and variations (2026-11-28)".
+- [ ] A restart while jobs wait marks them "chưa gửi đi" on the VPS (systemd restart with a real queue) — `imagine.md`, "Style chip, owner queue and variations (2026-11-28)".
 
 ## Frontend (`frontend.md`)
 

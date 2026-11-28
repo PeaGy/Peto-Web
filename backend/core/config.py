@@ -261,6 +261,8 @@ IMAGINE_TIMEOUT_SECONDS = _env_float("PETO_IMAGINE_TIMEOUT_SECONDS", 90.0, 10.0,
 MAX_IMAGINE_PROMPT_CHARS = _env_int("PETO_MAX_IMAGINE_PROMPT_CHARS", 2000, 20, 8000)
 MAX_IMAGINE_N = _env_int("PETO_MAX_IMAGINE_N", 4, 1, 10)
 MAX_IMAGINE_SOURCE_BYTES = _env_int("PETO_MAX_IMAGINE_SOURCE_BYTES", 8 * 1024 * 1024, 1024, 20 * 1024 * 1024)
+# Lượt chờ của mỗi tài khoản sau lượt đang chạy (28/11/2026): chạy lần lượt, bỏ được khi chưa tới lượt.
+IMAGINE_OWNER_QUEUE = _env_int("PETO_IMAGINE_OWNER_QUEUE", 3, 0, 10)
 
 # --- Giọng nói Companion ---------------------------------------------------
 # Nguồn chính thức ("Giọng Peto") chạy bằng khóa của chủ web, nên mỗi tài khoản Discord, Google, GitHub có một lượt ký tự

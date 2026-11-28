@@ -604,3 +604,36 @@
   .panel-hidden .workspace-panel { padding-left: 14px; padding-right: 14px; }
   .panel-hidden .workspace-panel-toggle { right: -58px; }
 }
+
+/* Chip Phong cách (28/11/2026, mockup "Lưới ảnh"): lưới 4 cột ảnh mẫu thật. Menu canh theo hàng chip chứ không theo
+   chip, nên trên điện thoại lưới trải đúng bề ngang ô nhập, không tràn mép. */
+.studio-options { position: relative; }
+.studio-style { position: static; flex-shrink: 0; }
+.studio-chip .studio-chip-thumb { width: 24px; height: 24px; margin-left: -5px; border-radius: 50%; object-fit: cover; }
+.effort-options.studio-style-grid { display: grid; grid-template-columns: repeat(4, 88px); gap: 4px; width: auto; max-height: none; overflow: visible; padding: 8px; }
+.studio-style-card { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; padding: 4px 4px 6px; border: 0; border-radius: 12px; background: none; color: var(--text); font: inherit; font-size: 12px; font-weight: 500; cursor: pointer; }
+.studio-style-art { display: grid; place-items: center; width: 100%; aspect-ratio: 1; border-radius: 10px; overflow: hidden; background: var(--panel-2); color: var(--muted); box-shadow: inset 0 0 0 1px var(--line); transition: transform 120ms var(--ease-out); }
+.studio-style-art img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform 160ms var(--ease-out), border-radius 160ms var(--ease-out); }
+.studio-style-card[aria-checked="true"] .studio-style-art { box-shadow: inset 0 0 0 2px var(--accent); }
+.studio-style-card[aria-checked="true"] .studio-style-art img { transform: scale(.88); border-radius: 7px; }
+@media (hover: hover) and (pointer: fine) { .studio-style-card:hover { background: var(--panel-2); } }
+.studio-style-card:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.studio-style-card:active .studio-style-art { transform: scale(.97); }
+.workspace-studio .effort-options.studio-style-grid { left: auto; right: 0; transform-origin: bottom right; }
+@media (max-width: 720px) {
+  .effort-options.studio-style-grid { right: 0; width: auto; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+.imagine-meta > .imagine-style-tag { display: inline-flex; align-items: center; gap: 5px; padding-left: 3px; }
+.imagine-style-tag img { width: 16px; height: 16px; border-radius: 4px; object-fit: cover; }
+/* Hàng chờ (28/11/2026, mockup "Trong dòng ảnh"): lượt chờ nằm trong dòng ảnh như mọi lượt khác, có thứ tự và "Bỏ lượt". */
+.imagine-meta > .imagine-queue-tag { background: color-mix(in srgb, var(--accent) 16%, var(--panel-2)); color: var(--text); }
+.imagine-job.waiting .generation-preview { opacity: .75; }
+/* Biến thể trong khung xem (28/11/2026, mockup "Trong khung xem"): số biến thể và nút ngay trên "Thêm làm tham chiếu". */
+.workspace-variation { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.workspace-variation .workspace-wide { flex: 1; margin-bottom: 0; }
+.workspace-variation-count { display: inline-flex; flex-shrink: 0; padding: 3px; border-radius: 999px; background: var(--panel-2); }
+.workspace-variation-count button { min-width: 32px; height: 30px; padding: 0 8px; border: 0; border-radius: 999px; background: none; color: var(--muted); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.workspace-variation-count button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+.panel-hidden .workspace-variation-count { display: none; }
+.panel-hidden .workspace-variation .workspace-wide { flex: none; }
+:root[data-motion="reduced"] :is(.studio-style-art, .studio-style-art img) { transition: none; }

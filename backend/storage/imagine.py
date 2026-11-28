@@ -7,6 +7,14 @@ import aiosqlite
 from storage import connection as db_connection
 
 
+class ImagineQueueFull(ValueError):
+    """Từ chối nhận lượt mới: `reason` là "owner" (tài khoản đã đủ lượt chờ) hoặc "server" (cả máy chủ đã đầy)."""
+
+    def __init__(self, reason: str):
+        super().__init__(reason)
+        self.reason = reason
+
+
 async def create_imagine_job(
     *,
     owner: str,
@@ -21,6 +29,8 @@ async def create_imagine_job(
     root_image_id: str | None = None,
     edit_parent_image_id: str | None = None,
     edit_kind: str | None = None,
+    style: str | None = None,
+    variation: bool = False,
 ) -> str:
     job_id = uuid.uuid4().hex
     now = time.time()
@@ -36,21 +46,24 @@ async def create_imagine_job(
             if not parent or parent[0] != root_image_id or not root:
                 raise LookupError("Không tìm thấy ảnh hoặc phiên bản chỉnh sửa.")
         if status == "queued":
-            from core.config import MAX_CONCURRENT, MAX_QUEUE
+            from core.config import IMAGINE_OWNER_QUEUE, MAX_CONCURRENT, MAX_QUEUE
             if not root_image_id:
                 await db.execute("BEGIN IMMEDIATE")
             rows = await (await db.execute("SELECT owner FROM imagine_jobs WHERE status IN ('queued', 'running')")).fetchall()
-            if any(row[0] == owner for row in rows) or len(rows) >= MAX_CONCURRENT + MAX_QUEUE:
-                raise ValueError("Hàng đợi tạo ảnh đã đầy")
+            # Mỗi tài khoản: một lượt chạy và tối đa IMAGINE_OWNER_QUEUE lượt chờ; cả máy chủ vẫn theo giới hạn chung.
+            if sum(row[0] == owner for row in rows) > IMAGINE_OWNER_QUEUE:
+                raise ImagineQueueFull("owner")
+            if len(rows) >= MAX_CONCURRENT + MAX_QUEUE:
+                raise ImagineQueueFull("server")
         await db.execute(
             """
             INSERT INTO imagine_jobs (
                 id, owner, prompt, quality, resolution, aspect_ratio, created_at, status, n, updated_at, request_id,
-                root_image_id, edit_parent_image_id, edit_kind
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                root_image_id, edit_parent_image_id, edit_kind, style, variation
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (job_id, owner, prompt, quality, resolution, aspect_ratio, now, status, n, now, request_id,
-             root_image_id, edit_parent_image_id, edit_kind),
+             root_image_id, edit_parent_image_id, edit_kind, style, 1 if variation else 0),
         )
         if request_id:
             await db.execute("INSERT INTO imagine_requests VALUES (?, ?, ?, ?)", (owner, request_id, fingerprint, job_id))
@@ -104,7 +117,7 @@ async def list_imagine_jobs(owner: str, limit: int = 40, before: str | None = No
             conditions.append("(created_at < ? OR (created_at = ? AND id < ?))")
             params += [anchor["created_at"], anchor["created_at"], anchor["id"]]
         cursor = await db.execute(
-            "SELECT id, prompt, quality, resolution, aspect_ratio, created_at, status, error, n, updated_at, request_id, root_image_id, edit_parent_image_id, edit_kind FROM imagine_jobs WHERE "
+            "SELECT id, prompt, quality, resolution, aspect_ratio, created_at, status, error, n, updated_at, request_id, root_image_id, edit_parent_image_id, edit_kind, style, variation FROM imagine_jobs WHERE "
             + " AND ".join(conditions) + " ORDER BY created_at DESC, id DESC LIMIT ?", [*params, limit],
         )
         jobs = [dict(row) for row in await cursor.fetchall()]
@@ -281,10 +294,50 @@ async def update_imagine_job(owner: str, job_id: str, status: str, error: str | 
         await db.commit()
 
 
-async def interrupt_imagine_jobs() -> None:
-    """Không tự gửi lại yêu cầu có thể đã được nhà cung cấp tính phí."""
+QUEUED_NOT_SENT = "Lượt này dừng trước khi được gửi đi nên chưa tạo ảnh. Bạn có thể tạo lại."
+
+
+async def claim_imagine_job(owner: str, job_id: str) -> bool:
+    """Chuyển lượt đang chờ sang chạy. False khi lượt đã bị bỏ (xóa) trong lúc chờ: không được gọi nhà cung cấp."""
     async with db_connection.connect() as db:
-        await db.execute("UPDATE imagine_jobs SET status = 'unknown', error = ?, updated_at = ? WHERE status IN ('queued', 'running', 'saving')", ("Máy chủ đã khởi động lại. Chưa xác nhận được kết quả; lượt này không được tự gửi lại.", time.time()))
+        cursor = await db.execute(
+            "UPDATE imagine_jobs SET status = 'running', updated_at = ? WHERE owner = ? AND id = ? AND status = 'queued'",
+            (time.time(), owner, job_id),
+        )
+        await db.commit()
+        return cursor.rowcount > 0
+
+
+async def cancel_queued_imagine_job(owner: str, job_id: str) -> bool:
+    """Bỏ một lượt chưa tới lượt chạy: xóa lượt và ảnh tham chiếu của nó. False khi lượt đã bắt đầu chạy (hoặc không có).
+
+    Cùng giao dịch ghi với claim_imagine_job, nên chỉ một bên thắng: hoặc lượt bị bỏ, hoặc lượt đã chạy.
+    """
+    async with db_connection.connect() as db:
+        await db.execute("BEGIN IMMEDIATE")
+        row = await (await db.execute("SELECT 1 FROM imagine_jobs WHERE owner = ? AND id = ? AND status = 'queued'", (owner, job_id))).fetchone()
+        if not row:
+            await db.commit()
+            return False
+        paths = [item[0] for item in await (await db.execute("SELECT path FROM imagine_images WHERE owner = ? AND job_id = ?", (owner, job_id))).fetchall()]
+        await db.execute("DELETE FROM imagine_images WHERE owner = ? AND job_id = ?", (owner, job_id))
+        await db.execute("DELETE FROM imagine_jobs WHERE owner = ? AND id = ?", (owner, job_id))
+        await db.commit()
+    from shared.attachments import delete_files
+    delete_files(paths)
+    return True
+
+
+async def interrupt_imagine_jobs() -> None:
+    """Không tự gửi lại yêu cầu có thể đã được nhà cung cấp tính phí.
+
+    Lượt còn "queued" chưa từng được gửi tới nhà cung cấp (trạng thái chỉ đổi sang "running" ngay trước lời gọi), nên
+    báo rõ là chưa tạo ảnh; lượt đang chạy hay đang lưu thì không biết kết quả.
+    """
+    async with db_connection.connect() as db:
+        now = time.time()
+        await db.execute("UPDATE imagine_jobs SET status = 'failed', error = ?, updated_at = ? WHERE status = 'queued'", (QUEUED_NOT_SENT, now))
+        await db.execute("UPDATE imagine_jobs SET status = 'unknown', error = ?, updated_at = ? WHERE status IN ('running', 'saving')", ("Máy chủ đã khởi động lại. Chưa xác nhận được kết quả; lượt này không được tự gửi lại.", now))
         await db.commit()
 
 

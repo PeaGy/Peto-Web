@@ -29,14 +29,19 @@ const EDIT_STYLES = [
   { value: 'painting', label: 'Tranh vẽ', instruction: 'Thể hiện kết quả theo phong cách tranh vẽ.' },
   { value: 'realistic', label: 'Chân thực', instruction: 'Thể hiện kết quả theo phong cách ảnh chụp chân thực.' },
 ];
+const VARIATION_COUNTS = [1, 2, 4];
 const RATIOS = ['auto', '1:1', '16:9', '9:16', '4:3', '3:4', '3:2', '2:3', '2:1', '1:2', '19.5:9', '9:19.5', '20:9', '9:20', '21:9', '5:2'];
 const clamp = (n: number, min = 0, max = 1) => Math.max(min, Math.min(max, n));
 const MIN_ZOOM = .5;
 const MAX_ZOOM = 8;
 
-export default function ImageWorkspace({ job, image, index, original, liked, disabled, canAdd, alreadyAdded, likeError, draft, history, historyNotice, onSave, onClose, onNavigate, onLike, onUse, onAdd, onSubmit, mobile = false, pending = false }: {
+export default function ImageWorkspace({ job, image, index, original, liked, disabled, canAdd, alreadyAdded, likeError, draft, history, historyNotice, onSave, onClose, onNavigate, onLike, onUse, onAdd, onSubmit, onVary, varyBlocked = false, mobile = false, pending = false }: {
   job: ImagineJob; image: ImagineImage; index: number; original: boolean; liked: boolean; disabled: boolean; canAdd: boolean; alreadyAdded: boolean; likeError: string | null;
   onClose: () => void; onNavigate: (index: number) => void; onLike: () => void;
+  /** Tạo biến thể từ ảnh đang xem (28/11/2026): một lượt mới trong dòng ảnh, ảnh này làm ảnh tham chiếu. */
+  onVary?: (count: number) => void;
+  /** Đã đủ lượt chạy và chờ: nút vẫn hiện nhưng tắt. */
+  varyBlocked?: boolean;
   onUse: (data?: string) => void; onAdd: (data?: string) => void;
   onSubmit: (prompt: string, aspect: string, data?: string) => Promise<void>;
   draft?: { composer: ReactNode; aspect: string; onAspectChange: (value: string) => void; onAppendPrompt: (text: string) => void };
@@ -97,6 +102,13 @@ export default function ImageWorkspace({ job, image, index, original, liked, dis
   const saveRequestRef = useRef<{ data: string; operation: string; id: string } | null>(null);
   const src = original ? sourceVersions[sourceVersion] : image.url;
   const changed = src !== image.url || strokes.length > 0;
+  const [varyCount, setVaryCount] = useState(2);
+  // Biến thể dùng ảnh đã lưu; bản cắt/vẽ chưa lưu thì phải lưu hoặc bỏ trước.
+  const variation = (onSheet = false) => onVary && <div className="workspace-variation">
+    <div className="workspace-variation-count" role="group" aria-label="Số biến thể">{VARIATION_COUNTS.map(count => <button key={count} type="button" aria-label={`${count} biến thể`} aria-pressed={varyCount === count} disabled={blocked} onClick={() => setVaryCount(count)}>{count}</button>)}</div>
+    <button type="button" className="workspace-wide" aria-label={`Tạo ${varyCount} biến thể`} data-tip={changed ? 'Lưu hoặc bỏ chỉnh sửa trước khi tạo biến thể' : varyBlocked ? 'Đợi bớt một lượt đang chạy hoặc đang chờ' : true}
+      disabled={blocked || changed || varyBlocked} onClick={() => { if (onSheet) closeSheet(); onVary(varyCount); }}><StudioIcon name="variation" /><span>Tạo biến thể</span></button>
+  </div>;
   const historyIndex = history?.versions.findIndex(entry => entry.image.id === image.id) ?? -1;
   const generationPending = pending || submitting;
   const blocked = disabled || busy || generationPending;
@@ -448,6 +460,7 @@ export default function ImageWorkspace({ job, image, index, original, liked, dis
         {original && sourceVersions.length > 1 && <div className="brush-history"><button type="button" aria-label="Hoàn tác chỉnh sửa" disabled={sourceVersion === 0 || blocked || strokes.length > 0} onClick={() => setSourceVersion(value => value - 1)}><StudioIcon name="undo" /></button><button type="button" aria-label="Làm lại chỉnh sửa" disabled={sourceVersion === sourceVersions.length - 1 || blocked || strokes.length > 0} onClick={() => setSourceVersion(value => value + 1)}><StudioIcon name="redo" /></button></div>}
         {history && history.versions.length > 1 && <div className="brush-history"><button type="button" aria-label="Hoàn tác chỉnh sửa" disabled={historyIndex <= 0 || blocked || strokes.length > 0} onClick={() => history.onSelect(history.versions[historyIndex - 1])}><StudioIcon name="undo" /></button><button type="button" aria-label="Làm lại chỉnh sửa" disabled={historyIndex >= history.versions.length - 1 || blocked || strokes.length > 0} onClick={() => history.onSelect(history.versions[historyIndex + 1])}><StudioIcon name="redo" /></button></div>}
         {panelOpen ? <div className="workspace-aspect"><span aria-hidden="true">Tỉ lệ ảnh</span><Dropdown id={`${pickerId}-aspect-panel`} className="compact workspace-aspect-select" ariaLabel="Tỉ lệ ảnh chỉnh sửa" value={draft?.aspect ?? aspect} disabled={blocked} onChange={next => { if (draft) draft.onAspectChange(next); else setAspect(next); }} options={RATIOS.map(ratio => ({ value: ratio, label: ratio === 'auto' ? 'Theo ảnh nguồn' : ratio }))} /></div> : <button type="button" className="workspace-wide" aria-label="Thiết lập tỉ lệ ảnh" data-tip="Tỉ lệ ảnh" onClick={() => setPanelOpen(true)}><StudioIcon name="aspect" /></button>}
+        {!original && variation()}
         <button type="button" className="workspace-wide" aria-label="Thêm làm tham chiếu" data-tip disabled={blocked || !canAdd || (alreadyAdded && !changed)} onClick={() => { if (!changed) onAdd(); else void execute(async () => onAdd(await editData())); }}><StudioIcon name="plus" /><span>Thêm làm tham chiếu</span></button>
         <button type="button" className="workspace-share" aria-label="Chia sẻ" data-tip disabled={blocked || !ready} onClick={() => void execute(share)}><StudioIcon name="share" /><span>Chia sẻ</span></button>
         <div className="workspace-footer-actions">{!original && <button type="button" className={liked ? 'liked' : ''} aria-label="Thích" data-tip aria-pressed={liked} onClick={onLike}><StudioIcon name="heart" /></button>}<a href={src !== image.url ? src : `${image.url}?download=1`} download={src !== image.url ? 'peto-chinh-sua.png' : true} aria-label="Tải ảnh xuống" data-tip onClick={event => { if (strokes.length) { event.preventDefault(); void execute(download); } }}><StudioIcon name="download" /></a></div>
@@ -485,6 +498,7 @@ export default function ImageWorkspace({ job, image, index, original, liked, dis
           {original && sourceVersions.length > 1 && <div className="brush-history"><button type="button" aria-label="Hoàn tác chỉnh sửa" disabled={sourceVersion === 0 || blocked || strokes.length > 0} onClick={() => setSourceVersion(value => value - 1)}><StudioIcon name="undo" /></button><button type="button" aria-label="Làm lại chỉnh sửa" disabled={sourceVersion === sourceVersions.length - 1 || blocked || strokes.length > 0} onClick={() => setSourceVersion(value => value + 1)}><StudioIcon name="redo" /></button></div>}
           {history && history.versions.length > 1 && <div className="brush-history"><button type="button" aria-label="Hoàn tác chỉnh sửa" disabled={historyIndex <= 0 || blocked || strokes.length > 0} onClick={() => history.onSelect(history.versions[historyIndex - 1])}><StudioIcon name="undo" /></button><button type="button" aria-label="Làm lại chỉnh sửa" disabled={historyIndex >= history.versions.length - 1 || blocked || strokes.length > 0} onClick={() => history.onSelect(history.versions[historyIndex + 1])}><StudioIcon name="redo" /></button></div>}
           <button type="button" className="workspace-wide" disabled={blocked} onClick={() => { closeSheet(); if (!changed) onUse(); else void execute(async () => onUse(await editData())); }}><StudioIcon name="brush" />Dùng ảnh này</button>
+          {!original && variation(true)}
           <button type="button" className="workspace-wide" aria-label="Thêm làm tham chiếu" disabled={blocked || !canAdd || (alreadyAdded && !changed)} onClick={() => { closeSheet(); if (!changed) onAdd(); else void execute(async () => onAdd(await editData())); }}><StudioIcon name="plus" />Thêm làm tham chiếu</button>
         </div>
       </div>

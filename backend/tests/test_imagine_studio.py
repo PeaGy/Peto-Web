@@ -122,7 +122,11 @@ async def test_background_survives_response_and_deduplicates(client, monkeypatch
         duplicate = await client.post("/api/imagine", json=request)
         assert duplicate.json()["job"]["id"] == job["id"]
         assert (await client.post("/api/imagine", json={**request, "prompt": "khác"})).status_code == 409
-        assert (await client.post("/api/imagine", json={**request, "request_id": uuid.uuid4().hex})).status_code == 429
+        # Lượt thứ hai của cùng người xếp chờ (28/11/2026), bỏ được khi chưa tới lượt và không gọi nhà cung cấp.
+        waiting = await client.post("/api/imagine", json={**request, "request_id": uuid.uuid4().hex})
+        assert waiting.status_code == 202 and waiting.json()["job"]["status"] == "queued"
+        cancelled = await client.delete(f"/api/imagine/{waiting.json()['job']['id']}")
+        assert cancelled.status_code == 200 and cancelled.json()["cancelled"] is True
         assert (await client.delete(f"/api/imagine/{job['id']}")).status_code == 409
         receipt = await client.get(f"/api/imagine/requests/{request['request_id']}")
         assert receipt.headers['cache-control'] == 'private, no-store'
@@ -184,8 +188,13 @@ async def test_background_timeout_and_restart_are_not_replayed(client, monkeypat
     await client.post("/api/imagine", json=request)
     provider.assert_awaited_once()
     orphan = await db.create_imagine_job(owner=owner, prompt="đang chạy", quality="low", resolution="1k", aspect_ratio="auto", status="queued")
+    assert await db.claim_imagine_job(owner, orphan)
+    waiting = await db.create_imagine_job(owner=owner, prompt="đang chờ", quality="low", resolution="1k", aspect_ratio="auto", status="queued")
     await db.interrupt_imagine_jobs()
     assert (await db.get_imagine_job(owner, orphan))["status"] == "unknown"
+    # Lượt còn chờ chưa từng được gửi đi: báo rõ là chưa tạo ảnh, vẫn không tự gửi lại.
+    stopped = await db.get_imagine_job(owner, waiting)
+    assert stopped["status"] == "failed" and stopped["error"] == db.QUEUED_NOT_SENT
     provider.assert_awaited_once()
 
 

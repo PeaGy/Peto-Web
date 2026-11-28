@@ -11,6 +11,7 @@ import logging
 import sqlite3
 import uuid
 from pathlib import Path
+from contextlib import asynccontextmanager
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
@@ -32,7 +33,7 @@ from ai.imagine import (
 from shared.attachments import IMAGE_MIMES, sniff_image_mime
 from features.accounts.auth import current_owner
 from core import usage_events
-from core.config import IMAGINE_MODEL, IMAGINE_TIMEOUT_SECONDS, MAX_IMAGINE_N, MAX_IMAGINE_PROMPT_CHARS, MAX_IMAGINE_SOURCE_BYTES, UPLOAD_DIR
+from core.config import IMAGINE_MODEL, IMAGINE_OWNER_QUEUE, IMAGINE_TIMEOUT_SECONDS, MAX_IMAGINE_N, MAX_IMAGINE_PROMPT_CHARS, MAX_IMAGINE_SOURCE_BYTES, UPLOAD_DIR
 from core.rate_limit import AdmissionDenied, admission
 
 MAX_SOURCE_TOTAL_BYTES = 16 * 1024 * 1024
@@ -85,6 +86,51 @@ class ImagineRequest(BaseModel):
     background: bool = False
     request_id: str | None = Field(default=None, min_length=16, max_length=64, pattern=r"^[a-zA-Z0-9_-]+$")
     edit_parent_image_id: str | None = Field(default=None, min_length=1, max_length=64)
+    style: str | None = Field(default=None, max_length=32)
+    variation: bool = False
+
+
+# Chip Phong cách (28/11/2026). Bốn kiểu đầu trùng nhãn với cọ chỉnh ảnh; câu ghép vào mô tả chỉ lúc gọi nhà cung
+# cấp, còn mô tả lưu lại vẫn là chữ người dùng gõ. API ảnh của xAI không có trường style riêng.
+IMAGINE_STYLES = {
+    "realistic": "Thể hiện kết quả theo phong cách ảnh chụp chân thực.",
+    "manga": "Thể hiện kết quả theo phong cách manga.",
+    "illustration": "Thể hiện kết quả theo phong cách minh họa.",
+    "painting": "Thể hiện kết quả theo phong cách tranh vẽ.",
+    "pixel": "Thể hiện kết quả theo phong cách pixel art.",
+    "render3d": "Thể hiện kết quả theo phong cách ảnh dựng 3D dễ thương.",
+}
+# Biến thể: ảnh gốc làm ảnh tham chiếu cùng mô tả cũ. Đã thử thật trên xAI ngày 28/11/2026: ra ảnh cùng chủ đề và
+# không khí nhưng khác góc nhìn, không phải bản chép lại.
+VARIATION_INSTRUCTION = "Tạo một biến thể khác của ảnh này: giữ chủ đề và không khí chung, đổi góc nhìn và chi tiết."
+
+
+def _style(request: ImagineRequest) -> str | None:
+    style = (request.style or "").strip().lower() or None
+    if style is not None and style not in IMAGINE_STYLES:
+        raise HTTPException(400, "Phong cách ảnh không hợp lệ.")
+    return style
+
+
+def _provider_prompt(request: ImagineRequest) -> str:
+    """Mô tả gửi nhà cung cấp: chữ người dùng, rồi câu biến thể và câu phong cách nếu có."""
+    parts = [request.prompt.strip()]
+    if request.variation:
+        parts.append(VARIATION_INSTRUCTION)
+    style = _style(request)
+    if style:
+        parts.append(IMAGINE_STYLES[style])
+    return " ".join(parts)
+
+
+async def _check_variation(request: ImagineRequest, parents: list[dict | None]) -> None:
+    """Biến thể nhận đúng một ảnh kết quả có sẵn trong thư viện, và là một lượt mới chứ không phải bản sửa."""
+    if not request.variation:
+        return
+    if request.edit_parent_image_id or len(parents) != 1 or not parents[0]:
+        raise HTTPException(400, "Biến thể cần đúng một ảnh đã tạo trong thư viện.")
+    if parents[0]["kind"] != "output" or parents[0]["status"] != "complete":
+        raise HTTPException(404, "Không tìm thấy ảnh để tạo biến thể.")
 
 
 def _check_source(data: bytes) -> GeneratedImage:
@@ -159,6 +205,7 @@ def _public_job(row: dict) -> dict:
         "status": row.get("status", "complete"), "error": row.get("error"), "n": row.get("n", 1),
         "updated_at": row.get("updated_at"), "request_id": row.get("request_id"),
         "root_image_id": row.get("root_image_id"), "edit_parent_image_id": row.get("edit_parent_image_id"), "edit_kind": row.get("edit_kind"),
+        "style": row.get("style"), "variation": bool(row.get("variation")),
         "source_image": public_source(source) if source else None,
         "source_images": [public_source(image) for image in all_images if image.get("kind") == "source"],
         "images": [
@@ -186,6 +233,7 @@ def _validate(request: ImagineRequest) -> tuple[str, str, str, str, int]:
         raise HTTPException(status_code=400, detail="Độ phân giải phải là 1k hoặc 2k")
     if aspect not in ASPECT_RATIOS:
         raise HTTPException(status_code=400, detail="Tỉ lệ khung hình không hợp lệ")
+    _style(request)
     return prompt, quality, resolution, aspect, int(request.n)
 
 
@@ -228,24 +276,50 @@ async def _save_images(owner: str, job_id: str, images: list[GeneratedImage], ki
 
 
 async def _generate(request: ImagineRequest, owner: str, sources: list[GeneratedImage]) -> list[GeneratedImage]:
-    prompt, quality, resolution, aspect, n = _validate(request)
+    _, quality, resolution, aspect, n = _validate(request)
     kwargs = {"source_images": sources} if len(sources) > 1 else {"source_image": sources[0] if sources else None}
     async with admission.slot(f"imagine:{owner}"):
         async with asyncio.timeout(IMAGINE_TIMEOUT_SECONDS):
-            images = await generate_images(prompt=prompt, quality=quality, resolution=resolution, aspect_ratio=aspect, n=n, **kwargs)
+            images = await generate_images(prompt=_provider_prompt(request), quality=quality, resolution=resolution, aspect_ratio=aspect, n=n, **kwargs)
     usage_events.charge_images(owner, service='xai', model=IMAGINE_MODEL, slug=IMAGINE_MODEL, images=len(images))
     return images
 
 
-async def _run_job(request: ImagineRequest, owner: str, job_id: str, sources: list[GeneratedImage]) -> None:
+# Hàng chờ theo tài khoản (28/11/2026): các lượt của cùng một người chạy lần lượt theo thứ tự nhận (asyncio.Lock
+# xếp hàng FIFO). Chỉ nằm trong tiến trình này, như mọi tác vụ nền khác của backend.
+_owner_turns: dict[str, tuple[asyncio.Lock, int]] = {}
+
+
+@asynccontextmanager
+async def _owner_turn(owner: str):
+    lock, users = _owner_turns.get(owner, (asyncio.Lock(), 0))
+    _owner_turns[owner] = (lock, users + 1)
     try:
-        # Đang xếp hàng cho tới khi admission cho phép gọi nhà cung cấp.
-        prompt, quality, resolution, aspect, n = _validate(request)
+        async with lock:
+            yield
+    finally:
+        lock, users = _owner_turns[owner]
+        if users <= 1:
+            _owner_turns.pop(owner, None)
+        else:
+            _owner_turns[owner] = (lock, users - 1)
+
+
+async def _run_job(request: ImagineRequest, owner: str, job_id: str, sources: list[GeneratedImage]) -> None:
+    claimed = False
+    try:
+        # Đang chờ: trước hết tới lượt của tài khoản, rồi tới lượt admission chung của máy chủ.
+        _, quality, resolution, aspect, n = _validate(request)
         kwargs = {"source_images": sources} if len(sources) > 1 else {"source_image": sources[0] if sources else None}
-        async with admission.slot(f"imagine:{owner}"):
-            await db.update_imagine_job(owner, job_id, "running")
-            async with asyncio.timeout(IMAGINE_TIMEOUT_SECONDS):
-                images = await generate_images(prompt=prompt, quality=quality, resolution=resolution, aspect_ratio=aspect, n=n, **kwargs)
+        async with _owner_turn(owner):
+            # Không tính cooldown: số lượt đã bị giới hạn lúc nhận, và lượt chờ nối ngay sau lượt trước.
+            async with admission.slot(f"imagine:{owner}", cooldown=False):
+                # Người dùng đã bỏ lượt trong lúc chờ: không gọi nhà cung cấp.
+                claimed = await db.claim_imagine_job(owner, job_id)
+                if not claimed:
+                    return
+                async with asyncio.timeout(IMAGINE_TIMEOUT_SECONDS):
+                    images = await generate_images(prompt=_provider_prompt(request), quality=quality, resolution=resolution, aspect_ratio=aspect, n=n, **kwargs)
         usage_events.charge_images(owner, service='xai', model=IMAGINE_MODEL, slug=IMAGINE_MODEL, images=len(images))
         await _save_images(owner, job_id, images, "output")
         await db.update_imagine_job(owner, job_id, "complete")
@@ -256,6 +330,9 @@ async def _run_job(request: ImagineRequest, owner: str, job_id: str, sources: li
     except ProviderError as err:
         await db.update_imagine_job(owner, job_id, "failed", str(err))
     except (TimeoutError, asyncio.CancelledError):
+        if not claimed:
+            await db.update_imagine_job(owner, job_id, "failed", db.QUEUED_NOT_SENT)
+            return
         await db.discard_imagine_outputs(owner, job_id)
         await db.update_imagine_job(owner, job_id, "unknown", "Chưa xác nhận được kết quả từ dịch vụ tạo ảnh. Peto không tự gửi lại lượt này.")
     except Exception:
@@ -281,14 +358,18 @@ async def create_job(request: ImagineRequest, owner: str = Depends(current_owner
                     raise HTTPException(410, "Lượt ảnh này đã bị xóa; yêu cầu cũ không được gửi lại.")
                 return {"job": _public_job(row)}
             sources, parents = await _sources(request, owner)
+            await _check_variation(request, parents)
             revision = await _revision_context(request, owner, sources, parents)
             try:
                 job_id = await db.create_imagine_job(owner=owner, prompt=prompt, quality=quality, resolution=resolution,
-                    aspect_ratio=aspect, status="queued", n=n, request_id=request.request_id, fingerprint=fingerprint, **revision)
+                    aspect_ratio=aspect, status="queued", n=n, request_id=request.request_id, fingerprint=fingerprint,
+                    style=_style(request), variation=request.variation, **revision)
             except LookupError as err:
                 raise HTTPException(404, str(err)) from err
+            except db.ImagineQueueFull as err:
+                raise HTTPException(429, _queue_full_message(err.reason)) from err
             except (ValueError, sqlite3.IntegrityError) as err:
-                raise HTTPException(429, "Bạn đã có lượt ảnh đang chạy hoặc hàng đợi đang đầy. Đợi lượt đó xong nhé.") from err
+                raise HTTPException(429, _queue_full_message("server")) from err
             try:
                 await _save_images(owner, job_id, sources, "source", parents)
             except Exception:
@@ -304,6 +385,7 @@ async def create_job(request: ImagineRequest, owner: str = Depends(current_owner
 
     # Tương thích với bản frontend cũ: trả kết quả trong cùng request.
     sources, parents = await _sources(request, owner)
+    await _check_variation(request, parents)
     revision = await _revision_context(request, owner, sources, parents)
     try:
         images = await _generate(request, owner, sources)
@@ -314,7 +396,8 @@ async def create_job(request: ImagineRequest, owner: str = Depends(current_owner
     except TimeoutError as err:
         raise HTTPException(504, "Peto tạo ảnh lâu quá nên đã dừng lượt này. Bạn có thể thử lại.") from err
     try:
-        job_id = await db.create_imagine_job(owner=owner, prompt=prompt, quality=quality, resolution=resolution, aspect_ratio=aspect, n=n, **revision)
+        job_id = await db.create_imagine_job(owner=owner, prompt=prompt, quality=quality, resolution=resolution, aspect_ratio=aspect, n=n,
+                                             style=_style(request), variation=request.variation, **revision)
     except LookupError as err:
         raise HTTPException(404, str(err)) from err
     try:
@@ -324,6 +407,13 @@ async def create_job(request: ImagineRequest, owner: str = Depends(current_owner
         await db.delete_imagine_job(owner, job_id)
         raise
     return {"job": _public_job(await db.get_imagine_job(owner, job_id))}
+
+
+def _queue_full_message(reason: str) -> str:
+    if reason == "owner":
+        return (f"Bạn đã có {IMAGINE_OWNER_QUEUE + 1} lượt ảnh đang chạy và chờ. Đợi bớt một lượt nhé."
+                if IMAGINE_OWNER_QUEUE else "Bạn đã có lượt ảnh đang chạy. Đợi lượt đó xong nhé.")
+    return "Máy chủ đang tạo nhiều ảnh quá. Thử lại sau chút nhé."
 
 
 async def _revision_context(request: ImagineRequest, owner: str, sources: list, parents: list) -> dict:
@@ -464,8 +554,11 @@ async def like_image(image_id: str, request: LikeRequest, owner: str = Depends(c
 @router.delete("/api/imagine/{job_id}")
 async def delete_job(job_id: str, owner: str = Depends(current_owner)) -> dict:
     row = await db.get_imagine_job(owner, job_id)
+    # Lượt còn chờ thì bỏ được ngay, chưa gửi đi nên không tốn gì; lượt vừa kịp bắt đầu thì phải đợi xong.
+    if row and row["status"] == "queued" and await db.cancel_queued_imagine_job(owner, job_id):
+        return {"deleted": True, "cancelled": True}
     if row and row["status"] in {"queued", "running"}:
-        raise HTTPException(409, "Đợi lượt tạo ảnh kết thúc trước khi xóa nhé.")
+        raise HTTPException(409, "Lượt này đang tạo ảnh. Đợi lượt tạo ảnh kết thúc trước khi xóa nhé.")
     try:
         deleted = await db.delete_imagine_job(owner, job_id)
     except ValueError as err:
