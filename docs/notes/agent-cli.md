@@ -1010,6 +1010,12 @@ results in the next step. The server stores no conversation (`store=False`), and
 
 # Dated log (newest first)
 
+## CLI 0.33.8: forms of address follow the speaker (2026-11-29, branch `chat-pronoun-rule`, not merged)
+
+The shared core's forms-of-address rule was rewritten (peer pairs keep the same words, kinship terms, titles and names
+swap roles, one order for choosing the pair). Bundle regenerated; `unchanged_requests.json` re-recorded for
+`agent_haiku`. Details in `accounts-memory.md`, "Discord memory gateway".
+
 ## CLI 0.33.7: core knows Peto Web (2026-11-23, branch `peto-about-web`, not merged)
 
 The shared core now names Peto Web's address, its guides and PeaGy as the builder. Bundle regenerated. Details in

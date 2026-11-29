@@ -153,3 +153,23 @@ def test_prompts_are_english():
         letters = [char for char in text if char.isalpha()]
         vietnamese = [char for char in letters if char in "ăâđêôơưàáạảãằắặẳẵầấậẩẫèéẹẻẽềếệểễìíịỉĩòóọỏõồốộổỗờớợởỡùúụủũừứựửữỳýỵỷỹ"]
         assert len(vietnamese) < len(letters) * 0.02
+
+
+def test_forms_of_address_follow_the_speaker():
+    """29/11/2026: câu cũ "answer with that same pair" làm Peto tự xưng "cậu" và gọi người dùng là "mình" khi họ viết
+    "mình… cậu". Câu mới nói rõ góc người nói, hai kiểu cặp (ngang hàng giữ chữ, vai vế đổi vai) và một thứ tự chọn
+    duy nhất; khối trí nhớ Discord và tên ưu tiên chỉ trỏ về thứ tự đó."""
+    from prompts.context import VOICE_RULE, build_profile_context
+    rule = core.CORE_PROMPT
+    assert "same pair" not in rule
+    for marker in ("relative to the speaker", "Peer pairs keep the same words", "Kinship terms, titles and names swap", "is “ad” to you",
+                   "Never call yourself “bạn” or “cậu”", "never call the user “mình” or “tớ”"):
+        assert marker in rule, marker
+    order = rule[rule.index("Choose the pair from, in order"):]
+    steps = ["latest request in this chat", "profile preferences", "how they address you", "saved memories", "the default"]
+    positions = [order.index(step) for step in steps]
+    assert positions == sorted(positions)
+    assert "counts as saved memories" in VOICE_RULE and "use those same forms" not in VOICE_RULE
+    assert "never you" in build_profile_context(full_name="", nickname="An", occupation="", instructions="")
+    for prompt in chat_prompts():
+        assert "relative to the speaker" in prompt
