@@ -198,12 +198,21 @@ The bot writes its summary in its roleplay voice. On 2026-10-11 the owner's Disc
 Google account (no gateway) did not. A first rule forbade taking any form of address from the summary; the owner found
 it too rigid the same day (they wrote "peto không nhớ ad hả" and Peto still answered with "bạn"). They want Peto to
 adapt the way Claude's memory does, and to follow changes asked for in chat or in Settings. Now:
-- The assistant core (`prompts/core.py`) mirrors the user: default "mình"/"bạn",
-  but when the user calls themselves or Peto something else ("ad", "anh"…; "Peto", "em"…), Peto answers with that pair.
-  The latest request, in chat or in the profile, wins. Only forms of address change, never personality or character.
-- `prompts/context.VOICE_RULE` (only when there is a summary) lets Peto use the forms of address the summary shows
-  when the current conversation and the profile say nothing else, and forbids the character's voice, personality and
-  actions.
+- The assistant core (`prompts/core.py`) mirrors the user from Peto's side. Default "mình"/"bạn". Since 2026-11-29 it
+  says that Vietnamese forms of address are relative to the speaker ("mình/tớ/tôi" = whoever speaks, "bạn/cậu" = the
+  listener). Peer pairs keep the same words: the user writes "mình… cậu", so Peto says "mình" for itself and "cậu" for
+  them. Kinship terms, titles and names swap roles: "anh hỏi em" → Peto is "em"; "ad"/"Peto" → the user is "ad" and
+  Peto is "Peto". Peto never calls itself "bạn/cậu" or the user "mình/tớ". The preferred name may stand in for
+  "bạn/cậu". One order picks the pair: latest request in this chat, profile preferences, how the user addresses Peto
+  in this conversation, saved memories, default. Only forms of address change, never personality or character.
+  - **Why it changed.** The old sentence "answer with that same pair" made Grok reuse the user's own words for the
+    same people. The owner wrote "mình muốn chat với cậu". Peto then called itself "cậu" and the owner "mình"/Peagy.
+    Its visible reasoning said "dùng 'mình' cho người dùng và 'cậu' cho Peto" and then argued with itself; one turn
+    thought for 1 min 18 s.
+  - **Single order.** Each context block used to claim its own precedence. The order now lives only in the core.
+- `prompts/context.VOICE_RULE` (only when there is a summary) treats the forms of address the summary shows as the
+  "saved memories" step of that order, and forbids the character's voice, personality and actions. The profile's
+  preferred-name line says the name means the user, never Peto.
 - Lasting changes come from the web's own memory, now shared by Chat and Companion (see "Memory (Brain)"): its
   extraction records how the user wants to be addressed, so a change said in chat carries over to later conversations,
   for every account type. Settings → Hồ sơ still works and the latest request wins.

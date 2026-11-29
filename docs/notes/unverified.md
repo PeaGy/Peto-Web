@@ -30,6 +30,11 @@ line once it has been tried, and record the result in the area's note file. Paid
 
 ## Accounts and memory (`accounts-memory.md`)
 
+- [ ] The 2026-11-29 forms-of-address rule with real Grok on the live site: "mình… cậu" and "tớ… cậu" get the same words
+  back, "anh hỏi em" makes Peto "em", a profile nickname stands in for "cậu", and the visible reasoning no longer
+  argues about pronouns or takes a minute (no model call was possible locally: the xAI token on the dev machine has
+  expired) — `accounts-memory.md`, "Discord memory gateway" (forms of address).
+
 - [ ] Email login with a real Resend key on the VPS: the mail arrives from `PETO_EMAIL_FROM` at Gmail and Outlook (inbox or spam?), its button opens `https://peto.peagy.com/#email_token=…` and signs in, the waiting tab continues by itself, a phone opening the mail gets "Xác nhận đăng nhập" and the computer then continues, a reply reaches `PETO_EMAIL_REPLY_TO` through Cloudflare Email Routing, and Outlook Safe Links does not spend the link (only a fake `deliver`, a mocked Resend API and mocked routes in Playwright have run) — `accounts-memory.md`, "Email login (email and password, like AIRI)".
 - [ ] Email and password end to end on the live site: create an account ("Xác nhận email" mail arrives and signs in), sign out, sign in with the password, "Quên mật khẩu" mail and "Đặt mật khẩu mới", the 429 after 10 wrong passwords — `accounts-memory.md`, "Email login (email and password, like AIRI)".
 - [ ] Account merging with real Google and GitHub: the new consent screens (email permission), `email_verified` from Google, `/user/emails` from GitHub, and an email login landing in the Google account of the same address (only mocked providers have run) — `accounts-memory.md`, "Merging accounts by verified email".

@@ -30,10 +30,12 @@ def build_memory_context(*, display_name: str, summary: str = "", explicit: tupl
     return "\n".join(line for line in lines if line)
 
 
+# 29/11/2026: thứ tự chọn cách xưng hô chỉ nằm ở CORE_PROMPT (prompts/core.py); khối này và tên ưu tiên trong hồ sơ
+# chỉ trỏ về đó. Trước đó mỗi khối tự nói "dùng cái này", Peto nghĩ hơn một phút để cân và vẫn xưng hô ngược.
 VOICE_RULE = (
-    "The memory reference may show how the user usually addresses you (what they call themselves and you). When they "
-    "have not shown another way in this conversation or asked for one in their profile, use those same forms. It was "
-    "written by a roleplay bot: take only the forms of address, never its voice, personality or character actions."
+    "The memory reference may show which forms of address the user usually uses with you; it counts as saved memories "
+    "in the order for choosing them above. It was written by a roleplay bot: take only the forms of address, never its "
+    "voice, personality or character actions."
 )
 
 
@@ -65,7 +67,7 @@ def build_profile_context(*, full_name: str, nickname: str, occupation: str, ins
     cụ là không đổi được. Lời dặn vẫn được đóng khung và không bao giờ cấp thêm quyền.
     """
     facts = [line for line in (
-        f"Preferred name: {nickname}. Use it when addressing them." if nickname else "",
+        f"Preferred name: {nickname}. It names the user, never you; use it when addressing them." if nickname else "",
         f"Full name: {full_name}." if full_name else "",
         f"Occupation: {occupation}. Adapt examples/depth without repeatedly mentioning it." if occupation else "",
     ) if line]
