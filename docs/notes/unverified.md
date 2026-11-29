@@ -30,10 +30,11 @@ line once it has been tried, and record the result in the area's note file. Paid
 
 ## Accounts and memory (`accounts-memory.md`)
 
-- [ ] The 2026-11-29 forms-of-address rule with real Grok on the live site: "mình… cậu" and "tớ… cậu" get the same words
-  back, "anh hỏi em" makes Peto "em", a profile nickname stands in for "cậu", and the visible reasoning no longer
-  argues about pronouns or takes a minute (no model call was possible locally: the xAI token on the dev machine has
-  expired) — `accounts-memory.md`, "Discord memory gateway" (forms of address).
+- [x] The 2026-11-29 forms-of-address rule with real Grok on the live site (checked 2026-11-29 on `fd80848`, owner's
+  account, three new chats). "mình muốn chat với cậu" → "Mình tỉnh queo đây nè, cậu…" (15 s). "anh hỏi em…" → "em…
+  anh" (14 s). "tớ… cậu" → "tớ… cậu" (22 s). Before, it took 1 min 27 s with Peto calling itself "cậu". The reasoning
+  now just notes the pair. Not seen separately: the profile nickname standing in for "cậu" — `accounts-memory.md`,
+  "Discord memory gateway" (forms of address).
 
 - [ ] Email login with a real Resend key on the VPS: the mail arrives from `PETO_EMAIL_FROM` at Gmail and Outlook (inbox or spam?), its button opens `https://peto.peagy.com/#email_token=…` and signs in, the waiting tab continues by itself, a phone opening the mail gets "Xác nhận đăng nhập" and the computer then continues, a reply reaches `PETO_EMAIL_REPLY_TO` through Cloudflare Email Routing, and Outlook Safe Links does not spend the link (only a fake `deliver`, a mocked Resend API and mocked routes in Playwright have run) — `accounts-memory.md`, "Email login (email and password, like AIRI)".
 - [ ] Email and password end to end on the live site: create an account ("Xác nhận email" mail arrives and signs in), sign out, sign in with the password, "Quên mật khẩu" mail and "Đặt mật khẩu mới", the 429 after 10 wrong passwords — `accounts-memory.md`, "Email login (email and password, like AIRI)".
@@ -200,7 +201,14 @@ line once it has been tried, and record the result in the area's note file. Paid
 
 - [ ] Multi-image edits on the current xAI account (paid call) — `imagine.md`, "Imagine (image generation)".
 - [ ] Phone keyboard, safe areas and touch feel on physical phones — `imagine.md`, "Imagine (image generation)".
-- [ ] Style chip, owner queue and variations on the live site with real xAI calls (several queued jobs in a row, "Bỏ lượt" on a real waiting job, a real variation from the viewer, style thumbnails on a phone) — `imagine.md`, "Style chip, owner queue and variations (2026-11-28)".
+- [x] Style chip, owner queue and variations on the live site with real xAI calls (checked 2026-11-29 on `fd80848`).
+  - **Queue:** three prompts sent in a row with Pixel; the feed showed "Đang chờ · thứ 1/2" and "Chờ N lượt phía trước".
+  - **Cancel:** "Bỏ lượt" on the third removed it with no error. The other two ran in order and came back as pixel art,
+    saved with `style: pixel` and the prompt unchanged.
+  - **Variation:** "Tạo 1 biến thể" in the viewer closed it, showed "Pixel · Biến thể" on top, and returned a new angle
+    of the same cat — `imagine.md`, "Style chip, owner queue and variations (2026-11-28)".
+- [ ] Style thumbnails and the variation row on a real phone (touch, sheet, keyboard) — `imagine.md`, "Style chip,
+  owner queue and variations (2026-11-28)".
 - [ ] A restart while jobs wait marks them "chưa gửi đi" on the VPS (systemd restart with a real queue) — `imagine.md`, "Style chip, owner queue and variations (2026-11-28)".
 
 ## Frontend (`frontend.md`)
