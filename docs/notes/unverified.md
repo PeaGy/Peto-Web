@@ -214,6 +214,9 @@ line once it has been tried, and record the result in the area's note file. Paid
 
 ## Frontend (`frontend.md`)
 
+- [ ] The Peto-style 404 on the live site: a mistyped path such as `/abc` shows it with status 404, Google Fonts and
+  the illustration load without CSP reports, "Quay lại" works, and the links open the right pages (only checked through
+  Vite and backend tests) — `frontend.md`, "Peto-style 404 page (2026-12-01)".
 - [ ] Live work indicator on real screens after deploy. Check that Machine Love - 1/2 at 16 and 20px still read as a
   face on a 1x laptop screen and on a phone. So far it has only been checked in Playwright Chromium at 1x and 2x —
   `chat.md`, "Live work indicator".

@@ -369,3 +369,24 @@ async def test_real_app_leaves_docs_to_the_guide():
         for path in ("/docs", "/redoc", "/openapi.json"):
             response = await client.get(path)
             assert "swagger" not in response.text.lower() and '"openapi"' not in response.text, path
+
+
+def test_real_404_page_links_only_to_real_pages_and_assets():
+    """Trang 404 kiểu Peto (1/12/2026): mọi link phải là trang có thật (có lối tải Peto Agent, không có Tạo ảnh theo
+    lời chủ web), ảnh phải có trong public/, và không có onclick nhúng vì CSP chỉ nhận script nhúng có mã băm."""
+    import re
+    from pathlib import Path
+
+    from core.security_headers import handler_hashes, inline_script_hashes
+
+    public = Path(__file__).resolve().parents[2] / "frontend" / "public"
+    page = (public / "404.html").read_text(encoding="utf-8")
+    links = set(re.findall(r'href="(/[^"]*)"', page))
+    assert links == {"/", "/docs/", "/download/", "/companion"}
+    for path in links - {"/", "/docs/", "/download/"}:
+        assert static_files._APP_PATH.fullmatch(path.lstrip("/")), path
+    for source in re.findall(r'src="(/[^"]+)"', page):
+        assert (public / source.lstrip("/")).is_file(), source
+    assert handler_hashes(page) == [] and not re.search(r"\son[a-z]+=", page)
+    assert len(inline_script_hashes(page)) == 2
+    assert "Tải Peto Agent" in page and "/imagine" not in page
