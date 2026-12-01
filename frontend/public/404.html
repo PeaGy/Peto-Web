@@ -18,126 +18,170 @@
         document.documentElement.dataset.theme = theme;
       })();
     </script>
+    <!-- Cùng hai font với trang Hướng dẫn (docs.css). Thiếu mạng tới Google Fonts thì rơi về font hệ thống. -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Comfortaa:wght@600;700&display=swap" rel="stylesheet" />
     <style>
-      /* Cố ý không dùng styles.css: tên file bundle có hash đổi theo mỗi lần
-         build, mà trang lỗi thì phải hiện được cả khi bundle hỏng.
-         Màu chép từ :root của styles.css, không lấy tông poster. */
+      /*
+       * Trang 404 kiểu Peto (1/12/2026, chủ web chọn hướng "Bàn làm việc" từ mockup, tham khảo một bản vẽ nền kem chữ đỏ).
+       * Cố ý không dùng styles.css: tên file bundle có hash đổi theo mỗi lần build, mà trang lỗi thì phải hiện được cả khi
+       * bundle hỏng. Ảnh nằm ở /error-assets/, logo dùng chung với trang Hướng dẫn. Màu đỏ lấy từ tóc Peto.
+       */
       :root {
-        --bg: #141414;
-        --panel: #1a1a1a;
-        --line: #2b2b2b;
-        --text: #ececec;
-        --muted: #9b9b9b;
-        --accent: #ffffff;
-        --on-accent: #141414;
-        --scroll-thumb: #3a3a3a;
-        --scroll-thumb-hover: #525252;
+        --bg: #1a1113; --glow: #2d171c; --surface: #221519; --line: #3d2429; --ink: #f7e8e6; --muted: #c4a3a9;
+        --red: #ff6b78; --red-ink: #ff8a94; --red-fill: #d93a48; --red-soft: rgba(255, 107, 120, 0.26);
+        --red-tint: rgba(255, 107, 120, 0.12); --pear: #f2c46b; --on-red: #ffffff;
+        --shadow: 0 18px 40px rgba(0, 0, 0, 0.45), 0 2px 6px rgba(0, 0, 0, 0.3);
+        --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+        --round: "Comfortaa", "Be Vietnam Pro", system-ui, sans-serif;
+        --font: "Be Vietnam Pro", system-ui, -apple-system, "Segoe UI", sans-serif;
         color-scheme: dark;
       }
-
       :root[data-theme="light"] {
-        --bg: #ffffff;
-        --panel: #f9f9f9;
-        --line: #e3e3e3;
-        --text: #0d0d0d;
-        --muted: #6b6b6b;
-        --accent: #0d0d0d;
-        --on-accent: #ffffff;
-        --scroll-thumb: #d4d4d4;
-        --scroll-thumb-hover: #b0b0b0;
+        --bg: #fdf5f1; --glow: #fbe1dc; --surface: #fffaf8; --line: #f0d3cf; --ink: #3a1a20; --muted: #86606a;
+        --red: #c8323e; --red-ink: #b12a36; --red-fill: #c8323e; --red-soft: #f5c3c8; --red-tint: #fbe4e6;
+        --pear: #f0bd5c; --on-red: #ffffff;
+        --shadow: 0 18px 40px rgba(150, 50, 60, 0.12), 0 2px 6px rgba(150, 50, 60, 0.08);
         color-scheme: light;
       }
-
       * { box-sizing: border-box; }
-
       html { height: 100%; }
-
-      /* min-height chứ không phải height: màn hình thấp thì body phải giãn ra
-         theo thẻ. Và căn giữa bằng `margin: auto` trên thẻ chứ không phải
-         `align-items: center` — cách kia khi nội dung cao hơn khung sẽ đẩy phần
-         thừa lên trên vùng cuộn, cắt mất đầu thẻ mà không kéo tới được. */
       body {
-        min-height: 100%;
-        margin: 0;
-        display: flex;
-        justify-content: center;
-        padding: 32px 20px;
-        background: var(--bg);
-        color: var(--text);
-        font: 15px/1.6 "Segoe UI", system-ui, -apple-system, sans-serif;
+        min-height: 100%; margin: 0; display: flex; flex-direction: column; color: var(--ink); background: var(--bg);
+        background-image: radial-gradient(60rem 40rem at 0% 0%, var(--glow), transparent 60%),
+          radial-gradient(50rem 36rem at 100% 100%, var(--glow), transparent 60%);
+        font: 400 16px/1.65 var(--font); -webkit-font-smoothing: antialiased;
+      }
+      a { color: inherit; }
+      svg { flex-shrink: 0; }
+      .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+      /* Đầu trang: logo Peto và lối về app; không bày menu cho những trang không có. */
+      .top { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px clamp(18px, 4vw, 44px); }
+      .brand { display: inline-flex; align-items: center; gap: 10px; color: var(--red); font: 700 24px/1 var(--round); letter-spacing: -0.02em; text-decoration: none; }
+      .brand img { width: 40px; height: auto; }
+      .top-links { display: flex; align-items: center; gap: 6px; }
+      .top-link { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px; border-radius: 999px; font-size: 14px; font-weight: 500; text-decoration: none; }
+      .top-cta { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 16px; border-radius: 999px; background: var(--red-fill); color: var(--on-red); font-size: 14px; font-weight: 600; text-decoration: none; }
+      @media (max-width: 560px) { .top-link span { display: none; } .top-link { padding: 0 10px; } }
+
+      /* Nút */
+      .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 26px; }
+      .btn {
+        display: inline-flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 22px; border-radius: 999px;
+        font: 600 15px/1 var(--font); text-decoration: none; cursor: pointer;
+        transition: transform 140ms var(--ease-out), background-color 160ms var(--ease-out), filter 160ms var(--ease-out);
+      }
+      .btn:active, .links a:active { transform: scale(0.97); }
+      .btn-primary { border: 0; background: var(--red-fill); color: var(--on-red); box-shadow: 0 6px 16px rgba(200, 50, 62, 0.25); }
+      .btn-ghost { border: 1.5px solid var(--red-soft); background: transparent; color: var(--red-ink); }
+      :is(.btn, .top-link, .top-cta, .brand, .links a):focus-visible { outline: 2px solid var(--red); outline-offset: 3px; }
+      @media (hover: hover) and (pointer: fine) {
+        .btn-primary:hover, .top-cta:hover { filter: brightness(1.06); }
+        .btn-ghost:hover, .top-link:hover, .links a:hover { background: var(--red-tint); }
+        .top-link:hover { color: var(--red-ink); }
       }
 
-      ::-webkit-scrollbar { width: 10px; height: 10px; }
-      ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+      /* Bố cục: chữ bên trái, Peto bên phải; điện thoại thì Peto lên trước. */
+      main { flex: 1; width: min(1180px, 100%); margin: 0 auto; padding: 8px clamp(18px, 4vw, 44px); display: grid; gap: 28px; align-items: center; }
+      .copy { text-align: center; }
+      .art-wrap { position: relative; order: -1; justify-self: center; width: min(420px, 82vw); }
+      .art { display: block; width: 100%; height: auto; }
 
-      ::-webkit-scrollbar-thumb {
-        border: 3px solid transparent;
-        border-radius: 999px;
-        background: var(--scroll-thumb);
-        background-clip: content-box;
+      /* Số 404 bo tròn, viền dày và bóng đổ như sticker. */
+      .num {
+        position: relative; display: inline-flex; margin: 0; color: var(--red); font: 700 clamp(104px, 15vw, 196px)/0.9 var(--round);
+        letter-spacing: -0.03em; text-shadow: 0 0.06em 0 var(--red-soft); -webkit-text-stroke: 0.05em var(--red); paint-order: stroke fill;
       }
+      .num .o { display: inline-block; transform: rotate(-6deg) translateY(0.02em); }
+      .sparks { position: absolute; top: -0.06em; right: -0.42em; width: 0.42em; height: 0.42em; color: var(--red); }
+      h1 { margin: 0; font: 700 clamp(26px, 3.3vw, 38px)/1.25 var(--round); letter-spacing: -0.02em; text-wrap: balance; }
+      .swoosh { display: block; width: min(320px, 70%); height: 14px; margin: 6px auto 0; color: var(--red-soft); }
+      .lead { margin: 16px auto 0; max-width: 31em; color: var(--muted); text-wrap: pretty; }
+      .kaomoji { white-space: nowrap; color: var(--red-ink); }
+      .actions { justify-content: center; }
 
-      ::-webkit-scrollbar-thumb:hover {
-        border-width: 2px;
-        background: var(--scroll-thumb-hover);
-        background-clip: content-box;
+      /* "Có thể bạn đang tìm…": chỉ những trang có thật, kèm trang tải Peto Agent cho người chưa biết tới nó. */
+      .maybe { position: relative; max-width: 560px; margin: 36px auto 0; padding: 26px 14px 12px; border: 1.5px solid var(--line); border-radius: 22px; background: var(--surface); box-shadow: var(--shadow); }
+      .maybe h2 { position: absolute; top: -16px; left: 18px; margin: 0; padding: 6px 14px; border-radius: 999px; background: var(--red-fill); color: var(--on-red); font: 700 14px/1.2 var(--round); transform: rotate(-3deg); }
+      .links { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; margin: 0; padding: 0; list-style: none; }
+      .links a {
+        display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 6px; border-radius: 14px; font-size: 14px; font-weight: 500;
+        line-height: 1.3; text-align: center; text-decoration: none; transition: background-color 160ms var(--ease-out), transform 140ms var(--ease-out);
       }
+      .links svg { color: var(--red); }
+      @media (min-width: 560px) { .links { grid-template-columns: repeat(4, 1fr); } }
 
-      @supports not selector(::-webkit-scrollbar) {
-        html {
-          scrollbar-width: thin;
-          scrollbar-color: var(--scroll-thumb) transparent;
-        }
+      /* Trang trí: vài ngôi sao trôi chậm cạnh Peto. */
+      .deco { position: absolute; color: var(--pear); pointer-events: none; animation: float 4.5s ease-in-out infinite alternate; }
+      .deco.red { color: var(--red-soft); }
+      .deco.slow { animation-duration: 6s; animation-delay: -2s; }
+      @keyframes float { to { transform: translateY(-6px) rotate(6deg); } }
+      .enter { animation: enter 420ms var(--ease-out) both; }
+      .d1 { animation-delay: 60ms; } .d2 { animation-delay: 120ms; } .d3 { animation-delay: 180ms; } .d4 { animation-delay: 240ms; }
+      @keyframes enter { from { opacity: 0; transform: translateY(10px); } }
+
+      .sign { margin: 0; padding: 18px clamp(18px, 4vw, 44px) 28px; color: var(--muted); font: 600 14px/1.4 var(--round); text-align: center; }
+      .sign b { color: var(--red); }
+
+      @media (min-width: 900px) {
+        main { grid-template-columns: 1fr 1fr; gap: 24px; }
+        .copy { text-align: left; }
+        .swoosh, .lead, .maybe { margin-left: 0; }
+        .actions { justify-content: flex-start; }
+        .art-wrap { order: 0; width: 100%; max-width: 560px; justify-self: end; }
+        .sign { text-align: right; }
       }
-
-      main {
-        width: min(420px, 100%);
-        margin: auto;
-        text-align: center;
+      @media (prefers-reduced-motion: reduce) {
+        .enter, .deco { animation: none; }
+        .btn, .links a { transition: none; }
       }
-
-      .code {
-        margin: 0;
-        color: var(--muted);
-        font-size: 13px;
-        font-weight: 650;
-        letter-spacing: 0.14em;
-      }
-
-      h1 {
-        margin: 8px 0 0;
-        font-size: 28px;
-        font-weight: 650;
-        letter-spacing: -0.02em;
-        line-height: 1.3;
-        text-wrap: balance;
-      }
-
-      p { margin: 10px auto 0; max-width: 34em; color: var(--muted); }
-
-      a {
-        display: inline-block;
-        margin-top: 22px;
-        padding: 10px 18px;
-        border-radius: 10px;
-        background: var(--accent);
-        color: var(--on-accent);
-        font-size: 14px;
-        font-weight: 650;
-        text-decoration: none;
-      }
-
-      a:hover { opacity: 0.88; }
-
-      a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
     </style>
   </head>
   <body>
+    <header class="top enter">
+      <a class="brand" href="/"><img src="/docs-assets/logo.webp" width="150" height="100" alt="" />Peto</a>
+      <nav class="top-links" aria-label="Lối tắt">
+        <a class="top-link" href="/docs/"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v15H5.5A1.5 1.5 0 0 1 4 17.5zM20 5.5A1.5 1.5 0 0 0 18.5 4H13v15h5.5a1.5 1.5 0 0 0 1.5-1.5z"/></svg><span>Hướng dẫn</span></a>
+        <a class="top-cta" href="/">Mở Peto <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a>
+      </nav>
+    </header>
     <main>
-      <p class="code">404</p>
-      <h1>Không thấy trang này.</h1>
-      <p>Đường dẫn có thể gõ nhầm, hoặc trang này chưa từng có ở đây.</p>
-      <a href="/">Về trang chủ</a>
+      <div class="copy">
+        <p class="num enter" aria-hidden="true">4<span class="o">0</span>4<svg class="sparks" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"><path d="M6 22 12 4M20 26 32 12M24 36l12-3"/></svg></p>
+        <h1 class="enter d1"><span class="sr">Lỗi 404. </span>Ơ… không thấy trang này rồi</h1>
+        <svg class="swoosh enter d1" viewBox="0 0 320 14" fill="none" preserveAspectRatio="none" aria-hidden="true"><path d="M4 9c60-7 150-9 312-3" stroke="currentColor" stroke-width="6" stroke-linecap="round"/></svg>
+        <p class="lead enter d2">Hình như Peto lạc đường mất rồi~ Trang này đã chuyển đi, bị xóa, hoặc chưa từng có ở đây. <span class="kaomoji">(｡•́︿•̀｡)</span></p>
+        <div class="actions enter d2">
+          <a class="btn btn-primary" href="/"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11.5 12 5l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5h-5v5H5a1 1 0 0 1-1-1z"/></svg>Về trang chủ</a>
+          <button type="button" class="btn btn-ghost" id="go-back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6"/></svg>Quay lại</button>
+        </div>
+        <section class="maybe enter d3" aria-labelledby="maybe-title">
+          <h2 id="maybe-title">Có thể bạn đang tìm…</h2>
+          <ul class="links">
+            <li><a href="/"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-4 3v-3H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/><path d="M8.5 11h.01M12 11h.01M15.5 11h.01" stroke-width="2.6"/></svg>Trò chuyện với Peto</a></li>
+            <li><a href="/download/"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m7 10 3 2.5L7 15M12.5 15H17"/></svg>Tải Peto Agent</a></li>
+            <li><a href="/companion"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>Companion</a></li>
+            <li><a href="/docs/"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v15H5.5A1.5 1.5 0 0 1 4 17.5zM20 5.5A1.5 1.5 0 0 0 18.5 4H13v15h5.5a1.5 1.5 0 0 0 1.5-1.5z"/></svg>Đọc hướng dẫn</a></li>
+          </ul>
+        </section>
+      </div>
+      <div class="art-wrap enter d1">
+        <svg class="deco" style="top: 6%; left: 2%; width: 26px; height: 26px" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.8l2.6 5.6 6.1.7-4.5 4.2 1.2 6.1L12 16.4l-5.4 3 1.2-6.1-4.5-4.2 6.1-.7z"/></svg>
+        <svg class="deco red slow" style="top: 32%; right: -2%; width: 20px; height: 20px" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.8l2.6 5.6 6.1.7-4.5 4.2 1.2 6.1L12 16.4l-5.4 3 1.2-6.1-4.5-4.2 6.1-.7z"/></svg>
+        <svg class="deco slow" style="bottom: 16%; left: -4%; width: 16px; height: 16px" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.8l2.6 5.6 6.1.7-4.5 4.2 1.2 6.1L12 16.4l-5.4 3 1.2-6.1-4.5-4.2 6.1-.7z"/></svg>
+        <img class="art" src="/error-assets/peto-404.webp" width="840" height="680" alt="Peto gục trên chiếc màn hình hiện mặt x_x, trán dán tờ giấy IDIOT, ly nước đổ bên cạnh" />
+      </div>
     </main>
+    <p class="sign enter d4"><b>Peto</b> — lúc nào cũng ở đây với bạn ♡</p>
+    <script>
+      // "Quay lại": về trang trước nếu có, không thì về trang chủ. Gắn bằng script vì CSP chỉ nhận script nhúng có mã băm,
+      // không nhận onclick viết thẳng trong thẻ.
+      document.getElementById("go-back").addEventListener("click", function () {
+        if (history.length > 1) history.back();
+        else location.href = "/";
+      });
+    </script>
   </body>
 </html>

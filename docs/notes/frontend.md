@@ -31,6 +31,20 @@ files; missing API paths, assets, unknown Docs articles and other paths remain 4
 `playwright.routing.config.ts` verifies browser history/F5/deep links against the production build with this real
 fallback, using mocked user/AI data and a loopback-only server without database access.
 
+**Peto-style 404 page (2026-12-01).** The owner sent an illustration (Peto slumped on a monitor showing x_x, an "IDIOT"
+sticky note, spilled drink) and a reference design. From the mockups they picked "Bàn làm việc".
+- **Layout and look.** Text on the left, Peto on the right; on phones Peto comes first. A big rounded "404" in Peto red
+  with a sticker-like stroke and shadow, the heading "Ơ… không thấy trang này rồi", "Về trang chủ" and "Quay lại".
+- **Links.** A "Có thể bạn đang tìm…" card links to Trò chuyện, Tải Peto Agent (`/download/`), Companion and Hướng dẫn.
+  The owner asked for Agent in place of Tạo ảnh so people find the download page. The header has the Peto logo,
+  Hướng dẫn and "Mở Peto". Only real pages are linked; there is no fake search.
+- **Look and files.** Cream/red in light, warm maroon in dark, following `peto-theme` like before. It uses the Docs fonts
+  (Comfortaa, Be Vietnam Pro from Google Fonts, already allowed by the CSP). `frontend/public/404.html` stays
+  standalone (no bundle). The illustration is `public/error-assets/peto-404.webp` (840 px, 79 KB, transparent).
+- **CSP and test.** "Quay lại" is wired by an inline script, because the CSP hashes inline scripts and refuses inline
+  `onclick`. `test_real_404_page_links_only_to_real_pages_and_assets` checks links, assets and the absence of inline
+  handlers.
+
 **Companion as the AIRI build (since 2026-11-15, package 5a).** When `PETO_AIRI_DIR` is set, `core/airi_static.py`
 registers `/companion` (308 to `/companion/`) and `/companion/{path}` before the catch-all, so the AIRI app answers every
 `/companion…` path, and the catch-all itself refuses `/companion…` with a 404 while `airi_static.active()` is true. The
