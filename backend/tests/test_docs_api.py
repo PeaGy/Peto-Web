@@ -67,6 +67,8 @@ def _attached(question):
     ('đổi kiểu trình bày báo cáo sang Dải màu', 'tro-chuyen'),
     ('vẽ tranh con mèo giúp mình', 'tao-anh'),
     ('Cài Peto Agent thế nào?', 'cai-agent'),
+    ('tải ứng dụng Peto Agent ở đâu', 'cai-agent'),
+    ('peto agent app cho máy tính', 'cai-agent'),
     ('dùng lệnh /mcp sao vậy', 'mcp'),
     ('Peto không trả lời', 'khac-phuc'),
     ('tạo dự án Peto như thế nào?', 'du-an'),

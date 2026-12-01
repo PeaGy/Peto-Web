@@ -43,18 +43,31 @@ def build_agent_guide(*, install_command: str, daily_steps: int, question: str =
     folded = _fold(question[-12000:])
     # "peto" đứng một mình không tính (G1.1b, 13/11/2026): người dùng hay gọi tên trợ lý ("mấy giờ rồi peto?"), và mỗi
     # lần chữ đó vào hay ra khỏi cửa sổ ba tin, hướng dẫn này bật tắt. Chỉ tính khi đi với một lệnh CLI có thật.
-    if not re.search(r'(?<!\w)(agent|cli|harness|peto\s+(?:login|logout|status|update|--version)'
+    # "agents", "desktop" và "ứng dụng/app máy tính" (1/12/2026): người dùng hỏi "peto agents app" mà hướng dẫn không bật.
+    if not re.search(r'(?<!\w)(agents?|cli|harness|desktop|(?:ung dung|app) (?:may tinh|desktop)'
+                     r'|peto\s+(?:login|logout|status|update|--version)'
                      r'|/skill|/mcp|/models?|/connect|/effort|/permissions|/compact|/resume|/usage)'
                      r'(?!\w)', folded):
         return ''
     version, entries = catalog()
     install = install_command or 'irm https://<địa chỉ Peto>/install.ps1 | iex'
+    site = re.search(r'https://[^/\s]+', install_command or '')
+    download = f'{site.group(0)}/download/' if site else 'https://<địa chỉ Peto>/download/'
     blocks = [
         '## Peto Agent reference',
-        f'The server serves CLI {version or "unknown"}, not necessarily the installed version. Check with `peto --version`.',
+        'Peto Agent comes in two forms that share the Peto account and the daily step allowance. Point people who ask '
+        f'for an app, an installer or a .exe to the desktop app first: {download}',
+        'Desktop app: Windows 10/11 64-bit installer (.exe) from that page; no Python or terminal needed. Open it, click '
+        '“Sign in”, then approve with “Cho phép” on Peto Web. The preview build is not code-signed, so SmartScreen may show '
+        '“Windows protected your PC”: “More info” → “Run anyway”. Models: Peto, Luna or Haiku through the Peto account; '
+        'own API keys are optional (Settings → Models). Permission modes: Read Only or Workspace Write; broader actions ask '
+        'first. It updates itself (a notice bottom left); builds installed before 2026-11-07 need the new installer once. '
+        'No macOS build yet.',
+        f'CLI: the `peto` command in a Windows terminal. The server serves CLI {version or "unknown"}, not necessarily the '
+        'installed version. Check with `peto --version`.',
         'Web chat can explain Agent but cannot run commands or access the computer. Agent runs in the local project. '
         'CLI slash commands do not execute in web chat. Use only documented commands; link /docs/lenh-agent/ for details.',
-        f'Windows and Python 3.12+ required; Discord/Google/GitHub sign-in. Install/update in PowerShell: `{install}` '
+        f'CLI needs Windows and Python 3.12+; Discord/Google/GitHub/email sign-in. Install/update in PowerShell: `{install}` '
         '(no admin needed). Replace a placeholder with the current site HTTPS URL, never guess a domain. '
         'If Python is missing: `winget install -e --id Python.Python.3.14`. For “is not recognized”, reopen the terminal for PATH.',
         '`peto login`, verify the device code on web, then run `peto` in the project. `/` lists commands, Tab/Enter selects; '

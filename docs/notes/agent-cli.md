@@ -1010,6 +1010,11 @@ results in the next step. The server stores no conversation (`store=False`), and
 
 # Dated log (newest first)
 
+## CLI 0.33.9: core names the desktop app (2026-12-01, on `main`, not committed)
+
+The shared core now says Peto Agent is a Windows desktop app from /download/ or the `peto` CLI. Bundle regenerated.
+Details in `chat.md`, "Peto knows the Peto Agent desktop app".
+
 ## CLI 0.33.8: forms of address follow the speaker (2026-11-29, branch `chat-pronoun-rule`, not merged)
 
 The shared core's forms-of-address rule was rewritten (peer pairs keep the same words, kinship terms, titles and names

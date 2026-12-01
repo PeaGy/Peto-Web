@@ -931,6 +931,25 @@ real Chat frame, with a scripted turn: think, search, read, write.
   - The spec's PC cases can hang on the "Loading" splash when this file runs alone, in parallel, on a cold Vite. Run
     with one worker, or as part of the full suite, they pass. This is the same cold-start flake as `chat-turn-pin`.
 
+## Peto knows the Peto Agent desktop app (2026-12-01, on `main`, not committed)
+
+Asked "peto agents app cơ", Chat said there was no `.exe` and only the PowerShell CLI install: none of its three
+sources named the desktop app (ph). Now:
+- `prompts/core.py`: the product line says Peto Agent is a Windows desktop app from
+  https://peto.peagy.com/download/ or the `peto` CLI.
+- `features/agent/guide.py`: the trigger also matches "agents", "desktop" and "ứng dụng/app máy tính/desktop" ("agents"
+  missed the old whole-word `agent`). The block opens with the two forms and sends app/installer/.exe questions to
+  `<site>/download/`, the site taken from the install command (a placeholder when unknown, never a guessed domain). The
+  app paragraph matches the download page: Windows 10/11 64-bit, no Python, Sign in → Cho phép, SmartScreen "More info"
+  → "Run anyway", Peto/Luna/Haiku with own keys optional in Settings → Models, Read Only / Workspace Write,
+  self-update (pre-2026-11-07 installs reinstall once), no macOS. The CLI sign-in line now includes email.
+- `docs_content/articles.json`: "Cài Peto Agent" (`/docs/cai-agent/`) starts with "Ứng dụng cho Windows" (three steps,
+  link to `/download/`), then "Bản dòng lệnh"; new keywords route "tải ứng dụng Peto Agent" and "peto agent app" to it.
+  "Bắt đầu" says Agent runs as an app or a command line. The docs tab group is still named "Agent CLI".
+- Peto Agent CLI 0.33.9: bundle regenerated; `unchanged_requests.json` re-recorded (only the core line differs).
+- Tests: `test_the_guide_knows_the_desktop_app`, two docs routing cases, the `/download/` URL in the core test.
+Not tried with a live model.
+
 ## Peto knows Peto Web (2026-11-23, branch `peto-about-web`, not merged)
 
 Asked "Địa chỉ là gì", Grok searched the web twice, found five unrelated sources and said there was no confirmed

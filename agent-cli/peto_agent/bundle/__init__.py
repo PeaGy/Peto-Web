@@ -3,4 +3,4 @@
 Sinh tự động bởi agent-cli/tools/make_bundle.py; đừng sửa tay.
 """
 
-SOURCE_DIGEST = "5063b12568caaeda6733de1476bec90c1e1ac09d8f14474f9fe6c296e78936a8"
+SOURCE_DIGEST = "8a0f1f1bc51d9150250e69f03d42e5a0def283a4c2c4c801f166d8397255770f"

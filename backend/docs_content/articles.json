@@ -13,7 +13,7 @@
       "huong dan dung peto",
       "bat dau dung peto"
     ],
-    "body": "## Chọn cách bạn muốn bắt đầu\nPeto có bốn không gian: **Trò chuyện**, **Tạo ảnh**, **Companion** và **Agent CLI**. Bạn có thể bắt đầu trên web, rồi cài Agent khi muốn làm việc với một dự án trên máy.\n\n## Trò chuyện trên web\n[Mở Peto](/), đăng nhập nếu cần, chọn **Trò chuyện** và gửi lời nhắn đầu tiên. Bạn có thể hỏi bài, nhờ giải thích code hoặc làm rõ một ý tưởng.\n\nMuốn Peto dựa vào tài liệu của bạn? Đính kèm tệp cùng câu hỏi cụ thể. Xem [trò chuyện và tệp đính kèm](/docs/tro-chuyen/).\n\n## Một người bạn trên sân khấu\nVào **Companion** để trò chuyện cùng nhân vật. Chọn nhân vật và bối cảnh; cấu hình giọng nói nếu bạn muốn nghe Peto trả lời. [Khám phá Companion](/docs/companion/).\n\n## Làm việc với dự án\nAgent CLI chạy trong thư mục bạn chọn trên máy Windows. Nó có thể đọc code, đề xuất sửa và chạy kiểm tra sau khi được cấp quyền. [Cài Peto Agent](/docs/cai-agent/).\n\n> Docs mô tả tính năng của bản đang được máy chủ phục vụ. Nếu giao diện hoặc lệnh khác hướng dẫn, hãy kiểm tra phiên bản trước."
+    "body": "## Chọn cách bạn muốn bắt đầu\nPeto có bốn không gian: **Trò chuyện**, **Tạo ảnh**, **Companion** và **Agent CLI**. Bạn có thể bắt đầu trên web, rồi cài Agent khi muốn làm việc với một dự án trên máy.\n\n## Trò chuyện trên web\n[Mở Peto](/), đăng nhập nếu cần, chọn **Trò chuyện** và gửi lời nhắn đầu tiên. Bạn có thể hỏi bài, nhờ giải thích code hoặc làm rõ một ý tưởng.\n\nMuốn Peto dựa vào tài liệu của bạn? Đính kèm tệp cùng câu hỏi cụ thể. Xem [trò chuyện và tệp đính kèm](/docs/tro-chuyen/).\n\n## Một người bạn trên sân khấu\nVào **Companion** để trò chuyện cùng nhân vật. Chọn nhân vật và bối cảnh; cấu hình giọng nói nếu bạn muốn nghe Peto trả lời. [Khám phá Companion](/docs/companion/).\n\n## Làm việc với dự án\nPeto Agent chạy trong thư mục bạn chọn trên máy Windows, dưới dạng ứng dụng hoặc dòng lệnh. Nó có thể đọc code, đề xuất sửa và chạy kiểm tra sau khi được cấp quyền. [Cài Peto Agent](/docs/cai-agent/).\n\n> Docs mô tả tính năng của bản đang được máy chủ phục vụ. Nếu giao diện hoặc lệnh khác hướng dẫn, hãy kiểm tra phiên bản trước."
   },
   {
     "slug": "tai-khoan",
@@ -195,7 +195,7 @@
     "slug": "cai-agent",
     "title": "Cài Peto Agent",
     "group": "Agent CLI",
-    "description": "Kết nối Peto với thư mục dự án trên máy Windows.",
+    "description": "Tải ứng dụng Peto Agent cho Windows, hoặc cài bản dòng lệnh.",
     "keywords": [
       "cai",
       "agent",
@@ -208,9 +208,15 @@
       "cai dat peto",
       "cap nhat peto",
       "peto login",
-      "peto status"
+      "peto status",
+      "ung dung peto agent",
+      "tai peto agent",
+      "peto agent app",
+      "ung dung may tinh",
+      "app desktop",
+      "peto agent desktop"
     ],
-    "body": "## Chuẩn bị\nCần Windows, Python 3.12 trở lên và tài khoản Peto đăng nhập Discord, Google hoặc GitHub.\n\nNếu chưa có Python, mở PowerShell:\n\n```powershell\nwinget install -e --id Python.Python.3.14\n```\n\n## Cài hoặc cập nhật\nMở PowerShell và chạy:\n\n```powershell\nirm https://peto.peagy.com/install.ps1 | iex\n```\n\nBộ cài dùng chung cho tài khoản Windows, không cần cài lại ở từng thư mục dự án. Chạy lại lệnh trên để cập nhật.\n\n## Đăng nhập\n```powershell\npeto login\n```\n\nMở liên kết trên terminal, đối chiếu mã rồi cho phép kết nối trên web.\n\n## Bắt đầu làm việc\nĐi tới thư mục dự án bằng `cd`, chạy `peto`, rồi mô tả việc bạn muốn làm. Agent sẽ hỏi khi cần quyền sửa tệp hoặc chạy lệnh.\n\n## Kiểm tra phiên bản\n```powershell\npeto --version\npeto status\n```\n\nPhiên bản trong docs là bản máy chủ cung cấp, không phải phiên bản chắc chắn đã cài trên máy bạn.\n\n## Terminal không nhận lệnh?\nĐóng hẳn terminal rồi mở lại để nhận PATH mới. Xem [khắc phục lỗi](/docs/khac-phuc/)."
+    "body": "Peto Agent có hai bản dùng chung tài khoản Peto và hạn mức bước mỗi ngày: **ứng dụng cho Windows** và **bản dòng lệnh** `peto` chạy trong terminal.\n\n## Ứng dụng cho Windows\nCần Windows 10 hoặc 11 bản 64-bit. Không cần Python hay terminal.\n\n1. Mở [trang tải Peto Agent](/download/), bấm **Tải cho Windows** rồi mở tệp `.exe` vừa tải.\n2. Bản xem trước chưa có chữ ký số, nên Windows có thể báo \"Windows protected your PC\". Chọn **More info** rồi **Run anyway**.\n3. Mở Peto Agent, bấm **Sign in**, rồi bấm **Cho phép** trên Peto Web.\n\nỨng dụng tự báo khi có bản mới ở góc dưới bên trái. Bạn không cần khóa API: chọn Peto, Luna hay Haiku qua tài khoản Peto, hoặc thêm khóa riêng trong **Settings → Models** nếu muốn. Chưa có bản cho macOS.\n\n## Bản dòng lệnh\nCần Windows, Python 3.12 trở lên và tài khoản Peto đăng nhập bằng Discord, Google, GitHub hoặc email.\n\nNếu chưa có Python, mở PowerShell:\n\n```powershell\nwinget install -e --id Python.Python.3.14\n```\n\n## Cài hoặc cập nhật\nMở PowerShell và chạy:\n\n```powershell\nirm https://peto.peagy.com/install.ps1 | iex\n```\n\nBộ cài dùng chung cho tài khoản Windows, không cần cài lại ở từng thư mục dự án. Chạy lại lệnh trên để cập nhật.\n\n## Đăng nhập\n```powershell\npeto login\n```\n\nMở liên kết trên terminal, đối chiếu mã rồi cho phép kết nối trên web.\n\n## Bắt đầu làm việc\nĐi tới thư mục dự án bằng `cd`, chạy `peto`, rồi mô tả việc bạn muốn làm. Agent sẽ hỏi khi cần quyền sửa tệp hoặc chạy lệnh.\n\n## Kiểm tra phiên bản\n```powershell\npeto --version\npeto status\n```\n\nPhiên bản trong docs là bản máy chủ cung cấp, không phải phiên bản chắc chắn đã cài trên máy bạn.\n\n## Terminal không nhận lệnh?\nĐóng hẳn terminal rồi mở lại để nhận PATH mới. Xem [khắc phục lỗi](/docs/khac-phuc/)."
   },
   {
     "slug": "quyen",

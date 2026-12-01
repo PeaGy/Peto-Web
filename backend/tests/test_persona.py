@@ -108,7 +108,9 @@ def test_agent_does_its_work_instead_of_refusing_on_taste():
 
 def test_peto_knows_peto_web_and_its_guides():
     """23/11/2026: hỏi "địa chỉ là gì" thì Peto tra web và gặp trang lạ; chủ web chọn ghi PeaGy là người làm."""
-    for text in ("https://peto.peagy.com", "https://peto.peagy.com/docs/", "built by PeaGy", "name both"):
+    # 1/12/2026: Peto từng bảo Peto Agent "không có file .exe"; giờ biết có ứng dụng ở /download/.
+    for text in ("https://peto.peagy.com", "https://peto.peagy.com/docs/", "https://peto.peagy.com/download/",
+                 "built by PeaGy", "name both"):
         assert text in core.CORE_PROMPT
     for prompt in chat_prompts():
         assert "https://peto.peagy.com/docs/" in prompt

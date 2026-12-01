@@ -29,6 +29,19 @@ def test_the_guide_is_only_added_when_the_question_mentions_agent():
         assert guide(text).startswith('## Peto Agent reference'), text
 
 
+def test_the_guide_knows_the_desktop_app():
+    # 1/12/2026: hỏi "peto agents app" thì Peto bảo không có .exe, vì hướng dẫn chỉ có CLI và chữ "agents" không bật nó.
+    for text in ('peto agents app cơ', 'có ứng dụng máy tính không', 'Peto có app desktop không?'):
+        assert guide(text).startswith('## Peto Agent reference'), text
+    text = agent_guide.build_agent_guide(install_command='irm https://peto.example/install.ps1 | iex', daily_steps=200,
+                                         question='Peto Agent có file .exe không?')
+    assert 'https://peto.example/download/' in text
+    assert 'Desktop app: Windows 10/11 64-bit' in text and 'Run anyway' in text and 'No macOS build yet' in text
+    assert 'https://<địa chỉ Peto>/download/' in guide('Peto Agent')
+    # Không đoán tên miền khi không biết trang đang mở.
+    assert 'peto.example' not in guide('Peto Agent')
+
+
 def test_details_are_selected_without_copying_user_text_into_system_prompt():
     generic = guide('cài Peto Agent')
     assert 'docs-mcp.json' not in generic and '24.000' not in generic
