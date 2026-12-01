@@ -1,115 +1,98 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef } from 'react';
 import { Icon } from '../docs/docsShared';
-import { PETO_MARK_PATH, PETO_MARK_VIEWBOX } from './petoMark';
+import { mountWaves, type WaveOptions } from './waves';
 
-/** Hình Peto một màu của ứng dụng (như thanh bên của Peto Agent). */
-export function PetoMark({ size }: { size: number }) {
-  return <svg className="dl-mark" width={size} height={Math.round(size * 94 / 138)} viewBox={PETO_MARK_VIEWBOX}
-    aria-hidden="true" focusable="false"><path fill="currentColor" fillRule="evenodd" d={PETO_MARK_PATH} /></svg>;
+/** Nền sóng (waves.ts) đặt sau nội dung; options đổi theo nền sáng hay tối. */
+export function Waves({ options, motion }: { options: WaveOptions; motion: boolean }) {
+  const host = useRef<HTMLDivElement>(null);
+  const key = JSON.stringify(options);
+  useEffect(() => {
+    const node = host.current;
+    return node ? mountWaves(node, JSON.parse(key) as WaveOptions, motion) : undefined;
+  }, [key, motion]);
+  return <div ref={host} className="dl-waves" aria-hidden="true"><div className="dl-waves-fade" /></div>;
 }
+
+export type Shot = { src: string; alt: string; caption: string };
 
 /**
- * Cửa sổ Peto Agent dựng bằng HTML (không phải ảnh chụp), co theo bề rộng khung bằng đơn vị --u. Chữ giao diện giữ tiếng
- * Anh như ứng dụng thật; hội thoại là ví dụ. Nghiêng theo cuộn nhờ data-tilt (xem scrollMotion.ts).
+ * Khung cửa sổ quanh một ảnh chụp Peto Agent: ba chấm và một dòng chú thích. Ngả theo vị trí cuộn (data-lean, xem
+ * scrollMotion.ts). Ảnh 1600×1000 (16:10) chụp từ bản cài thật ngày 1/12/2026, nền tối, giữ màu tối ở cả hai nền trang.
  */
-export function AppPreview() {
-  return <div className="dl-app" role="img"
-    aria-label="Ảnh minh họa Peto Agent: thanh bên có logo Peto, phiên “Sửa lỗi build” với các bước Peto đã chạy và câu trả lời.">
-    <div className="dl-app-win" data-tilt="" aria-hidden="true">
-      <div className="dl-app-cap"><span>Application</span><span>Edit</span><span className="dl-app-ctl"><span>—</span><span>☐</span><span>✕</span></span></div>
-      <div className="dl-app-side">
-        <div className="dl-app-brand"><PetoMark size={26} /><span>Peto Agent</span></div>
-        <div className="dl-app-new">＋ New Session</div>
-        <div className="dl-app-item">◇ Plugins</div>
-        <div className="dl-app-item">◷ Automation tasks</div>
-        <div className="dl-app-item">⊞ More</div>
-        <div className="dl-app-label">Workspaces</div>
-        <div className="dl-app-item">▭ peto-web</div>
-        <div className="dl-app-item dl-app-sub" data-on="">Sửa lỗi build</div>
-        <div className="dl-app-item dl-app-sub">Báo cáo tuần</div>
-        <div className="dl-app-item dl-app-sub">Dọn ảnh trùng</div>
-        <div className="dl-app-item">▭ do-an-tot-nghiep</div>
-        <div className="dl-app-me"><i />Bạn</div>
-      </div>
-      <div className="dl-app-main">
-        <div className="dl-app-head">Sửa lỗi build <span>Workspace Write</span></div>
-        <div className="dl-app-chat">
-          <div className="dl-app-user">Build bị lỗi ở bước typecheck, sửa giúp mình rồi chạy test lại nhé.</div>
-          <div className="dl-app-done">Completed in 48s ›</div>
-          <div className="dl-app-tools">
-            <span>Đọc 4 tệp</span><span>Sửa <code>src/api/client.ts</code></span>
-            <span>Chạy <code>pnpm test</code> · <b>128 qua</b></span>
-          </div>
-          <div className="dl-app-answer">Đã sửa xong. Lỗi do <code>fetchUser</code> có thể trả về <code>undefined</code>, nhưng
-            chỗ gọi coi như luôn có dữ liệu.
-            <ul><li>Thêm kiểm tra rỗng trong <code>client.ts</code>.</li><li>Chạy lại typecheck và test: không còn lỗi.</li></ul>
-          </div>
-          <div className="dl-app-diff">
-            <div className="dl-app-diff-head">src/api/client.ts</div>
-            <div data-kind="del">-  return user.name</div>
-            <div data-kind="add">+  if (user === undefined) return null</div>
-            <div data-kind="add">+  return user.name</div>
-          </div>
-        </div>
-        <div className="dl-app-foot">
-          <div className="dl-app-compose">
-            <p>Message or run a task, / commands, @ files or sessions</p>
-            <div className="dl-app-row"><span>＋</span><span>⛉ <b>Workspace Write</b></span>
-              <span className="dl-app-model"><b>Peto</b> Default</span><span className="dl-app-send">↑</span></div>
-          </div>
-        </div>
-      </div>
+export function Frame({ shot }: { shot: Shot }) {
+  return <figure className="dl-frame" data-lean="">
+    <div className="dl-frame-halo" aria-hidden="true" />
+    <div className="dl-frame-win">
+      <div className="dl-frame-bar" aria-hidden="true"><i /><i /><i /><span>{shot.caption}</span></div>
+      <img src={shot.src} alt={shot.alt} width="1600" height="1000" loading="lazy" decoding="async" />
     </div>
-  </div>;
+  </figure>;
 }
 
-/** Thẻ tính năng có minh họa chạy lặp; nút ở góc dừng và chạy lại minh họa (chuyển động dài hơn 5 giây phải dừng được). */
-function DemoCard({ title, text, children }: { title: string; text: string; children: ReactNode }) {
-  const [paused, setPaused] = useState(false);
-  return <article className="dl-card" data-reveal="30" data-paused={paused ? '' : undefined}>
-    <h3>{title}</h3>
-    <p>{text}</p>
-    <button type="button" className="dl-pause" aria-pressed={paused}
-      aria-label={paused ? 'Chạy lại minh họa' : 'Tạm dừng minh họa'} onClick={() => setPaused(value => !value)}>
-      <Icon name={paused ? 'play' : 'pause'} size={14} />
-    </button>
-    <div className="dl-demo" aria-hidden="true">{children}</div>
-  </article>;
+const ASSETS = '/download-assets';
+
+/** Ảnh cho mục "Xem thử": cả cửa sổ sau khi Peto sửa xong. */
+export const DEMO_SHOT: Shot = {
+  src: `${ASSETS}/xem-thu.webp`, caption: 'cua-hang-sach · Sửa lỗi test cửa hàng sách',
+  alt: 'Peto Agent sau một phiên sửa lỗi: bạn nhờ sửa 2 test lỗi của dự án cua-hang-sach, Peto giải thích nguyên nhân trong '
+    + 'tinhTongTien, báo npm test qua 5/5 và hiện thẻ đã sửa gio-hang.ts (+2 −2).',
+};
+
+const FEATURES = [
+  {
+    id: 'thu-muc', eyebrow: 'Thư mục dự án',
+    shot: { src: `${ASSETS}/thu-muc.webp`, caption: 'cua-hang-sach · Review src/gio-hang.ts',
+      alt: 'Peto Agent với bảng Review bên phải: diff của src/gio-hang.ts, hai dòng cũ màu đỏ và hai dòng mới màu xanh.' },
+    title: 'Làm việc ngay trong thư mục dự án của bạn.',
+    text: 'Peto đọc mã và tài liệu, sửa đúng chỗ cần sửa, tạo tệp mới khi bạn yêu cầu. Thay đổi nào cũng hiện rõ để bạn duyệt.',
+    bullets: ['Đọc mã và tài liệu trước khi sửa', 'Mỗi lần sửa hiện thành diff dễ đọc', 'Tạo tệp mới khi bạn yêu cầu'],
+  },
+  {
+    id: 'lenh', eyebrow: 'Lệnh và kiểm tra',
+    shot: { src: `${ASSETS}/lenh.webp`, caption: 'cua-hang-sach · npm test',
+      alt: 'Peto Agent mở kết quả lệnh npm test trong dự án cua-hang-sach: 5 test đều qua, 0 lỗi.' },
+    title: 'Chạy lệnh, đọc kết quả, sửa tới khi xong.',
+    text: 'Peto chạy build, test hay script của bạn, đọc kết quả rồi sửa tiếp, không bắt bạn chép lỗi qua lại.',
+    bullets: ['Chạy build, test và script trong dự án', 'Đọc lỗi rồi tự sửa tiếp', 'Báo lại khi mọi thứ đã qua'],
+  },
+  {
+    id: 'tai-khoan', eyebrow: 'Tài khoản Peto',
+    shot: { src: `${ASSETS}/tai-khoan.webp`, caption: 'Settings · Account',
+      alt: 'Settings, Account của Peto Agent: đã đăng nhập tài khoản Peto, số bước còn lại hôm nay và số bước mỗi model dùng.' },
+    title: 'Một tài khoản Peto, không cần khóa API.',
+    text: 'Đăng nhập một lần bằng tài khoản Peto Web rồi chọn Peto, Luna hay Haiku. Bước dùng tính chung hạn mức hằng ngày với Peto Agent CLI.',
+    bullets: ['Đăng nhập qua Peto Web, bấm “Cho phép” là xong', 'Chọn Peto, Luna hay Haiku', 'Xem số bước còn lại ngay trong ứng dụng'],
+  },
+  {
+    id: 'quyen', eyebrow: 'Quyền',
+    shot: { src: `${ASSETS}/quyen.webp`, caption: 'cua-hang-sach · Waiting for approval',
+      alt: 'Peto Agent dừng lại hỏi trước khi chạy npm test với quyền rộng hơn, kèm lý do, với hai nút Reject và Allow once.' },
+    title: 'Bạn quyết định Peto được làm gì.',
+    text: 'Read Only để Peto chỉ đọc, Workspace Write để sửa trong thư mục dự án. Việc nào cần quyền rộng hơn, Peto nói lý do và chờ bạn đồng ý.',
+    bullets: ['Ba mức quyền: Read Only, Workspace Write, Full access', 'Vượt quyền thì hỏi trước: cho một lần hoặc từ chối', 'Dữ liệu riêng ở ~/.peto-agent'],
+  },
+];
+
+/** Nhãn nhỏ chữ đơn cách trước tiêu đề mục: số thứ tự, gạch ngang, tên mục (như Terax). */
+export function Eyebrow({ index, label }: { index: string; label: string }) {
+  return <div className="dl-eyebrow-row"><span>{index}</span><i />{label}</div>;
 }
 
-export function FeatureCards() {
-  return <div className="dl-cards">
-    <DemoCard title="Làm việc trong thư mục dự án"
-      text="Peto đọc mã và tài liệu, sửa đúng chỗ cần sửa, tạo tệp mới khi bạn yêu cầu. Thay đổi nào cũng hiện rõ để bạn duyệt.">
-      <div className="dl-files">
-        <div className="dl-file"><span style={{ background: '#7a74d8' }}>MD</span><code>README.md</code><em>Đã đọc</em></div>
-        <div className="dl-file"><span style={{ background: '#3299ed' }}>TS</span><code>src/api/client.ts</code><em><b>+4</b> −1</em></div>
-        <div className="dl-file"><span style={{ background: '#40ac7a' }}>TS</span><code>tests/client.test.ts</code><em><b>Mới</b></em></div>
+/** Bốn mục tính năng: chữ một bên, ảnh chụp ứng dụng một bên, đổi bên xen kẽ. */
+export function FeatureRows() {
+  return <div id="tinh-nang">
+    {FEATURES.map((feature, index) => <section key={feature.id} className="dl-show" data-reverse={index % 2 ? '' : undefined}
+      aria-labelledby={`tinh-nang-${feature.id}`}>
+      <div className="dl-show-grid">
+        <div className="dl-show-text" data-reveal="16">
+          <Eyebrow index={String(index + 1).padStart(2, '0')} label={feature.eyebrow} />
+          <h2 id={`tinh-nang-${feature.id}`}>{feature.title}</h2>
+          <p>{feature.text}</p>
+          <ul>{feature.bullets.map(item => <li key={item}><Icon name="check" size={14} />{item}</li>)}</ul>
+        </div>
+        <div className="dl-show-shot"><Frame shot={feature.shot} /></div>
       </div>
-    </DemoCard>
-    <DemoCard title="Chạy lệnh và tự kiểm tra"
-      text="Peto chạy build, test hay script của bạn, đọc kết quả rồi sửa tiếp cho tới khi xong việc.">
-      <div className="dl-term">
-        <div>PS&gt; pnpm test</div><div data-dim="">RUN  v4.1.11</div>
-        <div data-ok="">✓ src/api/client.test.ts (12)</div><div data-ok="">✓ src/app.test.ts (9)</div>
-        <div>Test Files  <span data-ok="">2 passed</span></div><div>Tests  <span data-ok="">128 passed</span> · 3.4s</div>
-      </div>
-    </DemoCard>
-    <DemoCard title="Tài khoản Peto, không cần khóa API"
-      text="Đăng nhập một lần bằng tài khoản Peto Web rồi chọn Peto, Luna hay Haiku. Bước dùng tính chung hạn mức hằng ngày với Peto Agent CLI.">
-      <div className="dl-acct">
-        <div className="dl-who"><i /><span>Đã đăng nhập Peto<small>Thiết bị: Laptop-cua-ban</small></span></div>
-        <div className="dl-pick"><span>Peto</span><span>Luna</span><span>Haiku</span></div>
-      </div>
-    </DemoCard>
-    <DemoCard title="Bạn quyết định Peto được làm gì"
-      text="Read Only để Peto chỉ đọc, Workspace Write để sửa trong thư mục dự án, Full access khi bạn tin việc đang giao.">
-      <div className="dl-modes">
-        <span><Icon name="file" size={15} />Read Only</span>
-        <span><Icon name="code" size={15} />Workspace Write</span>
-        <span><Icon name="spark" size={15} />Full access</span>
-      </div>
-    </DemoCard>
+    </section>)}
   </div>;
 }
 

@@ -6,6 +6,53 @@ Moved out of `CLAUDE.md` on 2026-11-12 (G0.2). Write new notes for this area her
 
 # Dated log (newest first)
 
+## Download page in Terax style (2026-12-01, not committed)
+
+The owner pointed at terax.app (source: crynta/Terax-website, Apache-2.0) as the look they want for `/download/` and
+picked "Như Terax" out of three live mockups (Như Terax, Kể chuyện, Bento; the mockup surface was deleted after the pick).
+Layout and section order follow Terax; no Terax asset, screenshot or text was copied.
+- Page (`Download.tsx`): fixed full-page wave background; hero with a version pill ("v0.2.2-rc.5 · bản mới nhất", linked
+  to the release notes, "Bản xem trước" when there is no release), a headline whose second line types and deletes Peto
+  tasks (`Typed`; screen readers get the full sentence from a hidden `.dl-sr` span; motion off holds "sửa lỗi build."),
+  the split download button with its menu plus "Xem trên GitHub" (repo derived from `releases_url`), meta line; a band
+  of three stats (3 models, 0 API keys, 3 permission modes); "00 Xem thử" with a real screenshot; four numbered
+  feature rows 01–04 (`FeatureRows` in `Showcase.tsx`) with text on one side and a framed screenshot on the other,
+  alternating; "05 Cài đặt" (three steps, SmartScreen sketch, CLI card still at `#cli` for the menu); "06 Hỏi đáp"
+  (five `<details>`; the old "Có bản mới thì sao?" card became the update answer with the all-releases link); closing
+  CTA; footer credit adds "nền sóng từ React Bits". Header links: Tính năng, Cài đặt, Hỏi đáp, Hướng dẫn, Có gì mới
+  (Peto Web moved to the footer only). The pausable demo cards, the HTML app replica (`AppPreview`, `petoMark.ts`) and
+  their CSS are gone.
+- Screenshots (`frontend/public/download-assets/*.webp`, 1600×1000, dark, quality 86, 30–100 KB each) are real ph
+  0.2.2-rc.5.20261127.1 captures made on 2026-12-01 with the owner's go-ahead: the installed app was launched a second
+  time with `DSH_HOME` and `--user-data-dir` in a scratch folder (so no real sessions show and the owner's open app was
+  untouched; the single-instance lock is per user-data dir) and `--remote-debugging-port`, driven over CDP with
+  Playwright, viewport 1280×800 at 125%. The owner approved the device sign-in; the Windows folder picker was filled
+  through UI Automation (`WM_SETTEXT` on edit 1152, `BM_CLICK` on button 1). Demo project: a tiny Node 24 TypeScript
+  bookshop with two failing `node --test` tests (quantity not multiplied, percent discount used as a factor); Peto (model
+  Peto) fixed both in 57 s and 5 steps. Under `C:\` the Workspace Write sandbox could not write and asked to repair
+  ACLs (rejected); under the user profile it worked, but `node --test` still needs to spawn, so Peto asked for one
+  danger-full-access run of `npm test` — that prompt is the 04 screenshot. Files: `xem-thu` (finished session),
+  `thu-muc` (Review panel, one-column diff), `lenh` (expanded `npm test` output, 5/5), `tai-khoan` (Settings → Account
+  of the owner's account: 1986/2000 steps and owner-only Terra/Sol in the steps table; the owner chose to keep it
+  as is), `quyen` (Waiting for approval).
+  The scratch copy was signed out afterwards so Peto Web revoked its device. To retake: same flow, new demo project.
+- Waves (`waves.ts`): the LineWaves shader of React Bits (Copyright 2026 David Haz, MIT + Commons Clause; Terax uses the
+  same component), ported to plain WebGL 1 with no library. Full licence text in `waves.LICENSE.md`; the Commons Clause
+  allows use as part of a website but not selling or redistributing the component on its own. Peto changes: two colours
+  across instead of three averaged, alpha from the squared level so dark ink lines work on the light theme,
+  sign-preserving `pow` (negative bases otherwise draw differently per GPU), one canvas per mount (a canvas whose
+  context was released cannot be reused, and StrictMode mounts twice), device pixel ratio 1, paused while the tab is
+  hidden, still frame when motion is off, no-op without WebGL (jsdom). Dark: white to pale pink at brightness 0.17;
+  light: ink to rose at 0.2. Soft radial scrims behind the hero and closing text keep it readable over bright waves.
+- Motion (`scrollMotion.ts`): reveals unchanged; every `data-lean` element (the five screenshot frames) tilts
+  4° when it enters, 0° mid-screen, −2° as it leaves, and fades in over the first 18% (values from Terax's
+  ScreenshotFrame). The old first-900 px tilt and the closing glow were removed. The hero CTA wrapper sits at
+  `z-index: 2`: each reveal animation makes its own stacking context, and without it the download menu drew under the
+  next block.
+- Checked with a mocked release in headless Chromium (SwiftShader WebGL): 1440×900 dark and light, motion off, and
+  390×844 phone (no horizontal overflow, no console errors). `tests/Download.test.tsx` covers the pill, GitHub link,
+  screen-reader headline, motion-off hold and the update answer; the demo pause test went with the demo cards.
+
 ## Gzip request bodies on the agent endpoints (2026-11-22, not deployed)
 
 A long ph session (33 turns, about 120,000 tokens per step) failed one turn at 21:36–21:43 with `Connection error`
@@ -189,6 +236,8 @@ Account; the card itself lives in ph (`PETO.md` "Account card"). Peto Web side:
 Owner picked the "Trưng bày" mockup (https://claude.ai/artifact/2mJz9cfrNXKv55LuQ6sYDQ) for a ph download page like
 DeepSeek's /harness/, and GitHub Releases for the installers; on 2026-11-06 they made ph's own repo public to host them. Layout and
 motion were measured on deepseek.com/en/harness with REA and live scroll readings; no DeepSeek assets or text copied.
+Since 2026-12-01 the sections, cards and motion described below are replaced by "Download page in Terax style"; the
+serving, release reading, menu, CLI command and backend parts still hold.
 - Public `/download/` (`main.tsx` mounts `features/download/Download.tsx`, its own chunk; `core/static_files.py` serves
   index with its own title/description, no `/api/auth/me` preload, a `<noscript>` text with cached release links only,
   so the HTML never waits for GitHub; `/download/x` stays 404). Uses Docs tokens, fonts, header and the shared theme and

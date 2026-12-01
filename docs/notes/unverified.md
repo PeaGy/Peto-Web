@@ -14,6 +14,7 @@ line once it has been tried, and record the result in the area's note file. Paid
 - [ ] The rc.3 update through the Update button once v0.2.2-rc.3.20261117.1 is published, and the status window title reading Peto Agent in that rebuilt installer — `agent-gateway.md`, "DSH 0.2.2-rc.3 merged into ph".
 - [ ] Gzip request bodies through Cloudflare on the deployed gateway with a real ph build (tested only through httpx in-process and pi-ai against a local fake gateway), and whether long sessions stop failing with `Connection error` — `agent-gateway.md`, "Gzip request bodies on the agent endpoints".
 - [ ] `/download/` against real GitHub Releases and a real installer build (only a mock GitHub was used) — `agent-gateway.md`, "Peto Agent download page".
+- [ ] The full-page wave background of `/download/` on a real GPU: smoothness and fan noise on a low-end laptop and a phone, and how it looks with hardware WebGL (only headless SwiftShader was used) — `agent-gateway.md`, "Download page in Terax style".
 - [ ] Whether Grok really refuses WebP/GIF images (the gateway converts them to PNG) — `agent-gateway.md`, "Agent gateway for Peto Harness".
 - [ ] A long file write in the installed ph app with real Grok/GPT/Claude: no cut at 5 minutes (Grok is silent while writing; empty keepalive deltas every 60 s keep ph waiting), GPT/Claude show tool-call pieces while writing, and a long output really completes behind Cloudflare. First try on `dc25fa0` with Grok: `stalled` after 300 s of silence — `agent-gateway.md`, "Grok goes silent while writing tool calls".
 

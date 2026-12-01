@@ -43,8 +43,10 @@ describe('nút tải', () => {
     expect(links.map(link => link.getAttribute('href'))).toEqual([windows.url, windows.url]);
     expect(screen.getByRole('link', { name: 'Tải xuống' }).getAttribute('href')).toBe(windows.url);
     expect(fetch).toHaveBeenCalledWith('/api/agent/desktop/release', expect.anything());
-    expect(screen.getByText(/0\.2\.2-peto\.1/).closest('p')?.textContent).toMatch(/05\/11\/2026 · Windows 10\/11 · 64-bit · 312 MB/);
+    expect(document.querySelector('.dl-meta')?.textContent).toMatch(/0\.2\.2-peto\.1 · 05\/11\/2026 · Windows 10\/11 · 64-bit · 312 MB/);
     expect(document.title).toBe('Tải Peto Agent · Peto');
+    expect(screen.getByRole('link', { name: /v0\.2\.2-peto\.1 · bản mới nhất/ }).getAttribute('href')).toBe(release.notes_url);
+    expect(screen.getByRole('link', { name: 'Xem trên GitHub' }).getAttribute('href')).toBe('https://github.com/PeaGy/peto-harness');
   });
 
   it('opens the other downloads with macOS marked as coming and closes on Escape', async () => {
@@ -87,13 +89,24 @@ describe('trang', () => {
     expect(await screen.findByRole('button', { name: /Đã chép/ })).toBeTruthy();
   });
 
-  it('pauses a looping demo from its button', async () => {
+  it('reads the whole headline to screen readers and holds the first phrase when motion is off', async () => {
+    serve(release);
+    localStorage.setItem('peto-docs-motion', 'off');
+    render(<Download />);
+    const heading = screen.getByRole('heading', { level: 1 });
+    expect(heading.querySelector('.dl-sr')?.textContent).toBe('Peto Agent giúp bạn sửa lỗi build. chạy test. đọc mã nguồn. viết tài liệu. dọn dự án.');
+    expect(heading.querySelector('.dl-typed')?.textContent).toBe('sửa lỗi build.');
+    await screen.findAllByRole('link', { name: 'Tải cho Windows' });
+    expect(heading.querySelector('.dl-typed')?.textContent).toBe('sửa lỗi build.');
+  });
+
+  it('answers the update question with a link to every release', async () => {
     serve(release);
     render(<Download />);
-    const pause = screen.getAllByRole('button', { name: 'Tạm dừng minh họa' })[0];
-    fireEvent.click(pause);
-    expect(pause.getAttribute('aria-pressed')).toBe('true');
-    expect(pause.closest('article')?.hasAttribute('data-paused')).toBe(true);
+    const link = await screen.findByRole('link', { name: /Xem mọi bản phát hành/ });
+    expect(link.getAttribute('href')).toBe(BASE);
+    expect(link.closest('details')?.querySelector('summary')?.textContent).toBe('Có bản mới thì cập nhật thế nào?');
+    expect(screen.getAllByRole('heading', { level: 2 }).map(item => item.textContent)).toContain('Bạn quyết định Peto được làm gì.');
   });
 
   it('reveals blocks once they scroll into view and shows everything when motion is off', async () => {
