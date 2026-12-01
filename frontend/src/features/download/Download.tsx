@@ -183,7 +183,9 @@ function Typed({ words, motion }: { words: string[]; motion: boolean }) {
 function Faq({ releases }: { releases: string | null }) {
   const items: Array<{ q: string; a: ReactNode }> = [
     { q: 'Có cần khóa API không?',
-      a: 'Không. Bạn đăng nhập bằng tài khoản Peto Web rồi chọn Peto, Luna hay Haiku. Bước dùng tính chung hạn mức hằng ngày với Peto Agent CLI.' },
+      a: 'Không bắt buộc. Bạn đăng nhập bằng tài khoản Peto Web rồi chọn Peto, Luna hay Haiku; bước dùng tính chung hạn mức hằng '
+        + 'ngày với Peto Agent CLI. Nếu muốn, bạn vẫn thêm được khóa API riêng trong Settings → Models: DeepSeek, OpenAI, '
+        + 'Anthropic, Kimi hay máy chủ tương thích OpenAI, Anthropic, Gemini.' },
     { q: 'Windows báo “Windows protected your PC” thì sao?',
       a: 'Bản xem trước chưa có chữ ký số nên Windows cảnh báo. Chọn “More info” rồi “Run anyway” để cài.' },
     { q: 'Có bản mới thì cập nhật thế nào?',
