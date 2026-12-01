@@ -214,6 +214,11 @@ line once it has been tried, and record the result in the area's note file. Paid
 
 ## Frontend (`frontend.md`)
 
+- [ ] The Companion-style loading screen on the live site and a real phone: `#boot-splash` shows at once, then
+  "Đang tải" and the track grow in without a jump, Comfortaa loads with no CSP report, and Safari (which supports
+  `@starting-style` only from 17.5) still looks right (checked only with headless Chromium) — `frontend.md`, "Loading
+  screen like Companion (2026-12-01)".
+
 - [ ] The Peto-style 404 on the live site: a mistyped path such as `/abc` shows it with status 404, Google Fonts and
   the illustration load without CSP reports, "Quay lại" works, and the links open the right pages (only checked through
   Vite and backend tests) — `frontend.md`, "Peto-style 404 page (2026-12-01)".

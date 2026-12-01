@@ -31,6 +31,25 @@ files; missing API paths, assets, unknown Docs articles and other paths remain 4
 `playwright.routing.config.ts` verifies browser history/F5/deep links against the production build with this real
 fallback, using mocked user/AI data and a loopback-only server without database access.
 
+**Loading screen like Companion (2026-12-01).** The owner asked for the app's full-page loading to match Companion's.
+- **Source.** The design comes from the AIRI fork's `packages/ui-loading-screens/src/components/startup-screen.vue`
+  and `ui/misc/progress.vue`.
+- **Layout.** The Peto logo and "Peto" in Comfortaa 32px (letter-spacing 0.07em) sit at
+  `max(safe-top + 48px, 40vh - 82px)`. "Đang tải" and a 16px rounded track sit at `90% - 14px`, `min(220px, 60vw)`
+  wide. Background `--bg`-like #141414 / #fff.
+- **Two layers.** `#boot-splash` in `index.html` is plain HTML/CSS and shows the moment the HTML arrives. React's
+  `LoadingIndicator variant="screen"` uses the same classes (`.startup-*`, defined in `index.html`) and adds the label
+  and track in `loading.css`. `#root:not(:empty) ~ #boot-splash` hides the splash, so the two line up pixel for pixel.
+- **Motion.** The track grows from a 48×3 line to 16px with the AIRI spring through `@starting-style`. Peto has no
+  real progress here, so a pink segment travels with AIRI's white shine instead of a fake percentage. With
+  `data-motion="reduced"` the segment stands still at half width, following the app's own Motion setting rather than
+  the OS.
+- **Font.** Comfortaa is self-hosted from AIRI's `@fontsource-variable/comfortaa` (latin and vietnamese subsets,
+  `public/fonts/comfortaa`, OFL licence copied as `OFL.txt`). The latin file is preloaded; `font-display: block` keeps
+  "Peto" from swapping shape.
+- **Unchanged.** The outer element keeps `role="status"`, its `aria-label` and the `brand-loading--screen` class that
+  tests use. The `panel` and `icon` variants are unchanged.
+
 **Peto-style 404 page (2026-12-01).** The owner sent an illustration (Peto slumped on a monitor showing x_x, an "IDIOT"
 sticky note, spilled drink) and a reference design. From the mockups they picked "Bàn làm việc".
 - **Layout and look.** Text on the left, Peto on the right; on phones Peto comes first. A big rounded "404" in Peto red
