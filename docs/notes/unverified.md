@@ -51,9 +51,15 @@ line once it has been tried, and record the result in the area's note file. Paid
 
 ## Web Chat (`chat.md`)
 
-- [ ] The queue notice with several real accounts sending at once on a running server: the place counts down, then the
-  answer starts; and Chat still answers while the image slots are full. Only tests have run it —
-  `chat.md`, "Queue notice while a turn waits".
+- [x] The queue notice on the live site (checked 2026-12-02 on `4035d6e`, owner's account, four chats 4 s apart to fill
+  the 3 slots). The fourth showed "Peto đang bận, sắp tới lượt bạn…" 1.1 s after sending, waited about 10 s, then changed
+  to "Đang chuẩn bị câu trả lời…" and was answered. An image started at once while Chat was full. A send inside the
+  cooldown said "Bạn gửi nhanh quá…" — `chat.md`, "Queue notice while a turn waits".
+- [ ] Still not seen live: a place above 1 counting down, and Chat answering while the image slots are full.
+- [ ] **Open problem found 2026-12-02: a story with a word count stops after its opening line.** Four of five live turns
+  asking for "khoảng 1200 từ" (Peto, effort medium) ended `complete` with only a 86–122 character lead-in. In the ones
+  read, the reasoning planned to count the words with the code interpreter, but no tool call followed. The same request
+  without a word count came back whole in 15 s. Not fixed — `chat.md`, "Queue notice while a turn waits" (live check).
 - [ ] After deploying, ask Chat "peto agent app cơ" and "tải Peto Agent ở đâu": expect the desktop app and a /download/ link first, the CLI second — `chat.md`, "Peto knows the Peto Agent desktop app".
 - [ ] Share links on a second device (phone, not signed in) and the link preview when pasted into Discord or
   Messenger. Create, read signed out and revoke were checked live on 2026-11-28 — `chat.md`, "Share links".
@@ -218,14 +224,16 @@ line once it has been tried, and record the result in the area's note file. Paid
 
 ## Frontend (`frontend.md`)
 
-- [ ] The Companion-style loading screen on the live site and a real phone: `#boot-splash` shows at once, then
-  "Đang tải" and the track grow in without a jump, Comfortaa loads with no CSP report, and Safari (which supports
-  `@starting-style` only from 17.5) still looks right (checked only with headless Chromium) — `frontend.md`, "Loading
-  screen like Companion (2026-12-01)".
+- [x] The Companion-style loading screen on the live site (checked 2026-12-02 on `4035d6e`, headless Chromium, PC and
+  390 px, slowed to 90 KB/s with 200 ms latency). The splash painted about 0.1 s after the 2 KB stylesheet, the logo
+  stayed in the same place when React took over, Comfortaa loaded, and there was no console or CSP error.
+- [ ] The same screen on a real phone, and in Safari, which supports `@starting-style` only from 17.5 — `frontend.md`,
+  "Loading screen like Companion (2026-12-01)".
 
-- [ ] The Peto-style 404 on the live site: a mistyped path such as `/abc` shows it with status 404, Google Fonts and
-  the illustration load without CSP reports, "Quay lại" works, and the links open the right pages (only checked through
-  Vite and backend tests) — `frontend.md`, "Peto-style 404 page (2026-12-01)".
+- [x] The Peto-style 404 on the live site (checked 2026-12-02 on `4035d6e`, headless Chromium, PC and 390 px): status
+  404, fonts and both images load, no CSP error, "Quay lại" returns to the previous page, and all four links open. It
+  also showed the background repeating after one screen on phones, fixed on branch `fix-404-background` — `frontend.md`,
+  "Peto-style 404 page (2026-12-01)".
 - [ ] Live work indicator on real screens after deploy. Check that Machine Love - 1/2 at 16 and 20px still read as a
   face on a 1x laptop screen and on a phone. So far it has only been checked in Playwright Chromium at 1x and 2x —
   `chat.md`, "Live work indicator".

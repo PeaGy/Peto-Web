@@ -702,7 +702,13 @@ each person is told only about their own wait, and only while it lasts.
   it shows whether anyone actually waits.
 - **Tests:** `test_rate_limit.py` (order, leaving the line), `test_chat_queue_notice.py` (through the real app),
   `App.test.tsx`, and `browser-tests/chat-queue.spec.ts` (PC and mobile, one line).
-- **Not tried:** several accounts sending at once against a running server.
+- **Live check (2026-12-02, `4035d6e`).** One account is enough to see the queue: the limit counts running turns, not
+  accounts, so four chats sent 4 s apart (past the 3 s cooldown) fill the three slots. The fourth showed its place,
+  waited about 10 s and was answered, and an image started at once meanwhile. Results in `unverified.md`.
+- **Found during that check, not fixed.** Asked for a story of "khoảng 1200 từ", Peto often ended the turn after a lead-in
+  such as "Mình đếm chữ cho đủ khoảng 1200 từ đã…". Its reasoning planned to count words with the code interpreter,
+  then no call came. `CODE_PROMPT` says the tool is not for writing, and the announced-but-no-call follow-up in
+  `ai/xai.py` covers only file edits and web search.
 
 ## Scroll and accessibility ideas from assistant-ui (2026-11-28, branch `chat-a11y-follow`)
 

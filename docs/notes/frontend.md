@@ -63,6 +63,8 @@ sticky note, spilled drink) and a reference design. From the mockups they picked
 - **CSP and test.** "Quay lại" is wired by an inline script, because the CSP hashes inline scripts and refuses inline
   `onclick`. `test_real_404_page_links_only_to_real_pages_and_assets` checks links, assets and the absence of inline
   handlers.
+- **Background on phones (2026-12-02, branch `fix-404-background`).** `html { height: 100% }` made the body's two glows
+  repeat after one screen, a visible seam on phones. `body` now has `min-height: 100dvh` and `html` grows with the page.
 
 **Companion as the AIRI build (since 2026-11-15, package 5a).** When `PETO_AIRI_DIR` is set, `core/airi_static.py`
 registers `/companion` (308 to `/companion/`) and `/companion/{path}` before the catch-all, so the AIRI app answers every
