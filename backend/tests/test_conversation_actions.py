@@ -79,7 +79,7 @@ async def test_edit_of_question_replaced_while_queued_reports_missing_target(cli
     await chat_turns.persist(TEST_OWNER, original, content='', state='stopped')
 
     @asynccontextmanager
-    async def slot(owner):
+    async def slot(owner, **_):
         other_request = uuid.uuid4().hex
         await chat_turns.reserve(owner, other_request)
         assert await conversation_actions.retry_in_place(owner, cid, uid, 'Đã sửa từ tab kia', request_id=other_request)

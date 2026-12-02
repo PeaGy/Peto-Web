@@ -48,9 +48,10 @@ image files retain their existing cache policy. Clear the connection notice when
 a second billed batch. Conflicting reuse is 409; a deleted original request is 410. An uncertain POST receipt lives
 in sessionStorage until checked. No automatic paid retry happens on timeout, restart or lost provider response.
 
-The runner uses the existing `admission` limiter under `imagine:<owner>` and the batch timeout. SQLite serializes
+The runner uses Imagine's own `admission` limiter (see "Own limiter" in "Style chip, owner queue and variations")
+under `imagine:<owner>` and the batch timeout. SQLite serializes
 acceptance, allowing one running plus `PETO_IMAGINE_OWNER_QUEUE` waiting jobs per owner (see "Style chip, owner queue and
-variations") and at most `MAX_CONCURRENT + MAX_QUEUE` accepted image jobs.
+variations") and at most `IMAGINE_MAX_CONCURRENT + IMAGINE_MAX_QUEUE` accepted image jobs.
 Run the backend as a **single process**, as already required by voice: its background tasks are process-local.
 Startup marks orphan queued/running rows unknown, and graceful shutdown cancels tracked tasks without replay.
 Outputs are only exposed when complete; partial save failure removes them while retaining source snapshots and
@@ -242,7 +243,7 @@ for the queue and "Trong khung xem" for variations. The mockup harness was delet
   so the saved prompt stays as the user typed it. `imagine_jobs.style` stores the style, the feed shows it as a tag
   with its thumbnail, and "Tạo thêm" / "Dùng lại mô tả" keep it. xAI has no separate style field; this is prompt text.
 - **Owner queue.** An account may have one running job plus `PETO_IMAGINE_OWNER_QUEUE` waiting jobs (default 3; 0
-  restores the old one-at-a-time rule). The global `MAX_CONCURRENT + MAX_QUEUE` cap still applies. Over the cap
+  restores the old one-at-a-time rule). The global `IMAGINE_MAX_CONCURRENT + IMAGINE_MAX_QUEUE` cap still applies. Over the cap
   the server returns 429 with "Bạn đã có 4 lượt…". A per-owner `asyncio.Lock` (`_owner_turn`, FIFO) runs one owner's
   jobs in acceptance order. Waiting jobs enter admission with `cooldown=False`, because the cooldown would otherwise
   fail a job that starts right after the previous one.
@@ -257,6 +258,13 @@ for the queue and "Trong khung xem" for variations. The mockup harness was delet
     pending (`MAX_PENDING`; the server decides). A waiting job shows "Đang chờ · thứ N" and "Chờ N lượt phía
     trước" (or "Đang chờ đến lượt…" when only other users are ahead), plus a "Bỏ lượt" button in place of
     "Dùng lại mô tả"/"Xóa". The running timer counts from `updated_at`, which is when the job was claimed.
+- **Own limiter (2026-12-02, branch `chat-queue-notice`).** Image jobs used to share Chat's `Admission`, so three
+  people making images could fill every slot and leave Chat waiting. `features/imagine/api.py` now has its own
+  `Admission`, sized by `PETO_IMAGINE_MAX_CONCURRENT` and `PETO_IMAGINE_MAX_QUEUE`. Unset, they equal
+  `PETO_MAX_CONCURRENT` and `PETO_MAX_QUEUE`. xAI can therefore get up to both limits added together at once.
+  - **Known limit, unchanged:** a job that waits more than `PETO_QUEUE_TIMEOUT_SECONDS` (60 s) for a server slot
+    still fails with "Đợi lâu quá…", although one batch may run for up to `PETO_IMAGINE_TIMEOUT_SECONDS` (90 s).
+    Waiting behind the owner's own earlier jobs does not count towards it.
 - **Variations in the viewer.** `ImageWorkspace` shows a "1 · 2 · 4 + Tạo biến thể" row above "Thêm làm tham chiếu",
   on desktop and in the phone sheet. It is not shown for reference/source images. It is disabled while crop or
   brush edits are unsaved, and while the queue is full.

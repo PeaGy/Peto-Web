@@ -33,8 +33,11 @@ from ai.imagine import (
 from shared.attachments import IMAGE_MIMES, sniff_image_mime
 from features.accounts.auth import current_owner
 from core import usage_events
-from core.config import IMAGINE_MODEL, IMAGINE_OWNER_QUEUE, IMAGINE_TIMEOUT_SECONDS, MAX_IMAGINE_N, MAX_IMAGINE_PROMPT_CHARS, MAX_IMAGINE_SOURCE_BYTES, UPLOAD_DIR
-from core.rate_limit import AdmissionDenied, admission
+from core.config import IMAGINE_MAX_CONCURRENT, IMAGINE_MAX_QUEUE, IMAGINE_MODEL, IMAGINE_OWNER_QUEUE, IMAGINE_TIMEOUT_SECONDS, MAX_IMAGINE_N, MAX_IMAGINE_PROMPT_CHARS, MAX_IMAGINE_SOURCE_BYTES, UPLOAD_DIR
+from core.rate_limit import Admission, AdmissionDenied
+
+# Hàng riêng của Tạo ảnh, không lấy chỗ của Chat (2/12/2026).
+admission = Admission(max_concurrent=IMAGINE_MAX_CONCURRENT, max_queue=IMAGINE_MAX_QUEUE)
 
 MAX_SOURCE_TOTAL_BYTES = 16 * 1024 * 1024
 MAX_REQUEST_BYTES = 24 * 1024 * 1024  # 16 MiB ảnh sau base64, cùng JSON và mô tả.

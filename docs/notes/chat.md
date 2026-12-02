@@ -281,6 +281,7 @@ Order of operations inside `event_stream()`, and why:
 1. `admission.slot(owner)` wraps the whole turn. Cooldown and queue rejection happen
    **before conversation messages are written**, so a throttled request leaves no orphan
    message (only its attempt record). Cooldown is only recorded for requests actually admitted.
+   A turn that really waits sends `queue` events before `meta` (see "Queue notice while a turn waits").
 2. Conversation ownership is re-checked *inside* the slot — the conversation may have been
    deleted while the request sat in the queue.
 3. All SQLite writes are wrapped in `anyio.CancelScope(shield=True)`. Without the shield,
@@ -678,6 +679,30 @@ with `--rates`, USD) ceiling before running, and adds per-model time-to-first-te
 `backend/evals/README.md`, "Bộ `chat-core`".
 
 # Dated log (newest first)
+
+## Queue notice while a turn waits (2026-12-02, branch `chat-queue-notice`)
+
+The owner asked whether people see that they are waiting when many chat at once, and whether Peto needs a "high
+traffic" notice. Until now a queued turn only showed "Đang gửi và chờ máy chủ…", the same text as a slow network.
+The owner picked both proposals: a truthful queue line, and a separate Imagine limiter. No site-wide banner was built:
+each person is told only about their own wait, and only while it lasts.
+
+- **Server.** `Admission` keeps the waiting tickets in order (`_line`, the same first-in-first-out order as
+  `asyncio.Semaphore`). `slot(..., on_wait=...)` calls back with the place in line (1 is next) after
+  `NOTICE_SECONDS` (1 s) of waiting and again whenever the place changes, never after admission or after leaving.
+  Chat passes `_ChatTurn._queued`, which puts `{"type": "queue", "position": N}` straight into the sender's chunk
+  queue. It does not go through the live hub, so other tabs of the account do not see it. The AIRI gateway passes no
+  callback: its callers are programs.
+- **Browser.** `onQueue` in `chatTurn.ts` relabels the browser-only `wait` step: "Peto đang bận, sắp tới lượt bạn…" for
+  place 1, otherwise "Peto đang bận, bạn đứng thứ N…". The text is short so it stays on one line on a phone. `meta`
+  then shows "Đang chuẩn bị câu trả lời…" as before. Old tabs ignore the unknown event type.
+- **Rejections.** The cooldown, full-queue and timeout messages now say "Bạn" instead of "Cậu".
+- **Imagine** no longer takes Chat's slots: see `imagine.md`, "Own limiter". Chat and the AIRI gateway still share one.
+- **Before raising `PETO_MAX_CONCURRENT`,** read `queue_ms` in the `chat_timing` log (summarised by `ops/report.py`):
+  it shows whether anyone actually waits.
+- **Tests:** `test_rate_limit.py` (order, leaving the line), `test_chat_queue_notice.py` (through the real app),
+  `App.test.tsx`, and `browser-tests/chat-queue.spec.ts` (PC and mobile, one line).
+- **Not tried:** several accounts sending at once against a running server.
 
 ## Scroll and accessibility ideas from assistant-ui (2026-11-28, branch `chat-a11y-follow`)
 

@@ -5,7 +5,7 @@ from starlette.background import BackgroundTask
 import asyncio
 import uuid
 from time import perf_counter
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from contextlib import aclosing
 from dataclasses import dataclass
 from pathlib import Path
@@ -358,6 +358,9 @@ class _ChatTurn:
     def __init__(self, setup: _TurnSetup):
         self.s = setup
         self.conversation_id = setup.request.conversation_id
+        # Gửi thẳng một sự kiện SSE cho tab đang gửi khi lượt còn xếp hàng (chat() gắn): lúc đó events() đang đứng ở
+        # admission.slot nên chưa yield được gì.
+        self.notify: Callable[[str], None] | None = None
         # Đọc bởi tác vụ nền sau lượt (đặt tên, tóm tắt G1.3, ghi nhớ).
         self.turn_complete = False
         self.compaction: dict = {}
@@ -866,10 +869,14 @@ class _ChatTurn:
             first_text_ms=round((self.first_text_at - self.started) * 1000) if self.first_text_at is not None else None,
         )
 
+    def _queued(self, place: int) -> None:
+        if self.notify:
+            self.notify(sse({"type": "queue", "position": place}))
+
     async def events(self) -> AsyncIterator[str]:
         s = self.s
         try:
-            async with admission.slot(s.owner):
+            async with admission.slot(s.owner, on_wait=self._queued):
                 self.admitted_at = perf_counter()
                 # aclosing: đóng lượt (trình duyệt ngắt) phải đóng ngay bước đang chạy, như khi còn là một hàm.
                 async with aclosing(self._read_new_files()) as events:
@@ -982,12 +989,17 @@ async def chat(request: ChatRequest, owner: str = Depends(current_owner), http_r
     chunks: asyncio.Queue[str | None] = asyncio.Queue()
     listener = {'open': True}
 
+    def notify(chunk: str) -> None:
+        if listener['open']:
+            chunks.put_nowait(chunk)
+
+    turn.notify = notify
+
     async def run_turn():
         try:
             async with aclosing(live.relay(owner, request_id if setup.mode == "chat" else None, controlled_stream())) as events:
                 async for chunk in events:
-                    if listener['open']:
-                        chunks.put_nowait(chunk)
+                    notify(chunk)
         except Exception:
             logger.exception('Lượt chat chạy nền gặp lỗi ngoài dự kiến')
         finally:
