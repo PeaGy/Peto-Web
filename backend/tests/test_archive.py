@@ -97,7 +97,7 @@ async def test_archive_while_waiting_for_admission_does_not_write(client, monkey
     cid = await storage.create_conversation(TEST_OWNER)
     from features.chat.conversations import update
     @asynccontextmanager
-    async def slot(owner):
+    async def slot(owner, **_):
         await update(owner, cid, archived=True)
         yield
     monkeypatch.setattr(service.admission, 'slot', slot)

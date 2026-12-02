@@ -220,6 +220,14 @@ export async function sendChatTurn(ctx: ChatTurnContext, revision?: ChatRevision
       },
       {
         onMeta: acceptMessage,
+        // Máy chủ đang đủ lượt chạy: dòng chờ nói rõ đang xếp hàng thay vì "chờ máy chủ" chung chung (2/12/2026).
+        onQueue: (position) => {
+          if (accepted || controller.signal.aborted) return;
+          const label = position === 1 ? 'Peto đang bận, sắp tới lượt bạn…'
+            : `Peto đang bận, bạn đứng thứ ${position}…`;
+          updateReply(last => last.work ? { ...last, work: { ...last.work, steps: last.work.steps.map(step =>
+            step.kind === 'wait' ? { ...step, label } : step) } } : last);
+        },
         onStopped: () => { serverStopped = true; },
         onDelta: (chunk) => updateReply(last => ({ ...last, content: last.content + chunk })),
         onReplace: (rest) => updateReply(last => ({ ...last, content: rest })),

@@ -51,6 +51,9 @@ line once it has been tried, and record the result in the area's note file. Paid
 
 ## Web Chat (`chat.md`)
 
+- [ ] The queue notice with several real accounts sending at once on a running server: the place counts down, then the
+  answer starts; and Chat still answers while the image slots are full. Only tests have run it —
+  `chat.md`, "Queue notice while a turn waits".
 - [ ] After deploying, ask Chat "peto agent app cơ" and "tải Peto Agent ở đâu": expect the desktop app and a /download/ link first, the CLI second — `chat.md`, "Peto knows the Peto Agent desktop app".
 - [ ] Share links on a second device (phone, not signed in) and the link preview when pasted into Discord or
   Messenger. Create, read signed out and revoke were checked live on 2026-11-28 — `chat.md`, "Share links".

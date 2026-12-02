@@ -1275,6 +1275,25 @@ describe('Sending and stopping', () => {
     expect(screen.queryByText('Đang gửi và chờ máy chủ…')).toBeNull();
   });
 
+  it('máy chủ đang đủ lượt chạy: dòng chờ báo thứ tự trong hàng, tới lượt thì đổi lại', async () => {
+    const reply = deferred<void>();
+    let sent: Parameters<typeof api.sendMessage>[1] | undefined;
+    vi.mocked(api.sendMessage).mockImplementation(async (_payload, handlers) => { sent = handlers; await reply.promise; });
+    render(<App />);
+    fireEvent.change(await screen.findByPlaceholderText('Nhắn cho Peto…'), { target: { value: 'Chào Peto' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi', exact: true }));
+    expect(await screen.findByText('Đang gửi và chờ máy chủ…')).toBeTruthy();
+    await waitFor(() => expect(sent).toBeTruthy());
+    act(() => sent!.onQueue?.(2));
+    expect(screen.getByText('Peto đang bận, bạn đứng thứ 2…')).toBeTruthy();
+    act(() => sent!.onQueue?.(1));
+    expect(screen.getByText('Peto đang bận, sắp tới lượt bạn…')).toBeTruthy();
+    await act(async () => sent!.onMeta?.('C', 'medium', row('Chào Peto')));
+    expect(screen.getByText('Đang chuẩn bị câu trả lời…')).toBeTruthy();
+    expect(screen.queryByText(/Peto đang bận/)).toBeNull();
+    await act(async () => { sent!.onDelta?.('Chào bạn'); sent!.onDone?.(); reply.resolve(); });
+  });
+
   it('gom tra cứu GitHub thành một dòng và giữ lỗi trong phần mở rộng', async () => {
     const reply = deferred<void>();
     const issue = 'Không tìm thấy missing.ts; thư mục gốc vẫn đọc được.';

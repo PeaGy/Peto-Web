@@ -46,14 +46,14 @@ async def create_imagine_job(
             if not parent or parent[0] != root_image_id or not root:
                 raise LookupError("Không tìm thấy ảnh hoặc phiên bản chỉnh sửa.")
         if status == "queued":
-            from core.config import IMAGINE_OWNER_QUEUE, MAX_CONCURRENT, MAX_QUEUE
+            from core.config import IMAGINE_MAX_CONCURRENT, IMAGINE_MAX_QUEUE, IMAGINE_OWNER_QUEUE
             if not root_image_id:
                 await db.execute("BEGIN IMMEDIATE")
             rows = await (await db.execute("SELECT owner FROM imagine_jobs WHERE status IN ('queued', 'running')")).fetchall()
             # Mỗi tài khoản: một lượt chạy và tối đa IMAGINE_OWNER_QUEUE lượt chờ; cả máy chủ vẫn theo giới hạn chung.
             if sum(row[0] == owner for row in rows) > IMAGINE_OWNER_QUEUE:
                 raise ImagineQueueFull("owner")
-            if len(rows) >= MAX_CONCURRENT + MAX_QUEUE:
+            if len(rows) >= IMAGINE_MAX_CONCURRENT + IMAGINE_MAX_QUEUE:
                 raise ImagineQueueFull("server")
         await db.execute(
             """

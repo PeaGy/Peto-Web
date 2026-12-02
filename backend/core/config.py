@@ -263,6 +263,10 @@ MAX_IMAGINE_N = _env_int("PETO_MAX_IMAGINE_N", 4, 1, 10)
 MAX_IMAGINE_SOURCE_BYTES = _env_int("PETO_MAX_IMAGINE_SOURCE_BYTES", 8 * 1024 * 1024, 1024, 20 * 1024 * 1024)
 # Lượt chờ của mỗi tài khoản sau lượt đang chạy (28/11/2026): chạy lần lượt, bỏ được khi chưa tới lượt.
 IMAGINE_OWNER_QUEUE = _env_int("PETO_IMAGINE_OWNER_QUEUE", 3, 0, 10)
+# Tạo ảnh có hàng riêng (2/12/2026): trước đó dùng chung chỗ với Chat, nên vài lượt ảnh là người nhắn Chat phải đợi.
+# Không đặt thì lấy bằng giới hạn của Chat, đúng như trước khi tách.
+IMAGINE_MAX_CONCURRENT = _env_int("PETO_IMAGINE_MAX_CONCURRENT", MAX_CONCURRENT, 1, 20)
+IMAGINE_MAX_QUEUE = _env_int("PETO_IMAGINE_MAX_QUEUE", MAX_QUEUE, 0, 50)
 
 # --- Giọng nói Companion ---------------------------------------------------
 # Nguồn chính thức ("Giọng Peto") chạy bằng khóa của chủ web, nên mỗi tài khoản Discord, Google, GitHub có một lượt ký tự

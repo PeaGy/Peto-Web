@@ -151,6 +151,7 @@ export function isConversation(item: Pick<Conversation, 'id' | 'version_ids'>, i
 
 export type ChatEvent =
   | { type: 'player_command'; command: PlayerCommand }
+  | { type: 'queue'; position: number }
   | { type: "meta"; conversation_id: string; effort: string; message?: Message; voice_stream?: boolean }
   | { type: "delta"; text: string }
   | { type: "emotion"; emotion: string; offset?: number }
@@ -173,6 +174,8 @@ export type ChatEvent =
 export interface ChatHandlers {
   onPlayerCommand?: (command: PlayerCommand) => Promise<void>;
   onStopped?: () => void;
+  /** Lượt còn xếp hàng trên máy chủ: thứ tự của nó (1 là kế tiếp). Chỉ tới trước ``onMeta``, và chỉ khi phải chờ thật. */
+  onQueue?: (position: number) => void;
   onMeta?: (conversationId: string, effort: string, message?: Message, voiceStream?: boolean) => void;
   onDelta?: (text: string) => void;
   /** Chỉ lượt Companion: cảm xúc Peto chọn, tới trước chữ để nhân vật đổi nét mặt ngay khi bắt đầu trả lời. */
@@ -1039,6 +1042,8 @@ export async function sendMessage(
 export async function dispatchChatEvent(event: ChatEvent, handlers: ChatHandlers, mode: ConversationMode = 'chat'): Promise<boolean> {
   if (event.type === 'player_command') {
     if (mode === 'companion') await handlers.onPlayerCommand?.(event.command);
+  } else if (event.type === 'queue') {
+    if (Number.isSafeInteger(event.position) && event.position > 0) handlers.onQueue?.(event.position);
   } else if (event.type === "meta") {
     handlers.onMeta?.(event.conversation_id, event.effort, event.message, event.voice_stream === true);
   } else if (event.type === "delta") {
