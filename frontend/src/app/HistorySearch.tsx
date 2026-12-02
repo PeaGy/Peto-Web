@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
+import { gfm } from '../shared/markdown/gfm';
 import type { Root, RootContent } from 'mdast';
 import { getConversationPreview, listConversations, UnauthorizedError, type Conversation } from '../shared/api/api';
 import './historySearch.css';
@@ -182,7 +182,7 @@ export default function HistorySearch({ onClose, onSelect, onUnauthorized }: { o
             {selected.archived && <p className="history-preview-note">Hội thoại đã lưu trữ</p>}
             {preview.truncated && <p className="history-preview-note">Đang xem phần cuối hội thoại.</p>}
             {preview.messages.map((message, index) => <article key={message.id ?? index} className={`history-preview-message ${message.role}`} aria-label={message.role === 'user' ? 'Bạn' : 'Peto'}>
-              <ReactMarkdown remarkPlugins={message.role === 'assistant' ? [remarkGfm, remarkPreviewCitations] : [remarkGfm]} urlTransform={safePreviewUrl} components={{
+              <ReactMarkdown remarkPlugins={message.role === 'assistant' ? [gfm, remarkPreviewCitations] : [gfm]} urlTransform={safePreviewUrl} components={{
                 img: ({ alt }) => <span className="history-preview-note">{alt ? `[Ảnh: ${alt}]` : '[Ảnh]'}</span>,
                 a: ({ href, children }) => href ? <a href={href} target="_blank" rel="noopener noreferrer">{children}</a> : <span>{children}</span>,
                 table: ({ children }) => <div className="history-preview-table"><table>{children}</table></div>,

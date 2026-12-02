@@ -1,7 +1,7 @@
 import { Suspense, useEffect, useId, useRef, useState } from 'react';
 import { Dropdown } from '../../shared/ui/Dropdown';
 import Markdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
+import { gfm } from '../../shared/markdown/gfm';
 import { UnauthorizedError } from '../../shared/api/api';
 import LazyBoundary from '../../shared/ui/LazyBoundary';
 import { DocumentIcon } from './DocumentWorkspace';
@@ -160,7 +160,7 @@ export default function DocumentPanel({ conversationId, open, expanded, selectio
               <p>{notes[page - 1] || 'Slide này không có ghi chú.'}</p>
             </section>
           </>}
-          {current && !slides && !sheet && (preview ? <PageImage key={preview} src={preview} page={page} title={current.title} /> : <article className="document-paper" aria-label="Nội dung tài liệu"><Markdown remarkPlugins={[remarkGfm]} components={{ img: ({ alt }) => <span>[Ảnh: {alt || 'không có mô tả'}]</span>, a: ({ children, href }) => <a href={href} target="_blank" rel="noopener noreferrer">{children}</a> }}>{current.content}</Markdown></article>)}
+          {current && !slides && !sheet && (preview ? <PageImage key={preview} src={preview} page={page} title={current.title} /> : <article className="document-paper" aria-label="Nội dung tài liệu"><Markdown remarkPlugins={[gfm]} components={{ img: ({ alt }) => <span>[Ảnh: {alt || 'không có mô tả'}]</span>, a: ({ children, href }) => <a href={href} target="_blank" rel="noopener noreferrer">{children}</a> }}>{current.content}</Markdown></article>)}
         </div>}
         {current && <p className="document-panel-note">{word ? 'Bản xem dựng lại từ nội dung tệp, không phải bố cục thật của Word. Phần Peto viết là Theo dõi thay đổi: mở bằng Word, chọn Review → Accept All Changes để giữ, hoặc Reject từng chỗ.' : sheet && current.style === 'workbook' ? 'Bản Peto sửa thẳng trên tệp bạn gửi: định dạng, công thức khác, biểu đồ và macro giữ như tệp gốc. Số liệu do Peto tính sẵn; Excel tính lại khi mở tệp.' : sheet ? 'Bấm một ô để xem công thức. Số liệu do Peto tính sẵn; Excel tính lại khi mở tệp. Biểu đồ trong Excel do Excel tự vẽ nên có thể khác chút.' : slides ? 'Bản xem vẽ lại cùng bố cục với tệp PPTX. Biểu đồ trong PowerPoint do PowerPoint tự vẽ nên có thể khác chút. Muốn sửa slide, nhắn Peto.' : preview ? current.format === 'docx' ? 'Bản xem PDF cùng nội dung. Font và ngắt trang có thể khác khi mở bằng Word.' : 'Bản xem từ tệp PDF đã lưu.' : 'Bản xem nội dung đã sửa. Tệp tải xuống có thể ngắt trang khác.'}</p>}
       </div>
