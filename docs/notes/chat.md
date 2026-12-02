@@ -701,8 +701,16 @@ whole.
   runs code or searches, the opening line becomes a `note` step as usual.
 - **Order.** The workbook reminder and the search reminder are tried first.
 - **Log.** "Nhắc viết tiếp: … (xin bài dài | định chạy mã)" shows how often and why it fires.
-- **Tests:** `test_write_follow_up.py`, with a fake Responses client and one end-to-end chat turn. Not yet run against
-  real Grok.
+- **Tests:** `test_write_follow_up.py`, with a fake Responses client and one end-to-end chat turn.
+- **Live check (2026-12-02, `96a0111`, effort medium).** Four of four long requests came back whole, in one round each,
+  and "Nhắc viết tiếp" never fired, so the prompt rule was enough. The reminder itself has not been seen with real Grok.
+  - **Slow.** Grok now drafts the whole text in its reasoning and then writes it again: 95–150 s of thinking and
+    4,300–12,000 reasoning tokens, for a total of 113–164 s.
+  - **Length.** The three "khoảng 1200 từ" stories ran to about 1,840, 2,150 and 2,300 words counted by spaces. The essay
+    of "đúng 500 chữ" was exactly 500.
+  - **Connection.** 11 s into the first two turns the browser's QUIC connection to Cloudflare broke
+    (`ERR_QUIC_PROTOCOL_ERROR`). The server had no restart or error, the page reconnected at once, showed "Kết nối vừa bị
+    ngắt nhưng Peto vẫn đang trả lời…" and both stories arrived whole.
 
 **"~" that struck text through.** In a live answer, "đừng mơ ♡~. Nhưng … chóng mặt~." came out struck through.
 `remark-gfm` accepts a single tilde by default, and Peto often ends sentences with "~". A "~" before a space cannot open
