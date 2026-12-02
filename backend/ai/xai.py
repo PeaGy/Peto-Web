@@ -39,7 +39,8 @@ from features.companion import player_tools
 from features.chat.context_budget import enforce as enforce_chat_budget, side_output_cap
 from features.chat import capabilities, request_context
 from prompts.chat import (CODE_PROMPT, FINALIZING_PROMPT, FOLLOW_UP_PROMPT, GITHUB_PROMPT, NO_GITHUB_PROMPT,
-                          RUNTIME_PLACEMENT_PROMPT, SEARCH_FALLBACK_PROMPT, SEARCH_FOLLOW_UP_PROMPT)
+                          RUNTIME_PLACEMENT_PROMPT, SEARCH_FALLBACK_PROMPT, SEARCH_FOLLOW_UP_PROMPT,
+                          WRITE_FOLLOW_UP_PROMPT)
 
 from .base import ChatMessage, ChatProvider, ProviderError, StreamChunk
 
@@ -76,6 +77,7 @@ PULSE_SECONDS = 10.0
 FOLLOW_UP_CHARS = 300
 FOLLOW_UP = FOLLOW_UP_PROMPT
 SEARCH_FOLLOW_UP = SEARCH_FOLLOW_UP_PROMPT
+WRITE_FOLLOW_UP = WRITE_FOLLOW_UP_PROMPT
 # Câu hứa tra web ("để mình lục xem", "mình kiểm tra lại cho chắc", "let me check"): ngày 22/11/2026 Grok (chế độ tìm web
 # tự động) viết câu như vậy rồi kết thúc lượt mà không tra. Chỉ xét câu ngắn của lượt chưa tra lần nào.
 _SELF = r"(?:mình|tớ|tôi|tui|em|anh|chị|peto)"
@@ -100,6 +102,27 @@ def announces_search(text: str) -> bool:
     Câu kết bằng dấu hỏi là câu hỏi lại người dùng ("Bạn đang tìm bản nào?"), không phải lời hứa tra."""
     text = unicodedata.normalize("NFC", text).casefold().replace("’", "'").strip()
     return not text.endswith("?") and bool(_SEARCH_PROMISE.search(text))
+
+
+# Xin một bài viết có số từ ("kể truyện khoảng 1200 từ", "write 500 words", "bài 1k từ"). Số từ phải từ 100 trở lên: khi đó
+# câu trả lời dưới FOLLOW_UP_CHARS ký tự chắc chắn chưa phải bài viết. Không tính "ký tự": tiểu sử 150 ký tự vốn ngắn.
+_WRITE = re.compile(r"(?<!\w)(?:viết|kể|soạn|sáng tác|làm|tạo|kéo dài|mở rộng|write|tell|draft|compose)(?!\w)")
+_WORD_COUNT = re.compile(r"(?<!\w)(\d{1,3}(?:[.,]\d{3})+|\d+)\s*(k|nghìn|ngàn)?\s*(?:từ|chữ|words?)(?!\w)")
+# Phần suy nghĩ nhắc tới công cụ chạy mã mà lượt không chạy lần nào.
+_CODE_PLAN = re.compile(r"code[\s_-]*interpreter", re.IGNORECASE)
+
+
+def asks_long_text(text: str) -> bool:
+    """Tin nhắn xin một bài viết từ 100 từ trở lên. Chỉ để nhắc Grok viết tiếp, không quyết định công cụ nào."""
+    text = unicodedata.normalize("NFC", text or "").casefold()
+    return bool(_WRITE.search(text)) and any(
+        int(re.sub(r"\D", "", number)) * (1000 if unit else 1) >= 100 for number, unit in _WORD_COUNT.findall(text))
+
+
+def only_done(text: str) -> bool:
+    """Chữ của lần nhắc viết tiếp mới chỉ là "XONG" (hoặc chưa đủ để biết), tức câu trả lời trước đã đủ."""
+    text = text.strip().casefold()
+    return len(text) <= FOLLOW_UP_CHARS and ("xong".startswith(text) or text.startswith("xong"))
 
 
 def _dump(item) -> dict:
@@ -349,6 +372,9 @@ class _ResponsesRun:
         self.follow_up_next = False
         # Nhắc tra web (announces_search): tối đa một lần mỗi lượt; lần gọi nhắc bắt buộc tra và phát chữ như thường.
         self.search_nudge = self.search_nudge_next = self.search_nudged = False
+        # Nhắc viết tiếp (chỉ có câu mở đầu): tối đa một lần mỗi lượt; chữ của lần nhắc phát ngay khi biết không phải "XONG".
+        self.write_nudge = self.write_nudge_next = self.write_nudged = False
+        self.long_text = asks_long_text(messages[-1].content if messages else "")
         self.round_index = 0
         self.finalizing = False
 
@@ -454,6 +480,7 @@ class _ResponsesRun:
         được xử lý, nên câu dẫn trước lần tra thứ hai ở lại và dính liền vào câu trả lời ("phân tích.Ad gửi…")."""
         self.written.clear()
         self.held.clear()
+        self.write_nudge = False     # câu mở đầu đã vào nhật ký: chữ viết sau là câu trả lời riêng, phát như thường
         if self.emitted_text:
             self.emitted_text = False
             return StreamChunk("replace")
@@ -464,6 +491,7 @@ class _ResponsesRun:
             self.round_index = round_index
             self.follow_up, self.follow_up_next = self.follow_up_next, False
             self.search_nudge, self.search_nudge_next = self.search_nudge_next, False
+            self.write_nudge, self.write_nudge_next = self.write_nudge_next, False
             # Dành lần gọi cuối để tổng hợp kết quả đã đọc, không mở thêm tra cứu khi hết ngân sách.
             self.finalizing = self.tools_enabled and (self.search_fallback or round_index == self.max_rounds
                                                       or self.calls_used >= self.max_calls)
@@ -475,7 +503,7 @@ class _ResponsesRun:
                 required_search=self.required_search(),
                 search_fallback=self.search_fallback, code_reason=self.code_reason, past_chats=self.past_chats)
             self.round_started = perf_counter()
-            if self.tools_enabled and not self.follow_up and not self.search_nudge:
+            if self.tools_enabled and not (self.follow_up or self.search_nudge or self.write_nudge):
                 # Mốc cho nhật ký "Đang làm": từ đây tới chữ hay lệnh đầu tiên là lúc mô hình suy nghĩ. Lần gọi nhắc làm
                 # tiếp không có mốc riêng: phía chat coi câu báo lần trước vẫn là bản nháp của lần gọi này, để khi Grok gọi
                 # công cụ thì câu báo thành câu dẫn trong nhật ký.
@@ -562,12 +590,14 @@ class _ResponsesRun:
         self.output_items: list[dict] = []
         self.completed = False
         self.recovering_search = False
-        self.emitted_text = self.follow_up or self.search_nudge   # lần gọi nhắc: câu báo lần trước vẫn đang hiện
+        # Lần gọi nhắc: câu báo lần trước vẫn đang hiện.
+        self.emitted_text = self.follow_up or self.search_nudge or self.write_nudge
         self.noted = False
         self.written: list[str] = []     # chữ lần gọi này đã phát
         # Chữ của lần gọi nhắc được giữ lại: Grok gọi công cụ thì phát (thành câu dẫn cùng câu báo), không gọi thì đó
         # chỉ là "XONG" hay lời đệm, bỏ đi.
         self.held: list[str] = []
+        self.reasoning: list[str] = []   # phần suy nghĩ của lần gọi này, chỉ để biết Grok có định chạy mã không
         stream = None
         try:
             stream = await p._client.responses.create(**self.create_kwargs)
@@ -665,6 +695,7 @@ class _ResponsesRun:
         elif event_type in _REASONING_DELTA_TYPES:
             delta = getattr(event, "delta", "")
             if delta:
+                self.reasoning.append(delta)
                 yield StreamChunk("thinking", delta)
         elif event_type in {"response.output_text.delta", "peto.citation"}:
             delta = getattr(event, "delta", "")
@@ -672,6 +703,14 @@ class _ResponsesRun:
                 self.emitted_text = True
                 if self.follow_up:
                     self.held.append(delta)
+                elif self.write_nudge and not self.written:
+                    self.held.append(delta)
+                    text = "".join(self.held)
+                    if not only_done(text):
+                        self.held.clear()
+                        text = "\n\n" + text.lstrip()
+                        self.written.append(text)
+                        yield text
                 else:
                     self.written.append(delta)
                     yield delta
@@ -720,6 +759,17 @@ class _ResponsesRun:
             # Bắt đầu viết lệnh gọi công cụ: lệnh sửa Excel dài có thể mất cả phút.
             yield StreamChunk("tool", str(getattr(item, "name", "") or ""))
 
+    def unfinished_opening(self, written_text: str) -> str | None:
+        """Câu trả lời ngắn mới chỉ là câu mở đầu: người dùng xin bài viết từ 100 từ, hoặc Grok định chạy mã mà không chạy.
+        Chỉ ở tab Trò chuyện với Grok, khi có công cụ chạy mã, và lượt chưa gọi công cụ nào (đã tạo tệp thì trả lời ngắn
+        là đúng)."""
+        if (self.code_reason is not None or self.write_nudged or self.finalizing or self.calls_used
+                or self.round_index + 1 >= self.max_rounds or not 0 < len(written_text) <= FOLLOW_UP_CHARS):
+            return None
+        if self.long_text:
+            return "xin bài dài"
+        return "định chạy mã" if not self.code_ids and _CODE_PLAN.search("".join(self.reasoning)) else None
+
     async def _finish_round(self) -> AsyncIterator[str | StreamChunk]:
         """Sau một lần gọi: tổng hợp sau lượt tra lỗi, dừng, hay nhắc làm tiếp. Đặt ``self.decision``."""
         if self.recovering_search:
@@ -758,6 +808,9 @@ class _ResponsesRun:
                     yield "\n\n" + extra
                 return
             written_text = "".join(self.written).strip()
+            if self.write_nudge:
+                logger.info("Nhắc viết tiếp: lần gọi nhắc viết thêm %d ký tự", len(written_text))
+                return
             if self.watching and not self.finalizing and self.round_index + 1 < self.max_rounds \
                     and self.calls_used < self.max_calls and 0 < len(written_text) <= FOLLOW_UP_CHARS:
                 self.watching = False
@@ -777,6 +830,14 @@ class _ResponsesRun:
                 self.payload_input.append({"role": "user", "content": [{"type": "input_text", "text": SEARCH_FOLLOW_UP}]})
                 logger.info("Nhắc tìm web: lần gọi %d chỉ hứa tra (%d ký tự), chưa tra", self.round_index + 1,
                             len(written_text))
+                self.decision = 'continue'
+            elif reason := self.unfinished_opening(written_text):
+                # Câu mở đầu ở lại trên màn hình và bài viết nối tiếp ngay sau nó.
+                self.write_nudged = self.write_nudge_next = True
+                self.payload_input.extend(self.output_items)
+                self.payload_input.append({"role": "user", "content": [{"type": "input_text", "text": WRITE_FOLLOW_UP}]})
+                logger.info("Nhắc viết tiếp: lần gọi %d chỉ viết %d ký tự (%s)", self.round_index + 1,
+                            len(written_text), reason)
                 self.decision = 'continue'
             return
         if self.finalizing:

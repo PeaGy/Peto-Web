@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Dropdown } from '../../shared/ui/Dropdown';
 import Markdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
+import { gfm } from '../../shared/markdown/gfm';
 import { UnauthorizedError } from '../../shared/api/api';
 import { deleteDocument, downloadDocument, draftTitle, getDocument, saveDocument, type DocumentDraftRequest, type SavedDocument } from './documentApi';
 
@@ -138,7 +138,7 @@ export default function DocumentWorkspace({ request, onUnauthorized, selection, 
           <label htmlFor="document-content">Nội dung</label><textarea id="document-content" className="text-field" value={content} maxLength={60000} disabled={!!busy} onChange={event => setContent(event.target.value)} />
           <small>{content.length.toLocaleString('vi-VN')} / 60.000 ký tự · Giữ các dấu định dạng của bản nháp để bảo toàn tiêu đề và bảng.</small>
         </div> : <article className="document-paper" aria-label="Nội dung tài liệu">
-          <h1>{title}</h1><Markdown remarkPlugins={[remarkGfm]} components={{
+          <h1>{title}</h1><Markdown remarkPlugins={[gfm]} components={{
             img: ({ alt }) => <span>[Ảnh: {alt || 'không có mô tả'}]</span>,
             a: ({ children, href }) => <a href={href} target="_blank" rel="noopener noreferrer">{children}</a>,
           }}>{content.replace(/^\s*#{1,6}\s+([^\n]+)\n?/, (match, heading: string) => heading.trim() === title.trim() ? '' : match)}</Markdown>

@@ -8,7 +8,7 @@
  */
 import { useEffect, useMemo, useSyncExternalStore } from "react";
 import type { Options } from "react-markdown";
-import remarkGfm from "remark-gfm";
+import { gfm } from "./gfm";
 
 type Plugins = NonNullable<Options["remarkPlugins"]>;
 
@@ -76,7 +76,7 @@ export function useMarkdownPlugins(text: string): { remarkPlugins: Plugins; rehy
   const code = ready & 2 ? loaded.code : undefined;
   // Cùng bộ plugin thì giữ nguyên mảng, để nơi dùng (tin nhắn đang chạy) nhớ được cây Markdown giữa các lần vẽ.
   return useMemo(() => ({
-    remarkPlugins: [remarkGfm, ...(math?.remark ?? []), ...(code?.remark ?? [])],
+    remarkPlugins: [gfm, ...(math?.remark ?? []), ...(code?.remark ?? [])],
     rehypePlugins: [...(math?.rehype ?? []), ...(code?.rehype ?? [])],
   }), [math, code]);
 }

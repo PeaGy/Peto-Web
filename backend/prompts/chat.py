@@ -212,7 +212,11 @@ CODE_PROMPT = (
     "an excerpt was available. It returns printed text only and cannot create files or charts for the user; use "
     "create_spreadsheet or create_document for files. Print every value you report and take numbers from the output. "
     "If the code fails or times out, say so instead of guessing. The work timeline shows the code and its output; do "
-    "not mention sandbox paths or repeat the whole code unless asked."
+    "not mention sandbox paths or repeat the whole code unless asked.\n"
+    # 2/12/2026: xin truyện "khoảng 1200 từ", 4 trong 5 lượt Grok định đếm từ bằng mã, viết câu mở đầu rồi kết thúc lượt.
+    "Never draft your own writing in code or count its words with it. Write the whole story, essay, post or letter "
+    "directly in the answer and treat a requested length as approximate. Your turn ends when you stop writing, so an "
+    "opening line alone leaves the user with nothing."
 )
 GITHUB_PROMPT = (
     "GitHub is connected. Use github_* for repository or Actions data. Tools are read-only: do not claim to edit, "
@@ -247,6 +251,15 @@ SEARCH_FOLLOW_UP_PROMPT = (
     "[Automatic Peto reminder, not the user's words] Your last reply said you would search or check, but you did not "
     "search, so the user still has no answer. Search the web now, then answer the question. Do not repeat the "
     "announcement."
+)
+
+# ai/xai.py gửi lời nhắc này một lần khi một câu trả lời ngắn mới chỉ là câu mở đầu (2/12/2026). "XONG" bị bỏ đi như trên.
+WRITE_FOLLOW_UP_PROMPT = (
+    "[Automatic Peto reminder, not the user's words] Your last reply seems to have ended after its opening line, so the "
+    "user has not received what they asked for. Continue now in this reply: give the complete text or answer itself, "
+    "right after that line and without repeating it. Treat a requested length as approximate and do not count words "
+    "with code; use code_interpreter only if the request needs a real calculation. If your last reply already answered "
+    "the request completely, reply with exactly one word: XONG."
 )
 
 
