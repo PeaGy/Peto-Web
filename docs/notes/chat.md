@@ -680,6 +680,36 @@ with `--rates`, USD) ceiling before running, and adds per-model time-to-first-te
 
 # Dated log (newest first)
 
+## Opening line, then stop; and "~" that struck text through (2026-12-02, branch `chat-unfinished-writing`)
+
+**Opening line, then stop.** On the live site (Peto, effort medium) four of five turns asking for a story of "khoảng 1200
+từ" ended `complete` with only a lead-in such as "Mình đếm chữ cho đủ khoảng 1200 từ đã…". The reasoning planned to count
+the words with the code interpreter. `model_usage` shows one round, `code_calls_seen=0` and 35–45 output tokens besides
+reasoning, so nothing was lost on our side: Grok ended the turn itself. The same request without a word count came back
+whole.
+
+- **Prompt.** `CODE_PROMPT` now forbids drafting or counting Peto's own writing with code, and treats a requested length
+  as approximate. Counting words in a text the user gave is still allowed.
+- **Safety net in `ai/xai.py`.** One reminder per turn (`WRITE_FOLLOW_UP`), only in Web Chat with Grok while the code tool
+  is available, when a round ends with at most `FOLLOW_UP_CHARS` (300) characters and no tool has been called this turn.
+  It also needs one of these (`unfinished_opening`):
+  - the message asks for a text of 100 words or more (`asks_long_text`: a writing verb plus "1200 từ", "500 chữ", "1k
+    từ", "300 words"). "ký tự" does not count, because a 150-character bio is short anyway;
+  - the reasoning mentions the code interpreter and no code ran.
+- **What the user sees.** Like the search reminder, there is no second `round` chunk, so the opening line stays and the
+  text streams right after it. Only a reply starting with "XONG" is held, and dropped when short. If the reminder round
+  runs code or searches, the opening line becomes a `note` step as usual.
+- **Order.** The workbook reminder and the search reminder are tried first.
+- **Log.** "Nhắc viết tiếp: … (xin bài dài | định chạy mã)" shows how often and why it fires.
+- **Tests:** `test_write_follow_up.py`, with a fake Responses client and one end-to-end chat turn. Not yet run against
+  real Grok.
+
+**"~" that struck text through.** In a live answer, "đừng mơ ♡~. Nhưng … chóng mặt~." came out struck through.
+`remark-gfm` accepts a single tilde by default, and Peto often ends sentences with "~". A "~" before a space cannot open
+a strikethrough, but "♡~." can. `shared/markdown/gfm.ts` now holds one setting (`singleTilde: false`) for Chat, the React Companion,
+the history preview and the two document views, so only `~~text~~` is struck through. Word and PDF export (markdown-it)
+already worked that way. Saved answers display correctly without any change. Test: `markdownTilde.test.tsx`.
+
 ## Queue notice while a turn waits (2026-12-02, branch `chat-queue-notice`)
 
 The owner asked whether people see that they are waiting when many chat at once, and whether Peto needs a "high
@@ -705,10 +735,8 @@ each person is told only about their own wait, and only while it lasts.
 - **Live check (2026-12-02, `4035d6e`).** One account is enough to see the queue: the limit counts running turns, not
   accounts, so four chats sent 4 s apart (past the 3 s cooldown) fill the three slots. The fourth showed its place,
   waited about 10 s and was answered, and an image started at once meanwhile. Results in `unverified.md`.
-- **Found during that check, not fixed.** Asked for a story of "khoảng 1200 từ", Peto often ended the turn after a lead-in
-  such as "Mình đếm chữ cho đủ khoảng 1200 từ đã…". Its reasoning planned to count words with the code interpreter,
-  then no call came. `CODE_PROMPT` says the tool is not for writing, and the announced-but-no-call follow-up in
-  `ai/xai.py` covers only file edits and web search.
+- **Found during that check.** A story of "khoảng 1200 từ" often stopped after its opening line: see "Opening line, then
+  stop" below.
 
 ## Scroll and accessibility ideas from assistant-ui (2026-11-28, branch `chat-a11y-follow`)
 

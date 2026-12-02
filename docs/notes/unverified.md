@@ -56,10 +56,9 @@ line once it has been tried, and record the result in the area's note file. Paid
   to "Đang chuẩn bị câu trả lời…" and was answered. An image started at once while Chat was full. A send inside the
   cooldown said "Bạn gửi nhanh quá…" — `chat.md`, "Queue notice while a turn waits".
 - [ ] Still not seen live: a place above 1 counting down, and Chat answering while the image slots are full.
-- [ ] **Open problem found 2026-12-02: a story with a word count stops after its opening line.** Four of five live turns
-  asking for "khoảng 1200 từ" (Peto, effort medium) ended `complete` with only a 86–122 character lead-in. In the ones
-  read, the reasoning planned to count the words with the code interpreter, but no tool call followed. The same request
-  without a word count came back whole in 15 s. Not fixed — `chat.md`, "Queue notice while a turn waits" (live check).
+- [ ] After deploying, ask real Grok for a story of "khoảng 1200 từ" a few times: each answer holds the whole story, and
+  the log shows whether "Nhắc viết tiếp" was needed. Before the fix 4 of 5 stopped after the opening line — `chat.md`,
+  "Opening line, then stop".
 - [ ] After deploying, ask Chat "peto agent app cơ" and "tải Peto Agent ở đâu": expect the desktop app and a /download/ link first, the CLI second — `chat.md`, "Peto knows the Peto Agent desktop app".
 - [ ] Share links on a second device (phone, not signed in) and the link preview when pasted into Discord or
   Messenger. Create, read signed out and revoke were checked live on 2026-11-28 — `chat.md`, "Share links".
