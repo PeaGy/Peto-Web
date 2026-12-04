@@ -11,16 +11,38 @@
     width: min(280px, 86vw);
     padding: calc(12px + env(safe-area-inset-top, 0px)) calc(10px + env(safe-area-inset-right, 0px)) calc(6px + env(safe-area-inset-bottom, 0px)) calc(10px + env(safe-area-inset-left, 0px));
     box-shadow: var(--shadow-strong);
+    /* Ngăn kéo trượt từ mép trái (4/12/2026): mở 260ms, đóng nhanh hơn 220ms, cùng đường cong ngăn kéo của Cài đặt.
+       display chuyển rời rạc để lúc đóng vẫn kịp trượt ra trước khi ẩn; trình duyệt cũ thì hiện/ẩn ngay như trước. */
+    transform: translateX(-100%);
+    transition: transform 220ms var(--ease-drawer), display 220ms allow-discrete;
   }
-  .sidebar.open { display: flex; }
+  .sidebar.open {
+    display: flex;
+    transform: none;
+    transition: transform 260ms var(--ease-drawer), display 260ms allow-discrete;
+  }
   .sidebar-backdrop {
-    display: block;
+    display: none;
     position: fixed;
     inset: 0;
     z-index: 15;
     border: 0;
     background: rgba(0, 0, 0, 0.45);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 180ms var(--ease-out), display 180ms allow-discrete;
   }
+  .sidebar-backdrop.open { display: block; opacity: 1; pointer-events: auto; }
+  @starting-style {
+    .sidebar.open { transform: translateX(-100%); }
+    .sidebar-backdrop.open { opacity: 0; }
+  }
+  /* Giảm chuyển động: ngăn kéo chỉ mờ dần, không trượt. */
+  :root[data-motion="reduced"] .app .sidebar { transform: none; opacity: 0; transition: opacity 160ms ease-out, display 160ms allow-discrete; }
+  :root[data-motion="reduced"] .app .sidebar.open { opacity: 1; }
+  /* Nền tối là một nút: quy tắc chung "nút không chuyển tiếp khi Giảm" (interactions.css) không được tắt phần hiện dần. */
+  :root[data-motion="reduced"] .sidebar-backdrop { transition: opacity 180ms ease-out, display 180ms allow-discrete; }
+  @starting-style { :root[data-motion="reduced"] .app .sidebar.open { transform: none; opacity: 0; } }
   .menu-btn { display: grid; }
   .sidebar-toggle { display: none; }
   .bubble.user { max-width: 92%; }

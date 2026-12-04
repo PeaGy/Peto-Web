@@ -339,6 +339,37 @@ dislike it reduce it here, like Claude's Appearance → Motion.
 
 # Dated log (newest first)
 
+## Motion polish (2026-12-04, branch `ui-motion-polish`)
+
+The owner asked whether to improve Peto Web's animations. A read-only audit (repo skill `improve-animations`, against
+`DESIGN.md` §7) found the motion mostly right: no `transition: all`, no `scale(0)`, the Motion setting nearly
+everywhere, the history search deliberately instant. The problem was unevenness, where some things animated and others
+of the same kind appeared out of nowhere. The owner picked five items. The sixth, the only `ease-in` in the app, was
+dropped because it is in the old React Companion (`companionChat.css:203`), which the live site no longer uses.
+Not reported, because they were settled: the AIRI loading bar's overshoot, the desktop sidebar resize, and the long
+motion on `/docs` and `/download`.
+
+- **Phone sidebar drawer** (`app/mobileShell.css`). It slides in from the left in 260ms and out in 220ms with
+  `--ease-drawer`. `display` transitions with `allow-discrete` so closing can slide before hiding; browsers without it
+  show and hide at once as before. The backdrop `<button>` is now always rendered (class `open`, `aria-hidden` and
+  `tabIndex=-1` when closed, `display: none` after its 180ms fade). Reduced motion: the drawer only fades (160ms). The
+  backdrop needs its own reduced rule because `interactions.css` turns off transitions on every button in reduced mode.
+- **Conversation, project and avatar menus** (`shared/ui/menu.css` keyframes `popup-menu-down`/`popup-menu-fade`): open
+  like the account menu, 160ms, 4px and `scale(0.98)`, from the corner nearest the trigger. Entry only: the conversation
+  menu unmounts on close.
+- **Dialogs** (`shared/ui/dialog.css`): `.text-edit-dialog` (rename, share, move to project), `.confirm-dialog` (every
+  delete confirmation, Agent connect) and `.pasted-text-preview` open like Settings (200ms from 0.97, backdrop 180ms);
+  the full-screen image viewer only fades. Closing stays instant.
+- **Sources panel** (`chat/sources.css`): enters like the Diagram panel beside it, 240ms, 16px from the right on desktop
+  and 24px up as a phone sheet, with its backdrop fading.
+- **Notices above the composer** (`chat/replyRecovery.css`): the error with "Thử lại" and the reply-recovery line fade
+  in and rise 4px in 180ms. A text change in the same notice does not replay it.
+- **Tests:** `browser-tests/motion-polish.spec.ts` records `transitionrun`/`animationstart` on PC and phone in both
+  Motion modes. The drawer stays visible while it slides closed, so "open the sidebar if it is not visible" skipped the
+  tap and then lost the sidebar: the shared `openSidebar` helper now checks the `open` class on phones (any ☰ label),
+  and `routing.spec.ts` and `companion-player.spec.ts` use it instead of their own copies.
+- **Not checked:** feel on a real phone, and Safari, where `transition-behavior: allow-discrete` needs 17.4 or later.
+
 ## Flaky browser tests cleaned up (2026-11-28, branch `fix-flaky-browser-tests`)
 
 Every full Playwright run had 4–13 failures that passed when rerun alone, so a red run told nothing. The causes:

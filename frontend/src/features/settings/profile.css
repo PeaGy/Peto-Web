@@ -10,7 +10,8 @@
 .profile-avatar-trigger:focus-visible .profile-avatar-edit { opacity: 1; }
 .profile-avatar-trigger:disabled { opacity: .55; cursor: wait; }
 /* Nền, viền, bóng và mục lấy từ .popup-menu (shared/ui/menu.css). */
-.profile-avatar-options { position: absolute; right: 0; top: calc(100% + 8px); width: 192px; z-index: 31; }
+.profile-avatar-options { position: absolute; right: 0; top: calc(100% + 8px); width: 192px; z-index: 31;
+  transform-origin: top right; animation: popup-menu-down 160ms var(--ease-out); }
 .profile-avatar-status, .profile-avatar-error { max-width: 240px; font-size: 12px; line-height: 1.5; text-align: right; color: var(--muted); }
 .profile-avatar-error { color: var(--danger); }
 @media (hover: hover) and (pointer: fine) {
