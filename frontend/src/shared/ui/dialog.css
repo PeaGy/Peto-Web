@@ -31,3 +31,13 @@ button:focus-visible, a:focus-visible, .table-scroll:focus-visible {
   background: var(--panel-2);
 }
 
+
+/* Hiệu ứng mở dùng chung cho hộp thoại (4/12/2026), giống hộp Cài đặt: hộp phóng từ 0,97 và hiện dần trong 200ms,
+   nền tối hiện dần 180ms. Hộp xem ảnh phủ kín màn hình nên chỉ hiện dần. Đóng thì tắt ngay như trước.
+   Giảm chuyển động: chỉ còn hiện dần. Hộp tìm hội thoại cố ý không có hiệu ứng (mở rất thường xuyên). */
+:is(.text-edit-dialog, .confirm-dialog, .pasted-text-preview)[open] { animation: dialog-in 200ms var(--ease-out); }
+:is(.text-edit-dialog, .confirm-dialog, .pasted-text-preview, .chat-image-viewer)[open]::backdrop { animation: dialog-fade 180ms ease-out; }
+.chat-image-viewer[open] { animation: dialog-fade 180ms ease-out; }
+@keyframes dialog-in { from { opacity: 0; transform: scale(0.97); } }
+@keyframes dialog-fade { from { opacity: 0; } }
+:root[data-motion="reduced"] :is(.text-edit-dialog, .confirm-dialog, .pasted-text-preview)[open] { animation-name: dialog-fade; }

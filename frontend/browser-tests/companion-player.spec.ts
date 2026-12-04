@@ -1,17 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
 import { Buffer } from 'node:buffer';
-import { mockPeto, noPageOverflow } from './fixtures';
+import { mockPeto, noPageOverflow, openSidebar } from './fixtures';
 import { installApi, stats, nativeVolume } from './youtubeFixture';
 
 const video = 'https://www.youtube.com/watch?v=Soy4jGPHr3g';
 const chat = (page: Page) => page.getByRole('textbox', { name: 'Nhắn cho Peto trong Companion', exact: true });
 test.use({ permissions: ['microphone'], launchOptions: { args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] } });
-async function openSidebar(page: Page) {
-  if (!await page.locator('.sidebar').isVisible()) {
-    await page.getByRole('button', { name: /^(Mở menu|Mở danh sách hội thoại)$/ }).first().click();
-  }
-  await expect(page.locator('.sidebar')).toBeVisible();
-}
 async function openPlayer(page: Page, mobile: boolean) {
   if (mobile) await page.getByRole('button', { name: 'Mở menu', exact: true }).click();
   await page.getByRole('button', { name: 'Player', exact: true }).click();

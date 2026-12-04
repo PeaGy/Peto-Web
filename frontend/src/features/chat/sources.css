@@ -55,3 +55,15 @@
   .web-source-card { padding-inline: 16px; }
   .web-sources-trigger { min-height: 36px; }
 }
+
+/* Mở bảng Nguồn (4/12/2026) giống bảng Sơ đồ đứng cùng chỗ: máy tính trượt vào từ phải 16px, điện thoại trồi lên 24px,
+   240ms; nền tối của bảng trên điện thoại hiện dần. Giảm chuyển động: chỉ hiện dần. */
+.sources-panel[open] { animation: sources-panel-in 240ms var(--ease-out); }
+@keyframes sources-panel-in { from { opacity: 0; transform: translateX(16px); } }
+@keyframes sources-panel-up { from { opacity: 0; transform: translateY(24px); } }
+@keyframes sources-panel-fade { from { opacity: 0; } }
+@media (max-width: 1100px) {
+  .sources-panel[open] { animation-name: sources-panel-up; }
+  .sources-panel[open]::backdrop { animation: sources-panel-fade 180ms ease-out; }
+}
+:root[data-motion="reduced"] .sources-panel[open] { animation-name: sources-panel-fade; }

@@ -105,7 +105,10 @@ export async function mockPeto(page: Page, options: { long?: boolean; broken?: b
 }
 
 export async function openSidebar(page: Page) {
-  if (!await page.locator('.sidebar').isVisible()) await page.getByRole('button', { name: 'Mở danh sách hội thoại', exact: true }).click();
+  // Điện thoại: ngăn kéo còn hiện trong lúc trượt ra (4/12/2026), nên nhìn lớp "open" chứ đừng nhìn thanh bên có hiện không.
+  // Máy tính: thanh bên không phải ngăn kéo (không position: fixed) và luôn hiện.
+  const open = await page.locator('.sidebar').evaluate(element => getComputedStyle(element).position !== 'fixed' || element.classList.contains('open'));
+  if (!open) await page.getByRole('button', { name: /^(Mở menu|Mở danh sách hội thoại)$/ }).first().click();
   await expect(page.locator('.sidebar')).toBeVisible();
 }
 export async function openChat(page: Page) {

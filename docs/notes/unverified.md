@@ -223,6 +223,9 @@ line once it has been tried, and record the result in the area's note file. Paid
 
 ## Frontend (`frontend.md`)
 
+- [ ] The motion polish of 2026-12-04 on a real phone and in Safari: the sidebar drawer slides in and out without a
+  flash, the backdrop fades, the ⋯ menu, rename dialog, Sources sheet and error notice feel quick rather than slow.
+  Only Playwright Chromium has run it — `frontend.md`, "Motion polish".
 - [x] The Companion-style loading screen on the live site (checked 2026-12-02 on `4035d6e`, headless Chromium, PC and
   390 px, slowed to 90 KB/s with 200 ms latency). The splash painted about 0.1 s after the 2 KB stylesheet, the logo
   stayed in the same place when React took over, Comfortaa loaded, and there was no console or CSP error.

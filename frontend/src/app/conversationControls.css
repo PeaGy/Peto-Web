@@ -38,7 +38,8 @@
   }
 }
 /* Nền, viền, bóng và mục lấy từ .popup-menu (shared/ui/menu.css). */
-.conversation-menu-popup { position:fixed; margin:0; width:196px; box-sizing:border-box; }
+/* Mở ngay dưới nút ⋯ (App.menuPosition canh mép trái nút), nên mọc ra từ góc trên bên trái. */
+.conversation-menu-popup { position:fixed; margin:0; width:196px; box-sizing:border-box; transform-origin:top left; animation:popup-menu-down 160ms var(--ease-out); }
 .conversation-menu-popup::backdrop { background:transparent; }
 .history-dialog { width:min(700px,calc(100vw - 24px)); max-height:80dvh; padding:0; border:1px solid var(--line); border-radius:20px; background:var(--panel); color:var(--text); box-shadow:var(--dialog-shadow); }
 .history-dialog::backdrop { background:#0006; }

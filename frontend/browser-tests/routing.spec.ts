@@ -2,10 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { mockPeto, noPageOverflow, openSidebar, title } from './fixtures';
 
 async function go(page: Page, label: string) {
-  if (!await page.locator('.sidebar').isVisible()) {
-    await page.getByRole('button', { name: /^(Mở menu|Mở danh sách hội thoại)$/ }).click();
-  }
-  await expect(page.locator('.sidebar')).toBeVisible();
+  await openSidebar(page);
   await page.locator('.app-nav').getByRole('button', { name: label, exact: true }).click();
 }
 

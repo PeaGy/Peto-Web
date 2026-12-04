@@ -50,3 +50,10 @@
 @media (max-width: 720px) {
   .companion-panel .reply-recovery { background: var(--stage-surface); color: var(--stage-text); }
 }
+
+/* Dòng báo trên ô nhắn (4/12/2026): báo lỗi kèm "Thử lại" và báo khôi phục câu trả lời hiện dần, nhích lên 4px trong
+   180ms thay vì bật ra. Đổi chữ trong cùng một dòng thì không chạy lại. Giảm chuyển động: chỉ hiện dần. */
+.chat-dock :is(.chat-error, .reply-recovery) { animation: dock-notice-in 180ms var(--ease-out); }
+@keyframes dock-notice-in { from { opacity: 0; transform: translateY(4px); } }
+@keyframes dock-notice-fade { from { opacity: 0; } }
+:root[data-motion="reduced"] .chat-dock :is(.chat-error, .reply-recovery) { animation-name: dock-notice-fade; }

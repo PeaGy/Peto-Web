@@ -998,13 +998,14 @@ function AppContent() {
   return (
     <div className="app">
       {view === 'chat' && !readOnly && <button className="chat-skip" type="button" onClick={() => textareaRef.current?.focus({ preventScroll: true })}>Đến ô nhắn</button>}
-      {sidebarOpen && (
-        <button
-          className="sidebar-backdrop"
-          aria-label="Đóng danh sách hội thoại"
-          onClick={() => setSidebarOpen(false)}
-        />
-      )}
+      {/* Luôn có trong trang để nền tối mờ dần cả lúc đóng; đóng rồi thì CSS ẩn hẳn (display: none). */}
+      <button
+        className={sidebarOpen ? 'sidebar-backdrop open' : 'sidebar-backdrop'}
+        aria-label="Đóng danh sách hội thoại"
+        aria-hidden={!sidebarOpen || undefined}
+        tabIndex={sidebarOpen ? undefined : -1}
+        onClick={() => setSidebarOpen(false)}
+      />
 
       <Sidebar
         projects={<ProjectSidebar key={auth.user?.id} state={projectState} activeId={activeProjectId} conversationId={conversationId} disabled={streaming || deleting || projectBusy}

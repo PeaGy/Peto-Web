@@ -50,3 +50,9 @@
 @media (pointer: coarse) {
   .popup-menu > :is(button, a) { min-height: 44px; }
 }
+
+/* Hiệu ứng mở dùng chung cho menu hành động mở xuống dưới nút (4/12/2026): giống menu tài khoản, 160ms, nhích 4px và
+   phóng từ 0,98. Menu tự đặt transform-origin về phía nút của nó. Giảm chuyển động thì chỉ mờ dần. */
+@keyframes popup-menu-down { from { opacity: 0; transform: translateY(-4px) scale(0.98); } }
+@keyframes popup-menu-fade { from { opacity: 0; } }
+:root[data-motion="reduced"] :is(.conversation-menu-popup, .profile-avatar-options) { animation-name: popup-menu-fade; }
