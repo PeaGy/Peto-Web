@@ -680,6 +680,32 @@ with `--rates`, USD) ceiling before running, and adds per-model time-to-first-te
 
 # Dated log (newest first)
 
+## Title bar with Share, like Claude (2026-12-04, branch `chat-title-share`)
+
+The owner could not find "Chia sẻ" in the conversation `⋯` menu and asked for the ChatGPT/Claude layout: the conversation
+name on the left of the top bar and a Share button on the right. From three mockups they picked "Như Claude".
+
+- **Top bar** (`app/ChatHeaderActions.tsx`, `app/chatHeader.css`), shown only for a conversation that is in the list. A
+  new chat has neither button, and neither has an archived one.
+  - **Name, on the left.** A button with a chevron, accessible name "Hội thoại: <tên>" so it does not clash with the
+    sidebar row's name. It opens the same conversation menu as the sidebar `⋯` (rename, pin, move, archive, export,
+    delete) under itself (`conversationMenu.fromTitle` drives `aria-expanded`). A long name is cut with "…" and the
+    tooltip shows the whole name.
+  - **"Chia sẻ", on the right,** before the document panel toggle. On phones it shows the icon only.
+  - Both float on the bar like its round buttons. Their rules start with `.chat > .chat-tools >` because the generic
+    rule for that bar makes every button a 40px square.
+- **Share panel** (`ShareDialog`, class `share-popover`): it stays a modal `<dialog>`, which keeps focus inside, but
+  drops below the button with its right edge on the button's and a transparent backdrop. On phones it is moved left to
+  stay 12px from the screen edge. It opens like the action menus (160ms). Clicking outside or Esc closes it. The
+  "Xong"/"Hủy" button and the repeated conversation name are gone, and the explanation text is unchanged.
+- **Removed** "Chia sẻ" from the `⋯` menu. Cài đặt → Link chia sẻ is unchanged.
+- **Test:** `share-links.spec.ts` (PC and phone) checks that the `⋯` menu has no "Chia sẻ", that the name opens the menu
+  below itself, that the panel sits under the button and inside the screen, that clicking outside closes it, and that a
+  new chat has no Share.
+- **How Claude's Share compares** (from the owner's screenshot, not tried): it is also a snapshot ("Only messages up until
+  now will be shared"), but access defaults to "Only people invited" with email invites. Peto's link is readable by
+  anyone with it, which the owner chose on 2026-11-28.
+
 ## Opening line, then stop; and "~" that struck text through (2026-12-02, branch `chat-unfinished-writing`)
 
 **Opening line, then stop.** On the live site (Peto, effort medium) four of five turns asking for a story of "khoảng 1200
@@ -809,9 +835,9 @@ signing in, and images are off by default with a tick box to include them.
   - Other files and generated documents show as names only. A footer carries an AI disclaimer and "Trò chuyện với
     Peto". An unknown or revoked link shows "Không mở được link".
 - **In the app.**
-  - **"Chia sẻ"** opens `ShareDialog`; it is first in the conversation `⋯` menu, as in ChatGPT. The dialog explains
-    what is shared, has the "Kèm ảnh bạn đã gửi" box, then shows the link with "Chép link", the snapshot time and count,
-    "Cập nhật link" and "Xóa link".
+  - **"Chia sẻ"** opens `ShareDialog`. It explains what is shared, has the "Kèm ảnh bạn đã gửi" box, then shows the
+    link with "Chép link", the snapshot time and count, "Cập nhật link" and "Xóa link". Since 2026-12-04 it opens from
+    the top bar, not the `⋯` menu: see "Title bar with Share, like Claude".
   - **Cài đặt → Link chia sẻ** (`ShareLinks.tsx`) lists the links with open, copy and confirmed delete.
 - **Tests.**
   - `backend/tests/test_sharing.py`: create, read anonymously, later messages excluded, update keeps the id, revoke,

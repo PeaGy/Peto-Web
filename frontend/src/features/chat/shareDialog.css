@@ -1,4 +1,19 @@
-/* Hộp "Chia sẻ cuộc trò chuyện" (28/11/2026), dựng trên .text-edit-dialog. */
+/* Bảng "Chia sẻ cuộc trò chuyện" (28/11/2026). Từ 4/12/2026 nó thả xuống ngay dưới nút Chia sẻ trên thanh trên (mẫu
+   "Như Claude"): canh mép phải theo nút (top/right do ShareDialog đặt), mọc ra từ góc trên bên phải, nền trong suốt như menu.
+   Bề mặt lấy theo menu hành động (--menu-bg, --menu-line, --menu-shadow). */
+.share-popover {
+  position: fixed; inset: auto; margin: 0;
+  width: min(400px, calc(100vw - 24px)); max-height: calc(100dvh - 72px); overflow: auto;
+  padding: 16px; border: 1px solid var(--menu-line); border-radius: 14px;
+  background: var(--menu-bg); color: var(--text); box-shadow: var(--menu-shadow);
+  transform-origin: top right; animation: popup-menu-down 160ms var(--ease-out);
+}
+.share-popover::backdrop { background: transparent; }
+.share-popover h2 { margin: 0 0 4px; font-size: 15px; font-weight: 600; }
+.share-popover p { margin: 0 0 10px; color: var(--muted); font-size: 13px; line-height: 1.55; }
+.share-popover button { padding: 8px 14px; font: inherit; font-size: 14px; color: var(--text); background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
+.share-popover .share-meta { margin: 0; }
+:root[data-motion="reduced"] .share-popover { animation-name: popup-menu-fade; }
 .share-dialog .share-title { margin: -6px 0 10px; color: var(--text); font-weight: 600; overflow-wrap: anywhere; }
 .share-dialog .share-option { display: flex; align-items: center; gap: 8px; margin: 4px 0 14px; font-size: 14px; cursor: pointer; }
 .share-dialog .share-option input { width: 16px; height: 16px; accent-color: var(--accent); }

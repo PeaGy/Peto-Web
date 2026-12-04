@@ -4,7 +4,8 @@ import { mockPeto, noPageOverflow, openSidebar, title } from './fixtures';
 const markdown = '## So sánh\n\nGiá thường là **$0.40**, công thức $x^2 + y^2 = 1$. Xem [bảng giá](https://example.com/gia).\n\n'
   + '| Hạng mục | Giá |\n| --- | --- |\n| Input | $2.00 |\n| Output | $10.00 |\n\n```js\nconst greeting = "Xin chào";\n```';
 
-// Link chia sẻ cuộc trò chuyện (28/11/2026): hộp Chia sẻ từ menu ⋯, trang công khai /s/{id} và Cài đặt → Link chia sẻ.
+// Link chia sẻ cuộc trò chuyện (28/11/2026): bảng Chia sẻ, trang công khai /s/{id} và Cài đặt → Link chia sẻ. Từ 4/12/2026
+// bảng mở từ nút Chia sẻ trên thanh trên (mẫu "Như Claude"), không còn trong menu ⋯.
 const SHARE_ID = 'Abc123_def-456GHIjk';
 const shot = (name: string, mobile: boolean) =>
   `C:/Users/binhb/AppData/Local/Temp/claude/345eac0d2351f8ee/cc9b967d-f93c-4daf-9903-ad5a81ecd4ca/scratchpad/share-${name}-${mobile ? 'mobile' : 'pc'}.png`;
@@ -24,7 +25,7 @@ async function mockShares(page: Page) {
   return state;
 }
 
-test('menu ⋯ → Chia sẻ: tạo link, chép link, kèm ảnh khi tích', async ({ page, isMobile }) => {
+test('nút Chia sẻ trên thanh trên: tạo link, chép link, kèm ảnh khi tích', async ({ page, isMobile }) => {
   await mockPeto(page);
   await page.addInitScript(() => {
     Object.assign(window, { copied: '' });
@@ -33,12 +34,40 @@ test('menu ⋯ → Chia sẻ: tạo link, chép link, kèm ảnh khi tích', asy
   const state = await mockShares(page);
   await page.goto('/chat/A');
   await expect(page.getByText('Giúp tôi so sánh giá và công thức nhé.')).toBeVisible();
+  // Menu ⋯ ở thanh bên không còn mục Chia sẻ.
   await openSidebar(page);
   await page.locator('.conv').filter({ has: page.getByRole('button', { name: title, exact: true }) }).hover();
   await page.getByRole('button', { name: `Tùy chọn ${title}`, exact: true }).click();
-  await page.getByRole('dialog', { name: 'Tùy chọn hội thoại' }).getByRole('button', { name: 'Chia sẻ' }).click();
+  const menu = page.getByRole('dialog', { name: 'Tùy chọn hội thoại' });
+  await expect(menu.getByRole('button', { name: 'Đổi tên' })).toBeVisible();
+  await expect(menu.getByRole('button', { name: 'Chia sẻ' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  if (isMobile) await page.getByRole('button', { name: 'Đóng danh sách hội thoại' }).click({ position: { x: page.viewportSize()!.width - 12, y: 200 } });
 
+  // Tên hội thoại trên thanh trên mở cùng menu đó, ngay dưới tên.
+  const titleButton = page.locator('.chat-title-button');
+  await expect(titleButton).toHaveText(title);
+  await titleButton.click();
+  await expect(titleButton).toHaveAttribute('aria-expanded', 'true');
+  const titleBox = (await titleButton.boundingBox())!, menuBox = (await menu.boundingBox())!;
+  expect(menuBox.y).toBeGreaterThanOrEqual(titleBox.y + titleBox.height);
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+
+  // Nút Chia sẻ bên phải: bảng thả xuống ngay dưới nút, canh mép phải theo nút.
+  const shareButton = page.getByRole('button', { name: 'Chia sẻ', exact: true });
+  if (isMobile) await expect(shareButton.locator('span')).toBeHidden(); else await expect(shareButton.locator('span')).toBeVisible();
+  await shareButton.click();
   const dialog = page.getByRole('dialog', { name: 'Chia sẻ cuộc trò chuyện' });
+  await expect(dialog).toBeVisible();
+  await expect(shareButton).toHaveAttribute('aria-expanded', 'true');
+  await page.screenshot({ path: shot('header', isMobile) });
+  const buttonBox = (await shareButton.boundingBox())!, panelBox = (await dialog.boundingBox())!;
+  expect(panelBox.y).toBeGreaterThanOrEqual(buttonBox.y + buttonBox.height);
+  // Máy tính: mép phải bảng thẳng mép phải nút. Điện thoại: bảng nằm trọn trong màn hình.
+  if (isMobile) expect(panelBox.x).toBeGreaterThanOrEqual(12);
+  else expect(Math.abs(panelBox.x + panelBox.width - (buttonBox.x + buttonBox.width))).toBeLessThan(2);
+  expect(panelBox.x + panelBox.width).toBeLessThanOrEqual(page.viewportSize()!.width - 8);
   await expect(dialog.getByText('Link chứa nguyên văn các tin nhắn, kể cả tên hay chi tiết riêng nếu có trong đó.', { exact: false })).toBeVisible();
   await expect(dialog.getByText('Trí nhớ và hồ sơ của bạn không được chia sẻ.', { exact: false })).toBeVisible();
   await expect(dialog.getByRole('checkbox', { name: 'Kèm ảnh bạn đã gửi' })).not.toBeChecked();
@@ -56,9 +85,17 @@ test('menu ⋯ → Chia sẻ: tạo link, chép link, kèm ảnh khi tích', asy
   await dialog.getByRole('button', { name: 'Cập nhật link' }).click();
   await expect(dialog.getByText('có ảnh', { exact: false })).toBeVisible();
   expect(state.posts.at(-1)).toEqual({ include_images: true });
-  await dialog.getByRole('button', { name: 'Xong' }).click();
+  // Bấm ra ngoài bảng thì đóng, như menu.
+  await page.mouse.click(20, (await page.viewportSize())!.height / 2);
   await expect(dialog).toHaveCount(0);
+  await expect(shareButton).toHaveAttribute('aria-expanded', 'false');
   await noPageOverflow(page);
+
+  // Chat mới chưa có gì để chia sẻ: không có tên hay nút Chia sẻ.
+  await page.goto('/');
+  await expect(page.getByLabel('Nhắn cho Peto', { exact: true })).toBeVisible();
+  await expect(page.locator('.chat-title-button')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Chia sẻ', exact: true })).toHaveCount(0);
 });
 
 test('trang /s/{id}: đọc được không cần đăng nhập, không có ô nhắn; link hỏng báo rõ', async ({ page, isMobile }) => {

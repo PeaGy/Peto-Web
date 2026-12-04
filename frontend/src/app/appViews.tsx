@@ -54,7 +54,7 @@ export type ConversationDialogsContext = {
   auth: AuthState;
   handleUnauthorized: () => void;
   openConversation: (id: string) => Promise<void>;
-  conversationMenu: { item: Conversation; left: number; top: number } | null;
+  conversationMenu: { item: Conversation; left: number; top: number; fromTitle?: boolean } | null;
   setConversationMenu: SetState<{ item: Conversation; left: number; top: number } | null>;
   setMoveTarget: SetState<Conversation | null>;
   setProjectError: SetState<string>;
@@ -69,8 +69,8 @@ export type ConversationDialogsContext = {
   conversationId: string | null;
   exportConversation: (item: Conversation, kind: 'markdown' | 'print') => void;
   /** Hội thoại đang mở hộp Chia sẻ (28/11/2026). */
-  shareTarget: Conversation | null;
-  setShareTarget: SetState<Conversation | null>;
+  shareTarget: { item: Conversation; top: number; right: number } | null;
+  setShareTarget: SetState<{ item: Conversation; top: number; right: number } | null>;
 };
 
 export function renderFeatureViews(ctx: FeatureViewsContext) {
@@ -166,10 +166,9 @@ export function renderConversationDialogs(ctx: ConversationDialogsContext, proje
   {renameTarget && <TextEditDialog title="Đổi tên hội thoại" value={renameText} onChange={setRenameText} busy={metadataBusy} onClose={() => setRenameTarget(null)} onSave={() => void changeConversation(renameTarget, {title:renameText})}/>}
   {searchOpen && <HistorySearch key={`history-search:${auth.user?.id ?? 'anonymous'}`} onClose={() => setSearchOpen(false)} onUnauthorized={handleUnauthorized} onSelect={id => {setSearchOpen(false); void openConversation(id);}}/>}
   {shareTarget && <LazyBoundary><Suspense fallback={null}>
-    <ShareDialog conversation={shareTarget} onClose={() => setShareTarget(null)} onUnauthorized={handleUnauthorized} />
+    <ShareDialog conversation={shareTarget.item} anchor={shareTarget} onClose={() => setShareTarget(null)} onUnauthorized={handleUnauthorized} />
   </Suspense></LazyBoundary>}
   {conversationMenu && <ConversationMenu left={conversationMenu.left} top={conversationMenu.top} onClose={() => setConversationMenu(null)}>
-    <button onClick={() => {setShareTarget(conversationMenu.item); setConversationMenu(null);}}><SettingsIcon name="share" />Chia sẻ</button>
     <button onClick={() => {setRenameTarget(conversationMenu.item);setRenameText(conversationMenu.item.title);setConversationMenu(null);}}><EditIcon />Đổi tên</button>
     <button disabled={metadataBusy} onClick={() => {void changeConversation(conversationMenu.item,{pinned:!conversationMenu.item.pinned});setConversationMenu(null);}}><PinIcon />{conversationMenu.item.pinned ? 'Bỏ ghim' : 'Ghim'}</button>
     <button disabled={metadataBusy} onClick={()=>{setMoveTarget(conversationMenu.item);setProjectError('');setConversationMenu(null);void refreshProjects();}}><FolderIcon/>Chuyển vào dự án</button>

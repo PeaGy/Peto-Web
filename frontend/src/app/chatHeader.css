@@ -1,0 +1,36 @@
+/* Thanh trên của hội thoại đang mở (4/12/2026, mẫu "Như Claude"): tên bấm được bên trái, nút Chia sẻ bên phải. Thanh
+   .chat-tools nổi trên nội dung (documentPanel.css), nên hai nút có nền mờ như các nút tròn cạnh chúng. Quy tắc
+   chung ".chat > .chat-tools > button" ép mọi nút thành ô vuông 40px, nên các quy tắc ở đây phải mạnh hơn nó. */
+.chat > .chat-tools > :is(.chat-title-button, .chat-share-button) {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 40px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter: blur(12px);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+  transition: background-color 120ms ease-out, transform 160ms var(--ease-out);
+}
+.chat > .chat-tools > .chat-title-button { width: auto; max-width: min(460px, 50%); font-size: 15px; font-weight: 500; }
+.chat-title-button > span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.chat-title-button > svg { flex: none; color: var(--muted); }
+.chat > .chat-tools > .chat-share-button { width: auto; margin-left: auto; font-size: 14px; }
+.chat-share-button + .document-panel-toggle { margin-left: 0; }
+.chat > .chat-tools > :is(.chat-title-button, .chat-share-button)[aria-expanded="true"] { background: var(--panel-2); }
+@media (hover: hover) and (pointer: fine) {
+  .chat > .chat-tools > :is(.chat-title-button, .chat-share-button):hover { background: var(--panel-2); }
+}
+@media (max-width: 720px) {
+  /* Điện thoại: tên chiếm phần giữa, Chia sẻ chỉ còn biểu tượng cho đủ chỗ. */
+  .chat > .chat-tools > .chat-title-button { flex: 0 1 auto; max-width: none; padding-inline: 10px; }
+  .chat > .chat-tools > .chat-share-button { width: 40px; padding: 0; justify-content: center; }
+  .chat > .chat-tools > .chat-share-button > span { display: none; }
+}
+:root[data-motion="reduced"] .chat > .chat-tools > :is(.chat-title-button, .chat-share-button) { transition: none; }

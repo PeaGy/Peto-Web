@@ -389,7 +389,7 @@ There are exactly two menu families. **A new menu joins one of them; do not crea
 
 | Family | Members | Style |
 | --- | --- | --- |
-| **Action menus** — class `popup-menu` (`shared/ui/menu.css`) | Account menu, conversation and project menus, avatar menu, diagram download menu | `--menu-bg`, 1px `--menu-line`, radius 12, padding 6, `--menu-shadow`. Direct `button`/`a` children are items: 36px (44 on touch), radius 8, 14px text, 18px `--muted` icon. Separator `.popup-menu-sep`; destructive item `.danger-button` (uses `--danger`, keeps an icon so labels align) |
+| **Action menus** — class `popup-menu` (`shared/ui/menu.css`) | Account menu, conversation and project menus (also opened from the conversation name in the chat top bar), avatar menu, diagram download menu; the Share panel under the top bar's "Chia sẻ" button uses the same surface | `--menu-bg`, 1px `--menu-line`, radius 12, padding 6, `--menu-shadow`. Direct `button`/`a` children are items: 36px (44 on touch), radius 8, 14px text, 18px `--muted` icon. Separator `.popup-menu-sep`; destructive item `.danger-button` (uses `--danger`, keeps an icon so labels align) |
 | **Option menus** — class `effort-options` with `effort-option` items | Effort, model, image zoom, Imagine studio menus, Imagine library context menu, the composer "+" menu (`.composer-options`) | `--panel`, 1px `--line`, radius 16, padding 6, `--shadow`, opening from the trigger's corner. Items 40px (44 on touch), radius 10; heading 12px `--muted` |
 
 - An action-menu component only sets its own position, width and open animation; surface and items come from
