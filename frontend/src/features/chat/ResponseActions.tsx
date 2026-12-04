@@ -20,7 +20,7 @@ function ResponseMore({ text, sources, contentRef, messageId }: {
 }) {
   const [open, setOpen] = useState(false);
   const [error, setError] = useState('');
-  const [position, setPosition] = useState<{ top: number; left: number }>();
+  const [position, setPosition] = useState<{ top: number; left: number; transformOrigin: string }>();
   const trigger = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const menuId = useId();
@@ -36,7 +36,9 @@ function ResponseMore({ text, sources, contentRef, messageId }: {
     const box = menu.current.getBoundingClientRect();
     const top = anchor.top >= box.height + 16 ? anchor.top - box.height - 6 : anchor.bottom + 6;
     setPosition({ top: Math.max(8, Math.min(top, window.innerHeight - box.height - 8)),
-      left: Math.max(8, Math.min(anchor.left, window.innerWidth - box.width - 8)) });
+      left: Math.max(8, Math.min(anchor.left, window.innerWidth - box.width - 8)),
+      // Hiệu ứng mở mọc ra từ phía có nút ⋯: menu nằm trên nút thì từ góc dưới, nằm dưới thì từ góc trên.
+      transformOrigin: top < anchor.top ? 'bottom left' : 'top left' });
   }, [open]);
 
   useLayoutEffect(() => {

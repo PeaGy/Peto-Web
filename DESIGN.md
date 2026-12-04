@@ -299,7 +299,7 @@ Never `ease-in` for UI. Never `transition: all`: list the exact properties.
 | --- | --- |
 | Button press | 160ms |
 | Hover colour/background | 120–150ms |
-| Menus, Dropdown, rotating chevrons | 150–180ms (Dropdown 150, effort menu 180, account, conversation and avatar menus open 160 / account menu close 110) |
+| Menus, Dropdown, rotating chevrons | 150–180ms (Dropdown 150, effort menu, composer "+" and the desktop project picker 180, account, conversation, avatar and answer ⋯ menus open 160 / account menu close 110) |
 | Dialogs | 200ms, backdrop 180ms (Settings, and the shared entrance in `shared/ui/dialog.css` for `.text-edit-dialog`, `.confirm-dialog`, `.pasted-text-preview`; the full-screen image viewer only fades) |
 | Side panels: Diagram, Sources | 240ms (16px from the right on desktop, 24px up on phones) |
 | Notices above the composer (error with "Thử lại", reply recovery) | 180ms, 4px up |

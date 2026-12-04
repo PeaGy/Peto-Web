@@ -339,6 +339,26 @@ dislike it reduce it here, like Claude's Appearance → Motion.
 
 # Dated log (newest first)
 
+## Motion polish, missed menus (2026-12-04, branch `composer-menu-motion`)
+
+After deploying "Motion polish" the owner saw that the composer's "+" menu and the "Dự án" picker still opened with no
+motion. The first audit had read the CSS of Chat and the shared parts file by file and missed menus defined inside the
+composer. A second pass listed every menu and popover by its class instead. Three had no motion:
+
+- **"+" menu on desktop** (`.composer-options`, `chat/composer.css`): it now opens like its family `.effort-options`,
+  180ms from `scale(0.95)` at the trigger's bottom-left corner, using a transition with `@starting-style`. On phones it
+  sits in the composer sheet, which already slides and switches this transition off.
+- **"Dự án" picker on desktop** (`.composer-sheet` inside `.composer-tools`, `chat/desktopComposer.css`): the same
+  `<dialog>` that is a bottom sheet on phones becomes an anchored popover on desktop. It now fades and scales from its
+  bottom-left corner in 180ms, both opening and closing (`display`/`overlay` with `allow-discrete`).
+- **"⋯ Thao tác câu trả lời" under each answer** (`.response-more-menu`, `chat/messageUtilities.css`): 160ms from
+  `scale(0.97)`. `ResponseActions.tsx` sets `transform-origin` towards the ⋯ button, bottom when the menu sits above it
+  and top when below.
+- All three only fade under reduced motion. `.effort-options` already covered the effort, model, dictation, image-zoom,
+  Imagine studio and library menus. `studio-options` and `library-layout-options` are inline rows, not popovers.
+- **Test:** `motion-polish.spec.ts` now also opens "+", "Dự án" (on a new chat, where the picker exists) and the answer
+  menu. Each check collects events until the expected one arrives, because an `animationstart` can land a frame later.
+
 ## Motion polish (2026-12-04, branch `ui-motion-polish`)
 
 The owner asked whether to improve Peto Web's animations. A read-only audit (repo skill `improve-animations`, against
