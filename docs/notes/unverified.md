@@ -56,9 +56,10 @@ line once it has been tried, and record the result in the area's note file. Paid
   to "Đang chuẩn bị câu trả lời…" and was answered. An image started at once while Chat was full. A send inside the
   cooldown said "Bạn gửi nhanh quá…" — `chat.md`, "Queue notice while a turn waits".
 - [ ] Still not seen live: a place above 1 counting down, and Chat answering while the image slots are full.
-- [ ] After deploying, ask real Grok for a story of "khoảng 1200 từ" a few times: each answer holds the whole story, and
-  the log shows whether "Nhắc viết tiếp" was needed. Before the fix 4 of 5 stopped after the opening line — `chat.md`,
-  "Opening line, then stop".
+- [x] Stories of "khoảng 1200 từ" with real Grok (checked 2026-12-02 on `96a0111`): four of four long requests came back
+  whole. Before the fix 4 of 5 stopped after the opening line. The Rubik chat no longer shows struck-through text, and
+  the 404 page has no background seam at 390 px — `chat.md`, "Opening line, then stop".
+- [ ] The "Nhắc viết tiếp" reminder with real Grok: it has not fired yet. Search the server log for it after a few weeks.
 - [ ] After deploying, ask Chat "peto agent app cơ" and "tải Peto Agent ở đâu": expect the desktop app and a /download/ link first, the CLI second — `chat.md`, "Peto knows the Peto Agent desktop app".
 - [ ] Share links on a second device (phone, not signed in) and the link preview when pasted into Discord or
   Messenger. Create, read signed out and revoke were checked live on 2026-11-28 — `chat.md`, "Share links".
