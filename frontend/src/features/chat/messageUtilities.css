@@ -27,7 +27,13 @@
   position: fixed; z-index: 60; width: min(220px, calc(100vw - 16px)); padding: 5px;
   border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--text);
   box-shadow: var(--dialog-shadow); overscroll-behavior: contain;
+  /* Mở như các menu hành động (4/12/2026): 160ms, phóng từ 0,97 ở phía có nút (ResponseActions đặt transform-origin).
+     Giảm chuyển động: chỉ còn mờ dần. */
+  animation: response-menu-in 160ms var(--ease-out);
 }
+@keyframes response-menu-in { from { opacity: 0; transform: scale(0.97); } }
+@keyframes response-menu-fade { from { opacity: 0; } }
+:root[data-motion="reduced"] .response-more-menu { animation-name: response-menu-fade; }
 .response-more-menu button {
   display: flex; align-items: center; gap: 10px; width: 100%; min-height: 38px; padding: 8px 10px;
   border: 0; border-radius: 8px; background: transparent; color: inherit; font: inherit; font-size: 14px; text-align: left;

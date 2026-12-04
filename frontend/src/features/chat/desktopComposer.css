@@ -70,6 +70,18 @@
   .chat-dock .composer-tools .sheet-projects { height: min(285px, 35dvh); }
   .chat-dock .composer-tools .sheet-option:hover { border-radius: 8px; background: var(--menu-hover); }
   .chat-dock .composer-tools .composer-sheet::backdrop { background: rgb(0 0 0 / 16%); }
+  /* Chọn dự án trên máy tính là menu nổi trên nút (4/12/2026): mở và đóng như menu +, mọc từ góc dưới bên trái nút.
+     display và overlay chuyển rời rạc để lúc đóng kịp mờ đi. Giảm chuyển động: chỉ còn mờ dần. */
+  .chat-dock .composer-tools .composer-sheet {
+    transform-origin: bottom left; opacity: 0; transform: scale(0.95);
+    transition: opacity 180ms var(--ease-out), transform 180ms var(--ease-out),
+      display 180ms allow-discrete, overlay 180ms allow-discrete;
+  }
+  .chat-dock .composer-tools .composer-sheet[open] { opacity: 1; transform: none; }
+  @starting-style { .chat-dock .composer-tools .composer-sheet[open] { opacity: 0; transform: scale(0.95); } }
+  :root[data-motion="reduced"] .chat-dock .composer-tools .composer-sheet {
+    transform: none; transition: opacity 180ms ease, display 180ms allow-discrete, overlay 180ms allow-discrete;
+  }
   @supports (position-area: top) {
     .chat-dock .composer-tools .composer-sheet {
       position-anchor: --chat-project; position-area: top span-right;

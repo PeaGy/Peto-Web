@@ -212,3 +212,10 @@
 }
 .sheet-project-list { flex: 1; overflow: auto; overscroll-behavior: contain; }
 .sheet-project-list p { margin-inline: 6px; }
+
+/* Menu + trên máy tính (4/12/2026) mở như các menu chọn một mức cùng họ (.effort-options): mọc từ góc dưới bên trái nút,
+   180ms, phóng từ 0,95. Trên điện thoại menu nằm trong bảng trồi lên (mobileComposer.css tắt chuyển tiếp ở đây).
+   Giảm chuyển động: chỉ còn mờ dần. */
+.composer-options { transform-origin: bottom left; transition: opacity 180ms var(--ease-out), transform 180ms var(--ease-out); }
+@starting-style { .composer-options { opacity: 0; transform: scale(0.95); } }
+:root[data-motion="reduced"] .composer-options { transition: opacity 180ms ease; }
