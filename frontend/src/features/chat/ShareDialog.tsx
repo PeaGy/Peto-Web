@@ -10,11 +10,14 @@ const updatedAt = (seconds: number) => {
 };
 
 /**
- * Hộp "Chia sẻ cuộc trò chuyện" từ menu ⋯ (28/11/2026). Mỗi hội thoại một link; link là bản chụp lúc tạo hoặc lúc bấm
- * Cập nhật link. Ai có link đều xem được, không cần đăng nhập; mặc định không kèm ảnh người dùng gửi.
+ * Bảng "Chia sẻ cuộc trò chuyện" (28/11/2026). Mỗi hội thoại một link; link là bản chụp lúc tạo hoặc lúc bấm Cập nhật
+ * link. Ai có link đều xem được, không cần đăng nhập; mặc định không kèm ảnh người dùng gửi.
+ * Từ 4/12/2026 nó mở từ nút Chia sẻ trên thanh trên, thả xuống ngay dưới nút như của Claude (anchor là chỗ đặt), và đóng
+ * khi bấm ra ngoài hay Esc. Vẫn là <dialog> modal để giữ focus bên trong.
  */
-export default function ShareDialog({ conversation, onClose, onUnauthorized }: {
-  conversation: Pick<Conversation, 'id' | 'title'>; onClose: () => void; onUnauthorized: () => void;
+export default function ShareDialog({ conversation, anchor, onClose, onUnauthorized }: {
+  conversation: Pick<Conversation, 'id' | 'title'>; anchor: { top: number; right: number };
+  onClose: () => void; onUnauthorized: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const linkRef = useRef<HTMLInputElement>(null);
@@ -61,10 +64,15 @@ export default function ShareDialog({ conversation, onClose, onUnauthorized }: {
     setShare(null);
   });
 
-  return <dialog ref={ref} className="text-edit-dialog share-dialog" aria-labelledby={titleId}
-    onCancel={event => { event.preventDefault(); if (!busy) onClose(); }}>
+  return <dialog ref={ref} className="share-dialog share-popover" aria-labelledby={titleId} style={{ top: anchor.top, right: anchor.right }}
+    onCancel={event => { event.preventDefault(); if (!busy) onClose(); }}
+    onClick={event => {
+      // Bấm vào nền (ngoài khung bảng) thì đóng, như menu.
+      if (event.target !== event.currentTarget || busy) return;
+      const box = event.currentTarget.getBoundingClientRect();
+      if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) onClose();
+    }}>
     <h2 id={titleId}>Chia sẻ cuộc trò chuyện</h2>
-    <p className="share-title">{conversation.title || 'Chưa có tiêu đề'}</p>
     {/* Thử thật 28/11/2026: câu trả lời gọi chủ web bằng tên, nên không hứa "tên không bị chia sẻ"; link giữ nguyên văn. */}
     <p>Ai có link đều xem được cuộc trò chuyện như lúc bạn tạo link, không cần đăng nhập. Tin nhắn gửi sau không có
       trong link. Link chứa nguyên văn các tin nhắn, kể cả tên hay chi tiết riêng nếu có trong đó. Trí nhớ và hồ sơ của
@@ -85,7 +93,6 @@ export default function ShareDialog({ conversation, onClose, onUnauthorized }: {
     <div className="share-actions">
       {share && <button type="button" className="danger" disabled={busy} onClick={() => void remove()}>Xóa link</button>}
       <span className="share-spacer" />
-      <button type="button" disabled={busy} onClick={onClose}>{share ? 'Xong' : 'Hủy'}</button>
       <button type="button" className="primary" disabled={loading || busy} onClick={() => void save()}>
         {busy ? 'Đang lưu…' : share ? 'Cập nhật link' : 'Tạo link'}</button>
     </div>

@@ -13,6 +13,7 @@ import { useProjects } from '../features/projects/useProjects';
 import ProjectSidebar from '../features/projects/ProjectSidebar';
 import { projectActions, renderProjectDialogs, useProjectDialogs, type ProjectActionsContext } from '../features/projects/projectDialogs';
 import ProjectChatHeader from '../features/projects/ProjectChatHeader';
+import { ConversationTitleButton, ShareButton } from './ChatHeaderActions';
 import ComposerProjectPicker from '../features/projects/ComposerProjectPicker';
 import { ChatMessage } from '../features/chat/ChatMessage';
 import { disconnectStream, useReplyRecovery } from '../features/chat/useReplyRecovery';
@@ -129,7 +130,8 @@ function AppContent() {
   const projectDialogs = useProjectDialogs();
   const { projectBusy, setProjectEdit, setProjectName, setProjectError, setProjectMenu, setMoveTarget, reset: resetProjectDialogs } = projectDialogs;
   const [searchOpen, setSearchOpen] = useState(false);
-  const [conversationMenu, setConversationMenu] = useState<{item:Conversation; left:number; top:number} | null>(null);
+  // fromTitle: menu mở từ tên hội thoại trên thanh trên (4/12/2026), để nút đó báo aria-expanded.
+  const [conversationMenu, setConversationMenu] = useState<{item:Conversation; left:number; top:number; fromTitle?:boolean} | null>(null);
   const [renameTarget, setRenameTarget] = useState<Conversation | null>(null);
   const [renameText, setRenameText] = useState('');
   const [editTarget, setEditTarget] = useState<Message | null>(null);
@@ -164,7 +166,8 @@ function AppContent() {
   const [loadingConversation, setLoadingConversation] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Conversation | null>(null);
-  const [shareTarget, setShareTarget] = useState<Conversation | null>(null);
+  // Bảng Chia sẻ thả xuống dưới nút Chia sẻ trên thanh trên: top/right là chỗ đặt bảng (4/12/2026).
+  const [shareTarget, setShareTarget] = useState<{item:Conversation; top:number; right:number} | null>(null);
   const [deleting, setDeleting] = useState(false);
   // Hội thoại nhập vai cũ đang mở: chế độ nhập vai bỏ ngày 2026-10-18, các hội thoại ấy chỉ còn để xem.
   const [legacyRoleplay, setLegacyRoleplay] = useState(false);
@@ -430,6 +433,9 @@ function AppContent() {
     conversationIdRef, viewRef, setArchived, setActiveProjectId, setLegacyRoleplay, setMessages, setLoadFailed, setError });
 
   const allConversations = [...conversations,...projectState.projects.flatMap(project => projectState.chats[project.id]?.items ?? [])];
+  // Hội thoại đang mở, nếu có trong danh sách (không có khi là chat mới hay hội thoại đã lưu trữ): thanh trên hiện tên và nút
+  // Chia sẻ của nó.
+  const openConversationItem = conversationId ? allConversations.find(item => isConversation(item, conversationId)) : undefined;
   const waitingForTitle = allConversations.some(item =>
     item.id === conversationId && (item.title_state === 'pending' ||
       (item.title_state === 'temporary' && (item.title_attempts || 0) < 3)));
@@ -1049,6 +1055,16 @@ function AppContent() {
           <SidebarIcon />
         </button>
         {activeProjectId && <ProjectChatHeader name={projectState.projects.find(project=>project.id===activeProjectId)?.name}/>}
+        {openConversationItem && <ConversationTitleButton title={openConversationItem.title}
+          open={Boolean(conversationMenu?.fromTitle)}
+          onOpen={rect => setConversationMenu({item: openConversationItem, ...menuPosition(rect), fromTitle: true})} />}
+        {openConversationItem && <ShareButton open={Boolean(shareTarget)}
+          onOpen={rect => {
+            // Canh mép phải theo nút, nhưng không để bảng (rộng tối đa 400px, xem shareDialog.css) tràn mép trái màn hình.
+            const width = Math.min(400, window.innerWidth - 24);
+            const right = Math.max(12, Math.min(window.innerWidth - rect.right, window.innerWidth - width - 12));
+            setShareTarget({item: openConversationItem, top: rect.bottom + 6, right});
+          }} />}
         <button type="button" className="artifact-icon document-panel-toggle" aria-label={documentPanelOpen ? 'Đóng bảng tài liệu' : 'Mở bảng tài liệu'} aria-expanded={documentPanelOpen} aria-controls="document-panel" data-tip="Tài liệu" data-tip-kbd="Ctrl+Alt+B" aria-keyshortcuts="Control+Alt+B" onClick={toggleDocumentPanel}><RightPanelIcon /></button>
         </div>
 
