@@ -58,6 +58,9 @@ line once it has been tried, and record the result in the area's note file. Paid
 
 ## Web Chat (`chat.md`)
 
+- [ ] Half-written Markdown heals on a real Grok stream (branch `chat-remend`): watch a long answer with bold, links and
+  web citations on peto.peagy.com and check that no `**`, `](` or `[web:` flashes, and that formulas still appear only
+  once complete — `chat.md`, "Half-written Markdown heals while streaming".
 - [x] The queue notice on the live site (checked 2026-12-02 on `4035d6e`, owner's account, four chats 4 s apart to fill
   the 3 slots). The fourth showed "Peto đang bận, sắp tới lượt bạn…" 1.1 s after sending, waited about 10 s, then changed
   to "Đang chuẩn bị câu trả lời…" and was answered. An image started at once while Chat was full. A send inside the

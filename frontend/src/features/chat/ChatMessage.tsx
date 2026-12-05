@@ -23,6 +23,7 @@ import UserPlainText from './UserPlainText';
 import UserMessageFold from './UserMessageFold';
 import { useStreamingText } from './useStreamingText';
 import { splitMarkdownBlocks } from '../../shared/markdown/markdownBlocks';
+import { healStreamingMarkdown } from './healStreamingMarkdown';
 import { NEW_TAB } from '../../shared/ui/newTab';
 
 const MarkdownRuntime = createContext<{ sources: WebSource[]; writing: boolean; user: boolean }>({ sources: [], writing: false, user: false });
@@ -109,13 +110,17 @@ export const ChatMessage = memo(function ChatMessage({ message, live, writing, o
   // Câu trả lời chia khối (28/11/2026, ý từ vercel/streamdown): mỗi khối giữ nguyên khi chữ của nó không đổi, nên mảnh chữ
   // mới chỉ dựng lại khối cuối, và lúc xong lượt cũng chỉ khối cuối đổi. Tin nhắn vẽ lại vì đồng hồ "Đang làm" hay mảnh
   // chữ đang chờ thì React bỏ qua cả phần Markdown.
+  // Khối cuối của câu trả lời đang chạy được vá Markdown viết dở (healStreamingMarkdown, 5/12/2026): `**đậm` hiện đậm
+  // ngay thay vì hiện dấu sao thô. Các khối trước đã trọn vẹn nên không đổi.
   const assistantMarkdown = useMemo(() => {
     if (user) return null;
     const blocks = splitMarkdownBlocks(text);
     return <MarkdownRuntime.Provider value={runtime}>
-      {blocks.map((block, index) => <MarkdownBlock key={index} text={block}
-        remarkPlugins={writing && index === blocks.length - 1 ? citationPlugins.live : citationPlugins.done}
-        rehypePlugins={rehypePlugins} />)}
+      {blocks.map((block, index) => {
+        const live = writing && index === blocks.length - 1;
+        return <MarkdownBlock key={index} text={live ? healStreamingMarkdown(block) : block}
+          remarkPlugins={live ? citationPlugins.live : citationPlugins.done} rehypePlugins={rehypePlugins} />;
+      })}
     </MarkdownRuntime.Provider>;
   }, [user, runtime, citationPlugins, rehypePlugins, text, writing]);
   return (<article aria-label={message.role === 'user' ? 'Bạn' : 'Peto'} data-message-id={message.id} data-role={message.role} data-streaming={writing || live || undefined} aria-busy={!user && (writing || live) || undefined}data-quoteable={user ? undefined : complete} className={`bubble ${message.role}${hasUserAttachments ? ' chat-user-message' : ''}${editor ? ' editing' : ''}`}>

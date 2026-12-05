@@ -680,6 +680,30 @@ with `--rates`, USD) ceiling before running, and adds per-model time-to-first-te
 
 # Dated log (newest first)
 
+## Half-written Markdown heals while streaming (2026-12-05, branch `chat-remend`)
+
+From the open-source survey the owner picked "Vá Markdown viết dở". Before, an answer that stopped mid-chunk on
+`**giữ nhịp` or `[hướng dẫn](https://vi.wik` showed the raw `**` or `](…` until the closing chunk came. The block split of
+2026-11-28 took the idea from `vercel/streamdown`; this takes its other half, `remend` (Apache-2.0, no dependencies,
+pinned 1.5.1).
+- **`features/chat/healStreamingMarkdown.ts`** runs only on the last block of an answer that is still being written
+  (`ChatMessage`, `live` block). Earlier blocks and finished or stopped answers are rendered as written, so a stopped
+  reply still shows exactly what Peto wrote.
+  - **Citations first.** A half-written marker at the end (`[web:1`, `[[3]](…`, xAI's `\ue200cite…`) is cut off before
+    healing and put back unchanged, so `remarkCitations` hides it as before (`pendingCitationStart` in `Citations.tsx`
+    reuses its `TAIL` and `PARTIAL_LINK` patterns). Without this, remend turned `[web:1` into a link.
+  - **Links and images are Peto's own.** `remend` would rewrite them to `streamdown:incomplete-link` addresses. Instead a
+    trailing `[text](partial-url` shows only `text`, and a trailing `![alt](partial-url` is held back. A bare `[` with no
+    `](` is left alone (`mảng a[0` stays as typed).
+  - **`remend` options:** `links`, `images` and `katex` off. Closing `$$` early makes KaTeX draw a red error for a
+    half-written formula, so math stays raw until it is complete, as before. Bold, italic, bold-italic, strikethrough
+    and inline code are closed; fenced code, math blocks and inline code are never touched.
+  - Trailing whitespace is kept (remend trims it).
+- **Tests.** `tests/healStreamingMarkdown.test.tsx`: closing each marker, links and images, citation tails, code and
+  math untouched, complete text unchanged, and the rendered message (bold shows as `<strong>`, no `**`, no `](`, a
+  pending `[web:` hidden, a stopped reply keeps its raw text). `browser-tests/chat-heal-markdown.spec.ts` (PC and
+  phone) streams an answer that stops inside bold and inside a link, then completes it into a real link.
+
 ## Title bar with Share, like Claude (2026-12-04, branch `chat-title-share`)
 
 The owner could not find "Chia sẻ" in the conversation `⋯` menu and asked for the ChatGPT/Claude layout: the conversation
