@@ -77,7 +77,9 @@ class Research:
         self.stream_reply = stream_reply
         self.question = turn.s.request.message.strip()
         self.state: dict = {'phase': 'planning', 'title': '', 'steps': [], 'deadline': None, 'can_revise': True,
-                            'sources': 0, 'searches': 0, 'started_at': None, 'finished_at': None, 'partial': False}
+                            'sources': 0, 'searches': 0, 'started_at': None, 'finished_at': None, 'partial': False,
+                            # Trang gửi lệnh theo mã lượt; có trong trạng thái để tải lại trang vẫn bấm được.
+                            'request_id': turn.s.request_id}
         turn.research = self.state
         self.learnings: list[dict] = []
         self.found: dict[str, dict] = {}

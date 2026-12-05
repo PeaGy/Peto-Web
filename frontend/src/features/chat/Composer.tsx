@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode, type RefObject } from "react";
 import { useCompact } from '../../shared/useCompact';
 import { ComposerSheet } from './ComposerSheet';
 import MobileChatSettings from './MobileChatSettings';
-import ComposerMenu from "./ComposerMenu";
+import ComposerMenu, { ResearchIcon } from "./ComposerMenu";
 import { isSpreadsheetFile } from "./attachments";
 import { FileGlyph, formatSize, type DraftFile } from "./files";
 import ChatSettingsMenu from "./ChatSettingsMenu";
@@ -60,6 +60,9 @@ interface ComposerProps {
   onEffortChange: (value: Effort) => void;
   webSearch: WebSearchMode;
   onToggleWeb: () => void;
+  /** Nghiên cứu sâu cho tin kế tiếp (nhãn "Nghiên cứu sâu ×"); không truyền thì menu + không có mục này. */
+  research?: boolean;
+  onResearchChange?: (on: boolean) => void;
   /** Menu dấu cộng tắt khi đang trả lời hoặc khi người dùng đang ở tab khác. */
   menuDisabled: boolean;
   /** Model dùng cho tin sắp gửi. */
@@ -87,7 +90,7 @@ interface ComposerProps {
 export default function Composer({
   draft, onDraftChange, files, onAddFiles, onRemoveFile,
   streaming, stopping, canSend, onSubmit, onStop,
-  effort, efforts, onEffortChange, webSearch, onToggleWeb, menuDisabled,
+  effort, efforts, onEffortChange, webSearch, onToggleWeb, menuDisabled, research = false, onResearchChange,
   model, models, onModelChange, formRef, boxRef, textareaRef, fileRef, contextKey, quote, onRemoveQuote, onJumpQuote, projectPicker,
 }: ComposerProps) {
   const compact = useCompact();
@@ -240,7 +243,14 @@ export default function Composer({
               }}
             />
             <ComposerMenu compact={compact} disabled={menuDisabled} webDisabled={webSearch === "off"}
-              onAttach={() => fileRef.current?.click()} onToggleWeb={onToggleWeb} />
+              onAttach={() => fileRef.current?.click()} onToggleWeb={onToggleWeb}
+              onResearch={onResearchChange ? () => onResearchChange(true) : undefined} />
+            {research && onResearchChange && <span className="research-chip">
+              <ResearchIcon size={15} />Nghiên cứu sâu
+              <button type="button" aria-label="Bỏ Nghiên cứu sâu" onClick={() => onResearchChange(false)}>
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
+              </button>
+            </span>}
             {/* Máy tính (mẫu B, 24/11/2026): chọn dự án nằm cạnh nút +, không còn dòng nào dưới ô nhắn. */}
             {!compact && projectPicker}
           </div>

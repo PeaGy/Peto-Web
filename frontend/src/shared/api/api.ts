@@ -121,7 +121,36 @@ export interface WorkLog {
   complete?: boolean;
   /** Display-only native search calls and result membership, never added to the model prompt. */
   web?: WebActivity;
+  /** Lượt Nghiên cứu sâu: kế hoạch, giai đoạn và tiến độ (features/research/run.py). */
+  research?: ResearchState;
 }
+
+/** Một bước trong kế hoạch Nghiên cứu sâu. ``added``: bước mới sau khi sửa kế hoạch; ``deep``: câu hỏi đào sâu. */
+export interface ResearchStep {
+  text: string;
+  status: 'wait' | 'live' | 'done' | 'failed';
+  sources?: number;
+  added?: boolean;
+  deep?: boolean;
+}
+
+/** Trạng thái lượt Nghiên cứu sâu (5/12/2026): gửi bằng sự kiện "research", lưu trong ``work.research``. Mốc giờ là
+ * giây epoch của máy chủ. */
+export interface ResearchState {
+  phase: 'planning' | 'awaiting' | 'revising' | 'searching' | 'writing' | 'done' | 'cancelled';
+  title: string;
+  steps: ResearchStep[];
+  deadline: number | null;
+  can_revise: boolean;
+  sources: number;
+  searches: number;
+  started_at: number | null;
+  finished_at: number | null;
+  partial: boolean;
+  request_id?: string;
+}
+
+export type ResearchAction = 'start' | 'revise' | 'cancel' | 'stop';
 
 /** Persona của một hội thoại: trợ lý AI, hoặc "roleplay" ở hội thoại nhập vai cũ. Chế độ nhập vai bỏ ngày 2026-10-18;
  * hội thoại ấy chỉ còn để xem (máy chủ từ chối nhắn tiếp). */
@@ -159,6 +188,7 @@ export type ChatEvent =
   | { type: "thinking"; text: string; step?: string }
   | { type: "step"; step: WorkStep }
   | { type: "work"; work: WorkLog }
+  | { type: 'research'; research: ResearchState }
   | { type: "reading"; text: string }
   | { type: "search"; status: "searching" | "completed" }
   | { type: "sources"; sources: WebSource[] }
@@ -188,6 +218,8 @@ export interface ChatHandlers {
   onStep?: (step: WorkStep) => void;
   /** Bản chốt của nhật ký lúc hết lượt, đúng như bản lưu cùng tin nhắn. */
   onWork?: (work: WorkLog) => void;
+  /** Lượt Nghiên cứu sâu đổi giai đoạn hay tiến độ. */
+  onResearch?: (research: ResearchState) => void;
   onReading?: (text: string) => void;
   onSearch?: (status: "searching" | "completed" | "failed") => void;
   onSources?: (sources: WebSource[]) => void;
@@ -959,6 +991,8 @@ export async function sendMessage(
     /** Chỉ Companion: tin trong mạch mà tin này trả lời (Reply như AIRI). */
     quoteId?: number;
     quotedSource?: { message_id: number; text: string } | null;
+    /** Nghiên cứu sâu: lập kế hoạch, chờ duyệt rồi tra web nhiều bước (chỉ tab Trò chuyện). */
+    research?: boolean;
   },
   handlers: ChatHandlers,
   signal?: AbortSignal,
@@ -986,6 +1020,7 @@ export async function sendMessage(
       ...(payload.provider && payload.providerKey ? { provider: payload.provider } : {}),
       ...(payload.mode === 'companion' && payload.quoteId ? { quote_id: payload.quoteId } : {}),
       ...((payload.mode ?? 'chat') === 'chat' && payload.quotedSource !== undefined ? { quoted_source: payload.quotedSource } : {}),
+      ...((payload.mode ?? 'chat') === 'chat' && payload.research ? { research: true } : {}),
     }),
     signal,
   });
@@ -1058,6 +1093,8 @@ export async function dispatchChatEvent(event: ChatEvent, handlers: ChatHandlers
     handlers.onStep?.(event.step);
   } else if (event.type === "work") {
     handlers.onWork?.(event.work);
+  } else if (event.type === 'research') {
+    handlers.onResearch?.(event.research);
   } else if (event.type === "reading") {
     handlers.onReading?.(event.text);
   } else if (event.type === "search") {
@@ -1140,4 +1177,19 @@ export async function acknowledgePlayer(commandId: string, result: PlayerResult,
   if (response.status === 401) throw new UnauthorizedError();
   // An expired/stopped turn is never replayed. Losing acknowledgement must not repeat playback actions.
   if (!response.ok && response.status !== 404) throw new Error('Chưa gửi được kết quả điều khiển Player.');
+}
+
+
+/** Lệnh cho lượt Nghiên cứu sâu đang chờ duyệt hay đang tra: Bắt đầu, Sửa kế hoạch (kèm góp ý), Hủy, Dừng. */
+export async function researchAction(requestId: string, action: ResearchAction, feedback = ''): Promise<void> {
+  const response = await fetch('/api/chat/research', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ request_id: requestId, action, feedback }),
+  });
+  if (response.status === 401) throw new UnauthorizedError();
+  if (!response.ok) {
+    const detail = await response.json().catch(() => null);
+    throw new Error(typeof detail?.detail === 'string' ? detail.detail : 'Chưa gửi được lệnh cho lượt nghiên cứu.');
+  }
 }

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type Dispatch, type RefObject
 import {
   getMessages, stopChat, UnauthorizedError, watchChatLive, type ChatEvent, type LiveEnvelope, type Message,
 } from '../../shared/api/api';
-import { withArtifact, withSourceActivity, withSources, withStep, withThinking, withWork } from './replyEvents';
+import { withArtifact, withResearch, withSourceActivity, withSources, withStep, withThinking, withWork } from './replyEvents';
 import { normalizeWeb } from './sourceActivity';
 
 // Đồng bộ trực tiếp tab Trò chuyện (20/11/2026, kiểu Claude): lượt chat chạy ở tab hay thiết bị khác của cùng tài khoản
@@ -48,6 +48,7 @@ export function applyLiveEvent(message: Message, event: ChatEvent): Message {
     case 'step': return withStep(message, event.step);
     case 'thinking': return withThinking(message, event.text, event.step);
     case 'work': return withWork(message, event.work);
+    case 'research': return withResearch(message, event.research);
     case 'sources': return withSources(message, event.sources);
     case 'source_activity': {
       const web = normalizeWeb(event.web);

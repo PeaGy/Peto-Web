@@ -12,6 +12,7 @@ import { MessageLink } from './LinkChip';
 import WebSources, { safeSources } from './WebSources';
 import { CitationGroup, remarkCitations } from './Citations';
 import WorkTimeline from './WorkTimeline';
+import ResearchCard from './ResearchCard';
 import type { Message, WebSource } from '../../shared/api/api';
 import CodeBlock from './CodeBlock';
 import MarkdownTable from './MarkdownTable';
@@ -136,7 +137,9 @@ export const ChatMessage = memo(function ChatMessage({ message, live, writing, o
               {message.attachments && message.attachments.length > 0 && (
                 <MessageAttachments attachments={message.attachments} sent={message.role === 'user'} />
               )}
-              {message.role === "assistant" && message.work ? (
+              {message.role === "assistant" && message.work?.research ? (
+                <ResearchCard research={message.work.research} live={live || writing} />
+              ) : message.role === "assistant" && message.work ? (
                 <WorkTimeline work={message.work} live={live} startedAt={message.workStartedAt} answering={Boolean(message.content)} />
               ) : null}
               {user && message.quoted_source && <QuoteExcerpt quote={message.quoted_source} onJump={onJumpQuote} />}
