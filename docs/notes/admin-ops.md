@@ -221,6 +221,21 @@ copy for free. The owner agreed ("Làm đi").
   the web starts before `age` runs; the new pair is written, the 8 older copies are cut to 7 and other files are left;
   a missing `age` exits 1 with the web running once; `--offsite` alone touches no service; the timer line names
   `Asia/Ho_Chi_Minh`. The real `age` binary was not run (not installed here or on the VPS).
+- **Live setup, same day.** Yui pulled `3dd1163`, restarted the backend, installed the timer (NEXT 20:33 UTC) and saved
+  the public key. The owner's key from `age-keygen` v1.4.0 (winget) is post-quantum (`age1pq1…`), which Ubuntu's `age`
+  1.2.1 cannot use (support starts at 1.3.0). Yui installed the official v1.4.0 Linux build into `/usr/local/bin` after
+  checking its SHA-256 against the GitHub release digest, and removed the apt package. `--offsite` then wrote the first
+  pair (185 MB, recipient stanza `mlkem768x25519`). Yui pulls daily at about 04:00 Vietnam time into
+  `/workspace/peto-backups`, checks `sha256sum -c`, keeps 7, and reports only failures.
+- **Restore drill** (owner's PC): the `.age` file decrypted in 0.8 s; the zip was byte-identical to the archive on the
+  VPS; `ops.backup verify` passed (310 files, 46 tables). The first `verify` run printed "Không hoàn thành…" with exit 1
+  only because the success line could not be encoded on a cp1252 pipe (Git Bash); `PYTHONIOENCODING=utf-8` fixed it.
+  The print sat inside the command's `try`, and `UnicodeEncodeError` is a `ValueError`, so an output-encoding error was
+  reported as a failed backup operation.
+- **Fixed the same day** (`ops/backup.py` `main`): the success line is printed only after leaving the `try`, and stdout
+  is reconfigured with `errors="replace"`, so a non-UTF-8 console shows "?" instead of failing. Tests
+  (`test_operations.py`): `verify` returns 0 and prints its success line on a cp1252 and a UTF-8 stdout; a broken archive
+  still returns 1 with "Không hoàn thành…".
 
 ## Weekly usage pool, step 1 (2026-11-23, branch `usage-measure`, not merged)
 

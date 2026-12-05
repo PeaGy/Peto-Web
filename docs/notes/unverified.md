@@ -20,12 +20,13 @@ line once it has been tried, and record the result in the area's note file. Paid
 
 ## Admin and operations (`admin-ops.md`)
 
-- [ ] The backup at night with an encrypted copy (branch `backup-offsite-age`): after deploy and copying the timer,
-  `systemctl list-timers peto-backup.timer` shows NEXT at 20:30–20:40 UTC; after the owner installs `age` and the public
-  key, `bash deploy/backup-peto.sh --offsite` writes a `.age` + `.sha256` pair; the next night's run logs "Đã mã hóa bản
-  sao để chép ra ngoài"; Yui pulls the pair and keeps 7; and one `.age` decrypts on the owner's PC and passes
-  `ops.backup verify`. The real `age` binary has not been run by any test — `admin-ops.md`, "Backups at night,
-  encrypted copy for another machine".
+- [x] The encrypted copy works end to end (checked 2026-12-05 on `3dd1163`): the timer's NEXT is 20:33 UTC (03:33 Vietnam
+  time); `age` v1.4.0 is the only `age` on the VPS (root and `ubuntu`); `--offsite` wrote the first pair (185 MB,
+  recipient stanza `mlkem768x25519`, `sha256sum -c` OK on the VPS and on Yui's machine); on the owner's PC it decrypted
+  in 0.8 s to a zip byte-identical to the VPS original and `ops.backup verify` said "Bản sao hợp lệ: 310 tệp, 46 bảng".
+  The drill files were deleted — `admin-ops.md`, "Backups at night, encrypted copy for another machine".
+- [ ] The first night run with encryption (2026-12-05 20:33 UTC): the log shows "Đã mã hóa bản sao để chép ra ngoài",
+  the web was down only for the backup itself, and Yui pulled the new pair at about 04:00 Vietnam time and kept 7.
 - [ ] The usage ledger on the VPS after deploy: rows appear for Chat, Agent, Companion (AIRI) and Imagine of the signed-in
   account, the 7-day window opens on first use, and Settings → Mức dùng matches the /admin cost for the same week —
   `admin-ops.md`, "Weekly usage pool, step 1".
