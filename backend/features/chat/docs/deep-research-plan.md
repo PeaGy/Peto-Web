@@ -49,6 +49,35 @@ progress inside the card, a report card that expands into the side panel). The m
    revise, cancel, auto-start, ownership, double start), SSE and persistence across reload, stop with a partial report,
    daily cap, admission; frontend unit tests for the card states; Playwright PC and phone for the whole flow.
 
+## Decisions (owner, 2026-12-05)
+
+- Stop mid-run writes a short report from what was found, labelled "Chưa đầy đủ".
+- No daily cap at first: `PETO_RESEARCH_DAILY` exists with default 0 (unlimited); the owner sets 5 if the usage
+  ledger shows it is costly.
+
+## Architecture as built (revised after reading `features/chat/live.py`)
+
+Planning and research are **one chat turn** that waits for the owner's decision, the way Stop already reaches a running
+turn. This reuses the SSE stream of the sending tab, the live hub for other tabs, detached execution, timeouts and
+persistence, instead of a second background job.
+
+- `ChatRequest.research: bool` (Chat tab, a model with web search; otherwise a Vietnamese 400).
+- `_ChatTurn.events()` takes a slot from `research_admission` (own `Admission`, `PETO_RESEARCH_MAX_CONCURRENT` 2,
+  `PETO_RESEARCH_MAX_QUEUE`) instead of Chat's when `research` is set.
+- `_ChatTurn._reply()` runs `features/research/run.py` instead of one `_stream_reply` call:
+  1. plan call (no web) → SSE `{"type": "research", "research": state}` with `state.phase = "awaiting"`,
+     `deadline` (epoch seconds);
+  2. waits on `features/research/control.py` (in-memory, keyed by owner and request id) for `start`, `revise`
+     (feedback → one re-plan call, new deadline), `cancel`, or the deadline (start);
+  3. search calls per step with `web_search="on"` (two at a time), then up to two follow-ups; each emits `research`
+     state updates, the usual `sources` events and work-log steps;
+  4. writer call streams the report as the message text (`delta`), in parts when long; a `stop` action during
+     searching skips to a short "Chưa đầy đủ" report.
+- `POST /api/chat/research` `{request_id, action, feedback?}` delivers the action: 404 when the owner has no such
+  waiting/running research turn, 409 when the action does not fit the phase.
+- The research state is saved inside the message's `work` JSON as `work["research"]`, so a reload draws the same card.
+- Prompts in `prompts/research.py` (English), each with a marker the mock provider recognises.
+
 ## Stages (each its own branch and commit; merge on the owner's word)
 
 | Stage | What | Visible to users |
