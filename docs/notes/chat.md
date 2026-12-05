@@ -680,6 +680,34 @@ with `--rates`, USD) ceiling before running, and adds per-model time-to-first-te
 
 # Dated log (newest first)
 
+## Formulas grow while being written (2026-12-05, branch `chat-formula-grow`)
+
+The live check of the half-written-Markdown work found that a formula still being written showed as raw text: in a
+quadratic-formula proof, 190 of 415 renders had `$$\left(x+\frac…`. From four mockups (now, hide until done, a
+placeholder box, draw it as it grows) the owner picked **"Vẽ dần"**.
+- **`features/chat/growingFormula.ts`**, run on the raw text of an answer still being written, before `normalizeMath`
+  (that step escapes an unclosed `$` as currency, so healing the normalized block was too late):
+  - `findPendingFormula` finds an unclosed `$$` (odd count, outside code, not escaped) or, on the last line only, an
+    unclosed single `$` whose text looks like math (not a digit or a space first, so `$5` stays a price, and outside
+    inline code).
+  - `partialFormula` drops a command still being typed (`\fr`), a trailing `^`, `_`, `&` or `\`, closes open braces,
+    `\left` (with `\right.`) and `\begin{…}` in nesting order (`balanceTex`), and asks KaTeX whether it renders; if
+    not, it drops one more character and tries again (at most 60 tries, usually one).
+  - `closePendingFormula` puts the result back closed: `$$\n…\n$$` when the `$$` started a line, otherwise `$…$` or
+    `$$…$$` inline. With nothing renderable yet, or before KaTeX has loaded, the formula is hidden for that render.
+- **KaTeX check.** `markdownMath.ts` exports `renders(tex, display)` from the same KaTeX 0.18.7 that rehype-katex uses
+  (one copy in the bundle), caching the last 200 answers. `useMathRenders(active)` in `markdownExtras.ts` loads the math
+  chunk when a pending formula appears and re-renders when it arrives.
+- **Dimmed until done.** The last block of the answer gets `rehypeGrowingFormula` after KaTeX, which adds
+  `math-growing` to the block's last `.katex` (the formula being written). `chat.css`: opacity 0.55, and a 160ms
+  opacity transition to solid when the class goes away (none under the app's reduced-motion setting).
+- A stopped or finished answer is never touched: it shows exactly what Peto wrote.
+- **Tests.** `tests/growingFormula.test.tsx`: finding pending formulas (and not prices, code, escaped `\$` or finished
+  ones), `balanceTex`, the longest renderable prefix, display versus inline, hidden without KaTeX, the rendered message
+  (dimmed `.katex-display`, no `$$`, no `.katex-error`, solid once done) and a stopped answer.
+  `browser-tests/chat-formula-grow.spec.ts` (PC and phone) streams half a formula, checks opacity under 0.7 and no raw
+  `$$`, then completes it.
+
 ## Bare opening marker hidden while streaming (2026-12-05, branch `chat-remend-dangling`)
 
 Live check of `chat-remend` on peto.peagy.com (`047827f`): a Grok answer with web search, five bold titles and five

@@ -164,6 +164,10 @@
 /* Công thức dài cuộn riêng, không đẩy rộng khung trò chuyện. */
 .bubble .katex-display { overflow-x: auto; overflow-y: hidden; padding: 0.3em 0; max-width: 100%; }
 .bubble .katex { font-size: 1.1em; }
+/* Công thức đang viết dở được vẽ dần (growingFormula.ts, 5/12/2026): mờ tới khi Peto viết xong rồi rõ hẳn. */
+.bubble .katex { transition: opacity 160ms var(--ease-out); }
+.bubble .katex.math-growing { opacity: 0.55; }
+:root[data-motion="reduced"] .bubble .katex { transition: none; }
 
 .bubble h1, .bubble h2, .bubble h3, .bubble h4 { margin: 1.3em 0 0.5em; line-height: 1.35; font-weight: 650; }
 .bubble h1 { font-size: 1.5em; }
