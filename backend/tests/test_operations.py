@@ -270,6 +270,35 @@ async def test_chat_logs_categorical_outcome_without_message_content(client, mon
     assert stats["timings"][0]["outcomes"] == {outcome: 1}
 
 
+
+@pytest.mark.parametrize("encoding", ["utf-8", "cp1252"])
+def test_verify_command_reports_success_on_any_console_encoding(dataset, monkeypatch, encoding):
+    """5/12/2026: in ra cửa sổ cp1252 (Git Bash) từng làm bản sao tốt bị báo "Không hoàn thành" với mã 1."""
+    import sys
+    database, uploads, output = dataset
+    archive = backup.create_backup(database, uploads, output, offline=True)
+    raw = io.BytesIO()
+    stream = io.TextIOWrapper(raw, encoding=encoding)
+    monkeypatch.setattr(sys, "stdout", stream)
+    monkeypatch.setattr(sys, "argv", ["ops.backup", "verify", str(archive)])
+    assert backup.main() == 0
+    stream.flush()
+    text = raw.getvalue().decode(encoding)
+    assert "Không hoàn thành" not in text and "Kh?ng" not in text
+    assert text.startswith(("Bản sao hợp lệ: 3 tệp", "B?n sao h?p l?: 3 t?p"))
+
+
+def test_verify_command_still_reports_a_broken_archive(tmp_path, monkeypatch):
+    import sys
+    broken = tmp_path / "peto-data-hong.zip"
+    broken.write_bytes(b"khong phai zip")
+    raw = io.BytesIO()
+    monkeypatch.setattr(sys, "stdout", io.TextIOWrapper(raw, encoding="cp1252"))
+    monkeypatch.setattr(sys, "argv", ["ops.backup", "verify", str(broken)])
+    assert backup.main() == 1
+    sys.stdout.flush()
+    assert raw.getvalue().decode("cp1252").startswith("Không hoàn thành thao tác sao l?u")
+
 NEW_ARCHIVE = "peto-data-20261205T203000000000Z-0123abcd.zip"
 
 

@@ -11,6 +11,7 @@ from pathlib import Path, PurePosixPath
 import re
 import shutil
 import sqlite3
+import sys
 import tempfile
 import uuid
 import zipfile
@@ -218,21 +219,27 @@ def main() -> int:
     restore.add_argument("archive", type=Path)
     restore.add_argument("--destination", type=Path, required=True)
     args = parser.parse_args()
+    # Cửa sổ dòng lệnh không phải UTF-8 (Git Bash trên Windows dùng cp1252) thì thay chữ không in được bằng "?". Trước
+    # 5/12/2026 lỗi bảng mã khi in dòng "Bản sao hợp lệ" bị bắt như lỗi sao lưu: báo "Không hoàn thành", trả mã 1 dù
+    # bản sao tốt. Vì vậy chỉ in sau khi đã ra khỏi khối bắt lỗi.
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(errors="replace")
     try:
         if args.command == "create":
             from core.config import DB_PATH, UPLOAD_DIR
             result = create_backup(args.db or DB_PATH, args.uploads or UPLOAD_DIR, args.output, offline=args.offline, keep=args.keep)
-            print(f"Đã sao lưu và kiểm tra thành công: {result}")
+            message = f"Đã sao lưu và kiểm tra thành công: {result}"
         elif args.command == "verify":
             manifest = verify_backup(args.archive)
-            print(f"Bản sao hợp lệ: {len(manifest['files'])} tệp, {len(manifest['tables'])} bảng.")
+            message = f"Bản sao hợp lệ: {len(manifest['files'])} tệp, {len(manifest['tables'])} bảng."
         else:
             restore_backup(args.archive, args.destination)
-            print(f"Đã khôi phục vào thư mục riêng: {args.destination.resolve()}")
-        return 0
+            message = f"Đã khôi phục vào thư mục riêng: {args.destination.resolve()}"
     except (ValueError, OSError, sqlite3.Error, zipfile.BadZipFile, KeyError, TypeError) as error:
         print(f"Không hoàn thành thao tác sao lưu: {error}")
         return 1
+    print(message)
+    return 0
 
 
 if __name__ == "__main__":

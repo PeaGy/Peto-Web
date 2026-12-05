@@ -230,7 +230,12 @@ copy for free. The owner agreed ("Làm đi").
 - **Restore drill** (owner's PC): the `.age` file decrypted in 0.8 s; the zip was byte-identical to the archive on the
   VPS; `ops.backup verify` passed (310 files, 46 tables). The first `verify` run printed "Không hoàn thành…" with exit 1
   only because the success line could not be encoded on a cp1252 pipe (Git Bash); `PYTHONIOENCODING=utf-8` fixed it.
-  The print sits inside the command's `try`, so an output-encoding error is reported as a failed backup operation.
+  The print sat inside the command's `try`, and `UnicodeEncodeError` is a `ValueError`, so an output-encoding error was
+  reported as a failed backup operation.
+- **Fixed the same day** (`ops/backup.py` `main`): the success line is printed only after leaving the `try`, and stdout
+  is reconfigured with `errors="replace"`, so a non-UTF-8 console shows "?" instead of failing. Tests
+  (`test_operations.py`): `verify` returns 0 and prints its success line on a cp1252 and a UTF-8 stdout; a broken archive
+  still returns 1 with "Không hoàn thành…".
 
 ## Weekly usage pool, step 1 (2026-11-23, branch `usage-measure`, not merged)
 
