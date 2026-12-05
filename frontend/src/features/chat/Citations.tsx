@@ -9,6 +9,12 @@ const MARKER = /\[(?:web|x|src):[^\]\r\n]{0,128}\]|\ue200cite(?:\ue202[^\ue201\r
 const TAIL = /\[(?:w(?:e(?:b(?::[^\]\r\n]{0,128})?)?)?|x(?::[^\]\r\n]{0,128})?|s(?:r(?:c(?::[^\]\r\n]{0,128})?)?)?)?$|\ue200(?:c(?:i(?:t(?:e(?:\ue202[^\ue201\r\n]*)?)?)?)?)?$/;
 const PARTIAL_LINK = /\[\[[0-9]{0,9}(?:\](?:\](?:\([^)\r\n]*)?)?)?$/;
 
+/** Chỗ bắt đầu dấu trích nguồn còn dở ở cuối chữ đang chạy, hoặc -1. Bước vá Markdown để nguyên phần này cho plugin ẩn. */
+export function pendingCitationStart(text: string): number {
+  const match = PARTIAL_LINK.exec(text) || TAIL.exec(text);
+  return match ? match.index : -1;
+}
+
 function citeNode(refs: string[]): RootContent {
   return { type: 'emphasis', children: [], data: { hName: 'cite', hProperties: { 'data-citation-refs': JSON.stringify(refs.slice(0, 128)) } } };
 }
