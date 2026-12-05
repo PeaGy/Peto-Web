@@ -2,7 +2,8 @@ import { EditIcon } from '../../shared/ui/EditIcon';
 import { createContext, memo, useContext, useMemo, useRef, type ReactNode } from 'react';
 import Markdown, { type Components } from 'react-markdown';
 import { normalizeMath } from '../../shared/markdown/mathMarkdown';
-import { useMarkdownPlugins } from '../../shared/markdown/markdownExtras';
+import { useMarkdownPlugins, useMathRenders } from '../../shared/markdown/markdownExtras';
+import { closePendingFormula, findPendingFormula, rehypeGrowingFormula } from './growingFormula';
 import { DiagramCard } from '../diagrams/DiagramCard';
 import { hastText } from '../diagrams/diagrams';
 import DocumentArtifactCard from '../documents/DocumentArtifactCard';
@@ -95,7 +96,12 @@ export const ChatMessage = memo(function ChatMessage({ message, live, writing, o
     && (!message.turn_state || message.turn_state === 'complete');
   // Câu trả lời đang chạy: chữ vẽ thưa theo độ nặng (useStreamingText); xong lượt thì hiện đủ ngay.
   const shownContent = useStreamingText(message.content, writing && !user);
-  const text = useMemo(() => shownContent ? normalizeMath(shownContent) : "", [shownContent]);
+  // Công thức đang viết dở ở cuối được đóng tạm để vẽ dần (growingFormula.ts, 5/12/2026). Làm trên chữ gốc, trước
+  // normalizeMath, vì bước đó coi `$` chưa đóng là dấu tiền tệ.
+  const pendingFormula = useMemo(() => writing && !user ? findPendingFormula(shownContent) : null, [writing, user, shownContent]);
+  const renders = useMathRenders(pendingFormula !== null);
+  const formula = useMemo(() => closePendingFormula(shownContent, pendingFormula, renders), [shownContent, pendingFormula, renders]);
+  const text = useMemo(() => formula.text ? normalizeMath(formula.text) : "", [formula.text]);
   // Peto chạy xong mà không viết gì (ví dụ được bảo "đừng trả lời"): lượt hoàn tất, chỉ ghi một dòng mờ.
   const silent = message.role === 'assistant' && complete && !live && !writing && !message.content.trim()
     && !message.artifacts?.length;
@@ -107,6 +113,8 @@ export const ChatMessage = memo(function ChatMessage({ message, live, writing, o
     live: [...remarkPlugins, [remarkCitations, { sources, writing: true }]] as MarkdownPlugins,
   }), [remarkPlugins, sources]);
   const runtime = useMemo(() => ({ sources, writing, user }), [sources, writing, user]);
+  // Khối cuối có công thức tạm: sau KaTeX, công thức cuối của khối mang lớp `math-growing` (hiện mờ tới khi xong).
+  const growingPlugins = useMemo(() => [...rehypePlugins, rehypeGrowingFormula] as MarkdownPlugins, [rehypePlugins]);
   // Câu trả lời chia khối (28/11/2026, ý từ vercel/streamdown): mỗi khối giữ nguyên khi chữ của nó không đổi, nên mảnh chữ
   // mới chỉ dựng lại khối cuối, và lúc xong lượt cũng chỉ khối cuối đổi. Tin nhắn vẽ lại vì đồng hồ "Đang làm" hay mảnh
   // chữ đang chờ thì React bỏ qua cả phần Markdown.
@@ -119,10 +127,11 @@ export const ChatMessage = memo(function ChatMessage({ message, live, writing, o
       {blocks.map((block, index) => {
         const live = writing && index === blocks.length - 1;
         return <MarkdownBlock key={index} text={live ? healStreamingMarkdown(block) : block}
-          remarkPlugins={live ? citationPlugins.live : citationPlugins.done} rehypePlugins={rehypePlugins} />;
+          remarkPlugins={live ? citationPlugins.live : citationPlugins.done}
+          rehypePlugins={live && formula.growing ? growingPlugins : rehypePlugins} />;
       })}
     </MarkdownRuntime.Provider>;
-  }, [user, runtime, citationPlugins, rehypePlugins, text, writing]);
+  }, [user, runtime, citationPlugins, rehypePlugins, growingPlugins, formula.growing, text, writing]);
   return (<article aria-label={message.role === 'user' ? 'Bạn' : 'Peto'} data-message-id={message.id} data-role={message.role} data-streaming={writing || live || undefined} aria-busy={!user && (writing || live) || undefined}data-quoteable={user ? undefined : complete} className={`bubble ${message.role}${hasUserAttachments ? ' chat-user-message' : ''}${editor ? ' editing' : ''}`}>
               {message.attachments && message.attachments.length > 0 && (
                 <MessageAttachments attachments={message.attachments} sent={message.role === 'user'} />

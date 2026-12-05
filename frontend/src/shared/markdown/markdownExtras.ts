@@ -15,7 +15,10 @@ type Plugins = NonNullable<Options["remarkPlugins"]>;
 export interface MarkdownExtra {
   remark: Plugins;
   rehype: Plugins;
+  /** Chỉ phần toán có: KaTeX dựng được công thức này không. */
+  renders?: (tex: string, display: boolean) => boolean;
 }
+
 
 type Kind = "math" | "code";
 
@@ -60,6 +63,18 @@ export function hasCode(text: string): boolean {
 /** normalizeMath đã chuẩn hóa công thức và escape dấu tiền tệ; chỉ tải KaTeX khi còn dấu toán chưa escape. */
 export function hasMath(text: string): boolean {
   return /(^|[^\\])(?:\\\\)*\$/.test(text);
+}
+
+/**
+ * Hàm thử công thức của KaTeX cho công thức đang viết (5/12/2026): `active` thì tải phần toán và vẽ lại khi nó về. Chưa
+ * về thì undefined, và công thức đang viết tạm ẩn.
+ */
+export function useMathRenders(active: boolean): MarkdownExtra["renders"] {
+  const ready = useSyncExternalStore(subscribe, () => (active && loaded.math ? 1 : 0));
+  useEffect(() => {
+    if (active) loadMarkdownExtra("math");
+  }, [active]);
+  return ready ? loaded.math?.renders : undefined;
 }
 
 /** Plugin cho react-markdown của một tin nhắn: GFM luôn có, toán và tô màu code khi tin cần và tệp đã về. */
