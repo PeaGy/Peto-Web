@@ -65,9 +65,12 @@ line once it has been tried, and record the result in the area's note file. Paid
   web-search answer with bold titles streamed 517 renders with no `**`, `](` or `[web:` (final: 6 bold, 7 italic,
   13 links, 7 citation groups); a quadratic-formula proof streamed 415 renders with no raw Markdown marker and no
   `.katex-error` (final: 47 formulas, 14 display, 14 bold) — `chat.md`, "Bare opening marker hidden while streaming".
-- [ ] Formulas grow while being written (branch `chat-formula-grow`, owner picked "Vẽ dần"): on peto.peagy.com a long
-  proof shows no raw `$$` at any render, no `.katex-error`, the formula being written is dimmed, and nothing visibly
-  stalls on a long answer with many formulas — `chat.md`, "Formulas grow while being written".
+- [x] Formulas grow while being written (checked 2026-12-05 on `10b624c`: 192 renders of a proof, 82 with a dimmed
+  growing formula, no `.katex-error`; final 68 formulas, none left dimmed). Fifteen renders showed a raw `$` from inline
+  formulas starting with a digit and a bare `$`, fixed on `chat-formula-grow-inline` — `chat.md`, "Formulas grow while
+  being written".
+- [ ] After `chat-formula-grow-inline` deploys, `$2x^2-…`-style inline formulas grow instead of showing raw, and prices
+  such as `$5 mỗi tháng` still read as prices — `chat.md`, "Growing inline formulas that start with a digit".
 - [x] The queue notice on the live site (checked 2026-12-02 on `4035d6e`, owner's account, four chats 4 s apart to fill
   the 3 slots). The fourth showed "Peto đang bận, sắp tới lượt bạn…" 1.1 s after sending, waited about 10 s, then changed
   to "Đang chuẩn bị câu trả lời…" and was answered. An image started at once while Chat was full. A send inside the

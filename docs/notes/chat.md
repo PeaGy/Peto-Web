@@ -680,6 +680,21 @@ with `--rates`, USD) ceiling before running, and adds per-model time-to-first-te
 
 # Dated log (newest first)
 
+## Growing inline formulas that start with a digit (2026-12-05, branch `chat-formula-grow-inline`)
+
+Live check of `chat-formula-grow` on peto.peagy.com (`10b624c`): a quadratic-formula and Vi-ète proof streamed 192
+renders, 82 of them with a dimmed growing formula, no `.katex-error`, no raw Markdown marker; the final answer had 68
+formulas (25 display), none left dimmed. Fifteen renders still showed a raw `$`:
+- **Inline formulas starting with a digit** (`$2x^2-7x+`, `$4a^`): `looksLikeMath` rejected every digit start to keep
+  prices raw. Now a digit start counts as math when a variable or math symbol follows the number (`2x`, `4a^`, `3\cdot`,
+  `2^`, `5+`), unless a word of two or more letters follows a space (`$5 mỗi tháng`, `$20 USD`); `$2.50` alone stays a
+  price.
+- **A `$` just opened with nothing after it** (`…hai dấu của $`): now hidden until the next chunk.
+- **Not fixed, by design:** the first renders of an answer (8 here, about a second) show finished formulas as raw `$…$`
+  while the KaTeX chunk downloads, as before (`markdownExtras.ts` loads it only when a message needs math). Preloading it
+  on idle would change the 2026-09-27 first-load choice, so it is left for the owner to decide.
+- Tests (`tests/growingFormula.test.tsx`): the live cases, plus `$2.50` and `$20 USD` staying prices.
+
 ## Formulas grow while being written (2026-12-05, branch `chat-formula-grow`)
 
 The live check of the half-written-Markdown work found that a formula still being written showed as raw text: in a

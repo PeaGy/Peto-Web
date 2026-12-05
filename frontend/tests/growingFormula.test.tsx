@@ -17,6 +17,10 @@ describe('tìm công thức chưa đóng', () => {
     ['Ta có:\n\n$$x^{2}+\\frac{b}{', 8],
     ['Cộng $\\frac{b^{2}}{4a', 5],
     ['Ta có $$x+1$$ và $$y', 17],
+    // Thấy trên Grok thật 5/12/2026: công thức trong câu bắt đầu bằng số, và `$` vừa mở chưa có chữ.
+    ['Ví dụ $2x^2-7x+', 6],
+    ['Mẫu chung là $4a^', 13],
+    ['Chia được vì $a \\neq 0$. $', 25],
   ])('%j', (text, start) => {
     expect(findPendingFormula(text)?.start).toBe(start);
   });
@@ -24,6 +28,8 @@ describe('tìm công thức chưa đóng', () => {
   it.each([
     'Công thức $$x$$ đã xong và $y$ cũng xong.',
     'Giá là $5 mỗi tháng',
+    'Giá $2.50',
+    'Khoảng $20 USD',
     'Khoảng $ 20',
     '```bash\necho $$PID\n',
     'Gọi `echo $HOME',
@@ -50,6 +56,12 @@ describe('đóng tạm công thức', () => {
   it('công thức riêng dòng thành khối, công thức trong câu giữ trong dòng', () => {
     expect(close('Ta có:\n\n$$x^{2}+\\frac{b}{')).toEqual({ text: 'Ta có:\n\n$$\nx^{2}+\\frac{b}{}\n$$', growing: true });
     expect(close('Cộng $\\frac{b^{2}}{4a')).toEqual({ text: 'Cộng $\\frac{b^{2}}{4a}$', growing: true });
+  });
+
+  it('công thức trong câu bắt đầu bằng số cũng vẽ dần, `$` trơ trọi thì tạm ẩn', () => {
+    expect(close('Ví dụ $2x^2-7x+')).toEqual({ text: 'Ví dụ $2x^2-7x+$', growing: true });
+    expect(close('Mẫu chung là $4a^')).toEqual({ text: 'Mẫu chung là $4a$', growing: true });
+    expect(close('cho cả hai dấu của $')).toEqual({ text: 'cho cả hai dấu của ', growing: false });
   });
 
   it('chưa có KaTeX hay chưa dựng được gì thì tạm ẩn', () => {
