@@ -23,9 +23,15 @@ function escaped(text: string, index: number): boolean {
   return slashes % 2 === 1;
 }
 
-/** Chữ sau `$` giống công thức chứ không phải giá tiền hay văn xuôi: `$a`, `$\frac`, `$x^2` có; `$5`, `$ ` thì không. */
+/**
+ * Chữ sau `$` giống công thức chứ không phải giá tiền hay văn xuôi: `$a`, `$\frac`, `$x^2`, `$2x^2`, `$4a^` có; `$5`,
+ * `$2.50`, `$5 mỗi tháng`, `$ ` thì không. Bắt đầu bằng số thì phải có chữ biến hay ký hiệu toán ngay sau số (sửa
+ * 5/12/2026: trên Grok thật `$2x^2-7x+` và `$4a^` từng hiện thô vì luật cũ loại mọi công thức bắt đầu bằng số).
+ */
 function looksLikeMath(body: string): boolean {
-  return body.length > 0 && body.length <= 300 && !/^[\s\d]/.test(body) && !/\*\*|__/.test(body);
+  if (body.length > 300 || /^\s/.test(body) || /\*\*|__/.test(body)) return false;
+  if (!/^\d/.test(body)) return true;
+  return /^\d+(?:[.,]\d+)*\s*[a-zA-Z\\^_{(=+\-*/]/.test(body) && !/^\d+(?:[.,]\d+)*\s+\p{L}{2,}/u.test(body);
 }
 
 /** Công thức chưa đóng ở cuối chữ (ngoài code), hoặc null. */
@@ -49,7 +55,9 @@ export function findPendingFormula(text: string): PendingFormula | null {
   }
   if (singles.length % 2 === 0) return null;
   const start = singles[singles.length - 1];
-  return looksLikeMath(line.slice(start + 1)) ? { start: lineStart + start, double: false } : null;
+  // Một `$` vừa mở chưa có chữ: tạm ẩn (công thức hay giá tiền đều hiện ra ở mảnh sau).
+  const body = line.slice(start + 1);
+  return body === '' || looksLikeMath(body) ? { start: lineStart + start, double: false } : null;
 }
 
 /** Đóng tạm ngoặc nhọn, `\left` và `\begin{…}` còn mở, theo đúng thứ tự lồng nhau. */
