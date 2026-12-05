@@ -69,8 +69,9 @@ line once it has been tried, and record the result in the area's note file. Paid
   growing formula, no `.katex-error`; final 68 formulas, none left dimmed). Fifteen renders showed a raw `$` from inline
   formulas starting with a digit and a bare `$`, fixed on `chat-formula-grow-inline` — `chat.md`, "Formulas grow while
   being written".
-- [ ] After `chat-formula-grow-inline` deploys, `$2x^2-…`-style inline formulas grow instead of showing raw, and prices
-  such as `$5 mỗi tháng` still read as prices — `chat.md`, "Growing inline formulas that start with a digit".
+- [x] After `chat-formula-grow-inline` deployed (checked 2026-12-05 on `4bc44fc`): digit-start inline formulas grew
+  and rendered, prices `$5`, `$12`, `$30`, `$72` stayed text, no `.katex-error`; `$3`-style tails flashed for one render,
+  fixed on `chat-formula-digit-tail` — `chat.md`, "A bare `$3` at the end waits for the next chunk".
 - [x] The queue notice on the live site (checked 2026-12-02 on `4035d6e`, owner's account, four chats 4 s apart to fill
   the 3 slots). The fourth showed "Peto đang bận, sắp tới lượt bạn…" 1.1 s after sending, waited about 10 s, then changed
   to "Đang chuẩn bị câu trả lời…" and was answered. An image started at once while Chat was full. A send inside the

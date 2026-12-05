@@ -680,6 +680,18 @@ with `--rates`, USD) ceiling before running, and adds per-model time-to-first-te
 
 # Dated log (newest first)
 
+## A bare `$3` at the end waits for the next chunk (2026-12-05, branch `chat-formula-digit-tail`)
+
+Live check of `chat-formula-grow-inline` (`4bc44fc`) with a question mixing prices and formulas: 130 renders, 40 with a
+growing formula, no `.katex-error`, KaTeX already cached (first formula on render 2). Prices `$5`, `$12`, `$30`, `$72`
+stayed text, and digit-start inline formulas (`3x^2 - 10x + 3 = 0`, `2a`, `4ac`) rendered. Left: `$3`, `$8` and `$0`
+each showed raw for one render before the next chunk made them `$3x^2…`, and one bare `$` after a price (the price
+`$5` earlier on the line made the count even).
+- `findPendingFormula` now treats a trailing `$` followed only by a number (`$3`, `$2.50`) as undecided: it is hidden
+  until the next chunk shows whether it is a formula or a price. A finished answer is never touched, so a price at the
+  very end still shows. The bare `$` after a price on the same line is left as it is (one render).
+- Tests: `$3` and `$2.50` at the end hidden, `$5 mỗi tháng` kept.
+
 ## Growing inline formulas that start with a digit (2026-12-05, branch `chat-formula-grow-inline`)
 
 Live check of `chat-formula-grow` on peto.peagy.com (`10b624c`): a quadratic-formula and Vi-ète proof streamed 192
