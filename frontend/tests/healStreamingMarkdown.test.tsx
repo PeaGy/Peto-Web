@@ -17,6 +17,23 @@ describe('healStreamingMarkdown', () => {
     expect(healStreamingMarkdown(input)).toBe(output);
   });
 
+  // Thấy trên Grok thật 5/12/2026: "…hiểu.\n\n**" lộ dấu sao trước khi tên tin kế tiếp tới.
+  it.each([
+    ['**', ''],
+    ['Tin 1: **', 'Tin 1: '],
+    ['- **', '- '],
+    ['*', ''],
+    ['Câu ~~', 'Câu '],
+    ['Gọi `', 'Gọi '],
+  ])('tạm ẩn dấu mở chưa có chữ: %j', (input, output) => {
+    expect(healStreamingMarkdown(input)).toBe(output);
+  });
+
+  it('không ẩn dấu đóng hay dấu nằm trong code', () => {
+    expect(healStreamingMarkdown('**Tin a**')).toBe('**Tin a**');
+    expect(healStreamingMarkdown('```python\nx = 2 **')).toBe('```python\nx = 2 **');
+  });
+
   it('link còn dở chỉ hiện chữ, ảnh còn dở chưa hiện', () => {
     expect(healStreamingMarkdown('Xem [trang này](https://vi.wikipedia.org/wi')).toBe('Xem trang này');
     expect(healStreamingMarkdown('**Xem [trang](https://x')).toBe('**Xem trang**');
@@ -49,6 +66,12 @@ describe('healStreamingMarkdown', () => {
 describe('câu trả lời đang chạy hiện Markdown viết dở', () => {
   const show = (content: string, writing: boolean) => render(<ChatMessage message={{ role: 'assistant', content }}
     live={writing} writing={writing} onPreview={() => {}} onEdit={() => {}} />).container;
+
+  it('đoạn mới mới có dấu ** thì chưa hiện gì', () => {
+    const box = show('Đoạn trước xong rồi.\n\n**', true);
+    expect(box.textContent).toContain('Đoạn trước xong rồi.');
+    expect(box.textContent).not.toContain('*');
+  });
 
   it('chữ đậm chưa đóng hiện đậm ngay, không có dấu sao thô', () => {
     const box = show('Mở đầu.\n\nĐây là **chữ đậm', true);

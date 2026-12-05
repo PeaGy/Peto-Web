@@ -680,6 +680,20 @@ with `--rates`, USD) ceiling before running, and adds per-model time-to-first-te
 
 # Dated log (newest first)
 
+## Bare opening marker hidden while streaming (2026-12-05, branch `chat-remend-dangling`)
+
+Live check of `chat-remend` on peto.peagy.com (`047827f`): a Grok answer with web search, five bold titles and five
+Markdown source links. A `MutationObserver` in the page recorded the answer's text at every change while
+`data-streaming` was set: 521 renders, none showing `](`, `[web:` or `streamdown:`, and the finished answer had 5
+`<strong>`, 5 links and no raw markers. Four renders showed a trailing `**`: the next title's opening marker had arrived
+(`…giả vờ hiểu.\n\n**`, `…Reuters**` after a link) with no text after it, and `remend` leaves a marker that wraps
+nothing.
+- `healStreamingMarkdown` now drops a bare opening marker at the very end (`**`, `*`, `***`, `_`, `__`, `~~`, one or two
+  backticks) when it follows a line start or whitespace and is not inside code or math. A closing marker after a word
+  (`**Tin a**`) is untouched. A lone `***` line (a thematic break) is hidden for the moment until its newline arrives.
+- Tests (`tests/healStreamingMarkdown.test.tsx`): each bare marker, closing markers and code left alone, and a rendered
+  message whose new paragraph is only `**` shows no asterisk.
+
 ## Half-written Markdown heals while streaming (2026-12-05, branch `chat-remend`)
 
 From the open-source survey the owner picked "Vá Markdown viết dở". Before, an answer that stopped mid-chunk on
