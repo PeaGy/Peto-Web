@@ -492,6 +492,45 @@ class MockProvider(ChatProvider):
             yield title[:1].upper() + title[1:]
             return
 
+        # Nghiên cứu sâu (features/research/run.py): kế hoạch, từng bước tra (nguồn giả) và báo cáo có trích dẫn [web:N].
+        # "__research_slow__" trong câu hỏi làm mỗi bước tra chậm 1 giây (thử Dừng); "__research_bad_plan__" trả kế
+        # hoạch sai dạng.
+        from prompts import research as research_prompts
+        if research_prompts.PLAN_MARKER in system_prompt:
+            question = last_user.split("User's question:", 1)[-1].split("Current plan:", 1)[0].strip()
+            if "__research_bad_plan__" in question:
+                yield "Không phải JSON."
+                return
+            steps = ["Tra giá và thông số chính trên trang chính thức.", "Tìm đánh giá và so sánh trên báo chí.",
+                     "Tìm chi phí sử dụng thực tế.", "Tổng hợp thành câu trả lời."]
+            if "User's feedback on the plan:" in last_user:
+                steps.insert(-1, "Thêm: " + last_user.split("User's feedback on the plan:", 1)[1].strip())
+            yield json.dumps({"title": "Nghiên cứu: " + " ".join(question.split()[:6]), "steps": steps}, ensure_ascii=False)
+            return
+        if research_prompts.STEP_MARKER in system_prompt:
+            step = last_user.split("Plan step:", 1)[-1].strip()
+            if "__research_slow__" in last_user:
+                await asyncio.sleep(1.0)
+            key = sum(map(ord, step)) % 100000
+            sources = ({"url": f"https://example.com/{key}/a", "title": f"Nguồn A {key}", "citation_ids": ["web:1"]},
+                       {"url": f"https://example.com/{key}/b", "title": f"Nguồn B {key}", "citation_ids": ["web:2"]})
+            yield StreamChunk("search", "searching")
+            yield StreamChunk("sources", sources=sources)
+            yield StreamChunk("search", "completed")
+            follow_ups = ["Câu hỏi đào sâu giả về giá?"] if step.startswith("Tra giá") else []
+            yield json.dumps({"learnings": [{"text": f"Điều tìm được về: {step[:60]}", "url": sources[0]["url"]},
+                                            {"text": "Một điều có địa chỉ bịa", "url": "https://bia.example/x"}],
+                              "follow_ups": follow_ups}, ensure_ascii=False)
+            return
+        if research_prompts.WRITE_MARKER in system_prompt:
+            lines = ["*Báo cáo chưa đầy đủ: nghiên cứu đã dừng giữa chừng.*"] if "stopped the research early" in system_prompt else []
+            lines += ["# Báo cáo mẫu", "**Tóm tắt:** Đây là báo cáo giả của bản chạy thử [web:1].", "## Phần một",
+                      "Nội dung có nguồn [web:2].", "## Chưa kiểm chứng được", "Một điều có địa chỉ bịa."]
+            for piece in re.findall(r"\s*\S+", "\n\n".join(lines)):
+                await asyncio.sleep(0)
+                yield piece
+            return
+
         from prompts.chat_context import SUMMARY_MARKER as CHAT_SUMMARY_MARKER
         if CHAT_SUMMARY_MARKER in system_prompt:
             data = json.loads(last_user)

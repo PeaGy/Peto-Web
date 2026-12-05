@@ -3,6 +3,7 @@
 from __future__ import annotations
 from starlette.background import BackgroundTask
 import asyncio
+import time
 import uuid
 from time import perf_counter
 from collections.abc import AsyncIterator, Callable
@@ -22,6 +23,8 @@ from features.companion import quotes as companion_quotes
 import storage as db
 from storage import chat_turns, chat_quotes, connection as db_connection
 from features.chat import live, turn_control
+from features.research import run as research_run
+from storage import research as research_storage
 from features.chat import context as chat_context, context_budget, request_context, client_environment
 from shared import chat_history_tools, past_chat_tools
 from features.documents import reader as document_reader
@@ -129,6 +132,7 @@ async def _stream_reply(
     document_session=None, model: str = ai_models.DEFAULT_MODEL, spoken: bool = False,
     files: attachment_tools.AttachmentFiles | None = None, github_session=None, provider: ChatProvider | None = None,
     budget=None, history_session=None, snapshot=None, player_session=None, past_chats=None,
+    surface: str | None = None, purpose: str | None = None,
 ) -> AsyncIterator[StreamChunk]:
     """Gọi provider của model đã chọn một lần. Trả về từng mảnh stream. ``spoken`` là lượt
     Companion: câu trả lời được đọc thành tiếng, nên chỉ dẫn tra web dặn không chèn đường dẫn hay dấu trích dẫn.
@@ -156,7 +160,8 @@ async def _stream_reply(
     # system prompt giữ nguyên giữa các lượt. Companion và các lượt khác vẫn nối giờ vào system prompt như trước.
     full_prompt = system_prompt if snapshot is not None else f"{system_prompt}\n\n{time_context(timezone)}"
     try:
-        with usage_events.measurement(surface='companion' if spoken else 'chat' if snapshot else None, effort=effort):
+        with usage_events.measurement(surface=surface or ('companion' if spoken else 'chat' if snapshot else None),
+                                      effort=effort, purpose=purpose):
             async with asyncio.timeout_at(min(loop.time() + idle, hard)) as limit:
                 operation = player_reply.guarded_reply(provider, player_session,
                     system_prompt=full_prompt,
@@ -290,9 +295,25 @@ async def _resolve_turn(request: ChatRequest, owner: str, http_request: Request 
 
     if effort not in ai_models.supported_efforts(model):
         raise HTTPException(status_code=400, detail="Model này không hỗ trợ mức suy nghĩ đã chọn.")
+    if request.research:
+        await _check_research(request, owner, mode, model, files)
     return _TurnSetup(owner, request, http_request, install_command, text, files, mode, model, effort, web_search,
                       timezone, timezone_source, own_key, own_provider, card, remembers, project_id, history_limit,
                       request.request_id or uuid.uuid4().hex)
+
+
+async def _check_research(request: ChatRequest, owner: str, mode: str, model: str, files) -> None:
+    """Nghiên cứu sâu (5/12/2026): chỉ tab Trò chuyện, model có tra web của Peto (Grok), một câu hỏi bằng chữ."""
+    if mode != 'chat' or request.branch_message_id or request.quoted_source is not None:
+        raise HTTPException(400, 'Nghiên cứu sâu chỉ dùng cho một câu hỏi mới trong tab Trò chuyện.')
+    if files or request.project_file_ids:
+        raise HTTPException(400, 'Nghiên cứu sâu chưa đọc tệp đính kèm. Gửi câu hỏi bằng chữ nhé.')
+    if ai_models.MODELS[model].service != 'xai' or not WEB_SEARCH_ENABLED:
+        raise HTTPException(400, 'Nghiên cứu sâu hiện chỉ chạy với model Peto.')
+    if config.RESEARCH_DAILY and owner not in config.OWNER_ACCOUNTS:
+        since = time.time() - 24 * 3600
+        if await research_storage.count_since(owner, since) >= config.RESEARCH_DAILY:
+            raise HTTPException(429, f'Bạn đã dùng hết {config.RESEARCH_DAILY} lượt Nghiên cứu sâu trong 24 giờ qua. Thử lại sau nhé.')
 
 
 def _own_key(request: ChatRequest, mode: str, http_request: Request | None, web_search: str):
@@ -410,6 +431,14 @@ class _ChatTurn:
         self.files_session = None
         self.github_session = None
         self.past_chats = None
+        # Nghiên cứu sâu: trạng thái kế hoạch và tiến độ (features/research/run.py), lưu trong work["research"].
+        self.research: dict | None = None
+
+    def work_snapshot(self) -> dict | None:
+        work = self.log.snapshot() if self.log else None
+        if work is not None and self.research is not None:
+            work = {**work, 'research': self.research}
+        return work
 
     async def checkpoint(self, force=False):
         s = self.s
@@ -420,7 +449,7 @@ class _ChatTurn:
             return
         saved = await chat_turns.persist(s.owner, s.request_id, content=''.join(self.collected), sources=self.sources,
             artifacts=self.document_session.created if self.document_session else [],
-            work=self.log.snapshot() if self.log else {'player': self.player_session.trace()} if self.player_session else None,
+            work=self.work_snapshot() if self.log else {'player': self.player_session.trace()} if self.player_session else None,
             provider=s.own_provider)
         if saved not in {'running', 'stopped'}:
             raise ProviderError('Hội thoại đã thay đổi. Mở lại lịch sử trước khi gửi tiếp nhé.')
@@ -745,6 +774,15 @@ class _ChatTurn:
     async def _reply(self) -> AsyncIterator[str]:
         """Gọi model một lần và chuyển từng mảnh thành sự kiện; chốt hoàn tất, rỗng hay im lặng có chủ đích."""
         s, prepared = self.s, self.prepared
+        if s.request.research:
+            async with aclosing(research_run.run(self, _stream_reply)) as events:
+                async for event in events:
+                    yield event
+            self.complete = bool(''.join(self.collected).strip())
+            self.outcome = 'complete' if self.complete else 'empty'
+            if not self.complete:
+                self.failure = 'Peto chưa viết được báo cáo cho lượt nghiên cứu này. Thử lại giúp nha.'
+            return
         # A timeout may already have consumed provider tokens. Do not repeat the whole turn invisibly.
         async with aclosing(_stream_reply(self.system_prompt, self.history, s.effort, s.timezone, s.web_search,
                                          self.document_session, s.model, spoken=s.mode == "companion",
@@ -817,6 +855,8 @@ class _ChatTurn:
             reply = 'Tệp đã được tạo. Phản hồi bị ngắt; bạn vẫn có thể tải tài liệu bên dưới.'
         self.work = self.log.close(self.complete) if self.log else {'player': self.player_session.trace()} \
             if self.player_session and (self.player_session.receipts or self.player_session.reply_guard) else None
+        if self.work is not None and self.research is not None:
+            self.work = {**self.work, 'research': self.research}
         with anyio.CancelScope(shield=True):
             try:
                 self.state = await chat_turns.persist(s.owner, s.request_id, content=reply, sources=self.sources,
@@ -876,7 +916,10 @@ class _ChatTurn:
     async def events(self) -> AsyncIterator[str]:
         s = self.s
         try:
-            async with admission.slot(s.owner, on_wait=self._queued):
+            # Nghiên cứu sâu chạy vài phút: hàng chờ riêng, không giữ chỗ của Chat.
+            slot = research_run.admission.slot(f'research:{s.owner}', on_wait=self._queued,
+                                               queue_timeout=config.IMAGINE_QUEUE_TIMEOUT_SECONDS)                 if s.request.research else admission.slot(s.owner, on_wait=self._queued)
+            async with slot:
                 self.admitted_at = perf_counter()
                 # aclosing: đóng lượt (trình duyệt ngắt) phải đóng ngay bước đang chạy, như khi còn là một hàm.
                 async with aclosing(self._read_new_files()) as events:

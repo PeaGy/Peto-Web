@@ -63,6 +63,8 @@ class ChatRequest(BaseModel):
     timezone: str | None = Field(default=None, max_length=100)
     attachments: list[AttachmentIn] = Field(default_factory=list)
     web_search: Literal["auto", "on", "off"] = "auto"
+    # Nghiên cứu sâu (5/12/2026): lập kế hoạch, chờ duyệt rồi tra web nhiều bước (features/research). Chỉ tab Trò chuyện.
+    research: bool = False
     # "companion" khi nhắn từ tab Companion: persona và mạch trò chuyện riêng.
     mode: str = Field(default="chat", max_length=16)
     # Chỉ còn "assistant": chế độ nhập vai đã bỏ ngày 2026-10-18; giữ trường để trang cũ gửi lên nhận lời báo rõ ràng.
