@@ -270,6 +270,9 @@ async def test_chat_logs_categorical_outcome_without_message_content(client, mon
     assert stats["timings"][0]["outcomes"] == {outcome: 1}
 
 
+NEW_ARCHIVE = "peto-data-20261205T203000000000Z-0123abcd.zip"
+
+
 @pytest.fixture
 def backup_script(tmp_path):
     bash = shutil.which("bash") or "C:/Program Files/Git/bin/bash.exe"
@@ -284,19 +287,41 @@ def backup_script(tmp_path):
     source = source.replace("project=/home/ubuntu/peto-web", f"project='{project.as_posix()}'")
     source = source.replace("output=/home/ubuntu/peto-backups", f"output='{(tmp_path / 'backups').as_posix()}'")
     source = source.replace("marker=/run/peto-backup-restart", f"marker='{marker.as_posix()}'")
+    source = source.replace("offsite=/home/ubuntu/peto-backups-offsite", f"offsite='{(tmp_path / 'offsite').as_posix()}'")
+    source = source.replace("recipients=/home/ubuntu/.config/peto-backup/age-recipients.txt",
+                            f"recipients='{(tmp_path / 'age-recipients.txt').as_posix()}'")
     script = tmp_path / "backup.sh"
     script.write_text(source, encoding="utf-8", newline="\n")
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     commands = {
         "systemctl": '#!/usr/bin/env bash\nprintf "%s\\n" "$*" >> "$PETO_TEST_TRACE"\nif [[ "$1" == "is-active" ]]; then exit "$PETO_TEST_ACTIVE"; fi\n',
-        "runuser": '#!/usr/bin/env bash\necho backup >> "$PETO_TEST_TRACE"\nexit "$PETO_TEST_BACKUP_EXIT"\n',
+        # Lệnh sao lưu Python thì giả lập (tạo một bản sao nếu thành công); lệnh khác (bước mã hóa) thì chạy thật.
+        "runuser": (
+            '#!/usr/bin/env bash\n'
+            'if [[ "$4" == *python* ]]; then\n'
+            '  echo backup >> "$PETO_TEST_TRACE"\n'
+            '  if [[ "$PETO_TEST_BACKUP_EXIT" == 0 ]]; then mkdir -p "$PETO_TEST_OUTPUT"; printf du-lieu > "$PETO_TEST_OUTPUT/$PETO_TEST_ARCHIVE"; fi\n'
+            '  exit "$PETO_TEST_BACKUP_EXIT"\n'
+            'fi\n'
+            'shift 3\n'
+            'exec "$@"\n'
+        ),
+        # age giả: kiểm cách gọi và khóa công khai, ghi một "bản mã hóa" có phần đầu của age.
+        "age": (
+            '#!/usr/bin/env bash\n'
+            'echo age >> "$PETO_TEST_TRACE"\n'
+            '[[ "$1" == -R && "$3" == -o && $# == 5 ]] || exit 2\n'
+            'grep -q "^age1" "$2" || exit 3\n'
+            '{ printf "age-encryption.org/v1\\n"; cat "$5"; } > "$4"\n'
+        ),
     }
     for name, content in commands.items():
         command = bin_dir / name
         command.write_text(content, encoding="utf-8", newline="\n")
         command.chmod(0o700)
-    env = {**os.environ, "PETO_TEST_TRACE": trace.as_posix(), "PETO_TEST_ACTIVE": "0", "PETO_TEST_BACKUP_EXIT": "0"}
+    env = {**os.environ, "PETO_TEST_TRACE": trace.as_posix(), "PETO_TEST_ACTIVE": "0", "PETO_TEST_BACKUP_EXIT": "0",
+           "PETO_TEST_OUTPUT": (tmp_path / "backups").as_posix(), "PETO_TEST_ARCHIVE": NEW_ARCHIVE}
     # Bash trên Windows dùng dấu hai chấm và đường dẫn /c/... trong PATH.
     bin_path = bin_dir.as_posix()
     if os.name == "nt":
@@ -326,3 +351,78 @@ def test_stop_post_recovers_abnormal_exit_marker(backup_script):
     assert result.returncode == 0, result.stderr
     assert trace.read_text().splitlines() == ["start peto-web.service"]
     assert not marker.exists()
+
+
+def run_backup(bash, invoke, script, env, *args):
+    return subprocess.run([bash, "-c", invoke, "test", script.as_posix(), *args], env=env, capture_output=True,
+                          text=True, encoding="utf-8", timeout=30)
+
+
+def test_backup_without_age_key_skips_offsite_copy(backup_script, tmp_path):
+    bash, invoke, script, marker, trace, env = backup_script
+    result = run_backup(bash, invoke, script, env)
+    assert result.returncode == 0, result.stderr
+    assert "Chưa bật bản sao chép ra ngoài" in result.stdout
+    assert "age" not in trace.read_text().splitlines()
+    assert not (tmp_path / "offsite").exists()
+
+
+def test_backup_encrypts_newest_copy_after_web_is_back_and_keeps_seven(backup_script, tmp_path):
+    """5/12/2026: bản mã hóa cho máy khác kéo về; web mở lại trước khi mã hóa, chỉ giữ 7 bản."""
+    import hashlib
+    bash, invoke, script, marker, trace, env = backup_script
+    (tmp_path / "age-recipients.txt").write_text("age1khoacongkhaigia\n", encoding="utf-8")
+    offsite = tmp_path / "offsite"
+    offsite.mkdir()
+    old = [f"peto-data-202611{day:02d}T203000000000Z-0123abcd.zip.age" for day in range(20, 28)]
+    for name in old:
+        (offsite / name).write_text("cu", encoding="utf-8")
+        (offsite / f"{name}.sha256").write_text("cu", encoding="utf-8")
+    (offsite / "ghi-chu.txt").write_text("không phải bản sao", encoding="utf-8")
+
+    result = run_backup(bash, invoke, script, env)
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    calls = trace.read_text().splitlines()
+    assert calls.index("start peto-web.service") < calls.index("age")
+    new = offsite / f"{NEW_ARCHIVE}.age"
+    assert new.read_text(encoding="utf-8") == "age-encryption.org/v1\ndu-lieu"
+    digest = hashlib.sha256(new.read_bytes()).hexdigest()
+    assert (offsite / f"{NEW_ARCHIVE}.age.sha256").read_text(encoding="utf-8").split() == [digest, f"*{new.name}"]
+    kept = sorted(path.name for path in offsite.glob("peto-data-*.zip.age"))
+    assert kept == sorted(old[-6:] + [new.name])
+    assert sorted(path.name for path in offsite.glob("*.sha256")) == [f"{name}.sha256" for name in kept]
+    assert (offsite / "ghi-chu.txt").exists()
+    assert not [path for path in offsite.iterdir() if path.name.startswith(".")]
+
+
+def test_offsite_failure_keeps_web_running_and_says_vps_copy_is_fine(backup_script, tmp_path):
+    bash, invoke, script, marker, trace, env = backup_script
+    (tmp_path / "age-recipients.txt").write_text("age1khoacongkhaigia\n", encoding="utf-8")
+    script.write_text(script.read_text(encoding="utf-8").replace("age_bin=age", "age_bin=peto-khong-co-age"),
+                      encoding="utf-8", newline="\n")
+    result = run_backup(bash, invoke, script, env)
+    assert result.returncode == 1
+    assert "Bản sao trên VPS vẫn tốt" in result.stdout and "apt install age" in result.stdout
+    assert trace.read_text().splitlines().count("start peto-web.service") == 1
+    assert not marker.exists()
+
+
+def test_offsite_mode_alone_does_not_touch_the_web(backup_script, tmp_path):
+    bash, invoke, script, marker, trace, env = backup_script
+    (tmp_path / "age-recipients.txt").write_text("age1khoacongkhaigia\n", encoding="utf-8")
+    backups = tmp_path / "backups"
+    backups.mkdir()
+    (backups / NEW_ARCHIVE).write_text("du-lieu", encoding="utf-8")
+    (backups / "peto-data-20261101T203000000000Z-0123abcd.zip").write_text("cu", encoding="utf-8")
+    result = run_backup(bash, invoke, script, env, "--offsite")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert trace.read_text().splitlines() == ["age"]
+    assert [path.name for path in (tmp_path / "offsite").glob("*.age")] == [f"{NEW_ARCHIVE}.age"]
+
+
+def test_backup_timer_runs_at_night_in_vietnam():
+    root = Path(__file__).resolve().parents[2]
+    timer = (root / "deploy/peto-backup.timer").read_text(encoding="utf-8")
+    calendar = [line for line in timer.splitlines() if line.startswith("OnCalendar=")]
+    assert calendar == ["OnCalendar=*-*-* 03:30:00 Asia/Ho_Chi_Minh"]

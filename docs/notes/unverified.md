@@ -20,6 +20,12 @@ line once it has been tried, and record the result in the area's note file. Paid
 
 ## Admin and operations (`admin-ops.md`)
 
+- [ ] The backup at night with an encrypted copy (branch `backup-offsite-age`): after deploy and copying the timer,
+  `systemctl list-timers peto-backup.timer` shows NEXT at 20:30–20:40 UTC; after the owner installs `age` and the public
+  key, `bash deploy/backup-peto.sh --offsite` writes a `.age` + `.sha256` pair; the next night's run logs "Đã mã hóa bản
+  sao để chép ra ngoài"; Yui pulls the pair and keeps 7; and one `.age` decrypts on the owner's PC and passes
+  `ops.backup verify`. The real `age` binary has not been run by any test — `admin-ops.md`, "Backups at night,
+  encrypted copy for another machine".
 - [ ] The usage ledger on the VPS after deploy: rows appear for Chat, Agent, Companion (AIRI) and Imagine of the signed-in
   account, the 7-day window opens on first use, and Settings → Mức dùng matches the /admin cost for the same week —
   `admin-ops.md`, "Weekly usage pool, step 1".
