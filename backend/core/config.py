@@ -267,6 +267,10 @@ IMAGINE_OWNER_QUEUE = _env_int("PETO_IMAGINE_OWNER_QUEUE", 3, 0, 10)
 # Không đặt thì lấy bằng giới hạn của Chat, đúng như trước khi tách.
 IMAGINE_MAX_CONCURRENT = _env_int("PETO_IMAGINE_MAX_CONCURRENT", MAX_CONCURRENT, 1, 20)
 IMAGINE_MAX_QUEUE = _env_int("PETO_IMAGINE_MAX_QUEUE", MAX_QUEUE, 0, 50)
+# Lượt ảnh chạy nền chờ chỗ trên máy chủ tối đa chừng này giây (5/12/2026). Trước đây là 60 giây như Chat, trong khi
+# một lượt ảnh có thể chạy tới PETO_IMAGINE_TIMEOUT_SECONDS (90): lúc đông, lượt đứng sau vài lượt khác bị báo "Đợi lâu
+# quá" dù vẫn sẽ tới lượt. Lượt ảnh không chờ trực tiếp trên kết nối (trang hỏi lại trạng thái), nên chờ lâu được.
+IMAGINE_QUEUE_TIMEOUT_SECONDS = _env_float("PETO_IMAGINE_QUEUE_TIMEOUT_SECONDS", 300.0, 30.0, 1800.0)
 
 # --- Giọng nói Companion ---------------------------------------------------
 # Nguồn chính thức ("Giọng Peto") chạy bằng khóa của chủ web, nên mỗi tài khoản Discord, Google, GitHub có một lượt ký tự

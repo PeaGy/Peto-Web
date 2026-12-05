@@ -262,9 +262,15 @@ for the queue and "Trong khung xem" for variations. The mockup harness was delet
   people making images could fill every slot and leave Chat waiting. `features/imagine/api.py` now has its own
   `Admission`, sized by `PETO_IMAGINE_MAX_CONCURRENT` and `PETO_IMAGINE_MAX_QUEUE`. Unset, they equal
   `PETO_MAX_CONCURRENT` and `PETO_MAX_QUEUE`. xAI can therefore get up to both limits added together at once.
-  - **Known limit, unchanged:** a job that waits more than `PETO_QUEUE_TIMEOUT_SECONDS` (60 s) for a server slot
-    still fails with "Đợi lâu quá…", although one batch may run for up to `PETO_IMAGINE_TIMEOUT_SECONDS` (90 s).
-    Waiting behind the owner's own earlier jobs does not count towards it.
+  - **Own wait limit (2026-12-05, branch `imagine-queue-wait`).** A background job used to wait at most
+    `PETO_QUEUE_TIMEOUT_SECONDS` (60 s, Chat's limit) for a server slot, although one batch may run for up to
+    `PETO_IMAGINE_TIMEOUT_SECONDS` (90 s), so in a busy moment a job behind a few others failed with "Đợi lâu quá…".
+    Background jobs now wait up to `PETO_IMAGINE_QUEUE_TIMEOUT_SECONDS` (default 300, 30–1800), passed per call as
+    `Admission.slot(..., queue_timeout=)`. The page polls the job, so no connection is held open while it waits. The old
+    synchronous path (`_generate`, only for tabs from before background jobs) keeps 60 s, because its request is held
+    open behind Cloudflare. Waiting behind the owner's own earlier jobs still does not count. Tests:
+    `test_rate_limit.py`, `test_imagine_queue_style.py` (a job outlasting the short limit still runs, and its own limit
+    still ends it).
 - **Variations in the viewer.** `ImageWorkspace` shows a "1 · 2 · 4 + Tạo biến thể" row above "Thêm làm tham chiếu",
   on desktop and in the phone sheet. It is not shown for reference/source images. It is disabled while crop or
   brush edits are unsaved, and while the queue is full.

@@ -188,3 +188,40 @@ async def test_bad_variation_requests_never_call_provider(client, monkeypatch):
         assert response.status_code in {400, 404}, extra
     await wait_tasks()
     provider.assert_not_awaited()
+
+
+async def test_background_job_waits_longer_than_chat_for_a_server_slot(client, monkeypatch):
+    """5/12/2026: lượt ảnh chờ chỗ trên máy chủ quá 60 giây của Chat vẫn chạy, không báo "Đợi lâu quá"."""
+    from core.rate_limit import Admission
+    await sign_in(client)
+    release, seen = asyncio.Event(), []
+    monkeypatch.setattr(api, "generate_images", blocking_provider(release, seen))
+    # Giới hạn chung rất ngắn, như 60 giây của Chat so với một lượt ảnh dài; lượt ảnh nền được chờ tới 5 giây.
+    gate = Admission(max_concurrent=1, max_queue=5, queue_timeout=0.05, cooldown=0)
+    monkeypatch.setattr(api, "admission", gate)
+    monkeypatch.setattr(api, "IMAGINE_QUEUE_TIMEOUT_SECONDS", 5)
+    try:
+        async with gate.slot("imagine:người khác"):
+            job = (await client.post("/api/imagine", json=background("chờ lâu"))).json()["job"]
+            await asyncio.sleep(0.2)
+            assert await status_of(client, job["id"]) == "queued"
+        await wait_status(client, job["id"], "running")
+    finally:
+        release.set()
+        await wait_tasks()
+    assert seen == ["chờ lâu"] and await status_of(client, job["id"]) == "complete"
+
+
+async def test_background_job_still_gives_up_after_its_own_limit(client, monkeypatch):
+    from core.rate_limit import Admission
+    await sign_in(client)
+    monkeypatch.setattr(api, "generate_images", blocking_provider(asyncio.Event(), []))
+    gate = Admission(max_concurrent=1, max_queue=5, queue_timeout=5, cooldown=0)
+    monkeypatch.setattr(api, "admission", gate)
+    monkeypatch.setattr(api, "IMAGINE_QUEUE_TIMEOUT_SECONDS", 0.05)
+    async with gate.slot("imagine:người khác"):
+        job = (await client.post("/api/imagine", json=background("chờ quá lâu"))).json()["job"]
+        await wait_status(client, job["id"], "failed")
+    await wait_tasks()
+    detail = (await client.get(f"/api/imagine/{job['id']}")).json()["job"]
+    assert "Đợi lâu quá" in (detail.get("error") or "")
