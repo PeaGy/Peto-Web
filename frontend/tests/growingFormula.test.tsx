@@ -28,7 +28,7 @@ describe('tìm công thức chưa đóng', () => {
   it.each([
     'Công thức $$x$$ đã xong và $y$ cũng xong.',
     'Giá là $5 mỗi tháng',
-    'Giá $2.50',
+    'Giá $2.50 một ly',
     'Khoảng $20 USD',
     'Khoảng $ 20',
     '```bash\necho $$PID\n',
@@ -62,6 +62,10 @@ describe('đóng tạm công thức', () => {
     expect(close('Ví dụ $2x^2-7x+')).toEqual({ text: 'Ví dụ $2x^2-7x+$', growing: true });
     expect(close('Mẫu chung là $4a^')).toEqual({ text: 'Mẫu chung là $4a$', growing: true });
     expect(close('cho cả hai dấu của $')).toEqual({ text: 'cho cả hai dấu của ', growing: false });
+    // Chỉ có số ở cuối: chưa biết là `$3x^2` hay `$3 mỗi tháng`, tạm ẩn chứ không vẽ thành công thức.
+    expect(close('Phương trình cần giải là $3')).toEqual({ text: 'Phương trình cần giải là ', growing: false });
+    expect(close('Giá $2.50')).toEqual({ text: 'Giá ', growing: false });
+    expect(close('Gói A giá $5 mỗi tháng')).toEqual({ text: 'Gói A giá $5 mỗi tháng', growing: false });
   });
 
   it('chưa có KaTeX hay chưa dựng được gì thì tạm ẩn', () => {

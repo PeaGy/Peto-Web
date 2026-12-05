@@ -15,6 +15,8 @@ export interface PendingFormula {
   start: number;
   /** `$$` (công thức riêng dòng hay `$$x` giữa câu) hay `$`. */
   double: boolean;
+  /** Chưa biết là công thức hay giá tiền (`$` hay `$3` ở cuối): tạm ẩn, không vẽ. */
+  undecided?: boolean;
 }
 
 function escaped(text: string, index: number): boolean {
@@ -57,7 +59,10 @@ export function findPendingFormula(text: string): PendingFormula | null {
   const start = singles[singles.length - 1];
   // Một `$` vừa mở chưa có chữ: tạm ẩn (công thức hay giá tiền đều hiện ra ở mảnh sau).
   const body = line.slice(start + 1);
-  return body === '' || looksLikeMath(body) ? { start: lineStart + start, double: false } : null;
+  // Chỉ có số ở cuối (`$3`): mảnh sau mới cho biết là `$3x^2` hay `$3 mỗi tháng`, nên tạm ẩn chứ không vẽ. Trên Grok thật
+  // (5/12/2026) `$3`, `$8`, `$0` chớp thô một lần vẽ rồi mới thành công thức.
+  if (body === '' || /^\d+(?:[.,]\d+)*$/.test(body)) return { start: lineStart + start, double: false, undecided: true };
+  return looksLikeMath(body) ? { start: lineStart + start, double: false } : null;
 }
 
 /** Đóng tạm ngoặc nhọn, `\left` và `\begin{…}` còn mở, theo đúng thứ tự lồng nhau. */
@@ -114,6 +119,7 @@ export function closePendingFormula(text: string, pending: PendingFormula | null
   { text: string; growing: boolean } {
   if (!pending) return { text, growing: false };
   const before = text.slice(0, pending.start);
+  if (pending.undecided) return { text: before, growing: false };
   const body = text.slice(pending.start + (pending.double ? 2 : 1));
   // `$$` đứng đầu dòng là công thức riêng dòng; `$$x` giữa câu remark-math coi như công thức trong dòng.
   const display = pending.double && /(^|\n) {0,3}$/.test(before);
