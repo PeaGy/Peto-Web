@@ -61,9 +61,13 @@ line once it has been tried, and record the result in the area's note file. Paid
 - [x] Half-written Markdown heals on a real Grok stream (checked 2026-12-05 on `047827f`: 521 renders of a web-search
   answer, no `](` or `[web:`, final answer clean; 4 renders showed a bare trailing `**`, fixed on `chat-remend-dangling`)
   — `chat.md`, "Half-written Markdown heals while streaming".
-- [ ] After `chat-remend-dangling` deploys, a long answer with bold titles shows no trailing `**` at any render, and a
-  formula-heavy answer still shows each formula only once complete — `chat.md`, "Bare opening marker hidden while
-  streaming".
+- [x] After `chat-remend-dangling` deployed (checked 2026-12-05 on `2c0f3c4`, bundle `SourcesPanel-DBAmdjTI.js`): a
+  web-search answer with bold titles streamed 517 renders with no `**`, `](` or `[web:` (final: 6 bold, 7 italic,
+  13 links, 7 citation groups); a quadratic-formula proof streamed 415 renders with no raw Markdown marker and no
+  `.katex-error` (final: 47 formulas, 14 display, 14 bold) — `chat.md`, "Bare opening marker hidden while streaming".
+- [ ] Not a regression, still open: in that proof 190 of 415 renders showed the raw `$$…` of a formula still being
+  written, because `remend`'s `katex` option is off on purpose. Hiding an unfinished display formula (or showing a
+  placeholder) would be a separate change.
 - [x] The queue notice on the live site (checked 2026-12-02 on `4035d6e`, owner's account, four chats 4 s apart to fill
   the 3 slots). The fourth showed "Peto đang bận, sắp tới lượt bạn…" 1.1 s after sending, waited about 10 s, then changed
   to "Đang chuẩn bị câu trả lời…" and was answered. An image started at once while Chat was full. A send inside the
