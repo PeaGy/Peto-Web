@@ -15,7 +15,9 @@ fetches the newest Companion AIRI build from the fork's GitHub Releases and swit
 `ops.report` aggregates existing timing/provider usage logs; optional rates are operator-supplied, missing usage is
 not zero cost. Optional read-only DB aggregates cover Agent/TTS quota, not invoices. Startup configures the `peto_web`
 INFO logger once; new timing fields carry only categorical outcomes, never user text/owner identifiers.
-The checked-in systemd backup timer is a template and must not be described as already enabled on the VPS.
+`peto-backup.timer` is enabled on the VPS (seen 2026-12-05: daily, 7 kept in `/home/ubuntu/peto-backups`). It runs at
+03:30 Vietnam time since 2026-12-05 and, once an age public key is installed, also writes encrypted copies for another
+machine to pull (see "Backups at night, encrypted copy for another machine").
 
 See `backend/README.md` for the current directory map. `main.py` is the stable `uvicorn main:app` entry point;
 `core/lifespan.py` owns startup. Feature routers and services live under `features/`, shared attachment/time/search
@@ -180,6 +182,45 @@ default to `chat`. `conversations.persona` (`assistant` or `roleplay`) was added
 created (old databases keep it, unused).
 
 # Dated log (newest first)
+
+## Backups at night, encrypted copy for another machine (2026-12-05, branch `backup-offsite-age`)
+
+While surveying open-source projects, a read-only look at the VPS showed two problems with the daily backup:
+- **It ran mid-morning.** The timer said `03:30` and the VPS runs UTC, so it ran at 10:30–10:40 Vietnam time and stopped
+  `peto-web` for about 35 s (2026-12-05: 03:35:35 → 03:36:10 UTC); running chat turns are cancelled by the shutdown.
+  `OnCalendar` now names `Asia/Ho_Chi_Minh`.
+- **All copies were on the VPS** (7 archives, 1.3 GB in `/home/ubuntu/peto-backups`). A lost VPS loses the copies too.
+
+The owner first suggested keeping copies on the machine of their Grok Bot "Yui" (xAI's always-on agent, which already
+pulls and restarts Peto on the VPS over SSH). I asked Yui through the Grok Bot desktop app (computer use, 2026-12-05). It
+answered:
+- the machine has a 125 GB disk with 118 GB free;
+- files survive restarts and weeks, but xAI sometimes replaces the machine and then drops build and cache folders, and it
+  could not say what happens on a plan change;
+- every bot of the account shares the machine, and it does not know whether xAI encrypts the disk;
+- its SSH key to the VPS (user `ubuntu`) lives on that machine.
+
+Since Yui can already reach everything on the VPS, an encrypted copy there adds little exposure and gives an off-VPS
+copy for free. The owner agreed ("Làm đi").
+- **`deploy/backup-peto.sh`.** After `ops.backup create` succeeds the script restarts the web first, then (only when
+  `/home/ubuntu/.config/peto-backup/age-recipients.txt` exists) re-runs itself as `ubuntu` with `--offsite`. That
+  encrypts the newest archive with `age -R` into `/home/ubuntu/peto-backups-offsite/<name>.zip.age`, writes
+  `<name>.zip.age.sha256` (`sha256sum -b`, same format on Linux and Git Bash), and keeps the 7 newest pairs. Work files
+  start with a dot, so a puller takes only pairs whose `.sha256` exists. No key file: logged and skipped, exit 0. `age`
+  missing or failing: exit 1 with "Bản sao trên VPS vẫn tốt…", the web already running. `--offsite` alone encrypts the
+  newest archive without touching the web (first test, or a rerun).
+- **Keys.** Only the public key is on the VPS; the private key stays on the owner's PC (plus a spare in a safe place),
+  never on the VPS or Yui's machine.
+- **Privacy page** (`quyen-rieng-tu`, dated 5/12/2026): each backup is also encrypted and copied to another cloud machine
+  run by xAI, only the operator holds the key, and that place also keeps only 7, so deleted data still disappears within
+  about 7 days. The puller must prune to 7 for this to stay true.
+- **Setup** is in `deploy/OPERATIONS.md`, "Bản sao mã hóa chép ra ngoài": the owner makes the key pair with `age-keygen`
+  on Windows, installs `age` on the VPS (Ubuntu candidate 1.2.1), saves the public key, copies the new timer and reloads
+  systemd, runs `--offsite` once, asks Yui to pull daily after 04:00 Vietnam time, and does one restore drill.
+- **Tests** (`tests/test_operations.py`, with fake `systemctl`, `runuser` and `age` under bash): no key skips the step;
+  the web starts before `age` runs; the new pair is written, the 8 older copies are cut to 7 and other files are left;
+  a missing `age` exits 1 with the web running once; `--offsite` alone touches no service; the timer line names
+  `Asia/Ho_Chi_Minh`. The real `age` binary was not run (not installed here or on the VPS).
 
 ## Weekly usage pool, step 1 (2026-11-23, branch `usage-measure`, not merged)
 

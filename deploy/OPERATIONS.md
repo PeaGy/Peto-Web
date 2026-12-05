@@ -55,9 +55,11 @@ xác minh không còn tiến trình sao lưu. Công cụ không tự phá khóa 
 
 Mẫu dùng project `/home/ubuntu/peto-web`, tài khoản `ubuntu`, dịch vụ `peto-web.service`, thư mục sao lưu
 `/home/ubuntu/peto-backups`. Nếu thực tế khác, sửa `backup-peto.sh` và các unit trước. Không dùng thư mục nằm trong
-`backend/data` hoặc uploads; service web không cần quyền truy cập bản sao. Chưa có cấu hình đẩy bản sao ra máy khác.
+`backend/data` hoặc uploads; service web không cần quyền truy cập bản sao. Bản chép ra máy khác xem mục "Bản sao mã hóa
+chép ra ngoài" bên dưới.
 
-Script tạm dừng web trong lúc sao lưu và kiểm tra, sau đó mở lại nếu web đã chạy trước đó; lỗi bình thường cũng mở lại.
+Script tạm dừng web trong lúc sao lưu và kiểm tra (khoảng 35 giây với dữ liệu ngày 5/12/2026), sau đó mở lại nếu web
+đã chạy trước đó; lỗi bình thường cũng mở lại. Bước mã hóa bản chép ra ngoài chạy sau khi web đã mở lại.
 `ExecStopPost` dùng marker riêng để mở lại web nếu lượt sao lưu bị dừng bất thường. Web vốn đang dừng thì giữ dừng.
 Không thao tác khởi động/dừng web bằng tay đồng thời với lượt sao lưu. Khoảng nghỉ phụ thuộc kích thước dữ liệu,
 nên chọn giờ ít người dùng; các lượt chat đang chạy có thể bị ngắt khi service dừng.
@@ -96,9 +98,72 @@ sudo systemctl enable --now peto-backup.timer
 systemctl list-timers peto-backup.timer
 ```
 
-Timer chạy khoảng 03:30 **theo múi giờ máy chủ**, lệch tối đa 10 phút; không chạy bù ngay khi reboot.
-Kiểm tra log nếu service báo lỗi. Một bản sao trên cùng VPS chỉ giúp phục hồi lỗi dữ liệu; cần sao chép thêm bản
-đã kiểm tra sang nơi lưu riêng để chịu được mất VPS/ổ đĩa. Chưa chọn dịch vụ lưu ngoài nên bước này chưa tự động.
+Timer chạy khoảng 03:30 **giờ Việt Nam** (`Asia/Ho_Chi_Minh`), lệch tối đa 10 phút; không chạy bù ngay khi reboot.
+VPS chạy giờ UTC: trước ngày 5/12/2026 lịch ghi "03:30" trơn nên chạy lúc 10:30 sáng giờ Việt Nam và tắt Peto giữa giờ
+dùng. Sau khi sửa tệp timer phải chép lại và nạp lại:
+
+```bash
+cd /home/ubuntu/peto-web
+sudo cp deploy/peto-backup.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+systemctl list-timers peto-backup.timer
+```
+
+Dòng `NEXT` phải là 20:30 UTC (03:30 giờ Việt Nam) cộng tối đa 10 phút. Kiểm tra log nếu service báo lỗi. Một bản sao
+trên cùng VPS chỉ giúp phục hồi lỗi dữ liệu; để chịu được mất VPS/ổ đĩa, bật mục dưới đây.
+
+## Bản sao mã hóa chép ra ngoài
+
+Từ ngày 5/12/2026, sau mỗi lần sao lưu thành công và web đã mở lại, `backup-peto.sh` mã hóa bản mới nhất bằng
+[age](https://github.com/FiloSottile/age) vào `/home/ubuntu/peto-backups-offsite` và chỉ giữ 7 bản. Một máy khác (chủ
+web chọn máy của bot Yui trên Grok Bot) kéo các bản này về bằng SSH. Trên VPS chỉ có **khóa công khai**: VPS mã hóa
+được nhưng không giải mã được. Khóa giải mã chỉ nằm ở máy người vận hành, nên máy giữ bản chép (và nhà cung cấp của nó)
+không đọc được nội dung. Mất khóa giải mã là mất luôn mọi bản chép, nên giữ thêm một bản của khóa ở nơi an toàn khác
+(trình quản lý mật khẩu hoặc USB cất riêng).
+
+Mỗi bản gồm `peto-data-....zip.age` và `peto-data-....zip.age.sha256`. Tệp đang ghi có tên bắt đầu bằng dấu chấm; chỉ
+kéo bản đã có tệp `.sha256`. Chưa có tệp khóa công khai thì bước này bỏ qua và log ghi "Chưa bật bản sao chép ra
+ngoài". Mã hóa lỗi thì service báo lỗi, log ghi "Bản sao trên VPS vẫn tốt…", và bản trên VPS không bị ảnh hưởng.
+
+### Bật lần đầu
+
+1. Trên máy người vận hành (Windows), tạo cặp khóa một lần. Lệnh in khóa công khai (bắt đầu bằng `age1`); tệp
+   `peto-backup-key.txt` là khóa giải mã, không gửi cho ai, không đặt lên VPS hay máy kéo bản sao:
+
+   ```powershell
+   winget install FiloSottile.age
+   age-keygen -o $HOME\peto-backup-key.txt
+   ```
+
+2. Trên VPS, cài age và lưu khóa công khai (dưới tài khoản `ubuntu`, không dùng sudo cho dòng thứ hai trở đi):
+
+   ```bash
+   sudo apt install age
+   mkdir -p ~/.config/peto-backup
+   echo 'age1...khoa-cong-khai...' > ~/.config/peto-backup/age-recipients.txt
+   ```
+
+3. Mã hóa ngay bản mới nhất để thử, không cần dừng web (dưới tài khoản `ubuntu`, **không** sudo, để tệp thuộc về
+   `ubuntu`):
+
+   ```bash
+   bash /home/ubuntu/peto-web/deploy/backup-peto.sh --offsite
+   ls -l /home/ubuntu/peto-backups-offsite
+   ```
+
+4. Trên máy kéo bản sao, mỗi ngày sau 04:00 giờ Việt Nam: chép các cặp `.age` + `.sha256` chưa có, kiểm bằng
+   `sha256sum -c`, và chỉ giữ 7 bản mới nhất (để lời hứa "dữ liệu đã xóa tự mất sau khoảng 7 ngày" trong trang Quyền
+   riêng tư vẫn đúng). Máy đó chỉ cần quyền đọc thư mục `peto-backups-offsite`.
+
+5. Diễn tập khôi phục một lần trên máy người vận hành: lấy một tệp `.age` từ máy kéo bản sao, rồi
+
+   ```powershell
+   age -d -i $HOME\peto-backup-key.txt -o peto-thu.zip peto-data-....zip.age
+   cd backend
+   ../.venv/Scripts/python.exe -m ops.backup verify ../peto-thu.zip
+   ```
+
+   `verify` báo "Bản sao hợp lệ" là xong. Xóa `peto-thu.zip` sau khi thử: nó chứa dữ liệu chưa mã hóa.
 
 ## Báo cáo vận hành
 
