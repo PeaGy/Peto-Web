@@ -33,7 +33,7 @@ from ai.imagine import (
 from shared.attachments import IMAGE_MIMES, sniff_image_mime
 from features.accounts.auth import current_owner
 from core import usage_events
-from core.config import IMAGINE_MAX_CONCURRENT, IMAGINE_MAX_QUEUE, IMAGINE_MODEL, IMAGINE_OWNER_QUEUE, IMAGINE_TIMEOUT_SECONDS, MAX_IMAGINE_N, MAX_IMAGINE_PROMPT_CHARS, MAX_IMAGINE_SOURCE_BYTES, UPLOAD_DIR
+from core.config import IMAGINE_MAX_CONCURRENT, IMAGINE_MAX_QUEUE, IMAGINE_MODEL, IMAGINE_OWNER_QUEUE, IMAGINE_QUEUE_TIMEOUT_SECONDS, IMAGINE_TIMEOUT_SECONDS, MAX_IMAGINE_N, MAX_IMAGINE_PROMPT_CHARS, MAX_IMAGINE_SOURCE_BYTES, UPLOAD_DIR
 from core.rate_limit import Admission, AdmissionDenied
 
 # Hàng riêng của Tạo ảnh, không lấy chỗ của Chat (2/12/2026).
@@ -315,8 +315,9 @@ async def _run_job(request: ImagineRequest, owner: str, job_id: str, sources: li
         _, quality, resolution, aspect, n = _validate(request)
         kwargs = {"source_images": sources} if len(sources) > 1 else {"source_image": sources[0] if sources else None}
         async with _owner_turn(owner):
-            # Không tính cooldown: số lượt đã bị giới hạn lúc nhận, và lượt chờ nối ngay sau lượt trước.
-            async with admission.slot(f"imagine:{owner}", cooldown=False):
+            # Không tính cooldown: số lượt đã bị giới hạn lúc nhận, và lượt chờ nối ngay sau lượt trước. Chờ chỗ trên máy
+            # chủ lâu hơn Chat (IMAGINE_QUEUE_TIMEOUT_SECONDS): trang hỏi lại trạng thái, không giữ kết nối.
+            async with admission.slot(f"imagine:{owner}", cooldown=False, queue_timeout=IMAGINE_QUEUE_TIMEOUT_SECONDS):
                 # Người dùng đã bỏ lượt trong lúc chờ: không gọi nhà cung cấp.
                 claimed = await db.claim_imagine_job(owner, job_id)
                 if not claimed:

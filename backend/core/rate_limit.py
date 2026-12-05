@@ -54,13 +54,16 @@ class Admission:
         self._last_accepted: dict[str, float] = {}
 
     @asynccontextmanager
-    async def slot(self, user_key: str, *, cooldown: bool = True, on_wait: Callable[[int], None] | None = None):
+    async def slot(self, user_key: str, *, cooldown: bool = True, on_wait: Callable[[int], None] | None = None,
+                   queue_timeout: float | None = None):
         """``cooldown=False`` (cổng AIRI: bộ não AIRI tự gửi nhiều lần gọi liền nhau): không kiểm thời gian chờ và
         cũng không ghi lượt này làm mốc, nên tin Chat kế tiếp của cùng người không phải chờ vì nó; vẫn chịu giới hạn
         đồng thời và hàng chờ.
 
         ``on_wait(vị trí)`` được gọi khi phải chờ quá ``NOTICE_SECONDS`` và mỗi lần vị trí đổi (1 là người kế tiếp);
-        không bao giờ được gọi sau khi đã tới lượt hay bỏ lượt."""
+        không bao giờ được gọi sau khi đã tới lượt hay bỏ lượt.
+
+        ``queue_timeout`` thay thời gian chờ tối đa của riêng lượt này (lượt Tạo ảnh chạy nền chờ lâu hơn, 5/12/2026)."""
         now = time.monotonic()
         if cooldown and self._cooldown > 0:
             elapsed = now - self._last_accepted.get(user_key, -1e9)
@@ -74,7 +77,8 @@ class Admission:
         self._line.append(ticket)
         notice = asyncio.create_task(self._announce(ticket, on_wait)) if on_wait else None
         try:
-            await asyncio.wait_for(self._sem.acquire(), timeout=self._queue_timeout)
+            await asyncio.wait_for(self._sem.acquire(),
+                                   timeout=self._queue_timeout if queue_timeout is None else queue_timeout)
         except TimeoutError:
             raise AdmissionDenied("queue_timeout") from None
         finally:

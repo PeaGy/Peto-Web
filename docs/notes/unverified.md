@@ -55,7 +55,16 @@ line once it has been tried, and record the result in the area's note file. Paid
   the 3 slots). The fourth showed "Peto đang bận, sắp tới lượt bạn…" 1.1 s after sending, waited about 10 s, then changed
   to "Đang chuẩn bị câu trả lời…" and was answered. An image started at once while Chat was full. A send inside the
   cooldown said "Bạn gửi nhanh quá…" — `chat.md`, "Queue notice while a turn waits".
-- [ ] Still not seen live: a place above 1 counting down, and Chat answering while the image slots are full.
+- [x] A place above 1 counting down (checked 2026-12-05 on `aaf7c3f`, five chats 4 s apart from the owner's account). The
+  fifth showed "Peto đang bận, bạn đứng thứ 2…" 1.1 s after sending, "sắp tới lượt bạn…" 10 s later, and was answered;
+  the fourth showed "sắp tới lượt bạn…" — `chat.md`, "Queue notice while a turn waits".
+- [ ] Chat answering while the image slots are full. One account cannot fill them: it runs one image job at a time
+  (the owner queue), so this needs three accounts making images at once.
+- [x] The title bar and Share on the live site (checked 2026-12-05 on `aaf7c3f`, 660 px pane, the phone layout): the name
+  "AI giải khối Rubik" opens the conversation menu right below it without "Chia sẻ", Share opens its panel under the
+  button inside the screen, a click outside closes it, no console error. "Tạo link" was not pressed — `chat.md`,
+  "Title bar with Share, like Claude".
+- [ ] The title bar on a real phone and at desktop width on the live site.
 - [x] Stories of "khoảng 1200 từ" with real Grok (checked 2026-12-02 on `96a0111`): four of four long requests came back
   whole. Before the fix 4 of 5 stopped after the opening line. The Rubik chat no longer shows struck-through text, and
   the 404 page has no background seam at 390 px — `chat.md`, "Opening line, then stop".

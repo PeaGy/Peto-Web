@@ -152,3 +152,20 @@ async def test_leaving_the_line_moves_the_others_up(monkeypatch):
         assert places == [2, 1] and not done.is_set()
     await asyncio.wait_for(staying, 1)
     assert done.is_set() and not gate._line
+
+
+async def test_one_slot_can_wait_longer_than_the_default():
+    """5/12/2026: lượt Tạo ảnh chạy nền chờ lâu hơn giới hạn chung của Chat."""
+    gate = Admission(max_concurrent=1, max_queue=5, queue_timeout=0.05, cooldown=0)
+
+    async def wait(timeout=None):
+        async with gate.slot("ai", queue_timeout=timeout):
+            return True
+
+    async with gate.slot("giữ chỗ"):
+        short = asyncio.create_task(wait())
+        long = asyncio.create_task(wait(5))
+        await asyncio.sleep(0.15)
+        assert short.done() and isinstance(short.exception(), AdmissionDenied)
+        assert not long.done()
+    assert await asyncio.wait_for(long, 1)
