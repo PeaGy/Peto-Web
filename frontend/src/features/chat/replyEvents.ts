@@ -1,4 +1,4 @@
-import type { ChatHandlers, DocumentArtifact, Message, WorkStep } from '../../shared/api/api';
+import type { ChatHandlers, DocumentArtifact, Message, ResearchState, WorkStep } from '../../shared/api/api';
 import { normalizeWeb } from './sourceActivity';
 import { safeSources } from './WebSources';
 
@@ -33,6 +33,11 @@ export function withWork(last: Message, work: WorkPayload): Message {
   const { web: rawWeb, ...rest } = work;
   const web = normalizeWeb(rawWeb);
   return { ...last, work: { ...rest, ...(web ? { web } : {}) } };
+}
+
+/** Lượt Nghiên cứu sâu đổi giai đoạn hay tiến độ: lưu trong ``work.research`` như máy chủ. */
+export function withResearch(last: Message, research: ResearchState): Message {
+  return { ...last, work: { ms: 0, steps: [], ...last.work, research } };
 }
 
 export function withSources(last: Message, sources: Sources): Message {

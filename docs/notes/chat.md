@@ -680,6 +680,82 @@ with `--rates`, USD) ceiling before running, and adds per-model time-to-first-te
 
 # Dated log (newest first)
 
+## Deep research, stage 2: the plan card in Chat (2026-12-06, branch `deep-research`)
+
+The picked mockup ("Duyệt kế hoạch") built into Web Chat; the report is still the reply's Markdown (stage 3 turns it
+into a document card and side panel).
+- **Choosing.** The composer "+" menu has "Nghiên cứu sâu · Báo cáo chi tiết, mất vài phút" under "Tìm kiếm web"
+  (`ComposerMenu.onResearch`, only offered with the Peto model). It puts a blue chip "Nghiên cứu sâu ×" on the composer
+  (`Composer.research`); the chip goes away once the message is sent (`chatTurn.ts` sends `research: true` and calls
+  `clearResearch`), and an edit/revision of an old question is always a normal turn. Switching to another model hides
+  the item and the chip and never sends `research`.
+- **Sent question.** `ChatMessage.researchLabel` (set by `App.tsx` when the next message carries `work.research`)
+  shows a blue "Nghiên cứu sâu" line above the question, also after a reload.
+- **Events.** `api.ts` gains `ResearchState`, the `research` SSE event (`onResearch`), the `research` request flag and
+  `researchAction(requestId, action, feedback)` for `POST /api/chat/research`. `replyEvents.withResearch` stores the
+  state in `work.research` for both the sending tab and live-synced tabs (`useLiveChat.applyLiveEvent`). The server
+  now also puts `request_id` in the state so the buttons work after a reload.
+- **`ResearchCard`** (`features/chat/ResearchCard.tsx`, `researchCard.css`) replaces the work timeline for a research
+  reply:
+  - planning: a shimmering "Đang tìm hiểu câu hỏi và lập kế hoạch nghiên cứu…";
+  - awaiting: title, steps (dashed dots), **Sửa** (opens a feedback box with "Thôi" / "Cập nhật kế hoạch"; hidden
+    after the third revision), **Hủy**, **Bắt đầu** with a countdown ring from `deadline` (computed from the clock at
+    render time, capped at 60);
+  - revising: "Đang sửa kế hoạch…"; steps added by a revision are blue;
+  - searching / writing: steps with spinner and ✓ (and "· N nguồn"), "Đang nghiên cứu…" or "Đang viết báo cáo…",
+    "N nguồn · elapsed", a progress bar (searched steps, 90% while writing) and ■ (searching only) that sends `stop`;
+  - done: one line "Đã nghiên cứu xong trong … · N nguồn · M lần tìm[ · đã dừng giữa chừng]" that expands the plan;
+    a reply that is no longer live but not done reads "Lượt nghiên cứu đã dừng giữa chừng"; cancelled draws nothing
+    (the reply text says it).
+  - Errors from the server (409 and so on) show inside the card. Reduced motion stops the shimmer, spinner and bar
+    transitions.
+- **Dừng in the composer** during research: while the plan waits it cancels the research, while searching it sends
+  `stop` (short report); otherwise the normal Stop.
+- **Tests.** `tests/researchCard.test.tsx` (10: each phase, start/cancel/revise/stop requests, a 409 shown in the card,
+  the done summary, interrupted and cancelled, the label and the card replacing the timeline);
+  `browser-tests/chat-research.spec.ts` (PC and phone: "+" → chip → send with `research: true` → planning → plan
+  card → Bắt đầu → progress → composer Dừng sends `stop`, not `/api/chat/stop` → report → done summary).
+
+## Deep research, stage 1: the server side (2026-12-05, branch `deep-research`)
+
+The owner asked about GPT Researcher, wanted it like ChatGPT's Deep research (its own item in the "+" menu, not merged
+with web search), sent screenshots of ChatGPT's flow and picked **"Duyệt kế hoạch"** from the second mockup round.
+Decisions: Stop mid-run writes a short "Chưa đầy đủ" report; no daily cap at first. The full plan, stages and the
+architecture are in `backend/features/chat/docs/deep-research-plan.md`. Stage 1 has no UI entry yet.
+- **One chat turn.** `ChatRequest.research` makes `_ChatTurn._reply` run `features/research/run.py` instead of one
+  model call, so the sending tab's SSE stream, live sync to other tabs, detached execution, Stop and persistence all
+  apply. The turn takes a slot from its own `Admission` (`PETO_RESEARCH_MAX_CONCURRENT` 2, queue 4, queue wait 300 s),
+  never Chat's.
+- **Plan, then wait.** One call with `prompts.research.PLAN_PROMPT` (no web) returns `{title, steps}` (3–6 steps; a
+  reply in the wrong shape falls back to the question plus a summary step). The turn then waits on
+  `features/research/control.py` for `POST /api/chat/research` `{request_id, action, feedback?}`: `start`, `revise`
+  (one re-plan call with the feedback; new steps are marked `added`; at most 3 revisions, then only start or cancel),
+  `cancel` (the reply is a fixed "Đã hủy nghiên cứu…" line), or the deadline (`PETO_RESEARCH_AUTO_START_SECONDS`, 60)
+  which starts it. Another owner's or an unknown request gets 404; an action that does not fit the phase (stop while
+  waiting, a second start, empty feedback) gets 409.
+- **Search.** Every plan step but the last (the summary) is one call with `STEP_PROMPT` and `web_search="on"`, two at a
+  time; each returns `{learnings: [{text, url}], follow_ups}`. A learning keeps its URL only when that URL is among
+  the sources the provider actually returned. After the first round, up to two follow-up questions run as extra
+  `deep` steps before the summary step. The search budget is `PETO_RESEARCH_BUDGET_SECONDS` (420). `stop` during
+  searching cancels the running calls and marks the report partial. A failing step is marked `failed`; the others go on.
+- **Citations.** Each provider call numbers its own citations from 1, so step sources drop their `citation_ids`; the
+  writer step renumbers the combined list `web:1…web:N` (the existing chip pattern) and the report cites those.
+- **Write.** `WRITE_PROMPT` (plus `PARTIAL_NOTE` after a stop) streams the Markdown report as the message text:
+  title, a "**Tóm tắt:**" paragraph, sections, and "## Chưa kiểm chứng được" for unsupported points; it must say so
+  plainly when the learnings are too thin instead of guessing.
+- **State.** SSE `{"type": "research", "research": {...}}` (phase planning, awaiting, revising, searching, writing,
+  done or cancelled; title; steps with status wait/live/done/failed, sources, added, deep; deadline; can_revise;
+  sources; searches; started_at; finished_at; partial), sent only when it changes, and saved as `work["research"]` on
+  the reply.
+- **Measurement and cap.** Calls are measured with surface `research` and purposes `research_plan`,
+  `research_search`, `research_write` (`_stream_reply` gained `surface` and `purpose`). `PETO_RESEARCH_DAILY` (default
+  0, unlimited) counts research replies in the last 24 hours (`storage/research.py`); owner accounts are exempt.
+- **Mock.** `ai/mock.py` answers the three prompts (fake sources per step, a follow-up from the "Tra giá" step, a
+  cited report); `__research_slow__` slows each step to 1 s, `__research_bad_plan__` returns a non-JSON plan.
+- **Tests** (`tests/test_research.py`, 9): plan then start through to a cited report and saved state; auto-start;
+  revise then cancel; owner and phase checks including a double start; stop during search giving a partial report;
+  a malformed plan; research only in Chat with Peto; the daily cap and the owner exemption.
+
 ## A bare `$3` at the end waits for the next chunk (2026-12-05, branch `chat-formula-digit-tail`)
 
 Live check of `chat-formula-grow-inline` (`4bc44fc`) with a question mixing prices and formulas: 130 renders, 40 with a

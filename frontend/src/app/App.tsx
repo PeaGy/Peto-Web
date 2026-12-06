@@ -71,6 +71,7 @@ import {
   getMessages,
   updateConversation,
   logout,
+  researchAction,
   type AppInfo,
   type AuthState,
   type Conversation,
@@ -152,6 +153,8 @@ function AppContent() {
     setDocumentPreview, closeDocumentPanel, toggleDocumentPanel, diagram, setDiagram, closeDiagram, diagramApi, previewDocument,
     editDocument, resetPanels } = useChatPanels(view, conversationId);
   const [webSearch, setWebSearch] = useState<WebSearchMode>("auto");
+  // Nhãn Nghiên cứu sâu trên khung nhập (5/12/2026): chỉ cho tin kế tiếp, chỉ với model Peto.
+  const [research, setResearch] = useState(false);
 
   const [streaming, setStreaming] = useState(false);
   // Một luồng đang chạy giữ tin riêng khi Back mở hội thoại khác; không hủy yêu cầu AI.
@@ -861,10 +864,21 @@ function AppContent() {
     readOnly, recovery, refreshConversations, replyRef, resolveEdit, retryRevision, saveEdit, setConversationId,
     setDocumentRefresh, setEditTarget, setError, setMessages, setNotice, setRetryAvailable, setShowJump,
     setSourcesIndex, setStopping, setStreaming, snapshotDraft, stopTicketRef, textareaRef, viewRef, webSearch, ownRequests,
-    liveResync: live.resync,
+    liveResync: live.resync, research: research && chosenModel === 'peto', clearResearch: () => setResearch(false),
   };
   const submit = (revision?: ChatRevision) => sendChatTurn(turn, revision);
-  const stop = () => remoteReply ? void live.stopRemote() : stopChatTurn(turn);
+  // Dừng trong lượt Nghiên cứu sâu: lúc chờ duyệt là Hủy kế hoạch, lúc đang tra là Dừng để Peto viết bản ngắn; còn lại
+  // dừng lượt như thường.
+  const stop = () => {
+    if (remoteReply) return void live.stopRemote();
+    const state = messages[messages.length - 1]?.work?.research;
+    if (state?.request_id && (state.phase === 'awaiting' || state.phase === 'searching')) {
+      researchAction(state.request_id, state.phase === 'awaiting' ? 'cancel' : 'stop')
+        .catch(error => setError(error instanceof Error ? error.message : 'Chưa dừng được lượt nghiên cứu.'));
+      return;
+    }
+    stopChatTurn(turn);
+  };
 
   async function changeConversation(item: Pick<Conversation, 'id' | 'project_id' | 'version_ids'>, change: {title?: string; pinned?: boolean; archived?: boolean}) {
     if (metadataBusy || (change.archived !== undefined && abortRef.current)) return;
@@ -1117,6 +1131,7 @@ function AppContent() {
 
           {messages.map((message, index) => (
             <ChatMessage key={index} message={message}
+              researchLabel={message.role === 'user' && Boolean(messages[index + 1]?.work?.research)}
               onRegenerate={regenerateAnswer} variants={replyControls(message)} onJumpQuote={jumpToMessage}
               sourcesExpanded={sourcesIndex === index} onOpenSources={openSources} sourceIndex={index}
               actionsDisabled={readOnly || streaming || loadingConversation || loadFailed}
@@ -1194,6 +1209,8 @@ function AppContent() {
           onEffortChange={setEffort}
           webSearch={webSearch}
           onToggleWeb={() => setWebSearch((mode) => (mode === "off" ? "auto" : "off"))}
+          research={research && chosenModel === 'peto'}
+          onResearchChange={chosenModel === 'peto' ? setResearch : undefined}
           menuDisabled={streaming || loadingConversation || loadFailed || view !== "chat"}
           model={chosenModel}
           models={models}

@@ -272,6 +272,18 @@ IMAGINE_MAX_QUEUE = _env_int("PETO_IMAGINE_MAX_QUEUE", MAX_QUEUE, 0, 50)
 # quá" dù vẫn sẽ tới lượt. Lượt ảnh không chờ trực tiếp trên kết nối (trang hỏi lại trạng thái), nên chờ lâu được.
 IMAGINE_QUEUE_TIMEOUT_SECONDS = _env_float("PETO_IMAGINE_QUEUE_TIMEOUT_SECONDS", 300.0, 30.0, 1800.0)
 
+# Nghiên cứu sâu (5/12/2026, features/research): một lượt lập kế hoạch, chờ duyệt rồi tra web vài phút, nên có hàng chờ
+# riêng như Tạo ảnh để không giữ chỗ của Chat.
+RESEARCH_MAX_CONCURRENT = _env_int("PETO_RESEARCH_MAX_CONCURRENT", 2, 1, 10)
+RESEARCH_MAX_QUEUE = _env_int("PETO_RESEARCH_MAX_QUEUE", 4, 0, 20)
+# Số lượt nghiên cứu mỗi tài khoản mỗi ngày; 0 là không giới hạn. Chủ web chọn thử không giới hạn trước, nếu sổ mức
+# dùng cho thấy tốn thì đặt 5. Tài khoản trong PETO_OWNER_ACCOUNTS không bị giới hạn.
+RESEARCH_DAILY = _env_int("PETO_RESEARCH_DAILY", 0, 0, 100)
+# Kế hoạch tự bắt đầu sau chừng này giây nếu không ai bấm gì (như ChatGPT).
+RESEARCH_AUTO_START_SECONDS = _env_float("PETO_RESEARCH_AUTO_START_SECONDS", 60.0, 5.0, 600.0)
+# Thời gian tra web tối đa của một lượt; phần còn lại của PETO_TURN_TIMEOUT_SECONDS dành cho viết báo cáo.
+RESEARCH_BUDGET_SECONDS = _env_float("PETO_RESEARCH_BUDGET_SECONDS", 420.0, 30.0, 780.0)
+
 # --- Giọng nói Companion ---------------------------------------------------
 # Nguồn chính thức ("Giọng Peto") chạy bằng khóa của chủ web, nên mỗi tài khoản Discord, Google, GitHub có một lượt ký tự
 # miễn phí mỗi tháng (giờ PETO_DEFAULT_TIMEZONE; chủ web chọn ngày 2026-09-24). Trần chi phí chung

@@ -9,7 +9,7 @@ import { fileToBase64, isImageFile } from './attachments';
 import type { EditDraft } from './chatDrafts';
 import { focusComposerIfOwned } from './ChatReplyStatus';
 import { messageText } from './draftLinks';
-import { withArtifact, withSourceActivity, withSources, withStep, withThinking, withWork } from './replyEvents';
+import { withArtifact, withResearch, withSourceActivity, withSources, withStep, withThinking, withWork } from './replyEvents';
 import type { useChatDrafts } from './useChatDrafts';
 import type { useChatSelection } from './useChatSelection';
 import { networkInterrupted, type useReplyRecovery } from './useReplyRecovery';
@@ -47,6 +47,9 @@ export type ChatTurnContext = Pick<Drafts, 'draft' | 'draftFiles' | 'editDrafts'
   chosenModel: string;
   effectiveEffort: ChatSelection['effort'];
   webSearch: WebSearchMode;
+  /** Tin này là Nghiên cứu sâu (nhãn trên khung nhập); trang tắt nhãn sau khi gửi. */
+  research?: boolean;
+  clearResearch?: () => void;
   emptyChat: boolean;
   readOnly: boolean;
   loadFailed: boolean;
@@ -78,6 +81,8 @@ export async function sendChatTurn(ctx: ChatTurnContext, revision?: ChatRevision
     readOnly, recovery, refreshConversations, replyRef, resolveEdit, retryRevision, saveEdit, setConversationId,
     setDocumentRefresh, setEditTarget, setError, setMessages, setNotice, setRetryAvailable, setShowJump,
     setSourcesIndex, setStopping, setStreaming, snapshotDraft, stopTicketRef, textareaRef, viewRef, webSearch } = ctx;
+  // Nghiên cứu sâu chỉ cho câu hỏi mới: sửa lại tin cũ thì gửi như chat thường.
+  const research = Boolean(ctx.research) && !revision;
   const text = revision ? revision.text.trim() : messageText(draft);
   const hasAttachments = revision ? Boolean(revision.target.attachments?.length) : draftFiles.length > 0;
   if ((!text && !hasAttachments) || readOnly || abortRef.current || loadingConversation || loadFailed || !recovery.online || recovery.pending) return;
@@ -205,6 +210,8 @@ export async function sendChatTurn(ctx: ChatTurnContext, revision?: ChatRevision
     await chatSelection.waitForSave(conversationId);
     if (session !== authVersion.current || controller.signal.aborted) return;
     stopTicket.dispatched = true;
+    // Nhãn Nghiên cứu sâu chỉ dùng cho một tin, như ChatGPT.
+    if (research) ctx.clearResearch?.();
     await sendMessage(
       {
         requestId: stopTicket.requestId,
@@ -217,6 +224,7 @@ export async function sendChatTurn(ctx: ChatTurnContext, revision?: ChatRevision
         attachments,
         model: chosenModel,
         quotedSource: sentQuote,
+        research,
       },
       {
         onMeta: acceptMessage,
@@ -239,6 +247,9 @@ export async function sendChatTurn(ctx: ChatTurnContext, revision?: ChatRevision
           if (controller.signal.aborted) return;
           finalWork = true;
           updateReply(last => withWork(last, work));
+        },
+        onResearch: (state) => {
+          if (!controller.signal.aborted) updateReply(last => withResearch(last, state));
         },
         onSources: (sources) => {
           if (!controller.signal.aborted) updateReply(last => withSources(last, sources));

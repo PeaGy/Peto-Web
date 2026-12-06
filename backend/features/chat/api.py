@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 from pathlib import Path
+from typing import Literal
+from pydantic import BaseModel, Field
 from time import perf_counter
 from core import usage_events
 from fastapi import Depends, HTTPException, Query, Response
@@ -28,6 +30,24 @@ async def stop_chat(body: StopRequest, owner: str = Depends(current_owner)):
         message = next((_public_message(item) for item in rows if item['id'] == row['user_message_id']), None)
     return {'stopped': row['state'] == 'stopped', 'state': row['state'],
             'conversation_id': row['conversation_id'], 'message': message}
+
+
+class ResearchAction(BaseModel):
+    request_id: str = Field(pattern=REQUEST_ID_PATTERN)
+    action: Literal['start', 'revise', 'cancel', 'stop']
+    feedback: str = Field(default='', max_length=2000)
+
+
+@router.post('/api/chat/research')
+async def research_action(body: ResearchAction, owner: str = Depends(current_owner)):
+    """Lệnh cho lượt Nghiên cứu sâu đang chờ duyệt hay đang tra (5/12/2026): Bắt đầu, Sửa kế hoạch, Hủy, Dừng."""
+    from features.research import control
+    result = control.deliver(owner, body.request_id, body.action, body.feedback)
+    if result == 'missing':
+        raise HTTPException(404, 'Không tìm thấy lượt nghiên cứu đang chạy.')
+    if result == 'conflict':
+        raise HTTPException(409, 'Lượt nghiên cứu không nhận lệnh này lúc này.')
+    return {'ok': True}
 
 
 @router.get('/api/chat/turn')

@@ -1,0 +1,68 @@
+/* Thẻ Nghiên cứu sâu (ResearchCard.tsx, 5/12/2026, mẫu "Duyệt kế hoạch"). */
+.research-card { max-width: 560px; border: 1px solid var(--line); background: var(--panel); border-radius: 16px; padding: 16px 18px; margin: 0 0 14px; }
+.research-card h3 { margin: 0 0 10px; font-size: 15px; font-weight: 600; line-height: 1.4; }
+.research-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.research-steps li { display: grid; grid-template-columns: 20px 1fr; gap: 10px; font-size: 14px; line-height: 1.5; }
+.research-steps li small { color: var(--muted); font-size: 12.5px; }
+.research-steps li.added { color: #8fb8ff; }
+.research-steps li.failed { color: var(--muted); }
+.research-deep { color: var(--muted); }
+.research-dot { width: 16px; height: 16px; margin-top: 2px; border-radius: 50%; border: 1.5px dashed color-mix(in srgb, var(--muted) 70%, transparent);
+  display: grid; place-items: center; font-size: 11px; font-weight: 700; }
+.research-steps li.live .research-dot { border: 1.5px solid var(--text); border-top-color: transparent; animation: research-spin 0.9s linear infinite; }
+.research-steps li.done .research-dot { border: 0; background: var(--text); color: var(--bg); }
+.research-steps li.failed .research-dot { border-style: solid; color: var(--muted); }
+@keyframes research-spin { to { transform: rotate(360deg); } }
+
+.research-actions { display: flex; align-items: center; gap: 8px; margin-top: 16px; }
+.research-spacer { flex: 1; }
+.research-button { height: 34px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--text);
+  font: inherit; font-size: 13.5px; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
+@media (hover: hover) and (pointer: fine) { .research-button:not(:disabled):hover { background: var(--panel-2); } }
+.research-button.primary { background: var(--text); color: var(--bg); border-color: var(--text); }
+.research-button:disabled { opacity: 0.55; cursor: default; }
+.research-ring { position: relative; width: 20px; height: 20px; display: grid; place-items: center; font-size: 11px; font-weight: 700; }
+.research-ring svg { position: absolute; inset: 0; transform: rotate(-90deg); }
+.research-ring circle { fill: none; stroke-width: 2; }
+.research-ring-track { stroke: color-mix(in srgb, var(--bg) 25%, transparent); }
+.research-ring-left { stroke: var(--bg); transition: stroke-dashoffset 1s linear; }
+
+.research-edit { margin-top: 14px; }
+.research-edit textarea { width: 100%; min-height: 60px; resize: none; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--text);
+  font: inherit; font-size: 14px; padding: 10px 12px; }
+.research-edit textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
+.research-edit .research-actions { margin-top: 8px; }
+
+.research-progress { margin-top: 16px; }
+.research-progress-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 13.5px; color: var(--muted); margin-bottom: 8px; }
+.research-progress-row { display: flex; align-items: center; gap: 12px; }
+.research-track { flex: 1; height: 4px; border-radius: 2px; background: var(--panel-2); overflow: hidden; }
+.research-track > i { display: block; height: 100%; border-radius: 2px; background: var(--text); transition: width 500ms var(--ease-out); }
+.research-stop { width: 28px; height: 28px; border-radius: 50%; border: 0; background: var(--panel-2); display: grid; place-items: center; cursor: pointer; }
+.research-stop i { width: 9px; height: 9px; border-radius: 2px; background: var(--text); }
+.research-stop:disabled { opacity: 0.55; cursor: default; }
+
+.research-status { color: var(--muted); font-size: 14px; margin: 0 0 12px; }
+.research-shimmer { background: linear-gradient(90deg, var(--muted) 0%, var(--text) 50%, var(--muted) 100%); background-size: 200% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent; animation: research-shimmer 1.6s linear infinite; }
+@keyframes research-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+.research-error { color: var(--danger, #f28b82); font-size: 13px; margin: 10px 0 0; }
+
+.research-done { margin: 0 0 12px; }
+.research-summary { display: inline-flex; align-items: center; gap: 6px; border: 0; background: transparent; padding: 0; color: var(--muted);
+  font: inherit; font-size: 14px; cursor: pointer; text-align: left; }
+@media (hover: hover) and (pointer: fine) { .research-summary:hover { color: var(--text); } }
+.research-summary[aria-expanded="true"] svg { transform: rotate(90deg); }
+.research-done .research-card { margin-top: 10px; }
+
+/* Nhãn trên khung nhập và trong tin đã gửi. */
+.research-chip { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 6px 0 10px; border-radius: 999px;
+  background: rgba(77, 144, 254, 0.14); color: #8fb8ff; font-size: 13px; font-weight: 500; white-space: nowrap; }
+.research-chip button { width: 20px; height: 20px; border: 0; border-radius: 50%; background: transparent; color: inherit; cursor: pointer; display: grid; place-items: center; }
+@media (hover: hover) and (pointer: fine) { .research-chip button:hover { background: rgba(143, 184, 255, 0.18); } }
+.research-label { display: flex; align-items: center; gap: 5px; color: #8fb8ff; font-size: 13px; font-weight: 500; margin-bottom: 2px; }
+:root[data-theme="light"] .research-chip, :root[data-theme="light"] .research-label, :root[data-theme="light"] .research-steps li.added { color: #1a5fd0; }
+
+:root[data-motion="reduced"] .research-shimmer, :root[data-motion="reduced"] .research-steps li.live .research-dot { animation: none; }
+:root[data-motion="reduced"] .research-track > i, :root[data-motion="reduced"] .research-ring-left { transition: none; }
+.research-sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }

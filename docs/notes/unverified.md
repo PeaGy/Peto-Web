@@ -58,6 +58,10 @@ line once it has been tried, and record the result in the area's note file. Paid
 
 ## Web Chat (`chat.md`)
 
+- [ ] Deep research with real Grok (stage 1 has no UI; check after stage 2): plan quality, whether step calls really
+  return JSON with URLs that match the returned sources, the time a run takes against the 420 s budget, the cost per
+  run in the usage ledger (surface `research`), and whether the report stays under Chat's 8,192-token cap — `chat.md`,
+  "Deep research, stage 1: the server side".
 - [x] Half-written Markdown heals on a real Grok stream (checked 2026-12-05 on `047827f`: 521 renders of a web-search
   answer, no `](` or `[web:`, final answer clean; 4 renders showed a bare trailing `**`, fixed on `chat-remend-dangling`)
   — `chat.md`, "Half-written Markdown heals while streaming".
