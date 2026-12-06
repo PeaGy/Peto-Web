@@ -72,10 +72,19 @@ test('Nghiên cứu sâu: chọn, duyệt kế hoạch, theo dõi tiến độ v
   await push(state({ phase: 'writing', started_at: Date.now() / 1000 - 300, partial: true,
     steps: [{ ...steps[0], status: 'done', sources: 5 }, { ...steps[1], status: 'done', sources: 3 }, { ...steps[2], status: 'live' }] }));
   await push({ type: 'delta', text: '*Báo cáo chưa đầy đủ: nghiên cứu đã dừng giữa chừng.*\n\n# Chi phí VF 5 và xe xăng\n\n**Tóm tắt:** Có chỗ sạc tại nhà thì VF 5 rẻ hơn.' });
+  // Giai đoạn 3: báo cáo cũng là tài liệu Word; xong thì chữ báo cáo nằm trong thẻ báo cáo có Word, PDF và ⤢.
+  const artifact = { id: 'doc-research', title: 'So sánh chi phí VF 5 và xe xăng', version: 1, style: 'classic', format: 'docx',
+    filename: 'So-sanh-chi-phi-VF-5.docx', pages: 3 };
+  await push({ type: 'artifact', artifact });
   await push(state({ phase: 'done', started_at: 1000, finished_at: 1372, partial: true, sources: 8, searches: 4,
-    steps: steps.map(step => ({ ...step, status: 'done' })) }));
+    steps: steps.map(step => ({ ...step, status: 'done' })), document: { id: artifact.id, version: 1 } }));
   await push({ type: 'done', message_id: 11 });
   await expect(page.getByRole('button', { name: /Đã nghiên cứu xong trong 6 phút 12 giây · 8 nguồn · 4 lần tìm · đã dừng giữa chừng/ })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Chi phí VF 5 và xe xăng' })).toBeVisible();
+  const report = page.getByRole('region', { name: 'Báo cáo nghiên cứu' });
+  await expect(report.getByRole('heading', { name: 'Chi phí VF 5 và xe xăng' })).toBeVisible();
+  await expect(report.getByRole('link', { name: 'Tải báo cáo dạng Word' })).toHaveAttribute('href', '/api/documents/doc-research/export/docx?version=1');
+  await expect(report.getByRole('button', { name: 'Mở báo cáo ở bảng bên' })).toBeVisible();
+  await expect(page.locator('.document-artifact')).toHaveCount(0);
+  await noPageOverflow(page);
   await page.screenshot({ path: testInfo.outputPath('done.png') });
 });

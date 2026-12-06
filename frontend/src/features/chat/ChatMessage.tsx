@@ -12,7 +12,7 @@ import { MessageLink } from './LinkChip';
 import WebSources, { safeSources } from './WebSources';
 import { CitationGroup, remarkCitations } from './Citations';
 import WorkTimeline from './WorkTimeline';
-import ResearchCard from './ResearchCard';
+import ResearchCard, { ResearchReport } from './ResearchCard';
 import { ResearchIcon } from './ComposerMenu';
 import './researchCard.css';
 import type { Message, WebSource } from '../../shared/api/api';
@@ -137,6 +137,16 @@ export const ChatMessage = memo(function ChatMessage({ message, live, writing, o
       })}
     </MarkdownRuntime.Provider>;
   }, [user, runtime, citationPlugins, rehypePlugins, growingPlugins, formula.growing, text, writing]);
+  const content = message.content ? <div ref={contentRef} className={`message-markdown${hasUserAttachments ? ' user-message-text' : ''}`} data-message-content>
+    {user ? <UserMessageFold text={message.content}><UserPlainText text={message.content} /></UserMessageFold>
+      : assistantMarkdown}
+  </div> : null;
+  // Lượt Nghiên cứu sâu đã xong và báo cáo đã lưu thành tài liệu Word: chữ báo cáo nằm trong thẻ báo cáo (giai đoạn 3),
+  // thẻ tài liệu thường của tệp đó không hiện thêm.
+  const research = message.work?.research;
+  const reportArtifact = research?.phase === 'done' && research.document && !live && !writing
+    ? message.artifacts?.find(item => item.id === research.document?.id && item.version === research.document?.version)
+    : undefined;
   return (<article aria-label={message.role === 'user' ? 'Bạn' : 'Peto'} data-message-id={message.id} data-role={message.role} data-streaming={writing || live || undefined} aria-busy={!user && (writing || live) || undefined}data-quoteable={user ? undefined : complete} className={`bubble ${message.role}${hasUserAttachments ? ' chat-user-message' : ''}${editor ? ' editing' : ''}`}>
               {message.attachments && message.attachments.length > 0 && (
                 <MessageAttachments attachments={message.attachments} sent={message.role === 'user'} />
@@ -148,13 +158,10 @@ export const ChatMessage = memo(function ChatMessage({ message, live, writing, o
               ) : null}
               {user && message.quoted_source && <QuoteExcerpt quote={message.quoted_source} onJump={onJumpQuote} />}
               {user && researchLabel && <div className="research-label"><ResearchIcon size={15} />Nghiên cứu sâu</div>}
-              {editor || (message.content ? <div ref={contentRef} className={`message-markdown${hasUserAttachments ? ' user-message-text' : ''}`} data-message-content>
-                {user ? <UserMessageFold text={message.content}><UserPlainText text={message.content} /></UserMessageFold>
-                  : assistantMarkdown}
-              </div> : null)}
+              {editor || (reportArtifact ? <ResearchReport artifact={reportArtifact} onOpen={onPreview}>{content}</ResearchReport> : content)}
               {message.role === "assistant" && <WebSources sources={message.sources} web={message.work?.web}
                 onOpen={() => onOpenSources?.(sourceIndex)} expanded={sourcesExpanded} />}
-              {message.artifacts?.map(artifact => <DocumentArtifactCard key={`${artifact.id}-${artifact.version}`} artifact={artifact} onOpen={onPreview} onEdit={onEdit} />)}
+              {message.artifacts?.filter(artifact => artifact !== reportArtifact).map(artifact => <DocumentArtifactCard key={`${artifact.id}-${artifact.version}`} artifact={artifact} onOpen={onPreview} onEdit={onEdit} />)}
               {silent && <p className="message-status message-silent">Peto không viết gì cho lượt này.</p>}
               {message.stopped ? <p className="message-stopped">Đã dừng theo yêu cầu của bạn.</p>
                 : message.status === "incomplete" && <p className="message-status">{message.turn_outcome === 'process_restarted'

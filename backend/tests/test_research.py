@@ -63,6 +63,11 @@ async def test_plan_waits_for_start_then_searches_and_writes_cited_report(client
     saved = await saved_reply(client, events)
     assert saved['content'].startswith('# Báo cáo mẫu') and saved['work']['research']['phase'] == 'done'
     assert len(saved['sources']) == len(sources)
+    # Giai đoạn 3: báo cáo cũng là một tài liệu Word của hội thoại, gắn vào trạng thái nghiên cứu.
+    artifacts = [event['artifact'] for event in events if event['type'] == 'artifact']
+    assert len(artifacts) == 1 and artifacts[0]['format'] == 'docx' and artifacts[0]['title'].startswith('Nghiên cứu:')
+    assert final['document'] == {'id': artifacts[0]['id'], 'version': artifacts[0]['version']}
+    assert [item['id'] for item in saved['artifacts']] == [artifacts[0]['id']]
 
 
 async def test_plan_starts_by_itself_after_the_deadline(client, monkeypatch):
@@ -172,4 +177,13 @@ def test_sources_that_learnings_cite_are_numbered_first():
                                                           'https://example.com/0']
     assert [source['citation_ids'] for source in sources[:2]] == [['web:1'], ['web:2']]
     assert len({source['url'] for source in sources}) == MAX_SOURCES
+
+
+def test_document_content_numbers_citations_and_lists_only_cited_sources():
+    sources = [{'title': 'Trang A', 'url': 'https://a.example'}, {'title': 'Trang B', 'url': 'https://b.example'},
+               {'title': 'Trang C', 'url': 'https://c.example'}]
+    content = research_run.document_content('# Tiêu đề\n\nĐiện rẻ hơn [web:3].\n\nXăng đắt [web:1][web:3].', sources)
+    assert content.startswith('Điện rẻ hơn [3].')
+    assert '[web:' not in content and 'Tiêu đề' not in content
+    assert content.endswith('## Nguồn\n\n1. Trang A — https://a.example\n3. Trang C — https://c.example')
 

@@ -148,6 +148,8 @@ export interface ResearchState {
   finished_at: number | null;
   partial: boolean;
   request_id?: string;
+  /** Tài liệu Word lưu từ báo cáo (giai đoạn 3); khớp một mục trong ``artifacts`` của câu trả lời. */
+  document?: { id: string; version: number };
 }
 
 export type ResearchAction = 'start' | 'revise' | 'cancel' | 'stop';

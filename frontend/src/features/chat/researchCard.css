@@ -66,3 +66,21 @@
 :root[data-motion="reduced"] .research-shimmer, :root[data-motion="reduced"] .research-steps li.live .research-dot { animation: none; }
 :root[data-motion="reduced"] .research-track > i, :root[data-motion="reduced"] .research-ring-left { transition: none; }
 .research-sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+
+/* Thẻ báo cáo (giai đoạn 3): phần đầu báo cáo, mờ dần ở đáy; mở hết tại chỗ hoặc ⤢ sang bảng tài liệu. */
+.research-report { border: 1px solid var(--line); background: var(--panel); border-radius: 16px; margin: 0 0 14px; overflow: hidden; }
+.research-report-head { display: flex; align-items: center; gap: 8px; padding: 10px 12px 10px 16px; border-bottom: 1px solid var(--line); }
+.research-report-head b { font-size: 14.5px; font-weight: 600; }
+.research-report-icon { width: 26px; height: 26px; border-radius: 8px; background: rgba(77, 144, 254, 0.14); color: #8fb8ff; display: grid; place-items: center; }
+.research-report-action { height: 30px; min-width: 30px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--line); background: transparent;
+  color: var(--text); font: inherit; font-size: 13px; font-weight: 500; text-decoration: none; display: inline-grid; place-items: center; cursor: pointer; }
+.research-report-action.icon { padding: 0; width: 30px; }
+@media (hover: hover) and (pointer: fine) { .research-report-action:hover { background: var(--panel-2); } }
+.research-report-body { position: relative; max-height: 360px; overflow: hidden; padding: 6px 18px 0; }
+.research-report-body::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 80px; pointer-events: none;
+  background: linear-gradient(transparent, var(--panel)); }
+.research-report-body.expanded { max-height: none; padding-bottom: 14px; }
+.research-report-body.expanded::after { display: none; }
+.research-report-more { display: block; width: 100%; border: 0; border-top: 1px solid var(--line); background: transparent; color: var(--muted);
+  font: inherit; font-size: 13px; padding: 10px; cursor: pointer; }
+@media (hover: hover) and (pointer: fine) { .research-report-more:hover { color: var(--text); background: var(--panel-2); } }

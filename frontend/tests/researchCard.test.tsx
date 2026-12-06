@@ -20,7 +20,7 @@ function mockFetch(status = 200, body: object = { ok: true }) {
 }
 const sent = (fetch: ReturnType<typeof mockFetch>) => JSON.parse(String((fetch.mock.calls.at(-1) as unknown as [string, RequestInit])[1].body));
 
-afterEach(() => { vi.unstubAllGlobals(); });
+afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe('ResearchCard', () => {
   it('lúc lập kế hoạch chỉ hiện dòng chữ chạy', () => {
@@ -111,5 +111,44 @@ describe('tin nhắn Nghiên cứu sâu', () => {
     expect(container.querySelector('.research-label')?.textContent).toBe('Nghiên cứu sâu');
     expect(container.querySelector('.research-card')).not.toBeNull();
     expect(container.querySelector('.work-timeline')).toBeNull();
+  });
+});
+
+describe('thẻ báo cáo (giai đoạn 3)', () => {
+  const artifact = { id: 'doc1', title: 'So sánh VF 5', version: 2, style: 'classic', format: 'docx' as const,
+    filename: 'So-sanh-VF-5.docx', pages: 3 };
+  const reply = (patch: object = {}) => ({ role: 'assistant' as const, content: '# So sánh VF 5\n\n**Tóm tắt:** Sạc rẻ hơn.',
+    artifacts: [artifact], work: { ms: 0, steps: [], research: base({ phase: 'done', started_at: 1, finished_at: 100,
+      document: { id: 'doc1', version: 2 } }) }, ...patch });
+
+  it('báo cáo nằm trong thẻ: tải Word, PDF, ⤢ mở bảng bên; thẻ tài liệu thường không hiện thêm', () => {
+    // jsdom không đo chiều cao: giả một báo cáo dài hơn khung để có nút "Xem toàn bộ".
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(1200);
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(360);
+    const onPreview = vi.fn();
+    const { container } = render(<ChatMessage message={reply()} live={false} writing={false} onPreview={onPreview} onEdit={() => {}} />);
+    const card = container.querySelector('.research-report')!;
+    expect(card.querySelector('h1')?.textContent).toBe('So sánh VF 5');
+    expect(screen.getByRole('link', { name: 'Tải báo cáo dạng Word' }).getAttribute('href')).toBe('/api/documents/doc1/export/docx?version=2');
+    expect(screen.getByRole('link', { name: 'Tải báo cáo dạng PDF' }).getAttribute('download')).toBe('So-sanh-VF-5.pdf');
+    fireEvent.click(screen.getByRole('button', { name: 'Mở báo cáo ở bảng bên' }));
+    expect(onPreview).toHaveBeenCalledWith(artifact);
+    expect(container.querySelector('.document-artifact')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Xem toàn bộ trong chat' }));
+    expect(container.querySelector('.research-report-body.expanded')).not.toBeNull();
+  });
+
+  it('báo cáo ngắn vừa khung: không làm mờ, không có nút Xem toàn bộ', () => {
+    const { container } = render(<ChatMessage message={reply()} live={false} writing={false} onPreview={() => {}} onEdit={() => {}} />);
+    expect(container.querySelector('.research-report-body.expanded')).not.toBeNull();
+    expect(screen.queryByRole('button', { name: 'Xem toàn bộ trong chat' })).toBeNull();
+  });
+
+  it('đang viết, hay chưa có tài liệu: báo cáo là chữ thường như trước', () => {
+    const { container } = render(<ChatMessage message={reply()} live writing onPreview={() => {}} onEdit={() => {}} />);
+    expect(container.querySelector('.research-report')).toBeNull();
+    const plain = render(<ChatMessage message={reply({ artifacts: [] })} live={false} writing={false} onPreview={() => {}} onEdit={() => {}} />);
+    expect(plain.container.querySelector('.research-report')).toBeNull();
+    expect(plain.container.querySelector('[data-message-content] h1')?.textContent).toBe('So sánh VF 5');
   });
 });

@@ -19,6 +19,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import re
 import time
 from collections.abc import AsyncIterator, Callable
 from contextlib import aclosing
@@ -28,6 +29,7 @@ from core import config
 from core.rate_limit import Admission
 from prompts import research as prompts
 from shared.events import sse
+from features.documents.tools import MAX_CONTENT as MAX_DOCUMENT
 from shared.web_search import MAX_SOURCES, normalize_sources
 
 from .control import register
@@ -78,6 +80,22 @@ def number_sources(found: dict[str, dict], learnings: list[dict]) -> list[dict]:
     rest = [url for url in found if url not in set(cited)]
     chosen = [found[url] for url in [*cited, *rest][:MAX_SOURCES]]
     return [{**source, 'citation_ids': [f'web:{index}']} for index, source in enumerate(chosen, 1)]
+
+
+def document_content(report: str, sources: list[dict]) -> str:
+    """Báo cáo cho tệp Word: bỏ dòng tiêu đề (tài liệu có tên riêng), dấu ``[web:N]`` thành ``[N]``, và cuối bài là mục
+    "Nguồn" chỉ gồm các nguồn được trích, theo đúng số."""
+    lines = report.strip().splitlines()
+    if lines and lines[0].startswith('# '):
+        lines = lines[1:]
+    body = '\n'.join(lines).strip()
+    cited = sorted({int(number) for number in re.findall(r'\[web:(\d+)\]', body)})
+    body = re.sub(r'\[web:(\d+)\]', r'[\1]', body)
+    listed = {index: source for index, source in enumerate(sources, 1)}
+    references = [f"{number}. {listed[number]['title']} — {listed[number]['url']}" for number in cited if number in listed]
+    if references:
+        body += '\n\n## Nguồn\n\n' + '\n'.join(references)
+    return body
 
 
 class Research:
@@ -176,7 +194,11 @@ class Research:
                 async for event in events:
                     yield event
             control.phase = 'writing'
+            report_start = len(self.turn.collected)
             async with aclosing(self.write()) as events:
+                async for event in events:
+                    yield event
+            async with aclosing(self.save_document(''.join(self.turn.collected[report_start:]))) as events:
                 async for event in events:
                     yield event
             state.update(phase='done', finished_at=time.time())
@@ -270,6 +292,26 @@ class Research:
 
     def numbered_sources(self) -> list[dict]:
         return number_sources(self.found, self.learnings)
+
+    async def save_document(self, report: str) -> AsyncIterator[str]:
+        """Lưu báo cáo thành tài liệu Word của hội thoại (giai đoạn 3): bảng tài liệu bên phải, tải Word/PDF. Không tạo
+        được thì báo cáo vẫn là chữ của câu trả lời như trước."""
+        session = self.turn.document_session
+        if session is None or not report.strip():
+            return
+        title = _line(self.state['title'], 120) or _line(self.question, 120)
+        content = document_content(report, self.turn.sources)[:MAX_DOCUMENT]
+        result = await session.create(json.dumps({'title': title, 'content': content, 'format': 'docx',
+                                                  'style': 'classic'}, ensure_ascii=False))
+        artifact = result.get('artifact') if isinstance(result, dict) else None
+        if not artifact:
+            logger.warning('Nghiên cứu sâu: chưa lưu được báo cáo thành tài liệu: %s', (result or {}).get('error'))
+            return
+        self.state['document'] = {'id': artifact['id'], 'version': artifact['version']}
+        event = self.turn.chunk_event(StreamChunk('artifact', artifact=artifact))
+        await self.turn.checkpoint(force=True)
+        if event:
+            yield event
 
     async def write(self) -> AsyncIterator[str]:
         state = self.state

@@ -1,5 +1,7 @@
-import { useEffect, useState } from 'react';
-import { researchAction, type ResearchAction, type ResearchState, type ResearchStep } from '../../shared/api/api';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { researchAction, type DocumentArtifact, type ResearchAction, type ResearchState, type ResearchStep } from '../../shared/api/api';
+import type { ReactNode } from 'react';
+import { ResearchIcon } from './ComposerMenu';
 import './researchCard.css';
 
 /** Giây còn lại tới ``deadline`` và giây đã chạy, theo đồng hồ trình duyệt; chỉ chạy khi thẻ còn sống. */
@@ -134,4 +136,41 @@ export default function ResearchCard({ research, live }: { research: ResearchSta
     </div>}
     {error && <p className="research-error" role="alert">{error}</p>}
   </div>;
+}
+
+/**
+ * Thẻ báo cáo của lượt Nghiên cứu sâu đã xong (giai đoạn 3, theo mẫu ChatGPT): phần đầu báo cáo trong khung có giới hạn
+ * chiều cao, tải Word hoặc PDF, ⤢ mở tài liệu ở bảng bên phải. "Xem toàn bộ trong chat" mở hết khung tại chỗ.
+ */
+export function ResearchReport({ artifact, onOpen, children }: {
+  artifact: DocumentArtifact; onOpen: (artifact: DocumentArtifact) => void; children: ReactNode;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  // Báo cáo ngắn vừa khung thì không làm mờ đáy, không cần nút "Xem toàn bộ".
+  const body = useRef<HTMLDivElement>(null);
+  const [overflows, setOverflows] = useState(true);
+  useLayoutEffect(() => {
+    const element = body.current;
+    if (element) setOverflows(element.scrollHeight > element.clientHeight + 1);
+  }, [children]);
+  const open = expanded || !overflows;
+  const base = `/api/documents/${encodeURIComponent(artifact.id)}/export`;
+  const pdfName = artifact.filename.replace(/\.docx$/i, '.pdf');
+  return <section className="research-report" aria-label="Báo cáo nghiên cứu">
+    <header className="research-report-head">
+      <span className="research-report-icon"><ResearchIcon size={15} /></span>
+      <b>Báo cáo nghiên cứu</b>
+      <span className="research-spacer" />
+      <a className="research-report-action" href={`${base}/docx?version=${artifact.version}`} download={artifact.filename}
+        aria-label="Tải báo cáo dạng Word" data-tip="Tải Word">Word</a>
+      <a className="research-report-action" href={`${base}/pdf?version=${artifact.version}`} download={pdfName}
+        aria-label="Tải báo cáo dạng PDF" data-tip="Tải PDF">PDF</a>
+      <button type="button" className="research-report-action icon" aria-label="Mở báo cáo ở bảng bên" data-tip="Mở rộng"
+        onClick={() => onOpen(artifact)}>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+      </button>
+    </header>
+    <div ref={body} className={`research-report-body${open ? ' expanded' : ''}`}>{children}</div>
+    {!open && <button type="button" className="research-report-more" onClick={() => setExpanded(true)}>Xem toàn bộ trong chat</button>}
+  </section>;
 }

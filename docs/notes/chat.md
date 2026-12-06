@@ -680,6 +680,26 @@ with `--rates`, USD) ceiling before running, and adds per-model time-to-first-te
 
 # Dated log (newest first)
 
+## Deep research, stage 3: the report card (2026-12-06, branch `research-report-card`)
+
+The last part of the picked mockup: the finished report sits in a report card that opens in the side panel and
+downloads as Word or PDF.
+- **Server** (`features/research/run.py`): after the writer, `save_document` stores the report through the turn's
+  `DocumentSession.create` (format docx, style classic, title = the research title) and emits the usual `artifact`
+  event; `state.document = {id, version}` ties it to the research. `document_content` drops the report's `# ` title
+  line (the document has its own name), turns `[web:N]` into `[N]`, and appends "## Nguồn" listing only the cited
+  sources by their numbers. If the document cannot be made, the report stays plain message text as in stage 2.
+- **Chat** (`ChatMessage`, `ResearchCard.ResearchReport`): when the research is done, not live, and its document is
+  among the reply's artifacts, the report text renders inside a card with "Báo cáo nghiên cứu", **Word** and **PDF**
+  download links (`/api/documents/{id}/export/{docx|pdf}?version=`) and **⤢**, which opens the document panel through
+  the existing `onPreview`. The body is capped at 360px with a fade and "Xem toàn bộ trong chat"; a report that fits
+  shows whole without the fade or the button. The plain document card for that file is not shown twice. While writing,
+  the report is plain text as before.
+- **Tests.** Backend: the flow test now checks one docx artifact tied to `state.document` and saved with the reply, and
+  `test_document_content_numbers_citations_and_lists_only_cited_sources`. Frontend: three report-card tests (links,
+  ⤢, no duplicate card, expand; plain text while live or without a document; a short report shows whole). The
+  Playwright flow ends with the report card and its links on PC and phone.
+
 ## Deep research tried live; cited sources numbered first (2026-12-06, branch `research-cited-sources`)
 
 First real run on peto.peagy.com (`3cfce71`, Grok) with "So sánh chi phí sạc điện của VinFast VF 5 với chi phí đổ

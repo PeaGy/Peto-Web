@@ -61,6 +61,9 @@ line once it has been tried, and record the result in the area's note file. Paid
 - [x] Deep research with real Grok (checked 2026-12-06 on `3cfce71`): plan in 9 s, run 2 min 18 s, report about 1,000
   words under the output cap, citations drawn, about 0.43 USD per run; the report did not compute the answer, traced to
   source numbering — `chat.md`, "Deep research tried live; cited sources numbered first".
+- [ ] Deep research stage 3 on the live site: a real report becomes a Word document (tables and the "Nguồn" list render
+  in Word and PDF), the card's ⤢ opens it in the document panel, and both downloads open — `chat.md`, "Deep research,
+  stage 3: the report card".
 - [ ] After `research-cited-sources` deploys, the same VF 5 question gives a cost estimate with cited inputs, and the
   done line shows the listed source count.
 - [x] Half-written Markdown heals on a real Grok stream (checked 2026-12-05 on `047827f`: 521 renders of a web-search
