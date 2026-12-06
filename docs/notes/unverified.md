@@ -64,8 +64,9 @@ line once it has been tried, and record the result in the area's note file. Paid
 - [ ] Deep research stage 3 on the live site: a real report becomes a Word document (tables and the "Nguồn" list render
   in Word and PDF), the card's ⤢ opens it in the document panel, and both downloads open — `chat.md`, "Deep research,
   stage 3: the report card".
-- [ ] After `research-cited-sources` deploys, the same VF 5 question gives a cost estimate with cited inputs, and the
-  done line shows the listed source count.
+- [x] After `research-cited-sources` deployed (checked 2026-12-06 on `2e4418a`): the VF 5 question gave monthly costs
+  with formulas and 25 cited sources, the done line read "30 nguồn", and auto-start fired after 60 s — `chat.md`,
+  "Deep research rerun after the source fix".
 - [x] Half-written Markdown heals on a real Grok stream (checked 2026-12-05 on `047827f`: 521 renders of a web-search
   answer, no `](` or `[web:`, final answer clean; 4 renders showed a bare trailing `**`, fixed on `chat-remend-dangling`)
   — `chat.md`, "Half-written Markdown heals while streaming".

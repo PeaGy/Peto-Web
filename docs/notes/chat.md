@@ -699,6 +699,18 @@ downloads as Word or PDF.
   `test_document_content_numbers_citations_and_lists_only_cited_sources`. Frontend: three report-card tests (links,
   ⤢, no duplicate card, expand; plain text while live or without a document; a short report shows whole). The
   Playwright flow ends with the report card and its links on PC and phone.
+## Deep research rerun after the source fix (2026-12-06, on `2e4418a`)
+
+Same VF 5 question on peto.peagy.com, left to start by itself this time: plan at 7 s, auto-start at 67 s (60 s later,
+as configured), searching 67–162 s (five steps, two follow-ups), writing to 210 s; "Đã nghiên cứu xong trong 2 phút 23
+giây · 30 nguồn · 126 lần tìm". No error.
+- The report now answers: about 237,000–315,000 đồng a month charging at home (by tariff tier, VAT included), about
+  293,000 at V-Green stations, against about 932,000 for a Grand i10 1.2 AT at 7.6 l/100 km, 3.2–3.9 times more, with
+  the formula and a note that it is a paper estimate (no charging loss, air conditioning, maintenance).
+- 1,710 words (a bit over the prompt's 1,500), 81 `[web:N]` markers over 25 distinct sources (highest `web:25`, all
+  within the 30 listed), drawn as 58 citation groups, no raw marker.
+- Cost: plan 0.001 USD, seven search calls 0.49 USD (443,950 input and 14,061 output tokens), writer 0.016 USD; about
+  0.51 USD per run.
 
 ## Deep research tried live; cited sources numbered first (2026-12-06, branch `research-cited-sources`)
 
