@@ -699,6 +699,7 @@ downloads as Word or PDF.
   `test_document_content_numbers_citations_and_lists_only_cited_sources`. Frontend: three report-card tests (links,
   ⤢, no duplicate card, expand; plain text while live or without a document; a short report shows whole). The
   Playwright flow ends with the report card and its links on PC and phone.
+
 ## Deep research rerun after the source fix (2026-12-06, on `2e4418a`)
 
 Same VF 5 question on peto.peagy.com, left to start by itself this time: plan at 7 s, auto-start at 67 s (60 s later,
