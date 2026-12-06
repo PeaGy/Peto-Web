@@ -61,8 +61,9 @@ line once it has been tried, and record the result in the area's note file. Paid
 - [x] Deep research with real Grok (checked 2026-12-06 on `3cfce71`): plan in 9 s, run 2 min 18 s, report about 1,000
   words under the output cap, citations drawn, about 0.43 USD per run; the report did not compute the answer, traced to
   source numbering — `chat.md`, "Deep research tried live; cited sources numbered first".
-- [ ] After `research-cited-sources` deploys, the same VF 5 question gives a cost estimate with cited inputs, and the
-  done line shows the listed source count.
+- [x] After `research-cited-sources` deployed (checked 2026-12-06 on `2e4418a`): the VF 5 question gave monthly costs
+  with formulas and 25 cited sources, the done line read "30 nguồn", and auto-start fired after 60 s — `chat.md`,
+  "Deep research rerun after the source fix".
 - [x] Half-written Markdown heals on a real Grok stream (checked 2026-12-05 on `047827f`: 521 renders of a web-search
   answer, no `](` or `[web:`, final answer clean; 4 renders showed a bare trailing `**`, fixed on `chat-remend-dangling`)
   — `chat.md`, "Half-written Markdown heals while streaming".
