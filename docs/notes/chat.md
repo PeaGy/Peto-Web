@@ -680,6 +680,34 @@ with `--rates`, USD) ceiling before running, and adds per-model time-to-first-te
 
 # Dated log (newest first)
 
+## Deep research tried live; cited sources numbered first (2026-12-06, branch `research-cited-sources`)
+
+First real run on peto.peagy.com (`3cfce71`, Grok) with "So sánh chi phí sạc điện của VinFast VF 5 với chi phí đổ
+xăng của một xe hạng A cùng tầm giá khi đi làm 30 km mỗi ngày ở Hà Nội năm 2026", recorded with a fetch tee in the
+page:
+- **Flow.** Plan in 9 s: six concrete steps (VinFast spec, EVN tariff, rival cars, RON 95 price, the arithmetic,
+  the summary). After Bắt đầu: five steps in about 80 s (step 1 about 29 s), two follow-ups added and searched, writing
+  from 118 s, done at 156 s ("Đã nghiên cứu xong trong 2 phút 18 giây"). No error. The label, the card, the progress bar,
+  the spinner and ✓ steps all showed as built.
+- **Report.** About 1,000 words, six sections including "Chưa kiểm chứng được", 19 `[web:N]` markers drawn as 13
+  citation groups, no raw marker left. It was honest but did not answer: "chưa tính được" the commute cost.
+- **Cost** (`usage_events`, surface `research`): 10 calls; plan 1,787 input tokens; eight search calls 398,232 input
+  (189,440 cached), 13,773 output, 55 native searches; writer 7,085 input, 3,077 output. About 0.43 USD in xAI's
+  reported cost ticks, roughly 24 average Chat calls this week (0.018 USD each). It counts against the owner's xAI
+  plan usage.
+- **Found:** the run saw 206 pages, but only `MAX_SOURCES` (30) can be numbered, and they were numbered in the order
+  first seen. Learnings from later steps (fuel price, rival cars) fell outside the 30, lost their markers, and the
+  writer treated them as unsourced, which is likely why it could not compute.
+- **Fixes.**
+  - `run.number_sources`: sources that learnings cite are numbered first, then other pages, up to 30. Test
+    `test_sources_that_learnings_cite_are_numbered_first`.
+  - From the writing phase, `research.sources` is the number of listed sources (≤ 30), not every page seen, so the done
+    line no longer says "206 nguồn".
+  - `WRITE_PROMPT`: when the cited learnings give the inputs, do the arithmetic the question needs (formula, cited
+    inputs, labelled as an estimate) instead of stopping at "cannot be calculated"; missing inputs are still not
+    guessed.
+- "lần tìm" counts every completed native search event (119 here), which includes page opens, not only queries.
+
 ## Deep research, stage 2: the plan card in Chat (2026-12-06, branch `deep-research`)
 
 The picked mockup ("Duyệt kế hoạch") built into Web Chat; the report is still the reply's Markdown (stage 3 turns it

@@ -155,3 +155,21 @@ async def test_daily_cap_counts_research_replies(client, monkeypatch):
     await asyncio.wait_for(task, 10)
     # Chat thường không bị tính.
     assert (await client.post('/api/chat', json={'message': 'Chào Peto'})).status_code == 200
+
+
+def test_sources_that_learnings_cite_are_numbered_first():
+    """Thử thật 6/12/2026: 206 trang; điều tìm được ở bước sau không được rơi ra ngoài 30 nguồn đầu."""
+    from shared.web_search import MAX_SOURCES
+    found = {f'https://example.com/{index}': {'url': f'https://example.com/{index}', 'title': f'Trang {index}'}
+             for index in range(80)}
+    learnings = [{'text': 'Giá xăng RON 95', 'url': 'https://example.com/70'},
+                 {'text': 'Giá điện', 'url': 'https://example.com/3'},
+                 {'text': 'Lặp lại', 'url': 'https://example.com/70'},
+                 {'text': 'Không có nguồn', 'url': None}]
+    sources = research_run.number_sources(found, learnings)
+    assert len(sources) == MAX_SOURCES
+    assert [source['url'] for source in sources[:3]] == ['https://example.com/70', 'https://example.com/3',
+                                                          'https://example.com/0']
+    assert [source['citation_ids'] for source in sources[:2]] == [['web:1'], ['web:2']]
+    assert len({source['url'] for source in sources}) == MAX_SOURCES
+
