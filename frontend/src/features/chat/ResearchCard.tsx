@@ -95,7 +95,8 @@ export default function ResearchCard({ research, live }: { research: ResearchSta
     </div>;
   }
 
-  const left = research.deadline ? Math.max(0, Math.ceil(research.deadline - now)) : 0;
+  // Giờ lúc vẽ chứ không lấy mốc của đồng hồ: thẻ có từ lúc lập kế hoạch, mốc đó có thể cũ tới một giây (hiện "61").
+  const left = research.deadline ? Math.min(60, Math.max(0, Math.ceil(research.deadline - Date.now() / 1000))) : 0;
   const searched = research.steps.filter(step => step.status === 'done' || step.status === 'failed').length;
   const progress = phase === 'writing' ? 0.9 : Math.min(0.85, searched / Math.max(1, research.steps.length));
   return <div className="research-card" role="group" aria-label="Kế hoạch nghiên cứu">

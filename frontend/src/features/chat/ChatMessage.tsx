@@ -13,6 +13,8 @@ import WebSources, { safeSources } from './WebSources';
 import { CitationGroup, remarkCitations } from './Citations';
 import WorkTimeline from './WorkTimeline';
 import ResearchCard from './ResearchCard';
+import { ResearchIcon } from './ComposerMenu';
+import './researchCard.css';
 import type { Message, WebSource } from '../../shared/api/api';
 import CodeBlock from './CodeBlock';
 import MarkdownTable from './MarkdownTable';
@@ -79,8 +81,10 @@ function UserMessageCopy({ text }: { text: string }) {
 }
 
 
-export const ChatMessage = memo(function ChatMessage({ message, live, writing, onPreview, onEdit, onRetry, onRegenerate, variants, onJumpQuote, onOpenSources, sourceIndex = 0, sourcesExpanded, actionsDisabled, editor }: {
+export const ChatMessage = memo(function ChatMessage({ message, live, writing, onPreview, onEdit, onRetry, onRegenerate, variants, onJumpQuote, onOpenSources, sourceIndex = 0, sourcesExpanded, actionsDisabled, editor, researchLabel }: {
   message: Message; live: boolean; writing: boolean;
+  /** Tin của người dùng mở một lượt Nghiên cứu sâu: nhãn xanh trước câu hỏi, như ChatGPT. */
+  researchLabel?: boolean;
   actionsDisabled?: boolean; editor?: ReactNode; onRetry?: () => void;
   onRegenerate?: (messageId: number) => void; variants?: ResponseVariants;
   onJumpQuote?: (messageId: number) => void;
@@ -143,6 +147,7 @@ export const ChatMessage = memo(function ChatMessage({ message, live, writing, o
                 <WorkTimeline work={message.work} live={live} startedAt={message.workStartedAt} answering={Boolean(message.content)} />
               ) : null}
               {user && message.quoted_source && <QuoteExcerpt quote={message.quoted_source} onJump={onJumpQuote} />}
+              {user && researchLabel && <div className="research-label"><ResearchIcon size={15} />Nghiên cứu sâu</div>}
               {editor || (message.content ? <div ref={contentRef} className={`message-markdown${hasUserAttachments ? ' user-message-text' : ''}`} data-message-content>
                 {user ? <UserMessageFold text={message.content}><UserPlainText text={message.content} /></UserMessageFold>
                   : assistantMarkdown}

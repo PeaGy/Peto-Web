@@ -680,6 +680,42 @@ with `--rates`, USD) ceiling before running, and adds per-model time-to-first-te
 
 # Dated log (newest first)
 
+## Deep research, stage 2: the plan card in Chat (2026-12-06, branch `deep-research`)
+
+The picked mockup ("Duyệt kế hoạch") built into Web Chat; the report is still the reply's Markdown (stage 3 turns it
+into a document card and side panel).
+- **Choosing.** The composer "+" menu has "Nghiên cứu sâu · Báo cáo chi tiết, mất vài phút" under "Tìm kiếm web"
+  (`ComposerMenu.onResearch`, only offered with the Peto model). It puts a blue chip "Nghiên cứu sâu ×" on the composer
+  (`Composer.research`); the chip goes away once the message is sent (`chatTurn.ts` sends `research: true` and calls
+  `clearResearch`), and an edit/revision of an old question is always a normal turn. Switching to another model hides
+  the item and the chip and never sends `research`.
+- **Sent question.** `ChatMessage.researchLabel` (set by `App.tsx` when the next message carries `work.research`)
+  shows a blue "Nghiên cứu sâu" line above the question, also after a reload.
+- **Events.** `api.ts` gains `ResearchState`, the `research` SSE event (`onResearch`), the `research` request flag and
+  `researchAction(requestId, action, feedback)` for `POST /api/chat/research`. `replyEvents.withResearch` stores the
+  state in `work.research` for both the sending tab and live-synced tabs (`useLiveChat.applyLiveEvent`). The server
+  now also puts `request_id` in the state so the buttons work after a reload.
+- **`ResearchCard`** (`features/chat/ResearchCard.tsx`, `researchCard.css`) replaces the work timeline for a research
+  reply:
+  - planning: a shimmering "Đang tìm hiểu câu hỏi và lập kế hoạch nghiên cứu…";
+  - awaiting: title, steps (dashed dots), **Sửa** (opens a feedback box with "Thôi" / "Cập nhật kế hoạch"; hidden
+    after the third revision), **Hủy**, **Bắt đầu** with a countdown ring from `deadline` (computed from the clock at
+    render time, capped at 60);
+  - revising: "Đang sửa kế hoạch…"; steps added by a revision are blue;
+  - searching / writing: steps with spinner and ✓ (and "· N nguồn"), "Đang nghiên cứu…" or "Đang viết báo cáo…",
+    "N nguồn · elapsed", a progress bar (searched steps, 90% while writing) and ■ (searching only) that sends `stop`;
+  - done: one line "Đã nghiên cứu xong trong … · N nguồn · M lần tìm[ · đã dừng giữa chừng]" that expands the plan;
+    a reply that is no longer live but not done reads "Lượt nghiên cứu đã dừng giữa chừng"; cancelled draws nothing
+    (the reply text says it).
+  - Errors from the server (409 and so on) show inside the card. Reduced motion stops the shimmer, spinner and bar
+    transitions.
+- **Dừng in the composer** during research: while the plan waits it cancels the research, while searching it sends
+  `stop` (short report); otherwise the normal Stop.
+- **Tests.** `tests/researchCard.test.tsx` (10: each phase, start/cancel/revise/stop requests, a 409 shown in the card,
+  the done summary, interrupted and cancelled, the label and the card replacing the timeline);
+  `browser-tests/chat-research.spec.ts` (PC and phone: "+" → chip → send with `research: true` → planning → plan
+  card → Bắt đầu → progress → composer Dừng sends `stop`, not `/api/chat/stop` → report → done summary).
+
 ## Deep research, stage 1: the server side (2026-12-05, branch `deep-research`)
 
 The owner asked about GPT Researcher, wanted it like ChatGPT's Deep research (its own item in the "+" menu, not merged

@@ -1131,6 +1131,7 @@ function AppContent() {
 
           {messages.map((message, index) => (
             <ChatMessage key={index} message={message}
+              researchLabel={message.role === 'user' && Boolean(messages[index + 1]?.work?.research)}
               onRegenerate={regenerateAnswer} variants={replyControls(message)} onJumpQuote={jumpToMessage}
               sourcesExpanded={sourcesIndex === index} onOpenSources={openSources} sourceIndex={index}
               actionsDisabled={readOnly || streaming || loadingConversation || loadFailed}
