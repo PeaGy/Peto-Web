@@ -58,10 +58,11 @@ line once it has been tried, and record the result in the area's note file. Paid
 
 ## Web Chat (`chat.md`)
 
-- [ ] Deep research with real Grok (stage 1 has no UI; check after stage 2): plan quality, whether step calls really
-  return JSON with URLs that match the returned sources, the time a run takes against the 420 s budget, the cost per
-  run in the usage ledger (surface `research`), and whether the report stays under Chat's 8,192-token cap — `chat.md`,
-  "Deep research, stage 1: the server side".
+- [x] Deep research with real Grok (checked 2026-12-06 on `3cfce71`): plan in 9 s, run 2 min 18 s, report about 1,000
+  words under the output cap, citations drawn, about 0.43 USD per run; the report did not compute the answer, traced to
+  source numbering — `chat.md`, "Deep research tried live; cited sources numbered first".
+- [ ] After `research-cited-sources` deploys, the same VF 5 question gives a cost estimate with cited inputs, and the
+  done line shows the listed source count.
 - [x] Half-written Markdown heals on a real Grok stream (checked 2026-12-05 on `047827f`: 521 renders of a web-search
   answer, no `](` or `[web:`, final answer clean; 4 renders showed a bare trailing `**`, fixed on `chat-remend-dangling`)
   — `chat.md`, "Half-written Markdown heals while streaming".

@@ -44,6 +44,9 @@ Format (Markdown):
 Rules:
 - Use only the learnings below. Do not add facts from memory. If the learnings are too thin to answer, say so plainly
   and explain what is missing instead of guessing.
+- When the learnings give the inputs, do the arithmetic the question needs (costs per day, month or year, totals,
+  differences): show the formula and each input with its citation, and call the result an estimate. Do not stop at
+  "cannot be calculated" when the cited figures are enough.
 - Cite every factual sentence with the source markers given next to each learning, exactly as written, e.g. [web:3].
   Never cite a marker that is not in the list.
 - Write in the language of the question; Vietnamese with full diacritics when unsure.

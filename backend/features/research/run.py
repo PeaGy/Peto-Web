@@ -70,6 +70,16 @@ def parse_plan(text: str, question: str) -> tuple[str, list[str]]:
     return title or _line(question, 70), steps
 
 
+def number_sources(found: dict[str, dict], learnings: list[dict]) -> list[dict]:
+    """Danh sách nguồn cho báo cáo, đánh số ``web:1``…: nguồn mà các điều tìm được dẫn tới đứng trước, rồi mới tới trang
+    khác đã lướt qua, tối đa MAX_SOURCES. Thử thật 6/12/2026: một lượt lướt 206 trang; đánh số theo thứ tự gặp thì các
+    điều tìm được ở bước sau (giá xăng…) rơi ra ngoài 30 nguồn đầu, mất trích dẫn, và báo cáo coi chúng là chưa có nguồn."""
+    cited = [url for url in dict.fromkeys(item['url'] for item in learnings if item.get('url')) if url in found]
+    rest = [url for url in found if url not in set(cited)]
+    chosen = [found[url] for url in [*cited, *rest][:MAX_SOURCES]]
+    return [{**source, 'citation_ids': [f'web:{index}']} for index, source in enumerate(chosen, 1)]
+
+
 class Research:
     def __init__(self, turn, stream_reply: Callable):
         self.turn = turn
@@ -259,8 +269,7 @@ class Research:
                 yield self.emit()
 
     def numbered_sources(self) -> list[dict]:
-        cited = list(self.found.values())[:MAX_SOURCES]
-        return [{**source, 'citation_ids': [f'web:{index}']} for index, source in enumerate(cited, 1)]
+        return number_sources(self.found, self.learnings)
 
     async def write(self) -> AsyncIterator[str]:
         state = self.state
@@ -268,6 +277,8 @@ class Research:
         if state['steps']:
             state['steps'][-1]['status'] = 'live'
         sources = self.numbered_sources()
+        # Từ đây "nguồn" là số nguồn trong danh sách trích dẫn (tối đa MAX_SOURCES), không phải mọi trang đã lướt qua.
+        state['sources'] = len(sources)
         # Danh sách nguồn chung, đánh số lại: chip trích dẫn [web:N] của báo cáo trỏ đúng vào đây.
         self.turn.sources = []
         event = self.turn.chunk_event(StreamChunk('sources', sources=tuple(sources)))
