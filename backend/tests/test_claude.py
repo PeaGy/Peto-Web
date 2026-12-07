@@ -161,6 +161,36 @@ async def test_tool_roundtrip_preserves_signature_and_no_duplicate_output(instru
     assert other[1]["content"] == [TOOL]
 
 
+async def test_agent_drops_thinking_when_the_instructions_change_between_requests(monkeypatch):
+    """Lỗi 2026-12-07: chỉ dẫn Agent mang mục tiêu việc (task_state), mục tiêu đổi ở câu thứ hai nên chữ ký suy nghĩ
+    của câu đầu không còn khớp prefix, Haiku 5.5 trả 400 cho mọi câu sau. Giờ khối suy nghĩ chỉ được gửi lại khi
+    prefix y nguyên; trong một vòng công cụ (chỉ dẫn không đổi) vẫn gửi lại."""
+    sdk, calls, _ = sdk_with_responses(
+        message_events([THINKING, TOOL], "tool_use"), message_events([{**THINKING, "signature": "chu-ky-2"}, TEXT]),
+        message_events([{**THINKING, "signature": "chu-ky-3"}, TEXT]), enforce_bindings=True)
+    monkeypatch.setattr(agent, "AI_PROVIDER", "xai")
+    monkeypatch.setattr(config, "ANTHROPIC_API_KEY", "khoa-gia")
+    monkeypatch.setattr(agent, "_claude_client", None)
+    monkeypatch.setattr(claude, "AsyncAnthropic", lambda **kwargs: sdk)
+
+    async def step(instructions, items):
+        events = [event async for event in agent.agent_step(instructions=instructions, input_items=items,
+                                                            tools=[SCHEMA], effort="medium", model="haiku")]
+        assert events[-1].kind == "done", [getattr(event, "message", "") for event in events]
+        return events[-1].output
+
+    async with sdk:
+        first = await step("Mục tiêu: sửa lỗi A", [USER])
+        loop = [USER, *first, {"type": "function_call_output", "call_id": "toolu_test", "output": "nội dung"}]
+        second = await step("Mục tiêu: sửa lỗi A", loop)
+        await step("Mục tiêu: việc khác", [*loop, *second, {"type": "message", "role": "user", "content": "tiếp"}])
+    signatures = [[block.get("signature") for message in call["messages"] for block in message["content"]
+                   if block.get("type") == "thinking"] for call in calls]
+    assert signatures == [[], ["chu-ky-nguyen-ven"], []], "vòng công cụ giữ suy nghĩ; chỉ dẫn đổi thì bỏ"
+    assert any(block.get("type") == "text" and block.get("text") == "Xong" for message in calls[2]["messages"]
+               for block in message["content"]), "chữ trả lời cũ vẫn còn"
+
+
 async def test_web_uses_shared_tool_loop_and_image_payload(monkeypatch):
     clock = {"type": "tool_use", "id": "toolu_time", "name": "get_current_datetime", "input": {"timezone": "UTC"}}
     sdk, calls, _ = sdk_with_responses(message_events([THINKING, clock], "tool_use"), message_events([TEXT]))
@@ -417,7 +447,8 @@ def test_chat_reads_links_but_agent_does_not():
     from ai import agent
     import inspect
     assert claude.ClaudeProvider("claude-haiku-5-5", "Haiku 5.5")._client.web_fetch is True
-    assert 'cache_history="always")' in inspect.getsource(agent) and "web_fetch=True" not in inspect.getsource(agent)
+    assert 'cache_history="always", bind_thinking=True)' in inspect.getsource(agent)
+    assert "web_fetch=True" not in inspect.getsource(agent)
 
 
 async def test_fetched_page_becomes_a_source_and_survives_the_next_round(monkeypatch):

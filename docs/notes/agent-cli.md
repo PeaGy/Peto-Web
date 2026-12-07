@@ -1010,6 +1010,21 @@ results in the next step. The server stores no conversation (`store=False`), and
 
 # Dated log (newest first)
 
+## Haiku fails after the first answer (2026-12-07, backend only, not committed)
+
+The owner's `WinFormsApp1` session: Haiku answered the first message, then every later message failed in about 1 s
+with "Claude chưa nhận được yêu cầu này…" (HTTP 400/403/404 from Anthropic, 0 tokens); `/model luna` worked. The
+journal showed the second request identical to the first except `context.task_state.goal`, which is part of the Agent
+instructions. Haiku 5.5 binds a thinking signature to its prefix (system, tools, earlier messages), and the Agent client
+replayed the first answer's thinking block unconditionally, so the changed goal invalidated it. Chat already bound and
+checked prefixes (G1.1); Agent did not. Fix: `ClaudeClient(bind_thinking=True)` for the Agent client
+(`ai/agent.py`): outputs carry `anthropic_prefix`, and `build_messages(prefix=…)` replays thinking only when the
+prefix is unchanged (still true inside a tool loop), otherwise drops it and keeps the text and tool blocks. Old
+reasoning items without a prefix are dropped, so the owner's broken session works again. `_failure` now logs the
+Anthropic error type with the status. Inferred, not confirmed from the server log (it only recorded the status).
+Test: `test_agent_drops_thinking_when_the_instructions_change_between_requests` (fails without the fix under the
+existing signature-binding simulation); Claude/Agent/gateway/BYOK backend tests 326 passed. Needs a backend deploy.
+
 ## CLI 0.33.9: core names the desktop app (2026-12-01, on `main`, not committed)
 
 The shared core now says Peto Agent is a Windows desktop app from /download/ or the `peto` CLI. Bundle regenerated.

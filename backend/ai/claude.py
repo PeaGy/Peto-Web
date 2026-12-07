@@ -189,7 +189,10 @@ def _failure(err: Exception) -> ProviderError:
     if isinstance(err, APIConnectionError):
         return ProviderError("Peto chưa kết nối được Claude. Thử lại sau nhé.", retryable=True)
     if isinstance(err, APIStatusError):
-        logger.warning("Claude trả HTTP %s", err.status_code)
+        # Loại lỗi (không có nội dung) để biết vì sao Claude từ chối, ví dụ invalid_request_error.
+        body = getattr(err, "body", None)
+        error = body.get("error") if isinstance(body, dict) and isinstance(body.get("error"), dict) else {}
+        logger.warning("Claude trả HTTP %s (%s)", err.status_code, str(error.get("type") or "không rõ loại")[:60])
         if err.status_code in {400, 403, 404}:
             return ProviderError("Claude chưa nhận được yêu cầu này. Kiểm tra quyền model và tìm web trong Claude Console; "
                                  "thử tắt tìm web hoặc bắt đầu hội thoại mới nhé.")
@@ -245,7 +248,8 @@ class ClaudeClient:
     cache lịch sử ở lượt một vòng chỉ tốn thêm phí ghi mà không bao giờ được đọc lại).
     """
 
-    def __init__(self, sdk=None, *, cache_history: str = "loop", web_fetch: bool = False, adaptive: bool = True):
+    def __init__(self, sdk=None, *, cache_history: str = "loop", web_fetch: bool = False, adaptive: bool = True,
+                 bind_thinking: bool = False):
         self.sdk = sdk or AsyncAnthropic(api_key=config.ANTHROPIC_API_KEY or "chua-co-khoa", max_retries=0,
                                         timeout=config.AGENT_STEP_TIMEOUT_SECONDS)
         self.responses = self
@@ -254,6 +258,10 @@ class ClaudeClient:
         self.web_fetch = web_fetch
         # Khóa riêng của người dùng với Claude đời cũ (ai/byok.py): không gửi suy nghĩ tự điều chỉnh và mức suy nghĩ.
         self.adaptive = adaptive
+        # Agent: ghi dấu prefix vào khối suy nghĩ và chỉ gửi lại khối đó khi system, tools và các tin trước nó còn y
+        # nguyên. Chỉ dẫn Agent đổi giữa các yêu cầu (mục tiêu việc trong task_state), và Haiku 5.5 trả HTTP 400 khi
+        # chữ ký suy nghĩ không khớp prefix: mọi câu sau câu đầu của hội thoại đều hỏng (gặp 2026-12-07).
+        self.bind_thinking = bind_thinking
 
     def native_tools(self, portable):
         """Cùng bản chuyển schema dùng khi gửi SDK và khi mô tả capability của Chat."""
@@ -290,6 +298,10 @@ class ClaudeClient:
                 mark_history(messages, len(old) - 1, len(old[-1]["content"]))
             if any(item.get("type") == "function_call_output" for item in items[runtime_at:]):
                 mark_history(messages)
+        elif self.bind_thinking:
+            messages = build_messages(items, kwargs["model"], prefix=(system, tools))
+            if self.cache_history == "always" or _in_tool_loop(messages):
+                mark_history(messages)
         else:
             messages = build_messages(items, kwargs["model"], replay_thinking=web_request_context.get() is None)
             if self.cache_history == "always" or _in_tool_loop(messages):
@@ -308,7 +320,7 @@ class ClaudeClient:
             # Suy nghĩ tự điều chỉnh chỉ nhận tool_choice auto hoặc none, nên none dùng được cùng nó.
             if kwargs.get("tool_choice") == "none":
                 request["tool_choice"] = {"type": "none"}
-        return ClaudeStream(self.sdk, request, bind_prefix=runtime_at is not None)
+        return ClaudeStream(self.sdk, request, bind_prefix=runtime_at is not None or self.bind_thinking)
 
 
 class ClaudeStream:

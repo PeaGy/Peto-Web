@@ -213,7 +213,7 @@ async def _claude_step(instructions: str, items: list[dict], tools: list[dict], 
     if not config.ANTHROPIC_API_KEY:
         raise ProviderError("Máy chủ Peto chưa có khóa Claude. Gõ /model peto để tiếp tục nhé.")
     if _claude_client is None:
-        _claude_client = _load_claude().ClaudeClient(cache_history="always")
+        _claude_client = _load_claude().ClaudeClient(cache_history="always", bind_thinking=True)
     async for event in _responses_step(
         _claude_client, "Anthropic", MODELS[model].slug, min(max_output_tokens or config.ANTHROPIC_AGENT_MAX_OUTPUT_TOKENS, config.ANTHROPIC_AGENT_MAX_OUTPUT_TOKENS),
         instructions, items, tools, effort, auth_message="Khóa Claude không dùng được.",
