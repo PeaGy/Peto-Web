@@ -197,6 +197,7 @@ line once it has been tried, and record the result in the area's note file. Paid
 - [ ] Spoken barge-in with physical microphones and real providers — `companion.md`, "Companion tab and voice relay".
 - [ ] Push to Talk on a physical phone with a real recognition service (first-syllable loss) — `companion.md`, "Companion tab and voice relay".
 - [x] Companion image sync between two real devices on the live site, behind Cloudflare (the owner confirmed on 2026-11-26 that it works)
+- [ ] Blurred previews of synced Companion images between two real devices on the live site (only the mock backend with a held-back download was tried) — `companion.md`, "AIRI Companion: chat sync between devices", "Images".
 - [ ] A deleted Companion chat removes its image files on the VPS (`ls` of `uploads/companion/<sync user id>` before and after) — `companion.md`, "AIRI Companion: chat sync between devices", "Images".
 - [ ] Companion web search with real Grok — `companion.md`, "Companion web search".
 - [ ] MAGIC motion on a physical phone — `companion.md`, "Companion MAGIC motion (`characters/magic/`)".

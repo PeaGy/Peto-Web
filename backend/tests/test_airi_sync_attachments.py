@@ -46,9 +46,12 @@ def api():
         yield test_client
 
 
-def register(api, attachment_id="img-1", data=PNG, mime="image/png", owner=TEST_OWNER, sha256=None):
+def register(api, attachment_id="img-1", data=PNG, mime="image/png", owner=TEST_OWNER, sha256=None,
+             thumbnail=None):
     body = {"id": attachment_id, "mimeType": mime, "sha256": sha256 or hashlib.sha256(data).hexdigest(),
             "size": len(data)}
+    if thumbnail is not None:
+        body["thumbnail"] = thumbnail
     return api.post(PREFIX + "/api/v1/attachments", json=body, headers=bearer(owner))
 
 
@@ -139,6 +142,62 @@ def test_uploads_must_match_what_was_registered(api):
 ])
 def test_bad_registrations(api, body, status):
     assert api.post(PREFIX + "/api/v1/attachments", json=body, headers=bearer()).status_code == status
+
+
+# AIRI's own example (``services/domain/attachments.test.ts``).
+THUMB = {"hash": "HikOLYh4eXepiHecd/d3eoaAdwh4", "width": 640, "height": 480}
+
+
+def test_the_blurred_preview_reaches_the_other_device(api):
+    """The AIRI page sends a blurred preview when it registers an image (#3618); the other device gets it in the
+    message, before the image itself has downloaded."""
+    create_chat(api)
+    created = register(api, thumbnail={**THUMB, "extra": "dropped"})
+    assert created.status_code == 201
+    expected = {"id": "img-1", "mimeType": "image/png", "size": len(PNG), "thumbnail": THUMB}
+    assert created.json()["attachment"] == expected
+    target = created.json()["upload"]
+    assert api.put(target["url"], content=PNG).status_code == 200
+    assert api.post(PREFIX + "/api/v1/attachments/img-1/finalize", headers=bearer()).json() == expected
+    # The first registration wins, like AIRI: a second one with another preview changes nothing.
+    assert register(api, thumbnail={**THUMB, "width": 1}).json()["attachment"] == expected
+
+    phone_cm, phone = open_socket(api)
+    laptop_cm, laptop = open_socket(api)
+    try:
+        message = {"id": "m1", "role": "user", "content": "xem nè", "mediaIds": ["img-1"]}
+        call(phone, "chat:send-messages", {"chatId": "chat-1", "messages": [message]}, "s1")
+        assert read(laptop)["body"]["messages"][0]["attachments"] == [expected]
+        pulled = call(laptop, "chat:pull-messages", {"chatId": "chat-1", "afterSeq": 0}, "p1")["body"]["content"]
+        assert pulled["messages"][0]["attachments"] == [expected]
+    finally:
+        phone_cm.__exit__(None, None, None)
+        laptop_cm.__exit__(None, None, None)
+    download = api.get(PREFIX + "/api/v1/attachments/img-1/download", headers=bearer()).json()
+    assert download["attachment"] == expected
+
+
+def test_images_without_a_preview_stay_as_before(api):
+    assert register(api).json()["attachment"] == {"id": "img-1", "mimeType": "image/png", "size": len(PNG)}
+
+
+@pytest.mark.parametrize("thumbnail", [
+    "HikOLYh4eXepiHecd/d3eoaAdwh4",
+    {**THUMB, "hash": "HikOLYh4eX"},
+    {**THUMB, "hash": "A" * 44},
+    {**THUMB, "hash": "HikOLYh4eXepiHecd/d3eoaAdwh4!"},
+    {**THUMB, "hash": "HikOLYh4eXepiHecd/d3eoaAdwh"},
+    {**THUMB, "width": 0},
+    {**THUMB, "height": 1.5},
+    {**THUMB, "width": True},
+    {**THUMB, "height": 2 ** 53},
+    {"hash": THUMB["hash"], "width": 640},
+])
+def test_bad_previews_are_refused(api, thumbnail):
+    response = register(api, thumbnail=thumbnail)
+    assert response.status_code == 400
+    assert response.json()["message"] == "Bản xem trước của ảnh không hợp lệ."
+    assert asyncio.run(airi_chats.get_attachment(TEST_OWNER, "img-1")) is None
 
 
 def test_same_id_with_other_bytes_is_a_conflict(api):

@@ -1189,6 +1189,12 @@ the text of Companion chats is now stored on the server (before, the gateway sto
   removes the files and the folder. No per-account total, like AIRI and Chat (the owner's choice, 2026-11-26). A
   re-send that changes only the images counts as a change. The fork change is only that attachment URLs keep the
   server path (`PETO.md`, `attachments.ts`).
+  Blurred previews (since 2026-12-07, AIRI #3618, the owner's go-ahead): the registration may carry `thumbnail: {hash,
+  width, height}` (a ThumbHash in base64, 20–40 characters, sides whole numbers from 1, AIRI's `ImageThumbnailSchema`;
+  anything else gets 400 "Bản xem trước của ảnh không hợp lệ."). It is stored as JSON in
+  `companion_attachments.thumbnail` and returned in every `attachments` entry, so the receiving device draws the blurred
+  preview at once and fades the real image in when its download finishes. The first registration of an id keeps its
+  preview, like AIRI. Images registered before this column have none and show as before.
 - **Logs**: counts only (`airi_sync send_messages count=…`, `create_chat`, `delete_chat`, `open sockets=…`,
   `create_attachment bytes=… upload=…`, `upload_attachment bytes=…`); never message text
   (`test_logs_never_carry_message_text`).
@@ -1199,9 +1205,18 @@ the text of Companion chats is now stored on the server (before, the gateway sto
   and uploaded with its history, opened on the second browser, a new message pushed live).
   `tests/test_airi_sync_attachments.py` covers images (full trip to a second socket and download, mismatched bytes,
   fake image, validation, conflicts, private and expiring links, `mediaIds` rules, chat and account deletion, cleanup
-  of unfinished uploads).
+  of unfinished uploads, blurred previews and their validation).
 
 # Dated log (newest first)
+
+## AIRI page: blurred image previews (2026-12-07)
+
+The upstream merge of 2026-12-07 brought blurred previews for synced images (#3618): the page sends a ThumbHash when it
+registers an image, and the receiving device shows it until the image has downloaded. Peto Web ignored the field, so
+other devices saw nothing until the download finished. At the owner's request Peto Web now stores the preview and
+returns it with the image ("Images" in "AIRI Companion: chat sync between devices"); the fork needed no change. Checked
+with two browsers of one account on the mock backend, device B's image download held back 3 seconds: the preview of a
+live image showed after 2.6 s, before the image, which replaced it at 3.2 s (15/15 checks).
 
 ## AIRI page: images sync between devices (2026-11-26)
 

@@ -287,7 +287,13 @@ async def create_attachment(request: Request):
             raise SyncError(400, "Mã băm của ảnh không hợp lệ.")
         if not isinstance(size, int) or isinstance(size, bool) or not 1 <= size <= MAX_ATTACHMENT_BYTES:
             raise SyncError(400, "Ảnh phải nhỏ hơn 3 MB.")
-        attachment, needs_upload = await airi_chats.create_attachment(owner, user_id, attachment_id, mime, sha256, size)
+        thumbnail = None
+        if body.get("thumbnail") is not None:
+            thumbnail = airi_chats.valid_thumbnail(body["thumbnail"])
+            if thumbnail is None:
+                raise SyncError(400, "Bản xem trước của ảnh không hợp lệ.")
+        attachment, needs_upload = await airi_chats.create_attachment(owner, user_id, attachment_id, mime, sha256, size,
+                                                                      thumbnail)
         upload = {"url": _attachment_link(request, user_id, attachment_id, "put"), "headers": {}} if needs_upload else None
         logger.info("airi_sync create_attachment bytes=%d upload=%s", size, needs_upload)
         return 201, {"attachment": attachment, "upload": upload}

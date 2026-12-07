@@ -9,6 +9,8 @@ và tin trả lời; công cụ, lỗi không đồng bộ (trình duyệt cũng
 một địa chỉ có chữ ký, báo xong, rồi gửi tin kèm ``mediaIds``. Ảnh nằm trong ``UPLOAD_DIR/companion/<mã người dùng>``,
 bảng ``companion_attachments``. Tin chỉ được kèm ảnh đã xong của chính tài khoản; máy khác nhận ``attachments`` trong
 tin và tự tải ảnh về. Không giới hạn tổng dung lượng mỗi tài khoản, như AIRI và Chat (chủ web chọn ngày 26/11/2026).
+Từ 7/12/2026 (AIRI #3618) lúc đăng ký trang AIRI gửi kèm bản xem trước mờ (``thumbnail``); máy chủ lưu và trả nó cùng
+ảnh để máy nhận vẽ bản mờ ngay trong lúc ảnh còn đang tải.
 
 Khác AIRI ở hai chỗ, vì Peto mỗi tài khoản tách riêng: khóa chính gồm ``owner`` (mã hội thoại và mã tin của hai tài
 khoản trùng nhau cũng không đụng nhau), và xóa hội thoại thì xóa luôn các tin của nó (AIRI chỉ đánh dấu xóa). Hàng hội
@@ -46,6 +48,10 @@ SHA256_HEX = re.compile(r'[a-f0-9]{64}')
 IMAGE_MIMES = {'image/png': '.png', 'image/jpeg': '.jpg', 'image/webp': '.webp', 'image/gif': '.gif'}
 MAX_ATTACHMENT_BYTES = 3 * 1024 * 1024
 MAX_MEDIA_PER_MESSAGE = 4
+# Bản xem trước mờ (ThumbHash, base64) trang AIRI gửi kèm khi đăng ký ảnh, đúng ``ImageThumbnailSchema`` của AIRI.
+THUMBNAIL_HASH = re.compile(r'(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?')
+THUMBNAIL_HASH_CHARS = (20, 40)
+MAX_SAFE_INTEGER = 2 ** 53 - 1
 # Ảnh đăng ký mà không tải lên xong (đóng trang giữa chừng): dọn sau một ngày. AIRI để lại mãi.
 PENDING_MAX_AGE = 24 * 3600
 
@@ -91,6 +97,9 @@ async def init_tables(db: aiosqlite.Connection) -> None:
         owner TEXT NOT NULL, id TEXT NOT NULL, mime TEXT NOT NULL, sha256 TEXT NOT NULL, size INTEGER NOT NULL,
         state TEXT NOT NULL, path TEXT NOT NULL, created_at REAL NOT NULL, updated_at REAL NOT NULL,
         PRIMARY KEY(owner, id))''')
+    columns = {row[1] for row in await (await db.execute('PRAGMA table_info(companion_attachments)')).fetchall()}
+    if 'thumbnail' not in columns:
+        await db.execute('ALTER TABLE companion_attachments ADD COLUMN thumbnail TEXT')
     # Mã người dùng mà trang AIRI thấy (17–18/11/2026 tính lại mỗi lần bằng HMAC với PETO_SESSION_SECRET). Trình duyệt
     # cất hội thoại theo mã này, nên mã phải giữ nguyên cả khi đổi PETO_SESSION_SECRET: lưu một lần cho mỗi tài khoản.
     await db.execute('''CREATE TABLE IF NOT EXISTS companion_sync_users (
@@ -151,8 +160,25 @@ def _wire(row: aiosqlite.Row, user_id: str, attachments: dict[str, dict]) -> dic
 
 
 def public_attachment(row: aiosqlite.Row | dict) -> dict:
-    """Một ảnh theo dạng ``WireAttachment`` của AIRI."""
-    return {'id': row['id'], 'mimeType': row['mime'], 'size': row['size']}
+    """Một ảnh theo dạng ``WireAttachment`` của AIRI; có bản xem trước mờ thì kèm ``thumbnail``."""
+    attachment = {'id': row['id'], 'mimeType': row['mime'], 'size': row['size']}
+    if row['thumbnail']:
+        attachment['thumbnail'] = json.loads(row['thumbnail'])
+    return attachment
+
+
+def valid_thumbnail(value: object) -> dict | None:
+    """Bản xem trước mờ hợp lệ theo ``ImageThumbnailSchema`` của AIRI, chỉ giữ ba trường; sai thì ``None``."""
+    if not isinstance(value, dict):
+        return None
+    hash_, width, height = value.get('hash'), value.get('width'), value.get('height')
+    if not (isinstance(hash_, str) and THUMBNAIL_HASH_CHARS[0] <= len(hash_) <= THUMBNAIL_HASH_CHARS[1]
+            and THUMBNAIL_HASH.fullmatch(hash_)):
+        return None
+    for side in (width, height):
+        if not isinstance(side, int) or isinstance(side, bool) or not 1 <= side <= MAX_SAFE_INTEGER:
+            return None
+    return {'hash': hash_, 'width': width, 'height': height}
 
 
 async def _attachments_by_id(db: aiosqlite.Connection, owner: str, ids: set[str], *,
@@ -379,10 +405,11 @@ async def owner_of_user(user_id: str) -> str | None:
 
 
 async def create_attachment(owner: str, user_id: str, attachment_id: str, mime: str, sha256: str,
-                            size: int) -> tuple[dict, bool]:
-    """Đăng ký một ảnh; gọi lại với cùng mã thì trả hàng đã có, như AIRI. Trả ``(ảnh, còn phải tải lên)``. Dọn luôn
-    các ảnh của tài khoản đăng ký quá ``PENDING_MAX_AGE`` mà chưa xong."""
+                            size: int, thumbnail: dict | None = None) -> tuple[dict, bool]:
+    """Đăng ký một ảnh; gọi lại với cùng mã thì trả hàng đã có (bản xem trước của lần đầu), như AIRI. Trả ``(ảnh, còn
+    phải tải lên)``. Dọn luôn các ảnh của tài khoản đăng ký quá ``PENDING_MAX_AGE`` mà chưa xong."""
     now = time.time()
+    thumbnail_json = json.dumps(thumbnail, separators=(',', ':')) if thumbnail else None
     path = str(attachment_path(user_id, attachment_id, mime))
     stale_where = "owner=? AND state='pending' AND created_at<? AND id<>?"
     stale_args = (owner, now - PENDING_MAX_AGE, attachment_id)
@@ -394,8 +421,8 @@ async def create_attachment(owner: str, user_id: str, attachment_id: str, mime: 
                 f'SELECT path FROM companion_attachments WHERE {stale_where}', stale_args)).fetchall()]
             await db.execute(f'DELETE FROM companion_attachments WHERE {stale_where}', stale_args)
             await db.execute('INSERT OR IGNORE INTO companion_attachments (owner, id, mime, sha256, size, state, path, '
-                             "created_at, updated_at) VALUES (?,?,?,?,?,'pending',?,?,?)",
-                             (owner, attachment_id, mime, sha256, size, path, now, now))
+                             "thumbnail, created_at, updated_at) VALUES (?,?,?,?,?,'pending',?,?,?,?)",
+                             (owner, attachment_id, mime, sha256, size, path, thumbnail_json, now, now))
             row = await (await db.execute('SELECT * FROM companion_attachments WHERE owner=? AND id=?',
                                           (owner, attachment_id))).fetchone()
             await db.commit()
