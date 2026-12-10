@@ -364,6 +364,11 @@ summary ticker, and a phase bar sized by time spent.
     | search | rain |
     | read, page, lookup, github or chats | next |
     | compose, tool, code, or the answer streaming | stack |
+
+    Only full rows flash rainbow. When autoplay loses (no room for the next piece on the 6×6 board) the blocks fade out
+    over 0.6 s, then the board starts again (it used to turn the whole board rainbow, which looked like a clear). The
+    canvas is `round(size × devicePixelRatio)` pixels, drawing is scaled by exactly that over `size`, and every frame
+    clears the whole canvas in device pixels (see the 2026-12-11 log entry).
   - With motion reduced (`useReducedMotion`), Machine Love shows its first pose and Tetris a fixed T piece over a row.
     A theme change redraws.
   - **Cost** (2026-11-27). Measured in Chromium with the CPU throttled 4× during a live turn. The baseline turn, with
@@ -679,6 +684,24 @@ with `--rates`, USD) ceiling before running, and adds per-model time-to-first-te
 `backend/evals/README.md`, "Bộ `chat-core`".
 
 # Dated log (newest first)
+
+## Tetris indicator: no white edges, game over fades (2026-12-11, branch `tetris-edges`)
+
+The owner saw a dashed white line along the right and bottom of the Tetris preview in Settings, and asked why the whole
+board "explodes" when no row is full.
+
+- **White edges.** `mountTetris` sized the canvas `round(size × dpr)` but scaled by `dpr` and cleared only
+  `size × size` CSS pixels. When the rounding goes up (20px at 137.5% is 27.5 → 28) half a device pixel at the right
+  and bottom was never cleared, and the faint empty cells drawn there every frame built up to near white; the gaps
+  between cells made it dashed. Now the transform is `px / size` and each frame clears all `px × px` device pixels
+  under an identity transform. The in-app Chromium did not show the build-up at any ratio tried (1 to 2.25), so the
+  cause is inferred from the code and the screenshot, not reproduced.
+- **Game over.** Autoplay on 6×6 often runs out of room. It used to set every block flashing rainbow for 0.6 s, the
+  same look as a row clear. Now `Frame.fade` goes 1 → 0 over those 0.6 s, so only full rows ever flash.
+- Tests: `tests/tetrisMark.test.ts` (20 000 seeded autoplay steps: every flashing row is full, game over fades and
+  never flashes; at 137.5% the canvas is 28px and each frame clears 0,0,28,28 under an identity transform and draws
+  at 1.4×). `work-indicator.spec.ts` still passes. Checked in the browser via Vite at ratios 1 to 1.75: no grey
+  pixels left on the edges.
 
 ## Deep research skips site-search pages as sources (2026-12-10, branch `research-skip-search-pages`)
 
