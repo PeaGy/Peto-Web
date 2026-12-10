@@ -110,7 +110,19 @@ export interface AdminUsageAccount {
   open_resets: number;
 }
 
+/** Hạn mức tuần thật của gói Grok (dùng chung với bot Discord), đọc bằng token xAI của Peto; null khi không chạy xAI. */
+export interface AdminGrokPool {
+  percent: number | null;
+  started_at: number | null;
+  resets_at: number | null;
+  products: { name: string; percent: number }[];
+  fetched_at: number | null;
+  error: string | null;
+  guard_percent: number;
+}
+
 export interface AdminUsage {
+  grok_pool?: AdminGrokPool | null;
   accounts: AdminUsageAccount[];
   global: { used_percent: number; limited: boolean; frees_at: number | null };
   enforced: boolean;

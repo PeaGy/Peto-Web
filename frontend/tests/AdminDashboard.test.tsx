@@ -11,6 +11,8 @@ vi.mock('../src/features/admin/adminApi', async original => ({
 }));
 
 const usageData: adminApi.AdminUsage = {
+  grok_pool: { percent: 12.4, started_at: 1_760_000_000, resets_at: 1_760_604_800, fetched_at: 1_760_300_000, error: null,
+    guard_percent: 90, products: [{ name: 'Grok Bot', percent: 9 }, { name: 'API', percent: 3.4 }] },
   accounts: [
     { owner: 'google:ban', provider: 'google', name: 'Bạn của chủ web', tier: 'basic', unlimited: false, used_percent: 100,
       session_percent: 41, resets_at: 1_760_600_000, open_resets: 0 },
@@ -72,12 +74,24 @@ describe('Trang Quản trị → Mức dùng theo tài khoản', () => {
     expect(card.getByText('Bạn của chủ web')).toBeTruthy();
     expect(card.getByText('Chủ web', { selector: 'td' })).toBeTruthy();
     expect(screen.getByText('34%')).toBeTruthy();
+    expect(screen.getByText(/Hạn mức Grok của cả web/).textContent).toBe('Hạn mức Grok của cả web 12%');
+    expect(screen.getByText(/Grok Bot 9% · API 3%/).textContent).toContain('tới 90% thì tạm dừng');
     fireEvent.change(card.getByRole('combobox', { name: 'Hạng của Bạn của chủ web' }), { target: { value: 'plus' } });
     await waitFor(() => expect(adminApi.setAdminUsageTier).toHaveBeenCalledWith('google:ban', 'plus'));
     expect(await screen.findByText('Đã đổi Bạn của chủ web sang hạng Plus.')).toBeTruthy();
     fireEvent.click(card.getByRole('button', { name: 'Tặng 1 lượt' }));
     await waitFor(() => expect(adminApi.grantAdminUsageReset).toHaveBeenCalledWith('google:ban', 7));
     expect(await screen.findByText('Đã tặng Bạn của chủ web một lượt đặt lại, dùng trong 7 ngày.')).toBeTruthy();
+  });
+});
+
+describe('Trang Quản trị → hạn mức Grok', () => {
+  it('chưa đọc được thì nói rõ, không làm hỏng thẻ', async () => {
+    vi.mocked(adminApi.getAdminOverview).mockResolvedValue(overview());
+    vi.mocked(adminApi.getAdminUsage).mockResolvedValue({ ...usageData, grok_pool: { ...usageData.grok_pool!, percent: null, error: 'xAI trả HTTP 500.' } });
+    show();
+    expect(await screen.findByText('Chưa đọc được hạn mức Grok: xAI trả HTTP 500.')).toBeTruthy();
+    expect(screen.getByRole('table', { name: 'Mức dùng theo tài khoản' })).toBeTruthy();
   });
 });
 

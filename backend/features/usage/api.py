@@ -16,7 +16,7 @@ from features.accounts.auth import current_owner
 from features.admin.api import owner_only
 from storage.connection import connect
 
-from . import limits
+from . import grok_pool, limits
 
 router = APIRouter()
 
@@ -165,7 +165,9 @@ async def admin_accounts(response: Response, _owner: str = Depends(owner_only)) 
     for item in accounts:
         del item['_spent']
     total, frees_at = await limits.global_state(now)
+    pool = await grok_pool.state(now)
     return {
+        'grok_pool': pool.public() if pool else None,
         'accounts': accounts,
         'global': {'used_percent': percent(total, config.USAGE_GLOBAL_WEEKLY_USD),
                    'limited': config.USAGE_GLOBAL_WEEKLY_USD > 0, 'frees_at': frees_at},

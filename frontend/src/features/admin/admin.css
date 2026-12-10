@@ -170,3 +170,11 @@
 .adm-usage-gift { height: 28px; padding: 0 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg); color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
 .adm-usage-gift:disabled, .adm-usage select:disabled { opacity: 0.6; cursor: default; }
 .adm-usage-notice { margin: 12px 0 0; color: var(--muted); font-size: 13px; }
+
+/* Hạn mức Grok thật của cả web (AdminUsage.tsx, 10/12/2026). */
+.adm-grok-pool { display: grid; gap: 6px; margin: 0 0 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; font-size: 13.5px; }
+.adm-grok-pool-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; }
+.adm-grok-pool-head b { font-weight: 600; }
+.adm-grok-pool-reset, .adm-grok-pool small { color: var(--muted); font-size: 12px; }
+.adm-grok-pool-meter { width: 100%; }
+.adm-grok-pool-error { color: var(--muted); }
