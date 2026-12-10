@@ -265,6 +265,13 @@ grok.com's Usage page and `/rest/plan/profile` gave the plan size (46.15 USD/wee
 the server refresh that token: HTTP 200, 1%, week 2026-12-09 14:11 → 2026-12-16 14:11 UTC, GrokBot 1%. Built as described
 under "The real Grok pool". The test chat "Chào." stays in the owner's account.
 
+## Reset labels always carry the date (2026-12-10, branch `usage-reset-dates`)
+
+Live check after deploy: the week row read "Đặt lại 10:32, Thứ Năm" on a Thursday whose window resets the next
+Thursday. The week row and the status line now use `dayLabel` ("thứ Năm 17/12"), and `/admin` says "Mức chung đã dùng
+85%" (100% is the cap, as the owner asked). The live check also showed the shared cap at 85% on 2026-12-10: the
+31 USD spent on 2026-12-05 stays in the rolling 7 days until about 2026-12-12 evening.
+
 ## Weekly usage pool, step 2: limits (2026-12-10, branch `usage-limits`)
 
 Backend of step 2, described under "Weekly usage pool, step 2" above. Numbers are the owner's: 5 USD a week per
