@@ -187,3 +187,18 @@ def test_document_content_numbers_citations_and_lists_only_cited_sources():
     assert '[web:' not in content and 'Tiêu đề' not in content
     assert content.endswith('## Nguồn\n\n1. Trang A — https://a.example\n3. Trang C — https://c.example')
 
+
+@pytest.mark.parametrize('url, search', [
+    ('https://viettel.vn/vx/ket-qua-tim-kiem?key=d%E1%BB%B1%20%C4%91o%C3%A1n%20b%C3%B3ng%20%C4%91%C3%A1%2024club', True),
+    ('https://example.com/search?q=gi%C3%A1+v%C3%A0ng', True),
+    ('https://shop.example.vn/tim-kiem?tu-khoa=sim', True),
+    ('https://news.example.com/list?q=' + 'a' * 40, True),
+    ('https://viettel.vn/di-dong/goi-data/5G150', False),
+    ('https://vnexpress.net/nha-mang-ban-goi-5g-5128237.html?utm_source=x', False),
+    ('https://example.com/article?id=123&page=2', False),
+    ('https://example.com/research/5g', False),
+])
+def test_site_search_result_pages_are_not_sources(url, search):
+    """Thử thật 6/12/2026: một trang tìm kiếm viettel.vn có từ khóa rác (cá cược) được trích hai lần."""
+    assert research_run.is_search_page(url) is search
+

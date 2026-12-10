@@ -61,9 +61,12 @@ line once it has been tried, and record the result in the area's note file. Paid
 - [x] Deep research with real Grok (checked 2026-12-06 on `3cfce71`): plan in 9 s, run 2 min 18 s, report about 1,000
   words under the output cap, citations drawn, about 0.43 USD per run; the report did not compute the answer, traced to
   source numbering — `chat.md`, "Deep research tried live; cited sources numbered first".
-- [ ] Deep research stage 3 on the live site: a real report becomes a Word document (tables and the "Nguồn" list render
-  in Word and PDF), the card's ⤢ opens it in the document panel, and both downloads open — `chat.md`, "Deep research,
-  stage 3: the report card".
+- [x] Deep research stage 3 on the live site (checked 2026-12-06 on `8031bb6`): the report became an 8-page Word
+  document with a "Nguồn" list, docx and PDF exports are valid files, ⤢ opened the document panel — `chat.md`,
+  "Deep research stage 3 tried live". The table inside Word itself was not opened in Word.
+- [ ] Deep research source quality: after `research-skip-search-pages` deploys, no site-search results page appears
+  among a report's sources (the 2026-12-06 run cited one with a spam query) — `chat.md`, "Deep research skips
+  site-search pages as sources".
 - [x] After `research-cited-sources` deployed (checked 2026-12-06 on `2e4418a`): the VF 5 question gave monthly costs
   with formulas and 25 cited sources, the done line read "30 nguồn", and auto-start fired after 60 s — `chat.md`,
   "Deep research rerun after the source fix".

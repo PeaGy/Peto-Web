@@ -680,6 +680,32 @@ with `--rates`, USD) ceiling before running, and adds per-model time-to-first-te
 
 # Dated log (newest first)
 
+## Deep research skips site-search pages as sources (2026-12-10, branch `research-skip-search-pages`)
+
+Follow-up of the stage 3 live check, where a viettel.vn site-search results page with a gambling-spam `key=` query was
+cited twice. `run.is_search_page` drops such pages when step sources are collected, so a learning that points at one
+loses its URL (it becomes "(no source)" for the writer) and the page never reaches the numbered list or the report's
+"Nguồn". A page counts as a search page when its path has a `search`, `tim-kiem`, `timkiem`, `ket-qua-tim-kiem` or `find`
+segment, or a query parameter named `q`, `query`, `key`, `keyword(s)`, `search`, `s`, `k`, `tukhoa`, `tu-khoa` or `term`
+carries more than 30 characters. Ordinary article URLs with tracking or id parameters stay. Test:
+`test_site_search_result_pages_are_not_sources` (8 URLs).
+
+## Deep research stage 3 tried live (2026-12-06, on `8031bb6`)
+
+Question: the most popular monthly prepaid 5G plans of Viettel, VinaPhone and MobiFone (price, data, minutes, extras).
+Plan of five steps (one per carrier, news, a comparison table); run 2 min 48 s; "30 nguồn · 155 lần tìm"; no server
+error. Cost: plan 0.001 USD, six search calls 0.625 USD, writer 0.016 USD, about 0.64 USD.
+- **Report card**: "Báo cáo nghiên cứu" with Word and PDF links, "Xem toàn bộ trong chat", one table, 59 citation
+  groups; the plain document card was not shown twice.
+- **Files** (fetched in the page, nothing downloaded): the docx export 200, 43 KB, a real zip; the PDF export 200,
+  70 KB, 8 pages. The stored document content starts at "**Tóm tắt:**" (title line dropped), has no `[web:` marker,
+  103 `[N]` markers and a "## Nguồn" section of 24 lines.
+- **⤢** opened "Tài liệu trong hội thoại" with the docx, page 1 / 8 preview (title, bold "Tóm tắt:", headings, `[1][4]`
+  markers), download and edit buttons; Esc closed it.
+- **Source quality, open:** source 22 was a viettel.vn site-search results page whose `key=` query was gambling spam
+  ("dự đoán bóng đá … 24club.com"), cited twice. Search-result pages with long query strings should probably be dropped
+  from the sources a learning may cite.
+
 ## Deep research, stage 3: the report card (2026-12-06, branch `research-report-card`)
 
 The last part of the picked mockup: the finished report sits in a report card that opens in the side panel and
