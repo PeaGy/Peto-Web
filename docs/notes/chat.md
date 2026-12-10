@@ -680,6 +680,16 @@ with `--rates`, USD) ceiling before running, and adds per-model time-to-first-te
 
 # Dated log (newest first)
 
+## Deep research skips site-search pages as sources (2026-12-10, branch `research-skip-search-pages`)
+
+Follow-up of the stage 3 live check, where a viettel.vn site-search results page with a gambling-spam `key=` query was
+cited twice. `run.is_search_page` drops such pages when step sources are collected, so a learning that points at one
+loses its URL (it becomes "(no source)" for the writer) and the page never reaches the numbered list or the report's
+"Nguồn". A page counts as a search page when its path has a `search`, `tim-kiem`, `timkiem`, `ket-qua-tim-kiem` or `find`
+segment, or a query parameter named `q`, `query`, `key`, `keyword(s)`, `search`, `s`, `k`, `tukhoa`, `tu-khoa` or `term`
+carries more than 30 characters. Ordinary article URLs with tracking or id parameters stay. Test:
+`test_site_search_result_pages_are_not_sources` (8 URLs).
+
 ## Deep research stage 3 tried live (2026-12-06, on `8031bb6`)
 
 Question: the most popular monthly prepaid 5G plans of Viettel, VinaPhone and MobiFone (price, data, minutes, extras).

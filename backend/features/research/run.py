@@ -21,6 +21,7 @@ import json
 import logging
 import re
 import time
+from urllib.parse import parse_qsl, urlsplit
 from collections.abc import AsyncIterator, Callable
 from contextlib import aclosing
 
@@ -70,6 +71,20 @@ def parse_plan(text: str, question: str) -> tuple[str, list[str]]:
         # Model trả sai dạng: vẫn nghiên cứu được với một bước là chính câu hỏi.
         steps = [_line(question, 300), 'Tổng hợp những gì tìm được thành câu trả lời.']
     return title or _line(question, 70), steps
+
+
+# Trang kết quả tìm kiếm của một website: không có nội dung riêng, và từ khóa trong địa chỉ có thể là chữ rác.
+SEARCH_PATH = re.compile(r'(^|/)(search|tim-?kiem|ket-qua-tim-kiem|find)(/|$|\.)', re.I)
+SEARCH_KEYS = {'q', 'query', 'key', 'keyword', 'keywords', 'search', 's', 'k', 'tukhoa', 'tu-khoa', 'term'}
+
+
+def is_search_page(url: str) -> bool:
+    """Trang kết quả tìm kiếm của một website (6/12/2026, thử thật: một trang tìm kiếm viettel.vn có từ khóa là quảng cáo
+    cá cược được trích hai lần). Không phải nguồn: bỏ khỏi danh sách để điều tìm được không dẫn tới nó."""
+    parts = urlsplit(url)
+    if SEARCH_PATH.search(parts.path):
+        return True
+    return any(name.lower() in SEARCH_KEYS and len(value) > 30 for name, value in parse_qsl(parts.query))
 
 
 def number_sources(found: dict[str, dict], learnings: list[dict]) -> list[dict]:
@@ -143,6 +158,8 @@ class Research:
                     parts.append(chunk.text)
                 elif chunk.kind == 'sources':
                     for source in normalize_sources(list(chunk.sources)):
+                        if is_search_page(source['url']):
+                            continue
                         source.pop('citation_ids', None)
                         self.found.setdefault(source['url'], source)
                 elif chunk.kind == 'search' and chunk.text == 'completed':
