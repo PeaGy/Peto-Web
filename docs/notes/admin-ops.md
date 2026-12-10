@@ -194,7 +194,12 @@ each file while it still has its dot name; with no `peto-deploy` account it does
 `setfacl` (package `acl`, not installed on the VPS on 2026-12-10) the offsite step fails loudly. Tests: two in
 `test_operations.py`. The offsite folder moved from `/home/ubuntu/peto-backups-offsite` to `/srv/peto-backups-offsite`:
 `/home/ubuntu` also holds the bot's `peto` folder, an old database copy and `backend/data/peto_web.db` (mode 644), so
-giving `peto-deploy` even traverse access there would have let it read them. The VPS side (account, script, sudoers line, removing Yui's key from `ubuntu`) is Yui's job.
+giving `peto-deploy` even traverse access there would have let it read them. Yui proposed three more root-owned
+wrappers in the same sudoers line, reviewed and approved the same day: `peto-companion-update` (runs
+`deploy/update-companion.sh` as `ubuntu` with no arguments, then checks `127.0.0.1:8001/companion/`), `peto-bot-update`
+(pulls and restarts the Discord bot `peto`, refuses while `ffmpeg` runs) and `peto-logs <peto-web|peto|peto-backup>
+[1–300]`. Checked on 2026-12-10 with masked counts: no secrets or emails in the last 3000 lines of either service; the
+bot's log has member Discord IDs and `peto-web`'s access log has client IPs, which Yui can therefore read. The VPS side (account, script, sudoers line, removing Yui's key from `ubuntu`) is Yui's job.
 
 ## Backups at night, encrypted copy for another machine (2026-12-05, branch `backup-offsite-age`)
 
