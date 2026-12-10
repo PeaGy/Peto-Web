@@ -7,7 +7,8 @@ project=/home/ubuntu/peto-web
 output=/home/ubuntu/peto-backups
 marker=/run/peto-backup-restart
 # Bản mã hóa để một máy khác kéo về. Chỉ khóa công khai nằm trên VPS; khóa giải mã ở máy người vận hành.
-offsite=/home/ubuntu/peto-backups-offsite
+# Nằm ngoài /home/ubuntu (10/12/2026) để tài khoản kéo về không cần đi qua thư mục có database và bot Discord.
+offsite=/srv/peto-backups-offsite
 recipients=/home/ubuntu/.config/peto-backup/age-recipients.txt
 age_bin=age
 keep=7

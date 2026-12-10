@@ -192,7 +192,9 @@ lines) and read `peto-backups-offsite`. Because `backup-peto.sh` runs with `umas
 mode 600 and a default ACL on the folder would be masked off, so `grant_reader` runs `setfacl -m u:peto-deploy:r` on
 each file while it still has its dot name; with no `peto-deploy` account it does nothing, and with the account but no
 `setfacl` (package `acl`, not installed on the VPS on 2026-12-10) the offsite step fails loudly. Tests: two in
-`test_operations.py`. The VPS side (account, script, sudoers line, removing Yui's key from `ubuntu`) is Yui's job.
+`test_operations.py`. The offsite folder moved from `/home/ubuntu/peto-backups-offsite` to `/srv/peto-backups-offsite`:
+`/home/ubuntu` also holds the bot's `peto` folder, an old database copy and `backend/data/peto_web.db` (mode 644), so
+giving `peto-deploy` even traverse access there would have let it read them. The VPS side (account, script, sudoers line, removing Yui's key from `ubuntu`) is Yui's job.
 
 ## Backups at night, encrypted copy for another machine (2026-12-05, branch `backup-offsite-age`)
 

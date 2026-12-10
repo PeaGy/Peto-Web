@@ -65,8 +65,9 @@ line once it has been tried, and record the result in the area's note file. Paid
   document with a "Nguồn" list, docx and PDF exports are valid files, ⤢ opened the document panel — `chat.md`,
   "Deep research stage 3 tried live". The table inside Word itself was not opened in Word.
 - [ ] Yui's `peto-deploy` account: after the VPS change, check read-only that `/usr/local/sbin/peto-deploy` is
-  root-owned and not writable by Yui, sudoers allows only that one command, Yui's key is gone from `ubuntu`, and the
-  next night's `.age` pair is readable by `peto-deploy` and pulled — `admin-ops.md`, "Separate deploy account".
+  root-owned and not writable by Yui, sudoers allows only that one command, Yui's key is gone from `ubuntu`,
+  `peto-deploy` cannot enter `/home/ubuntu`, and the next night's `.age` pair in `/srv/peto-backups-offsite` is
+  readable by `peto-deploy` and pulled — `admin-ops.md`, "Separate deploy account".
 - [ ] Deep research source quality: after `research-skip-search-pages` deploys, no site-search results page appears
   among a report's sources (the 2026-12-06 run cited one with a spam query) — `chat.md`, "Deep research skips
   site-search pages as sources".

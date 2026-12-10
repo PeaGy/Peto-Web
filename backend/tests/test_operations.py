@@ -316,7 +316,7 @@ def backup_script(tmp_path):
     source = source.replace("project=/home/ubuntu/peto-web", f"project='{project.as_posix()}'")
     source = source.replace("output=/home/ubuntu/peto-backups", f"output='{(tmp_path / 'backups').as_posix()}'")
     source = source.replace("marker=/run/peto-backup-restart", f"marker='{marker.as_posix()}'")
-    source = source.replace("offsite=/home/ubuntu/peto-backups-offsite", f"offsite='{(tmp_path / 'offsite').as_posix()}'")
+    source = source.replace("offsite=/srv/peto-backups-offsite", f"offsite='{(tmp_path / 'offsite').as_posix()}'")
     source = source.replace("recipients=/home/ubuntu/.config/peto-backup/age-recipients.txt",
                             f"recipients='{(tmp_path / 'age-recipients.txt').as_posix()}'")
     script = tmp_path / "backup.sh"
