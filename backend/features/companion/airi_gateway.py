@@ -51,6 +51,7 @@ from features.agent.api import _read_body
 from features.agent.gateway_images import prepare as prepare_images
 from features.companion import airi_request
 from features.companion.airi_request import Parsed, RequestError
+from features.usage import limits as usage_limits
 
 logger = logging.getLogger("peto_web.airi")
 router = APIRouter(prefix="/api/companion/v1")
@@ -383,6 +384,10 @@ async def chat_completions(request: Request):
             parsed = airi_request.parse(raw)
         except RequestError as err:
             raise GatewayError(err.status, err.message, kind="invalid_request_error", code=err.code) from None
+        block = await usage_limits.check(owner)
+        if block:
+            raise GatewayError(429, block.message, kind="insufficient_quota", code=f"usage_{block.scope}",
+                               retry_after=max(1.0, block.resets_at - time.time()))
         # Như Peto Agent: ảnh trong kết quả công cụ thành một tin user ngay sau; xAI chỉ nhận PNG/JPEG nên đổi WebP/GIF.
         items = await anyio.to_thread.run_sync(prepare_images, parsed.items, "xai")
         parsed = replace(parsed, items=items)

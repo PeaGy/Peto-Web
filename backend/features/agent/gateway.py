@@ -37,6 +37,7 @@ from ai.base import ProviderError
 from core import usage_events
 from core.config import AGENT_DAILY_STEPS, AGENT_MODEL, AGENT_REASONING, AGENT_WEB_SEARCH
 from core.rate_limit import AdmissionDenied
+from features.usage import limits as usage_limits
 from features.agent import budget, gateway_images
 from features.agent.step_limits import StepLimits
 from features.agent.api import (
@@ -83,21 +84,35 @@ class GatewayError(Exception):
     """
 
     def __init__(self, status: int, message: str, *, code: str | None = None,
-                 kind: str = "invalid_request_error", retry: bool | None = None):
+                 kind: str = "invalid_request_error", retry: bool | None = None, resets_at: float | None = None):
         super().__init__(message)
         self.status = status
         self.message = message
         self.code = code
         self.kind = kind
         self.retry = retry
+        self.resets_at = resets_at
 
 
 def _error_response(err: GatewayError) -> JSONResponse:
     headers = {"Cache-Control": "no-store"}
     if err.retry is not None:
         headers["x-should-retry"] = "true" if err.retry else "false"
-    return JSONResponse({"error": {"message": err.message, "type": err.kind, "code": err.code, "param": None}},
-                        status_code=err.status, headers=headers)
+    body = {"message": err.message, "type": err.kind, "code": err.code, "param": None}
+    if err.resets_at is not None:
+        # Ngoài chuẩn OpenAI: lúc mức dùng đặt lại (giây Unix), để app hiện "Đặt lại lúc …".
+        body["resets_at"] = int(err.resets_at)
+        headers["Retry-After"] = str(max(1, int(err.resets_at - time.time())))
+    return JSONResponse({"error": body}, status_code=err.status, headers=headers)
+
+
+async def _usage_guard(owner: str) -> None:
+    """Hết mức dùng (features/usage/limits.py): 429 ``insufficient_quota`` như hết bước trong ngày, không tự gửi lại.
+    ``code`` cho biết mức nào (usage_session, usage_week, usage_global) để app hiện đúng lời và giờ đặt lại."""
+    block = await usage_limits.check(owner)
+    if block:
+        raise GatewayError(429, block.message, code=f"usage_{block.scope}", kind="insufficient_quota", retry=False,
+                           resets_at=block.resets_at)
 
 
 def _from_http(err: HTTPException, kind: str = "invalid_request_error") -> GatewayError:
@@ -492,6 +507,7 @@ async def search(request: Request):
             raise GatewayError(503, "Máy chủ Peto đang tắt tra web.", code="search_disabled", kind="server_error",
                                retry=False)
         owner = device["owner"]
+        await _usage_guard(owner)
         model = ai_models.MODELS["peto"]
         day = _today()
         cost = STEP_COST["low"] * model.step_cost
@@ -575,6 +591,7 @@ async def create_response(request: Request):
         effort = _effort(parsed.effort, model.key)
         items = await anyio.to_thread.run_sync(gateway_images.prepare, parsed.items, model.service)
         parsed = replace(parsed, items=items)
+        await _usage_guard(owner)
         day = _today()
         cost = STEP_COST[effort] * model.step_cost
         if await db.take_agent_step(owner, day, AGENT_DAILY_STEPS, cost) is None:

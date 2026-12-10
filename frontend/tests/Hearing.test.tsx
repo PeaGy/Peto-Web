@@ -16,6 +16,8 @@ vi.mock('../src/features/companion/prepareCompanionImage', async original => ({
 
 vi.mock('../src/shared/api/api', async (original) => ({
   ...await original<typeof import('../src/shared/api/api')>(),
+  // Lời báo mức dùng phía trên ô nhắn (UsageNotice) tự tải /api/usage; các bài ở đây không cần nó.
+  getUsage: vi.fn(() => new Promise(() => {})),
   getAuthState: vi.fn(), listConversations: vi.fn(), getMessages: vi.fn(), sendMessage: vi.fn(),
   listImagineJobs: vi.fn(), getProfile: vi.fn(), getAppInfo: vi.fn(), getCompanion: vi.fn(),
   deleteConversation: vi.fn(),

@@ -36,6 +36,7 @@ from features.agent.install import cli_version
 from features.agent.tools import FEATURES, explore_schemas, tool_schemas
 from features.agent import assembly, budget
 from features.agent.step_limits import StepLimits, ticking
+from features.usage import limits as usage_limits
 from ai.agent import agent_step
 from shared.attachments import sniff_image_mime
 from ai.base import ProviderError
@@ -463,6 +464,8 @@ async def step(request: Request, device: dict = Depends(device_auth)):
         raise HTTPException(status_code=err.status, detail=err.message) from None
     if effort not in ai_models.supported_efforts(model.key):
         raise HTTPException(status_code=400, detail="Model này không hỗ trợ mức suy nghĩ đã chọn.")
+    # Hạn mức theo tuần, phiên và mức chung (features/usage/limits.py) trước giới hạn bước theo ngày.
+    await usage_limits.guard(owner)
     day = _today()
     # Chủ web chọn tính bước theo giá: model đắt tính nhiều bước hơn, nhân với mức suy nghĩ.
     cost = STEP_COST[effort] * model.step_cost

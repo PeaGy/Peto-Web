@@ -7,7 +7,19 @@ import { UnauthorizedError } from '../src/shared/api/api';
 
 vi.mock('../src/features/admin/adminApi', async original => ({
   ...await original<typeof import('../src/features/admin/adminApi')>(), getAdminOverview: vi.fn(),
+  getAdminUsage: vi.fn(), setAdminUsageTier: vi.fn(), grantAdminUsageReset: vi.fn(),
 }));
+
+const usageData: adminApi.AdminUsage = {
+  accounts: [
+    { owner: 'google:ban', provider: 'google', name: 'Bạn của chủ web', tier: 'basic', unlimited: false, used_percent: 100,
+      session_percent: 41, resets_at: 1_760_600_000, open_resets: 0 },
+    { owner: 'discord:1', provider: 'discord', name: 'Chủ web', tier: 'basic', unlimited: true, used_percent: 48,
+      session_percent: 10, resets_at: 1_760_500_000, open_resets: 0 },
+  ],
+  global: { used_percent: 34, limited: true, frees_at: null }, enforced: true,
+  tiers: [{ key: 'basic', label: 'Cơ bản', weekly_usd: 5 }, { key: 'plus', label: 'Plus', weekly_usd: 15 }],
+};
 
 const model = (values: Partial<AdminModel>): AdminModel => ({
   key: 'luna', label: '6 Luna', service: 'openai', slug: 'gpt-6-luna', surfaces: ['chat', 'agent'], calls: 645, side_calls: 120,
@@ -45,9 +57,29 @@ function show() {
 
 beforeEach(() => {
   vi.mocked(adminApi.getAdminOverview).mockReset();
+  vi.mocked(adminApi.getAdminUsage).mockReset().mockResolvedValue(usageData);
+  vi.mocked(adminApi.setAdminUsageTier).mockReset().mockResolvedValue();
+  vi.mocked(adminApi.grantAdminUsageReset).mockReset().mockResolvedValue();
   localStorage.clear();
 });
 afterEach(cleanup);
+
+describe('Trang Quản trị → Mức dùng theo tài khoản', () => {
+  it('liệt kê tài khoản, đổi hạng và tặng lượt đặt lại', async () => {
+    vi.mocked(adminApi.getAdminOverview).mockResolvedValue(overview());
+    show();
+    const card = within(await screen.findByRole('table', { name: 'Mức dùng theo tài khoản' }));
+    expect(card.getByText('Bạn của chủ web')).toBeTruthy();
+    expect(card.getByText('Chủ web', { selector: 'td' })).toBeTruthy();
+    expect(screen.getByText('34%')).toBeTruthy();
+    fireEvent.change(card.getByRole('combobox', { name: 'Hạng của Bạn của chủ web' }), { target: { value: 'plus' } });
+    await waitFor(() => expect(adminApi.setAdminUsageTier).toHaveBeenCalledWith('google:ban', 'plus'));
+    expect(await screen.findByText('Đã đổi Bạn của chủ web sang hạng Plus.')).toBeTruthy();
+    fireEvent.click(card.getByRole('button', { name: 'Tặng 1 lượt' }));
+    await waitFor(() => expect(adminApi.grantAdminUsageReset).toHaveBeenCalledWith('google:ban', 7));
+    expect(await screen.findByText('Đã tặng Bạn của chủ web một lượt đặt lại, dùng trong 7 ngày.')).toBeTruthy();
+  });
+});
 
 describe('Trang Quản trị', () => {
   it('hiện ô số liệu, bảng model và đánh dấu model chưa có đơn giá', async () => {

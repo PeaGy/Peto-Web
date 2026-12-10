@@ -97,7 +97,7 @@ async def test_weekly_usage_prices_rows_like_the_admin_page(recorder, monkeypatc
     recorder.charge_images(TEST_OWNER, service='xai', model='img', slug='img', images=4)                # 0,20 USD
     await recorder.flush()
     usage = await usage_api.weekly_usage(TEST_OWNER)
-    assert usage['measuring'] and usage['resets_at'] - usage['started_at'] == 7 * 86_400
+    assert not usage['measuring'] and usage['resets_at'] - usage['started_at'] == 7 * 86_400
     assert {group['key']: group['percent'] for group in usage['groups']} == {
         'chat': 25.0, 'agent': 10.0, 'companion': 0.0, 'imagine': 10.0}
     assert usage['used_percent'] == 45.0 and usage['unpriced_calls'] == 1

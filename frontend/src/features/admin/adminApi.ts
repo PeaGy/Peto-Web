@@ -96,3 +96,50 @@ export async function getAdminOverview(range: AdminRange, signal?: AbortSignal):
   }
   return response.json() as Promise<AdminOverview>;
 }
+
+/** Mức dùng theo tài khoản (bước 2 của pool hằng tuần, 10/12/2026): chỉ phần trăm, hạng và lượt đặt lại. */
+export interface AdminUsageAccount {
+  owner: string;
+  provider: string;
+  name: string;
+  tier: 'basic' | 'plus';
+  unlimited: boolean;
+  used_percent: number;
+  session_percent: number;
+  resets_at: number | null;
+  open_resets: number;
+}
+
+export interface AdminUsage {
+  accounts: AdminUsageAccount[];
+  global: { used_percent: number; limited: boolean; frees_at: number | null };
+  enforced: boolean;
+  tiers: { key: 'basic' | 'plus'; label: string; weekly_usd: number }[];
+}
+
+async function adminJson<T>(response: Response, fallback: string): Promise<T> {
+  if (response.status === 401) throw new UnauthorizedError();
+  if (!response.ok) {
+    const value = await response.json().catch(() => ({}));
+    // Người không phải chủ web nhận 404 "Not Found" chung; 404 có lời tiếng Việt là tài khoản không tồn tại.
+    if (response.status === 404 && value.detail === 'Not Found') throw new AdminForbiddenError('Không tìm thấy trang này.');
+    throw new Error(typeof value.detail === 'string' ? value.detail : fallback);
+  }
+  return response.json() as Promise<T>;
+}
+
+export async function getAdminUsage(signal?: AbortSignal): Promise<AdminUsage> {
+  return adminJson<AdminUsage>(await fetch('/api/admin/usage/accounts', { cache: 'no-store', signal }), 'Chưa tải được mức dùng.');
+}
+
+export async function setAdminUsageTier(owner: string, tier: 'basic' | 'plus'): Promise<void> {
+  await adminJson(await fetch('/api/admin/usage/tier', {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ owner, tier }),
+  }), 'Chưa đổi được hạng.');
+}
+
+export async function grantAdminUsageReset(owner: string, days = 7): Promise<void> {
+  await adminJson(await fetch('/api/admin/usage/resets', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ owner, days }),
+  }), 'Chưa tặng được lượt đặt lại.');
+}

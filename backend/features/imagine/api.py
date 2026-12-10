@@ -32,6 +32,7 @@ from ai.imagine import (
 )
 from shared.attachments import IMAGE_MIMES, sniff_image_mime
 from features.accounts.auth import current_owner
+from features.usage import limits as usage_limits
 from core import usage_events
 from core.config import IMAGINE_MAX_CONCURRENT, IMAGINE_MAX_QUEUE, IMAGINE_MODEL, IMAGINE_OWNER_QUEUE, IMAGINE_QUEUE_TIMEOUT_SECONDS, IMAGINE_TIMEOUT_SECONDS, MAX_IMAGINE_N, MAX_IMAGINE_PROMPT_CHARS, MAX_IMAGINE_SOURCE_BYTES, UPLOAD_DIR
 from core.rate_limit import Admission, AdmissionDenied
@@ -361,6 +362,7 @@ async def create_job(request: ImagineRequest, owner: str = Depends(current_owner
                 if not row:
                     raise HTTPException(410, "Lượt ảnh này đã bị xóa; yêu cầu cũ không được gửi lại.")
                 return {"job": _public_job(row)}
+            await usage_limits.guard(owner)
             sources, parents = await _sources(request, owner)
             await _check_variation(request, parents)
             revision = await _revision_context(request, owner, sources, parents)
@@ -388,6 +390,7 @@ async def create_job(request: ImagineRequest, owner: str = Depends(current_owner
             return JSONResponse(status_code=202, content={"job": _public_job(row)})
 
     # Tương thích với bản frontend cũ: trả kết quả trong cùng request.
+    await usage_limits.guard(owner)
     sources, parents = await _sources(request, owner)
     await _check_variation(request, parents)
     revision = await _revision_context(request, owner, sources, parents)
