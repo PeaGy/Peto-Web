@@ -69,6 +69,7 @@ def summarize(state: limits.Account, *, now: float, resets: list[dict] | None = 
         'groups': [{'key': key, 'label': label, 'percent': percent(spent[key], pool)} for key, label, _ in GROUPS],
         'session': {
             'hours': config.USAGE_SESSION_HOURS,
+            'share_percent': config.USAGE_SESSION_PERCENT,
             'started_at': state.session_started_at,
             'resets_at': state.session_resets_at,
             'used_percent': session_percent,

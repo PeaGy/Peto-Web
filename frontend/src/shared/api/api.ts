@@ -930,15 +930,28 @@ export async function answerAgentDevice(userCode: string, allow: boolean): Promi
 export interface WeeklyUsage {
   measuring: boolean;
   unlimited: boolean;
+  tier?: 'basic' | 'plus';
+  tier_label?: string;
   started_at: number | null;
   resets_at: number | null;
   used_percent: number;
   groups: { key: 'chat' | 'agent' | 'companion' | 'imagine'; label: string; percent: number }[];
+  /** Phiên như "Current session" của Claude: mỗi `hours` giờ dùng tối đa `share_percent` % mức tuần. */
+  session?: { hours: number; share_percent: number; started_at: number | null; resets_at: number | null; used_percent: number };
+  /** Mức đang chặn tài khoản (phiên, tuần hoặc mức chung của cả web), kèm lời báo của máy chủ. */
+  blocked?: { scope: 'session' | 'week' | 'global'; resets_at: number; message: string } | null;
+  /** Lượt đặt lại chủ web tặng, chưa dùng và còn hạn. */
+  resets?: { id: number; granted_at: number; expires_at: number }[];
   unpriced_calls: number;
 }
 
 export async function getUsage(): Promise<WeeklyUsage> {
   return json<WeeklyUsage>(await fetch("/api/usage"));
+}
+
+/** Dùng một lượt đặt lại: tuần và phiên mới tính từ bây giờ. Trả về mức dùng mới. */
+export async function applyUsageReset(id: number): Promise<WeeklyUsage> {
+  return json<WeeklyUsage>(await fetch(`/api/usage/resets/${id}/use`, { method: "POST" }));
 }
 
 export async function listAgentDevices(): Promise<AgentDevices> {

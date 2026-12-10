@@ -125,10 +125,24 @@ step's cost varies more than tenfold.
   {scope, resets_at, message}` and `resets`; `measuring` is now `not PETO_USAGE_ENFORCE`. Still percentages only.
   `GET /api/admin/usage/accounts` lists accounts used in 7 days, Plus or holding a reset, with week and session percent
   and the shared-cap percent. Research rows count under "Trò chuyện".
-- **UI not done yet**: only the Settings note changed ("Dùng hết 100% thì phải chờ tới lúc đặt lại."); the Chat error
-  shows the server message. The session bar, pace marker, resets section, block notice and the `/admin` controls wait
-  for the owner's mockup pick. ph and the CLI show the message as they do for the daily step cap.
-- Tests: `tests/test_usage_limits.py` (12).
+- **UI, mockup "Hai thanh"** (the owner's pick of three on 2026-12-10, after Claude's Usage page):
+  - Settings → Mức dùng (`UsageSettings.tsx`, helpers in `usageView.ts`): tier chip ("Hạng Cơ bản", "Chủ web"), "Cập
+    nhật lúc HH:MM" (reloads), a status line ("Đúng nhịp. Bạn sẽ tới lúc đặt lại vào chủ nhật mà vẫn còn dư." or "Đang
+    dùng nhanh hơn nhịp tuần…" when the week is more than 5 points ahead of the elapsed share), two rows "Phiên hiện
+    tại" and "Tuần này" with a bar (blue, amber from 80%, red at 100%), a "Bây giờ" tick and caption ("Bây giờ: 2 giờ 0
+    phút / 5 giờ", "Bây giờ: ngày 5/7"), the group legend under the week, "Lượt đặt lại" cards with "Dùng ngay", and
+    the session rule. Owner accounts and measuring mode show no resets section.
+  - Above the Chat composer (`UsageNotice.tsx`, rendered by `App.tsx` for signed-in accounts in the Chat view): a warning
+    at 80% and 95% of the week (dismissible, remembered per window and level in localStorage `peto-usage-warn`), and a
+    red-bordered notice when blocked, with the reset time and "Dùng lượt đặt lại" (week with an open reset) or "Xem mức
+    dùng". While blocked, Send is disabled (`canSend`) and the identical 429 chat error is not shown twice. It reloads
+    `/api/usage` when a turn starts or ends, on errors, when the tab becomes visible and at the reset time.
+  - `/admin` → "Mức dùng theo tài khoản" (`AdminUsage.tsx`): name and provider, a tier select (Cơ bản/Plus; "Chủ web"
+    for owner accounts), week bar and percent, session percent, reset time, open resets and "Tặng 1 lượt" (7 days); the
+    header shows the shared-cap percent and "đang chỉ đo" when enforcement is off.
+  - ph and the Agent CLI show the server message (ph's handling is a separate task in `peto-harness`).
+- Tests: `tests/test_usage_limits.py` (12); frontend `usageSettings.test.tsx` (10), `AdminDashboard.test.tsx` (usage
+  card), `browser-tests/usage-settings.spec.ts` (page and blocked composer, PC and phone).
 
 ### Security headers (`core/security_headers.py`)
 
@@ -227,7 +241,8 @@ created (old databases keep it, unused).
 Backend of step 2, described under "Weekly usage pool, step 2" above. Numbers are the owner's: 5 USD a week per
 account (Plus 15), 30% per 5-hour session, 40 USD shared cap (about 80% of a ~50 USD Grok pool, leaving room for the
 Discord bot and Claude's checks). Tiers and gifted resets were the owner's pick from Claude's and Grok's usage pages;
-paid tiers and "usage credits" were left out because Peto takes no payments. The UI waits for mockups.
+paid tiers and "usage credits" were left out because Peto takes no payments. UI: the owner picked mockup "Hai thanh"
+of three ("Đồng hồ" with rings and a countdown, "Gọn" keeping the old card) and it was built the same day.
 
 ## Separate deploy account for the backup puller (2026-12-10, branch `backup-offsite-reader`)
 

@@ -35,6 +35,7 @@ import AgentConnectDialog, { forgetAgentCode, takeAgentCode } from "../features/
 import AccountMenu from "./AccountMenu";
 import SettingsDialog, { CLOSED_SETTINGS, type SettingsSection } from "../features/settings/SettingsDialog";
 import { takeSettingsLink } from "../features/settings/settingsLink";
+import UsageNotice from "../features/settings/UsageNotice";
 import { useCompanionShell } from './useCompanionShell';
 import { useSearchShortcut } from './useSearchShortcut';
 import { useSettingsMenu } from './useSettingsMenu';
@@ -160,6 +161,8 @@ function AppContent() {
   // Một luồng đang chạy giữ tin riêng khi Back mở hội thoại khác; không hủy yêu cầu AI.
   const replyRef = useRef<ActiveReply | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Lời báo hết mức dùng đang hiện phía trên ô nhắn (UsageNotice): ô nhắn khóa gửi và lỗi 429 trùng lời không hiện lần nữa.
+  const [usageBlocked, setUsageBlocked] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const sidebarRef = useRef<HTMLElement>(null);
@@ -966,7 +969,7 @@ function AppContent() {
     }
     return controls;
   }
-  const canSend = (draft.trim().length > 0 || draftFiles.length > 0) && !streaming && !remoteReply && !loadingConversation && !loadFailed && recovery.online && !recovery.pending;
+  const canSend = (draft.trim().length > 0 || draftFiles.length > 0) && !streaming && !remoteReply && !loadingConversation && !loadFailed && recovery.online && !recovery.pending && !usageBlocked;
 
   // Chừa đủ chỗ cho menu rộng 196px và cao tối đa ~250px (mục 44px trên màn cảm ứng), cách mép 8px.
   function menuPosition(rect:DOMRect) {return {left:Math.max(8,Math.min(rect.left,window.innerWidth-204)),top:Math.max(8,Math.min(rect.bottom+6,window.innerHeight-262))};}
@@ -1167,7 +1170,7 @@ function AppContent() {
         <ReplyRecoveryNotice recovery={recovery} />
         {latestEdit && draftConversationId && !streaming && editTarget?.id !== latestEdit.messageId
           && editDraftNotice(latestEdit, draftConversationId, noticeContext)}
-        {error && !recovery.pending && recovery.status !== 'failed' && (
+        {error && error !== usageBlocked && !recovery.pending && recovery.status !== 'failed' && (
           <div className="error chat-error" role="alert">
             <span className="chat-error-message">{error}</span>
             {retryAvailable && <button type="button" className="chat-error-retry" disabled={streaming || loadingConversation} onClick={() => void submit(retryRevision.current)}>
@@ -1183,6 +1186,10 @@ function AppContent() {
           <button type="button" className="dismiss-error" aria-label="Đóng thông báo trạng thái" onClick={() => setNotice(null)}>×</button>
         </div>}
 
+        {auth?.authenticated && view === 'chat' && !archived && !legacyRoleplay && (
+          <UsageNotice refreshKey={`${streaming}:${error ?? ''}`} onOpenUsage={() => openFromAccountMenu('muc-dung', false)}
+            onUnauthorized={handleUnauthorized} onBlockedChange={setUsageBlocked} />
+        )}
         {archived ? <div className="archived-chat-notice" role="status">
           <span>Hội thoại đã lưu trữ</span>
           <button type="button" disabled={metadataBusy || loadingConversation || loadFailed} onClick={() => conversationId && void changeConversation({id:conversationId, project_id:activeProjectId}, {archived:false})}>Khôi phục để tiếp tục</button>

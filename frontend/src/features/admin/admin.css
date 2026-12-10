@@ -154,3 +154,19 @@
 }
 @media (max-width: 420px) { .adm-tiles { gap: 8px; } .adm-tile { min-height: 0; padding: 12px 14px; } }
 :root[data-motion="reduced"] .adm, :root[data-motion="reduced"] .adm-col path { transition: none; }
+
+/* Mức dùng theo tài khoản (AdminUsage.tsx, 10/12/2026). */
+.adm-usage { margin-top: 12px; }
+.adm-usage-global { color: var(--muted); font-size: 13px; }
+.adm-usage-global b { color: var(--text); font-weight: 600; }
+.adm-usage-name { display: grid; text-align: left; }
+.adm-usage-name small { font-size: 12px; }
+.adm-usage-cell { display: inline-flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.adm-usage-meter { display: inline-block; width: 64px; height: 6px; overflow: hidden; border-radius: 999px; background: var(--panel-2); }
+.adm-usage-meter span { display: block; height: 100%; border-radius: 999px; background: #3b82f6; }
+.adm-usage-meter span.high { background: #d99a2b; }
+.adm-usage-meter span.full { background: var(--danger-fill); }
+.adm-usage select { height: 28px; padding: 0 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--text); font: inherit; font-size: 13px; }
+.adm-usage-gift { height: 28px; padding: 0 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg); color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
+.adm-usage-gift:disabled, .adm-usage select:disabled { opacity: 0.6; cursor: default; }
+.adm-usage-notice { margin: 12px 0 0; color: var(--muted); font-size: 13px; }
