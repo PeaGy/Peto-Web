@@ -95,7 +95,7 @@ export default function UsageSettings({ open, onUnauthorized }: { open: boolean;
     <SettingsGroup>
       <div className="usage-panel">
         <div className="usage-panel-head">
-          <span className="usage-tier">{usage.unlimited ? "Chủ web" : `Hạng ${usage.tier_label ?? "Cơ bản"}`}</span>
+          <span className="usage-tier">{usage.tier_label ?? (usage.unlimited ? "Pro" : "Free")}</span>
           <button type="button" className="usage-refresh" onClick={() => void load()} aria-label="Tải lại mức dùng">
             Cập nhật lúc {clockLabel(loadedAt || now)}
           </button>

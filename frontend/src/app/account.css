@@ -179,6 +179,10 @@
 }
 
 .account-name strong { font-size: 13.5px; font-weight: 500; }
+/* Tên gói cạnh tên, như Claude ("Peagy · Pro"). Tên dài thì cắt tên, giữ chữ gói. */
+.account-name .account-title { display: flex; align-items: baseline; gap: 4px; min-width: 0; color: inherit; font-size: inherit; }
+.account-name .account-title strong { min-width: 0; }
+.account-name .account-plan { flex: none; overflow: visible; }
 .account-name span { color: var(--muted); font-size: 12px; }
 
 /* Menu tài khoản (AccountMenu.tsx), mở ngay trên ô tài khoản. Nó nằm ngoài thanh bên vì thanh bên cắt phần tràn. */

@@ -594,6 +594,8 @@ async def me(request: Request) -> dict:
         return anonymous
     profile = await db.get_profile(owner)
     from storage.avatars import info as avatar_info
+    # Nhập lúc gọi: features.usage → features.admin → module này, nhập ở đầu tệp sẽ vòng.
+    from features.usage import limits as usage_limits
 
     return {
         "authenticated": True,
@@ -616,6 +618,8 @@ async def me(request: Request) -> dict:
             "models": ai_models.public(ai_models.usable(owner, "web")),
             # Chỉ để hiện mục "Quản trị" trong menu tài khoản; API /api/admin vẫn tự kiểm quyền.
             "is_owner": owner in config.OWNER_ACCOUNTS,
+            # Tên gói cạnh tên ở góc thanh bên, như Claude: Free, Plus, hoặc Pro cho chủ web.
+            "plan": await usage_limits.plan_label(owner),
         },
     }
 

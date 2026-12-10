@@ -1952,6 +1952,16 @@ describe('Menu tài khoản và hộp Cài đặt', () => {
     expect(menu.getByRole('menuitem', { name: 'Hướng dẫn' }).getAttribute('href')).toBe('/docs/');
   });
 
+  it('tên gói nằm cạnh tên như Claude ("Demo · Pro")', async () => {
+    vi.mocked(api.getAuthState).mockResolvedValue({ authenticated: true, login_configured: true,
+      providers: { discord: true, google: true, github: true },
+      user: { id: 'acc-111', provider: 'discord', username: 'demo', display_name: 'Demo', avatar_url: '', plan: 'Pro' } });
+    await openApp();
+    const button = screen.getByRole('button', { name: 'Tài khoản · Demo · Pro' });
+    expect(button.querySelector('.account-title')!.textContent).toBe('Demo· Pro');
+    expect(button.textContent).toContain('@demo');
+  });
+
   it('chủ web mở Quản trị từ menu; trang có URL riêng /admin', async () => {
     vi.mocked(api.getAuthState).mockResolvedValue({ authenticated: true, login_configured: true,
       providers: { discord: true, google: true, github: true },

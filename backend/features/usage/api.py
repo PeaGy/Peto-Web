@@ -1,7 +1,7 @@
 """Mức dùng của tài khoản (Cài đặt → Mức dùng) và phần quản lý hạng, lượt đặt lại của chủ web.
 
 Đo từ 23/11/2026, chặn từ 10/12/2026 (features/usage/limits.py). Trang chỉ thấy phần trăm, không thấy số tiền. Chủ web
-gán hạng (Cơ bản, Plus) và tặng lượt đặt lại ở /admin; người dùng tự bấm dùng lượt đặt lại khi cần, như Claude.
+gán hạng (Free, Plus) và tặng lượt đặt lại ở /admin; người dùng tự bấm dùng lượt đặt lại khi cần, như Claude.
 """
 from __future__ import annotations
 
@@ -62,7 +62,7 @@ def summarize(state: limits.Account, *, now: float, resets: list[dict] | None = 
         'measuring': not config.USAGE_ENFORCE,
         'unlimited': state.unlimited,
         'tier': state.tier,
-        'tier_label': limits.TIERS[state.tier],
+        'tier_label': limits.OWNER_PLAN if state.unlimited else limits.TIERS[state.tier],
         'started_at': state.week_started_at,
         'resets_at': state.week_resets_at,
         'used_percent': percent(sum(spent.values()), pool),

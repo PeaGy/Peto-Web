@@ -159,7 +159,7 @@ Short map; the full sections are in the note files named in each line.
 - Registration is open by the owner's explicit decision. Do not add an allowlist or invite code unless asked for it.
   Per-account usage is a weekly pool like Grok's (owner's call, 2026-11-23): `features/usage` and `usage_ledger`
   measure every model call and image per account, Peto included, with a 7-day window. Since 2026-12-10
-  (`features/usage/limits.py`) a new turn is blocked when the account's 5-hour session, its week (tier Cơ bản 5 USD,
+  (`features/usage/limits.py`) a new turn is blocked when the account's 5-hour session, its week (plan Free 5 USD,
   Plus 15 USD, set by the owner in `/admin`) or the shared cap of all non-owner accounts (40 USD over 7 days, about 80%
   of the owner's Grok pool, which the Discord bot shares) is used up; owner accounts are never blocked, and
   `PETO_USAGE_ENFORCE=0` goes back to measuring. Non-owner accounts also pause when the real Grok pool (read with Peto's

@@ -5,7 +5,7 @@ cứu sâu, Companion, Peto Agent, cổng của ph, cổng AIRI, Tạo ảnh) m�
 
 - **Phiên**: mỗi USAGE_SESSION_HOURS giờ chỉ được USAGE_SESSION_PERCENT % mức tuần (như "Current session" của Claude).
   Phiên bắt đầu ở lần dùng đầu tiên sau khi phiên trước hết, suy ra từ chính sổ mức dùng nên không cần bảng riêng.
-- **Tuần**: cửa sổ 7 ngày của ``usage_windows``; mức theo hạng (Cơ bản, Plus do chủ web gán).
+- **Tuần**: cửa sổ 7 ngày của ``usage_windows``; mức theo hạng (Free, Plus do chủ web gán).
 - **Chung**: tổng của mọi tài khoản không phải chủ web trong 7 ngày gần nhất, để hạn mức Grok (dùng chung với bot
   Discord) không chạm 100% dù nhiều người đăng ký.
 
@@ -30,7 +30,9 @@ from features.admin.stats import call_cost
 from shared.time_tools import WEEKDAYS
 from storage.connection import connect
 
-TIERS = {'basic': 'Cơ bản', 'plus': 'Plus'}
+# Tên hạng giữ nguyên tiếng Anh như mọi app (chủ web dặn 10/12/2026); tài khoản chủ web hiện là Pro, như Claude.
+TIERS = {'basic': 'Free', 'plus': 'Plus'}
+OWNER_PLAN = 'Pro'
 GLOBAL_CACHE_SECONDS = 15
 ROW_COLUMNS = ('at', 'surface', 'service', 'slug', 'input_tokens', 'cached_tokens', 'output_tokens',
                'cache_write_tokens', 'search_calls', 'cost_ticks', 'images')
@@ -73,6 +75,13 @@ async def tier_of(owner: str) -> str:
     async with connect() as db:
         row = await (await db.execute('SELECT tier FROM usage_tiers WHERE owner=?', (owner,))).fetchone()
     return row[0] if row and row[0] in TIERS else 'basic'
+
+
+async def plan_label(owner: str) -> str:
+    """Tên gói hiện cạnh tên tài khoản: Pro cho chủ web, còn lại theo hạng (Free, Plus)."""
+    if owner in config.OWNER_ACCOUNTS:
+        return OWNER_PLAN
+    return TIERS[await tier_of(owner)]
 
 
 def sessions(rows: list[dict], now: float) -> tuple[float | None, list[dict]]:

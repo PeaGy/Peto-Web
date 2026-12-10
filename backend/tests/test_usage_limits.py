@@ -292,3 +292,17 @@ async def test_admin_sees_the_grok_pool(clean, client, grok, monkeypatch):
     body = (await client.get('/api/admin/usage/accounts')).json()
     assert body['grok_pool']['percent'] == 1.0 and body['grok_pool']['guard_percent'] == config.GROK_POOL_GUARD_PERCENT
     assert body['grok_pool']['products'] == [{'name': 'Grok Bot', 'percent': 1.0}]
+
+
+
+async def test_plan_name_sits_with_the_account_like_claude(clean, client, monkeypatch):
+    """10/12/2026: chủ web muốn tên gói tiếng Anh như mọi app (Free, Plus) và Pro cho chủ web, cạnh tên ở thanh bên."""
+    assert (await client.get('/api/auth/me')).json()['user']['plan'] == 'Free'
+    async with connect() as conn:
+        await conn.execute('INSERT INTO usage_tiers (owner, tier, set_at) VALUES (?, ?, ?)', (TEST_OWNER, 'plus', time.time()))
+        await conn.commit()
+    assert (await client.get('/api/auth/me')).json()['user']['plan'] == 'Plus'
+    monkeypatch.setattr(config, 'OWNER_ACCOUNTS', frozenset({TEST_OWNER}))
+    assert (await client.get('/api/auth/me')).json()['user']['plan'] == 'Pro'
+    usage = (await client.get('/api/usage')).json()
+    assert usage['tier_label'] == 'Pro'
