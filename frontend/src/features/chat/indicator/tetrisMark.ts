@@ -36,9 +36,14 @@ function removeRows(board: Uint8Array, rows: number[]) {
   keep.reverse().forEach((row, i) => board.set(row, (N - 1 - i) * N));
 }
 
-/** Một khung hình: màu từng ô (0 là trống), ô nào thuộc khối đang chuyển động, ô nào đang chớp (xóa hàng). */
-type Frame = { cells: Uint8Array; active: Uint8Array; flash: Float32Array };
-type Engine = { update(dt: number): void; render(frame: Frame): void };
+/**
+ * Một khung hình: màu từng ô (0 là trống), ô nào thuộc khối đang chuyển động, ô nào đang chớp (chỉ khi xóa hàng đầy),
+ * và `fade` (1 là rõ; thua ván thì các khối mờ dần về 0 thay vì chớp cả lưới như xóa hàng, chủ web dặn 11/12/2026).
+ */
+export type Frame = { cells: Uint8Array; active: Uint8Array; flash: Float32Array; fade: number };
+export type Engine = { update(dt: number): void; render(frame: Frame): void };
+
+const GAME_OVER = 0.6;
 
 function autoplay(): Engine {
   const board = new Uint8Array(N * N);
@@ -69,7 +74,7 @@ function autoplay(): Engine {
         if (s !== null && (!best || s > best.s)) best = { s, c, x };
       }
     }
-    if (!best) { over = 0.6; piece = null; return; }
+    if (!best) { over = GAME_OVER; piece = null; return; }
     piece = { t, c: best.c, x: best.x, y: -Math.max(...best.c.map(p => p[1])) - 1 };
   }
   return {
@@ -85,8 +90,11 @@ function autoplay(): Engine {
       const rows = fullRows(board);
       if (rows.length) clearing = { rows, t: 0.36 }; else spawn();
     },
-    render({ cells, active, flash }) {
+    render(frame) {
+      const { cells, active, flash } = frame;
       cells.set(board);
+      // Thua ván: lưới mờ dần rồi xóa trắng, không chớp như khi xóa hàng đầy.
+      if (over > 0) frame.fade = over / GAME_OVER;
       const live = piece;
       if (live) live.c.forEach(([x, y]) => {
         if (y + live.y >= 0) { cells[at(x + live.x, y + live.y)] = live.t; active[at(x + live.x, y + live.y)] = 1; }
@@ -95,7 +103,6 @@ function autoplay(): Engine {
         const on = Math.sin(clearing.t * 28) > 0;
         clearing.rows.forEach(y => { for (let x = 0; x < N; x++) flash[at(x, y)] = on ? 1 : 0.35; });
       }
-      if (over > 0) flash.fill(0.4);
     },
   };
 }
@@ -180,6 +187,10 @@ function stack(): Engine {
 
 const ENGINES: Record<Mode, () => Engine> = { autoplay, rain, next, stack };
 
+/** Bộ chạy của một kiểu, để test chạy thử từng khung mà không cần canvas. */
+export const tetrisEngine = (mode: Mode) => ENGINES[mode]();
+export const tetrisFrame = (): Frame => ({ cells: new Uint8Array(N * N), active: new Uint8Array(N * N), flash: new Float32Array(N * N), fade: 1 });
+
 /** Màu chữ của giao diện (ô trống) và giao diện đang sáng hay tối. */
 function tokens() {
   return {
@@ -194,18 +205,23 @@ function tokens() {
  */
 export function mountTetris(canvas: HTMLCanvasElement, mode: Mode, size: number, still: boolean) {
   const dpr = window.devicePixelRatio || 1;
-  canvas.width = canvas.height = Math.round(size * dpr);
+  // Cỡ canvas làm tròn theo điểm ảnh thật (20px ở 137,5% thành 28, không phải 27,5). Hình vẽ phóng đúng theo cỡ đã làm
+  // tròn và mỗi khung xóa cả canvas theo điểm ảnh thật: trước 11/12/2026 chỉ xóa 20×20 CSS, mép phải và dưới còn sót
+  // nửa điểm ảnh, ô trống mờ vẽ chồng mỗi khung nên đọng thành vệt trắng nét đứt.
+  const px = Math.max(1, Math.round(size * dpr)), scale = px / size;
+  canvas.width = canvas.height = px;
   const context = canvas.getContext('2d');
   if (!context) return () => {};
   const ctx = context;
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   const engine = ENGINES[mode]();
-  const frame: Frame = { cells: new Uint8Array(N * N), active: new Uint8Array(N * N), flash: new Float32Array(N * N) };
+  const frame = tetrisFrame();
   const cell = size / N, gap = Math.max(0.6, cell * 0.16), side = cell - gap, radius = Math.min(1.2, side * 0.25);
 
   function draw() {
     const theme = tokens(), colors = theme.light ? LIGHT : DARK;
-    ctx.clearRect(0, 0, size, size);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, px, px);
+    ctx.setTransform(scale, 0, 0, scale, 0, 0);
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
       const k = at(x, y), X = x * cell + gap / 2, Y = y * cell + gap / 2;
       const type = frame.cells[k], flash = frame.flash[k];
@@ -219,7 +235,7 @@ export function mountTetris(canvas: HTMLCanvasElement, mode: Mode, size: number,
       } else {
         // Khối đang chuyển động đậm hơn khối đã nằm yên một chút.
         const [r, g, b] = colors[type];
-        ctx.fillStyle = `rgb(${r},${g},${b})`; ctx.globalAlpha = frame.active[k] ? 1 : 0.85;
+        ctx.fillStyle = `rgb(${r},${g},${b})`; ctx.globalAlpha = (frame.active[k] ? 1 : 0.85) * frame.fade;
       }
       ctx.beginPath(); ctx.roundRect(X, Y, side, side, radius); ctx.fill();
     }
@@ -240,7 +256,7 @@ export function mountTetris(canvas: HTMLCanvasElement, mode: Mode, size: number,
     const dt = last === null ? 0 : Math.min(0.1, t - last);
     last = t;
     engine.update(dt);
-    frame.cells.fill(0); frame.active.fill(0); frame.flash.fill(0);
+    frame.cells.fill(0); frame.active.fill(0); frame.flash.fill(0); frame.fade = 1;
     engine.render(frame);
     draw();
     handle = requestAnimationFrame(loop);
