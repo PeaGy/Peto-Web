@@ -3,7 +3,7 @@ import { mockPeto, noPageOverflow } from './fixtures';
 
 const NOW = Math.floor(Date.now() / 1000);
 const usage = {
-  measuring: false, unlimited: false, tier: 'basic', tier_label: 'Cơ bản',
+  measuring: false, unlimited: false, tier: 'basic', tier_label: 'Free',
   started_at: NOW - 4 * 86400, resets_at: NOW + 3 * 86400, used_percent: 47.2,
   groups: [{ key: 'chat', label: 'Trò chuyện', percent: 24 }, { key: 'agent', label: 'Peto Agent', percent: 15.1 },
     { key: 'companion', label: 'Companion', percent: 6 }, { key: 'imagine', label: 'Tạo ảnh', percent: 2.1 }],
@@ -43,4 +43,16 @@ test('hết mức tuần thì khung chat báo giờ đặt lại và khóa nút 
   await expect(page.getByRole('button', { name: 'Gửi', exact: true })).toBeDisabled();
   await noPageOverflow(page);
   await page.screenshot({ path: info.outputPath('usage-blocked.png') });
+});
+
+test('tên gói nằm cạnh tên ở góc thanh bên, như Claude', async ({ page }, info) => {
+  test.skip(info.project.name === 'mobile', 'Điện thoại giấu thanh bên sau nút menu.');
+  await mockPeto(page);
+  await page.route('**/api/auth/me', route => route.fulfill({ json: { authenticated: true, login_configured: true,
+    providers: { discord: true }, user: { id: 'acc-1', provider: 'discord', username: 'peagy', display_name: 'Peagy',
+      avatar_url: '', plan: 'Pro' } } }));
+  await page.goto('/');
+  const account = page.getByRole('button', { name: 'Tài khoản · Peagy · Pro' });
+  await expect(account.locator('.account-title')).toHaveText('Peagy· Pro');
+  await account.screenshot({ path: info.outputPath('account-plan.png') });
 });

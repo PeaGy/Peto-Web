@@ -175,7 +175,7 @@ export default function Sidebar({
             className="account"
             aria-haspopup="menu"
             aria-expanded={Boolean(accountMenu && !accountMenu.closing)}
-            aria-label={`Tài khoản · ${auth.user?.display_name}`}
+            aria-label={`Tài khoản · ${auth.user?.display_name}${auth.user?.plan ? ` · ${auth.user.plan}` : ''}`}
             data-tip={collapsed ? auth.user?.display_name : undefined} data-tip-side="right"
             onClick={toggleAccountMenu}
             onPointerEnter={preloadSettings}
@@ -183,7 +183,8 @@ export default function Sidebar({
           >
             <AccountAvatar user={auth.user} size={24} />
             <span className="account-name">
-              <strong>{auth.user?.display_name}</strong>{" "}
+              <span className="account-title"><strong>{auth.user?.display_name}</strong>
+                {auth.user?.plan && <span className="account-plan">· {auth.user.plan}</span>}</span>{" "}
               <span>{accountSubtitle(auth.user)}</span>
             </span>
           </button>

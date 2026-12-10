@@ -7,7 +7,7 @@ import { statusLine } from '../src/features/settings/usageView';
 
 const NOW = 1_795_400_000;
 const usage: api.WeeklyUsage = {
-  measuring: false, unlimited: false, tier: 'basic', tier_label: 'Cơ bản',
+  measuring: false, unlimited: false, tier: 'basic', tier_label: 'Free',
   started_at: NOW - 4 * 86_400 - 3600, resets_at: NOW + 3 * 86_400 - 3600, used_percent: 47.4,
   groups: [
     { key: 'chat', label: 'Trò chuyện', percent: 24.2 }, { key: 'agent', label: 'Peto Agent', percent: 22.8 },
@@ -26,7 +26,7 @@ describe('Cài đặt → Mức dùng (mẫu Hai thanh)', () => {
     const { container } = render(<UsageSettings open onUnauthorized={() => {}} />);
     expect(await screen.findByRole('img', { name: 'Tuần này: đã dùng 47%' })).toBeTruthy();
     expect(screen.getByRole('img', { name: 'Phiên hiện tại: đã dùng 22%' })).toBeTruthy();
-    expect(screen.getByText('Hạng Cơ bản')).toBeTruthy();
+    expect(screen.getByText('Free')).toBeTruthy();
     expect(screen.getByText('Bây giờ: ngày 5/7')).toBeTruthy();
     expect(screen.getByText('Bây giờ: 2 giờ 0 phút / 5 giờ')).toBeTruthy();
     expect(container.querySelector('.usage-legend')!.textContent).toContain('Companion <1%');
