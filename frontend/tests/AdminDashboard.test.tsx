@@ -71,7 +71,7 @@ describe('Trang Quản trị → Mức dùng theo tài khoản', () => {
     const card = within(await screen.findByRole('table', { name: 'Mức dùng theo tài khoản' }));
     expect(card.getByText('Bạn của chủ web')).toBeTruthy();
     expect(card.getByText('Chủ web', { selector: 'td' })).toBeTruthy();
-    expect(screen.getByText('34%')).toBeTruthy();
+    expect(screen.getByText(/Mức chung đã dùng/).textContent).toBe('Mức chung đã dùng 34%');
     fireEvent.change(card.getByRole('combobox', { name: 'Hạng của Bạn của chủ web' }), { target: { value: 'plus' } });
     await waitFor(() => expect(adminApi.setAdminUsageTier).toHaveBeenCalledWith('google:ban', 'plus'));
     expect(await screen.findByText('Đã đổi Bạn của chủ web sang hạng Plus.')).toBeTruthy();

@@ -52,7 +52,7 @@ export function AdminUsageCard({ onUnauthorized, onForbidden }: { onUnauthorized
   }
 
   const aside = data && <span className="adm-usage-global">
-    {data.global.limited ? <>Mức chung <b>{percentLabel(data.global.used_percent)}</b></> : 'Không giới hạn chung'}
+    {data.global.limited ? <>Mức chung đã dùng <b>{percentLabel(data.global.used_percent)}</b></> : 'Không giới hạn chung'}
     {!data.enforced && ' · đang chỉ đo'}
   </span>;
   const label = (key: string) => data?.tiers.find(tier => tier.key === key)?.label ?? key;
