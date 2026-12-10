@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { UnauthorizedError, applyUsageReset, getUsage, type WeeklyUsage } from "../../shared/api/api";
 import { SettingsGroup } from "./settingsUi";
 import {
-  DAY, WEEK, clockLabel, durationLabel, level, pace, percentLabel, resetLabel, statusLine, weekdayLabel,
+  DAY, WEEK, clockLabel, durationLabel, level, pace, percentLabel, resetLabel, statusLine,
 } from "./usageView";
 import "./usage.css";
 
@@ -107,7 +107,7 @@ export default function UsageSettings({ open, onUnauthorized }: { open: boolean;
             percent={session.used_percent} tick={pace(session.started_at, sessionLength, now)}
             caption={session.started_at ? `Bây giờ: ${durationLabel(now - session.started_at)} / ${session.hours} giờ` : null} />}
           <UsageRow title="Tuần này"
-            detail={usage.resets_at ? `Đặt lại ${clockLabel(usage.resets_at)}, ${weekdayLabel(usage.resets_at)}` : "Bắt đầu từ lần dùng tới"}
+            detail={usage.resets_at ? `Đặt lại ${resetLabel(usage.resets_at)}` : "Bắt đầu từ lần dùng tới"}
             percent={usage.used_percent} tick={pace(usage.started_at, WEEK, now)}
             caption={weekDay ? `Bây giờ: ngày ${weekDay}/7` : null}>
             <ul className="usage-legend">

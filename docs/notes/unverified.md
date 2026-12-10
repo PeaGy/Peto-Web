@@ -27,6 +27,9 @@ line once it has been tried, and record the result in the area's note file. Paid
   The drill files were deleted — `admin-ops.md`, "Backups at night, encrypted copy for another machine".
 - [ ] The first night run with encryption (2026-12-05 20:33 UTC): the log shows "Đã mã hóa bản sao để chép ra ngoài",
   the web was down only for the backup itself, and Yui pulled the new pair at about 04:00 Vietnam time and kept 7.
+- [ ] Grok pool on the VPS (`grok-pool`): /admin shows the same percent and reset as grok.com's Usage page, the reading
+  refreshes every couple of minutes, and a pool at 90% pauses a non-owner test account — `admin-ops.md`, "The real Grok
+  pool".
 - [ ] Usage limits on the VPS (`usage-limits`): a non-owner test account at 100% of its session or week gets the 429
   message in Chat, Agent CLI, ph and Imagine with the right reset time; the owner's account is never blocked; the
   shared cap and the /admin list match the ledger — `admin-ops.md`, "Weekly usage pool, step 2".

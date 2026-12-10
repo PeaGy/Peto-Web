@@ -144,6 +144,26 @@ step's cost varies more than tenfold.
 - Tests: `tests/test_usage_limits.py` (12); frontend `usageSettings.test.tsx` (10), `AdminDashboard.test.tsx` (usage
   card), `browser-tests/usage-settings.spec.ts` (page and blocked composer, PC and phone).
 
+### The real Grok pool (`features/usage/grok_pool.py`, since 2026-12-10)
+
+Peto signs in to xAI with the Grok CLI's OAuth client, and that token reads the same numbers as grok.com's Usage page:
+`GET https://cli-chat-proxy.grok.com/v1/billing?format=credits` (`PETO_GROK_POOL_URL`; found by reading the strings of
+the owner's Grok CLI 1.0.106, whose `/usage` calls it) returns `config.creditUsagePercent`, `config.currentPeriod`
+(`USAGE_PERIOD_TYPE_WEEKLY`, `start`/`end`) and `config.productUsage` (e.g. `GrokBot`). Not documented by xAI, so it may
+change; any failure only shows "Chưa đọc được hạn mức Grok" on /admin and skips this guard. The plan itself is 46.15 USD
+a week (`cursor.included_usage.weekly_cents: 4615` in grok.com `/rest/plan/profile`, read once in the owner's Chrome).
+
+- Read inside the server with `XaiAuth().get_access_token()` like Imagine, never from another process: the server keeps
+  the token in memory, so refreshing it elsewhere could leave the server with a revoked one.
+- Cached 120 s (errors 60 s). The per-turn check uses `state(wait=False)`: a stale reading is used at once and the
+  refresh runs in the background, so a turn never waits on xAI (only the very first reading after a restart is awaited).
+- Guard: when the pool reaches `PETO_GROK_POOL_GUARD_PERCENT` (90; 0 = show only) every non-owner account is blocked
+  until the pool's `end`, as scope `global` (so the app and ph show it like the shared cap): "Peto tạm dừng vì hạn mức Grok
+  của cả web sắp hết. Bạn thử lại sau … nhé." Off when `PETO_AI_PROVIDER` is not `xai`.
+- `/admin` → "Mức dùng theo tài khoản" shows "Hạn mức Grok của cả web N%", the reset time, each product and the guard.
+- Tests: six in `test_usage_limits.py` (the live reply shape, off without xAI, guard and owner, unreadable never blocks,
+  stale reading not awaited, admin payload) and one in `AdminDashboard.test.tsx`.
+
 ### Security headers (`core/security_headers.py`)
 
 Every response, including static pages and SSE, gets `X-Content-Type-Options: nosniff`, `Referrer-Policy:
@@ -235,6 +255,22 @@ default to `chat`. `conversations.persona` (`assistant` or `roleplay`) was added
 created (old databases keep it, unused).
 
 # Dated log (newest first)
+
+## The real Grok pool on /admin and as a guard (2026-12-10, branch `grok-pool`)
+
+The owner asked whether xAI's weekly pool could be shown on /admin. xAI documents no API for it. In the owner's Chrome,
+grok.com's Usage page and `/rest/plan/profile` gave the plan size (46.15 USD/week) and the service names
+(`grok_api_v2.GrokBuildBilling`), but only with the browser cookie. The owner's Grok CLI binary named the endpoint its
+`/usage` uses; with the owner's go-ahead it was called once on the VPS with Peto's token after a one-word Chat turn made
+the server refresh that token: HTTP 200, 1%, week 2026-12-09 14:11 → 2026-12-16 14:11 UTC, GrokBot 1%. Built as described
+under "The real Grok pool". The test chat "Chào." stays in the owner's account.
+
+## Reset labels always carry the date (2026-12-10, branch `usage-reset-dates`)
+
+Live check after deploy: the week row read "Đặt lại 10:32, Thứ Năm" on a Thursday whose window resets the next
+Thursday. The week row and the status line now use `dayLabel` ("thứ Năm 17/12"), and `/admin` says "Mức chung đã dùng
+85%" (100% is the cap, as the owner asked). The live check also showed the shared cap at 85% on 2026-12-10: the
+31 USD spent on 2026-12-05 stays in the rolling 7 days until about 2026-12-12 evening.
 
 ## Weekly usage pool, step 2: limits (2026-12-10, branch `usage-limits`)
 

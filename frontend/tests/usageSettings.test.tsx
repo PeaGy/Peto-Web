@@ -33,7 +33,9 @@ describe('Cài đặt → Mức dùng (mẫu Hai thanh)', () => {
     expect(screen.getByText('Mỗi phiên 5 giờ dùng tối đa 30% mức tuần. Dùng hết thì chờ tới lúc đặt lại.')).toBeTruthy();
     expect(screen.getByText(/Chưa có lượt đặt lại nào/)).toBeTruthy();
     // Ngày 5/7 (khoảng 60% tuần) mà mới dùng 47%: đúng nhịp.
-    expect(screen.getByText(/^Đúng nhịp\. Bạn sẽ tới lúc đặt lại vào/)).toBeTruthy();
+    expect(screen.getByText(/^Đúng nhịp\. Bạn sẽ tới lúc đặt lại vào .+ \d+\/\d+ mà vẫn còn dư\.$/)).toBeTruthy();
+    // Dòng Tuần này luôn kèm ngày, vì ngày đặt lại có thể trùng thứ với hôm nay.
+    expect(screen.getByText(/^Đặt lại \d\d:\d\d, .+ \d+\/\d+$/)).toBeTruthy();
   });
 
   it('dùng nhanh hơn nhịp tuần thì nói thẳng', () => {

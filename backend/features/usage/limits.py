@@ -24,6 +24,7 @@ from fastapi import HTTPException
 
 from core import config, usage_events
 from core.usage_events import LEDGER_COLUMNS, WINDOW_SECONDS
+from features.usage import grok_pool
 from features.admin import rates as rate_file
 from features.admin.stats import call_cost
 from shared.time_tools import WEEKDAYS
@@ -231,6 +232,15 @@ async def check(owner: str, now: float | None = None) -> Block | None:
             return Block('global', frees_at,
                          'Peto đã chạm mức dùng chung của tuần cho mọi tài khoản. Bạn thử lại sau '
                          f'{when(frees_at, now)} nhé.')
+    # Hạn mức Grok thật (dùng chung với bot Discord) sắp hết: cùng loại "global" để ứng dụng và ph hiện như mức chung.
+    guard = config.GROK_POOL_GUARD_PERCENT
+    if guard > 0:
+        pool = await grok_pool.state(now, wait=False)
+        if pool and pool.percent is not None and pool.percent >= guard:
+            resets_at = pool.resets_at or now + 3600
+            return Block('global', resets_at,
+                         'Peto tạm dừng vì hạn mức Grok của cả web sắp hết. Bạn thử lại sau '
+                         f'{when(resets_at, now)} nhé.')
     return None
 
 

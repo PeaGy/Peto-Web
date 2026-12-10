@@ -9,7 +9,7 @@ from core import config, usage_events
 from features.accounts import auth
 from features.admin import rates as rate_file
 from features.agent import gateway
-from features.usage import limits
+from features.usage import grok_pool, limits
 from storage.connection import connect
 import storage as db
 
@@ -27,6 +27,7 @@ async def _wipe():
             await conn.execute(f'DELETE FROM {table}')
         await conn.commit()
     limits.clear_cache()
+    grok_pool.clear()
 
 
 @pytest.fixture
@@ -215,3 +216,79 @@ def test_reset_times_read_in_vietnam_time():
     now = datetime(2026, 12, 10, 9, 0, tzinfo=zone).timestamp()
     assert limits.when(datetime(2026, 12, 10, 20, 5, tzinfo=zone).timestamp(), now) == '20:05'
     assert limits.when(datetime(2026, 12, 13, 13, 0, tzinfo=zone).timestamp(), now) == '13:00, Chủ nhật 13/12'
+
+
+
+GROK_BILLING = {'config': {
+    'currentPeriod': {'type': 'USAGE_PERIOD_TYPE_WEEKLY', 'start': '2026-12-09T14:11:34.415+00:00',
+                      'end': '2026-12-16T14:11:34.415+00:00'},
+    'creditUsagePercent': 1.0, 'productUsage': [{'product': 'GrokBot', 'usagePercent': 1.0}],
+    'isUnifiedBillingUser': True, 'prepaidBalance': {'val': 0},
+    'billingPeriodStart': '2026-12-09T14:11:34.415+00:00', 'billingPeriodEnd': '2026-12-16T14:11:34.415+00:00'}}
+
+
+def test_grok_billing_reply_is_read_like_the_usage_page():
+    """10/12/2026, thử thật trên VPS: đúng dạng trả về của billing?format=credits (lệnh /usage của Grok CLI)."""
+    from datetime import datetime, timezone
+    pool = grok_pool.parse(GROK_BILLING)
+    assert pool.error is None and pool.percent == 1.0
+    assert pool.resets_at == datetime(2026, 12, 16, 14, 11, 34, 415000, tzinfo=timezone.utc).timestamp()
+    assert pool.products == [{'name': 'Grok Bot', 'percent': 1.0}]
+    assert grok_pool.parse({'config': {}}).error and grok_pool.parse(['lạ']).error
+
+
+async def test_grok_pool_is_off_without_xai(clean):
+    assert await grok_pool.state() is None
+
+
+@pytest.fixture
+def grok(monkeypatch):
+    """Peto chạy bằng xAI; mỗi lần đọc hạn mức trả số do bài kiểm tra đặt, và đếm số lần gọi."""
+    monkeypatch.setattr(config, 'AI_PROVIDER', 'xai')
+    reading = {'pool': grok_pool.Pool(percent=50.0, resets_at=time.time() + DAY), 'calls': 0}
+
+    async def fake_fetch():
+        reading['calls'] += 1
+        current = reading['pool']
+        return grok_pool.Pool(percent=current.percent, resets_at=current.resets_at, products=current.products,
+                              error=current.error)
+    monkeypatch.setattr(grok_pool, '_fetch', fake_fetch)
+    return reading
+
+
+async def test_nearly_full_grok_pool_pauses_everyone_but_the_owner(clean, grok, monkeypatch):
+    now = time.time()
+    assert await limits.check(THIRD) is None
+    grok['pool'] = grok_pool.Pool(percent=93.0, resets_at=now + 2 * DAY)
+    grok_pool.clear()
+    block = await limits.check(THIRD)
+    assert block.scope == 'global' and 'hạn mức Grok' in block.message
+    assert block.resets_at == pytest.approx(now + 2 * DAY)
+    monkeypatch.setattr(config, 'OWNER_ACCOUNTS', frozenset({ADMIN}))
+    assert await limits.check(ADMIN) is None
+    monkeypatch.setattr(config, 'GROK_POOL_GUARD_PERCENT', 0.0)
+    assert await limits.check(THIRD) is None
+
+
+async def test_unreadable_grok_pool_never_blocks(clean, grok):
+    grok['pool'] = grok_pool.Pool(error='xAI trả HTTP 500.')
+    assert await limits.check(THIRD) is None
+
+
+async def test_turns_never_wait_for_a_stale_grok_reading(clean, grok):
+    first = await grok_pool.state()
+    assert first.percent == 50.0 and grok['calls'] == 1
+    assert await grok_pool.state() is first and grok['calls'] == 1          # còn mới: không gọi lại
+    grok['pool'] = grok_pool.Pool(percent=95.0, resets_at=time.time() + DAY)
+    stale = time.time() + grok_pool.REFRESH_SECONDS + 1
+    assert (await grok_pool.state(stale, wait=False)).percent == 50.0        # số cũ trả ngay, đọc lại chạy nền
+    await grok_pool._refreshing
+    assert grok['calls'] == 2 and (await grok_pool.state()).percent == 95.0
+
+
+async def test_admin_sees_the_grok_pool(clean, client, grok, monkeypatch):
+    monkeypatch.setattr(config, 'OWNER_ACCOUNTS', frozenset({TEST_OWNER}))
+    grok['pool'] = grok_pool.parse(GROK_BILLING)
+    body = (await client.get('/api/admin/usage/accounts')).json()
+    assert body['grok_pool']['percent'] == 1.0 and body['grok_pool']['guard_percent'] == config.GROK_POOL_GUARD_PERCENT
+    assert body['grok_pool']['products'] == [{'name': 'Grok Bot', 'percent': 1.0}]

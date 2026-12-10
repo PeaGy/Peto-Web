@@ -103,6 +103,11 @@ USAGE_SESSION_PERCENT = _env_float("PETO_USAGE_SESSION_PERCENT", 30.0, 1.0, 100.
 # Mức chung của mọi tài khoản không phải chủ web trong 7 ngày gần nhất, để hạn mức Grok (dùng chung với bot Discord)
 # không bị chạm 100% dù có nhiều người đăng ký. 0 là không giới hạn chung.
 USAGE_GLOBAL_WEEKLY_USD = _env_float("PETO_USAGE_GLOBAL_WEEKLY_USD", 40.0, 0.0, 100_000.0)
+# Hạn mức tuần thật của gói Grok (features/usage/grok_pool.py): endpoint mà lệnh /usage của Grok CLI gọi, đọc bằng chính
+# token OAuth của Peto. Khi hạn mức Grok (dùng chung với bot Discord) vượt PETO_GROK_POOL_GUARD_PERCENT %, mọi tài khoản
+# không phải chủ web tạm dừng tới lúc đặt lại; 0 là chỉ hiện trên /admin, không chặn. Để trống URL là tắt hẳn.
+GROK_POOL_URL = os.getenv("PETO_GROK_POOL_URL", "https://cli-chat-proxy.grok.com/v1/billing?format=credits").strip()
+GROK_POOL_GUARD_PERCENT = _env_float("PETO_GROK_POOL_GUARD_PERCENT", 90.0, 0.0, 100.0)
 # Tắt (0) để quay về chỉ đo, không chặn ai.
 USAGE_ENFORCE = os.getenv("PETO_USAGE_ENFORCE", "true").strip().lower() in {"1", "true", "yes"}
 # Giá ước tính một ảnh của Tạo ảnh; 0 là chưa khai, ảnh được đếm nhưng chưa tính vào phần trăm.

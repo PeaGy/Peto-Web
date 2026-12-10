@@ -1,13 +1,33 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { UnauthorizedError } from '../../shared/api/api';
 import { percentLabel, resetLabel } from '../settings/usageView';
-import { AdminForbiddenError, getAdminUsage, grantAdminUsageReset, setAdminUsageTier, type AdminUsage, type AdminUsageAccount } from './adminApi';
+import { AdminForbiddenError, getAdminUsage, grantAdminUsageReset, setAdminUsageTier, type AdminGrokPool, type AdminUsage, type AdminUsageAccount } from './adminApi';
 
 const PROVIDERS: Record<string, string> = { discord: 'Discord', google: 'Google', github: 'GitHub', email: 'Email' };
 
 function Meter({ value }: { value: number }) {
   const tone = value >= 100 ? 'full' : value >= 80 ? 'high' : '';
   return <span className="adm-usage-meter" aria-hidden="true"><span className={tone} style={{ width: `${Math.min(100, value)}%` }} /></span>;
+}
+
+/** Hạn mức Grok thật của cả web (10/12/2026): phần trăm, giờ đặt lại, từng sản phẩm và mốc tạm dừng người dùng. */
+function GrokPool({ pool }: { pool: AdminGrokPool }) {
+  if (pool.error || pool.percent === null) {
+    return <p className="adm-grok-pool adm-grok-pool-error">Chưa đọc được hạn mức Grok{pool.error ? `: ${pool.error}` : '.'}</p>;
+  }
+  return <div className="adm-grok-pool">
+    <div className="adm-grok-pool-head">
+      <span>Hạn mức Grok của cả web <b>{percentLabel(pool.percent)}</b></span>
+      {pool.resets_at && <span className="adm-grok-pool-reset">Đặt lại {resetLabel(pool.resets_at)}</span>}
+    </div>
+    <span className="adm-usage-meter adm-grok-pool-meter" aria-hidden="true">
+      <span className={pool.percent >= 100 ? 'full' : pool.percent >= 80 ? 'high' : ''} style={{ width: `${Math.min(100, pool.percent)}%` }} />
+    </span>
+    <small>
+      {pool.products.map(item => `${item.name} ${percentLabel(item.percent)}`).join(' · ') || 'Chưa có sản phẩm nào dùng tuần này'}
+      {pool.guard_percent > 0 ? ` · tới ${Math.round(pool.guard_percent)}% thì tạm dừng mọi tài khoản không phải chủ web` : ' · chỉ theo dõi, không chặn'}
+    </small>
+  </div>;
 }
 
 /**
@@ -52,13 +72,14 @@ export function AdminUsageCard({ onUnauthorized, onForbidden }: { onUnauthorized
   }
 
   const aside = data && <span className="adm-usage-global">
-    {data.global.limited ? <>Mức chung <b>{percentLabel(data.global.used_percent)}</b></> : 'Không giới hạn chung'}
+    {data.global.limited ? <>Mức chung đã dùng <b>{percentLabel(data.global.used_percent)}</b></> : 'Không giới hạn chung'}
     {!data.enforced && ' · đang chỉ đo'}
   </span>;
   const label = (key: string) => data?.tiers.find(tier => tier.key === key)?.label ?? key;
 
   return <section className="adm-card adm-usage">
     <header><h2>Mức dùng theo tài khoản</h2>{aside}</header>
+    {data?.grok_pool && <GrokPool pool={data.grok_pool} />}
     {error ? <p className="adm-empty" role="alert">{error}</p>
       : !data ? <p className="adm-empty">Đang tải…</p>
       : !data.accounts.length ? <p className="adm-empty">Chưa tài khoản nào dùng trong 7 ngày qua.</p>
