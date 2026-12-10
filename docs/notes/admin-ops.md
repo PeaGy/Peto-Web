@@ -118,9 +118,9 @@ step's cost varies more than tenfold.
   lúc …"; shared: "Peto đã chạm mức dùng chung của tuần cho mọi tài khoản. Bạn thử lại sau … nhé." Times in
   `PETO_DEFAULT_TIMEZONE`, date added only when not today.
 - **Tiers** (`usage_tiers`, no row = `basic`): the owner sets them with `PUT /api/admin/usage/tier`. No payment. Shown in
-  English like other apps (the owner's call, 2026-12-10): Free (`basic`), Plus, and Pro for owner accounts
+  English like other apps (the owner's call, 2026-12-10): Free (`basic`), Plus, and Owner for owner accounts
   (`limits.TIERS`, `OWNER_PLAN`). `/api/auth/me` sends `user.plan`, and the sidebar account button shows it next to the
-  name like Claude ("Peagy · Pro").
+  name like Claude ("Peagy · Owner").
 - **Gifted resets** (`usage_resets`): the owner grants one with `POST /api/admin/usage/resets {owner, days 1–30}`; the
   account sees it in `GET /api/usage` (`resets`) and uses it itself with `POST /api/usage/resets/{id}/use`, which
   starts a new 7-day window (and session) now. It does not lift the shared cap.
@@ -129,7 +129,7 @@ step's cost varies more than tenfold.
   `GET /api/admin/usage/accounts` lists accounts used in 7 days, Plus or holding a reset, with week and session percent
   and the shared-cap percent. Research rows count under "Trò chuyện".
 - **UI, mockup "Hai thanh"** (the owner's pick of three on 2026-12-10, after Claude's Usage page):
-  - Settings → Mức dùng (`UsageSettings.tsx`, helpers in `usageView.ts`): plan chip ("Free", "Plus", "Pro"), "Cập
+  - Settings → Mức dùng (`UsageSettings.tsx`, helpers in `usageView.ts`): plan chip ("Free", "Plus", "Owner"), "Cập
     nhật lúc HH:MM" (reloads), a status line ("Đúng nhịp. Bạn sẽ tới lúc đặt lại vào chủ nhật mà vẫn còn dư." or "Đang
     dùng nhanh hơn nhịp tuần…" when the week is more than 5 points ahead of the elapsed share), two rows "Phiên hiện
     tại" and "Tuần này" with a bar (blue, amber from 80%, red at 100%), a "Bây giờ" tick and caption ("Bây giờ: 2 giờ 0
@@ -140,7 +140,7 @@ step's cost varies more than tenfold.
     red-bordered notice when blocked, with the reset time and "Dùng lượt đặt lại" (week with an open reset) or "Xem mức
     dùng". While blocked, Send is disabled (`canSend`) and the identical 429 chat error is not shown twice. It reloads
     `/api/usage` when a turn starts or ends, on errors, when the tab becomes visible and at the reset time.
-  - `/admin` → "Mức dùng theo tài khoản" (`AdminUsage.tsx`): name and provider, a tier select (Free/Plus; "Pro"
+  - `/admin` → "Mức dùng theo tài khoản" (`AdminUsage.tsx`): name and provider, a tier select (Free/Plus; "Owner"
     for owner accounts), week bar and percent, session percent, reset time, open resets and "Tặng 1 lượt" (7 days); the
     header shows the shared-cap percent and "đang chỉ đo" when enforcement is off.
   - ph and the Agent CLI show the server message (ph's handling is a separate task in `peto-harness`).
@@ -258,6 +258,12 @@ default to `chat`. `conversations.persona` (`assistant` or `roleplay`) was added
 created (old databases keep it, unused).
 
 # Dated log (newest first)
+
+## Owner accounts show "Owner", not "Pro" (2026-12-10, branch `usage-owner-label`)
+
+The owner did not want their own account called Pro: it is not a paid plan. Picked "Owner" over no label or "Admin".
+`limits.OWNER_PLAN` is now "Owner"; the sidebar shows "Peagy · Owner", and the Settings chip and the /admin owner row
+say Owner. Free and Plus are unchanged.
 
 ## Plan names in English, next to the account name (2026-12-10, branch `usage-plan-names`)
 

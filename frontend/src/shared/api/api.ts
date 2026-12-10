@@ -268,7 +268,7 @@ export interface AccountUser {
   models?: ModelOption[];
   /** Chủ web (PETO_OWNER_ACCOUNTS): hiện mục Quản trị. Chỉ để hiện giao diện, server vẫn tự kiểm quyền. */
   is_owner?: boolean;
-  /** Tên gói cạnh tên ở góc thanh bên, như Claude: "Free", "Plus", hoặc "Pro" cho chủ web. */
+  /** Tên gói cạnh tên ở góc thanh bên, như Claude: "Free", "Plus", hoặc "Owner" cho chủ web. */
   plan?: string;
 }
 

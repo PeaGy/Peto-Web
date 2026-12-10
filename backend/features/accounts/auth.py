@@ -618,7 +618,7 @@ async def me(request: Request) -> dict:
             "models": ai_models.public(ai_models.usable(owner, "web")),
             # Chỉ để hiện mục "Quản trị" trong menu tài khoản; API /api/admin vẫn tự kiểm quyền.
             "is_owner": owner in config.OWNER_ACCOUNTS,
-            # Tên gói cạnh tên ở góc thanh bên, như Claude: Free, Plus, hoặc Pro cho chủ web.
+            # Tên gói cạnh tên ở góc thanh bên, như Claude: Free, Plus, hoặc Owner cho chủ web.
             "plan": await usage_limits.plan_label(owner),
         },
     }

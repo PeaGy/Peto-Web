@@ -1952,13 +1952,13 @@ describe('Menu tài khoản và hộp Cài đặt', () => {
     expect(menu.getByRole('menuitem', { name: 'Hướng dẫn' }).getAttribute('href')).toBe('/docs/');
   });
 
-  it('tên gói nằm cạnh tên như Claude ("Demo · Pro")', async () => {
+  it('tên gói nằm cạnh tên như Claude ("Demo · Owner")', async () => {
     vi.mocked(api.getAuthState).mockResolvedValue({ authenticated: true, login_configured: true,
       providers: { discord: true, google: true, github: true },
-      user: { id: 'acc-111', provider: 'discord', username: 'demo', display_name: 'Demo', avatar_url: '', plan: 'Pro' } });
+      user: { id: 'acc-111', provider: 'discord', username: 'demo', display_name: 'Demo', avatar_url: '', plan: 'Owner' } });
     await openApp();
-    const button = screen.getByRole('button', { name: 'Tài khoản · Demo · Pro' });
-    expect(button.querySelector('.account-title')!.textContent).toBe('Demo· Pro');
+    const button = screen.getByRole('button', { name: 'Tài khoản · Demo · Owner' });
+    expect(button.querySelector('.account-title')!.textContent).toBe('Demo· Owner');
     expect(button.textContent).toContain('@demo');
   });
 

@@ -72,7 +72,7 @@ describe('Trang Quản trị → Mức dùng theo tài khoản', () => {
     show();
     const card = within(await screen.findByRole('table', { name: 'Mức dùng theo tài khoản' }));
     expect(card.getByText('Bạn của chủ web')).toBeTruthy();
-    expect(card.getByText('Pro', { selector: 'td' })).toBeTruthy();
+    expect(card.getByText('Owner', { selector: 'td' })).toBeTruthy();
     expect(screen.getByText(/Mức chung đã dùng/).textContent).toBe('Mức chung đã dùng 34%');
     expect(screen.getByText(/Hạn mức Grok của cả web/).textContent).toBe('Hạn mức Grok của cả web 12%');
     expect(screen.getByText(/Grok Bot 9% · API 3%/).textContent).toContain('tới 90% thì tạm dừng');

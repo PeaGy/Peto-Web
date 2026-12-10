@@ -30,9 +30,9 @@ from features.admin.stats import call_cost
 from shared.time_tools import WEEKDAYS
 from storage.connection import connect
 
-# Tên hạng giữ nguyên tiếng Anh như mọi app (chủ web dặn 10/12/2026); tài khoản chủ web hiện là Pro, như Claude.
+# Tên hạng giữ nguyên tiếng Anh như mọi app (chủ web dặn 10/12/2026); tài khoản chủ web hiện là Owner (chủ web chọn 10/12/2026: không phải gói trả tiền).
 TIERS = {'basic': 'Free', 'plus': 'Plus'}
-OWNER_PLAN = 'Pro'
+OWNER_PLAN = 'Owner'
 GLOBAL_CACHE_SECONDS = 15
 ROW_COLUMNS = ('at', 'surface', 'service', 'slug', 'input_tokens', 'cached_tokens', 'output_tokens',
                'cache_write_tokens', 'search_calls', 'cost_ticks', 'images')
@@ -78,7 +78,7 @@ async def tier_of(owner: str) -> str:
 
 
 async def plan_label(owner: str) -> str:
-    """Tên gói hiện cạnh tên tài khoản: Pro cho chủ web, còn lại theo hạng (Free, Plus)."""
+    """Tên gói hiện cạnh tên tài khoản: Owner cho chủ web, còn lại theo hạng (Free, Plus)."""
     if owner in config.OWNER_ACCOUNTS:
         return OWNER_PLAN
     return TIERS[await tier_of(owner)]
