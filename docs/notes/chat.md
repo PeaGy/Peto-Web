@@ -680,6 +680,22 @@ with `--rates`, USD) ceiling before running, and adds per-model time-to-first-te
 
 # Dated log (newest first)
 
+## Deep research stage 3 tried live (2026-12-06, on `8031bb6`)
+
+Question: the most popular monthly prepaid 5G plans of Viettel, VinaPhone and MobiFone (price, data, minutes, extras).
+Plan of five steps (one per carrier, news, a comparison table); run 2 min 48 s; "30 nguồn · 155 lần tìm"; no server
+error. Cost: plan 0.001 USD, six search calls 0.625 USD, writer 0.016 USD, about 0.64 USD.
+- **Report card**: "Báo cáo nghiên cứu" with Word and PDF links, "Xem toàn bộ trong chat", one table, 59 citation
+  groups; the plain document card was not shown twice.
+- **Files** (fetched in the page, nothing downloaded): the docx export 200, 43 KB, a real zip; the PDF export 200,
+  70 KB, 8 pages. The stored document content starts at "**Tóm tắt:**" (title line dropped), has no `[web:` marker,
+  103 `[N]` markers and a "## Nguồn" section of 24 lines.
+- **⤢** opened "Tài liệu trong hội thoại" with the docx, page 1 / 8 preview (title, bold "Tóm tắt:", headings, `[1][4]`
+  markers), download and edit buttons; Esc closed it.
+- **Source quality, open:** source 22 was a viettel.vn site-search results page whose `key=` query was gambling spam
+  ("dự đoán bóng đá … 24club.com"), cited twice. Search-result pages with long query strings should probably be dropped
+  from the sources a learning may cite.
+
 ## Deep research, stage 3: the report card (2026-12-06, branch `research-report-card`)
 
 The last part of the picked mockup: the finished report sits in a report card that opens in the side panel and
