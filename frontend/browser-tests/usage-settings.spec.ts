@@ -50,9 +50,9 @@ test('tên gói nằm cạnh tên ở góc thanh bên, như Claude', async ({ pa
   await mockPeto(page);
   await page.route('**/api/auth/me', route => route.fulfill({ json: { authenticated: true, login_configured: true,
     providers: { discord: true }, user: { id: 'acc-1', provider: 'discord', username: 'peagy', display_name: 'Peagy',
-      avatar_url: '', plan: 'Pro' } } }));
+      avatar_url: '', plan: 'Owner' } } }));
   await page.goto('/');
-  const account = page.getByRole('button', { name: 'Tài khoản · Peagy · Pro' });
-  await expect(account.locator('.account-title')).toHaveText('Peagy· Pro');
+  const account = page.getByRole('button', { name: 'Tài khoản · Peagy · Owner' });
+  await expect(account.locator('.account-title')).toHaveText('Peagy· Owner');
   await account.screenshot({ path: info.outputPath('account-plan.png') });
 });

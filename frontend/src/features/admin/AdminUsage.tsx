@@ -90,7 +90,7 @@ export function AdminUsageCard({ onUnauthorized, onForbidden }: { onUnauthorized
         </tr></thead>
         <tbody>{data.accounts.map(account => <tr key={account.owner}>
           <th scope="row"><span className="adm-usage-name">{account.name}<small>{PROVIDERS[account.provider] ?? account.provider}</small></span></th>
-          <td>{account.unlimited ? 'Pro' : <select aria-label={`Hạng của ${account.name}`} value={account.tier} disabled={busy !== null}
+          <td>{account.unlimited ? 'Owner' : <select aria-label={`Hạng của ${account.name}`} value={account.tier} disabled={busy !== null}
             onChange={event => void act(account, () => setAdminUsageTier(account.owner, event.target.value as 'basic' | 'plus'),
               `Đã đổi ${account.name} sang hạng ${label(event.target.value)}.`)}>
             {data.tiers.map(tier => <option key={tier.key} value={tier.key}>{tier.label}</option>)}
