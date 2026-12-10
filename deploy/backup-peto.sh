@@ -7,10 +7,23 @@ project=/home/ubuntu/peto-web
 output=/home/ubuntu/peto-backups
 marker=/run/peto-backup-restart
 # Bản mã hóa để một máy khác kéo về. Chỉ khóa công khai nằm trên VPS; khóa giải mã ở máy người vận hành.
-offsite=/home/ubuntu/peto-backups-offsite
+# Nằm ngoài /home/ubuntu (10/12/2026) để tài khoản kéo về không cần đi qua thư mục có database và bot Discord.
+offsite=/srv/peto-backups-offsite
 recipients=/home/ubuntu/.config/peto-backup/age-recipients.txt
 age_bin=age
 keep=7
+# Tài khoản chỉ được deploy và kéo bản mã hóa về (10/12/2026). Chưa tạo tài khoản này thì bỏ qua.
+reader=peto-deploy
+
+# umask 077 làm tệp mới chỉ ubuntu đọc được, nên cấp quyền đọc cho $reader trên từng tệp trước khi đổi tên.
+grant_reader() {
+    id -u "$reader" >/dev/null 2>&1 || return 0
+    if ! command -v setfacl >/dev/null; then
+        echo "Thiếu setfacl (sudo apt install acl): $reader sẽ không kéo được bản mã hóa mới."
+        return 1
+    fi
+    setfacl -m "u:$reader:r" -- "$@"
+}
 
 # Mã hóa bản sao mới nhất (hoặc bản được chỉ định) vào $offsite và chỉ giữ $keep bản. Chạy dưới tài khoản ubuntu.
 # Tệp đang ghi có tên bắt đầu bằng dấu chấm; máy kéo về chỉ lấy bản đã có tệp .sha256 đi kèm.
@@ -27,8 +40,9 @@ encrypt_offsite() {
     tmp="$offsite/.$name.age.partial"
     rm -f -- "$tmp" "$offsite/.$name.age.sha256.partial"
     "$age_bin" -R "$recipients" -o "$tmp" "$archive"
+    grant_reader "$tmp"
     mv -f -- "$tmp" "$offsite/$name.age"
-    (cd "$offsite" && sha256sum -b "$name.age" > ".$name.age.sha256.partial" && mv -f -- ".$name.age.sha256.partial" "$name.age.sha256")
+    (cd "$offsite" && sha256sum -b "$name.age" > ".$name.age.sha256.partial" && grant_reader ".$name.age.sha256.partial"         && mv -f -- ".$name.age.sha256.partial" "$name.age.sha256")
     local old
     find "$offsite" -maxdepth 1 -type f -name 'peto-data-*.zip.age' -printf '%f\n' | sort -r | tail -n +"$((keep + 1))" \
         | while IFS= read -r old; do rm -f -- "$offsite/$old" "$offsite/$old.sha256"; done

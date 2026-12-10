@@ -183,6 +183,24 @@ created (old databases keep it, unused).
 
 # Dated log (newest first)
 
+## Separate deploy account for the backup puller (2026-12-10, branch `backup-offsite-reader`)
+
+Yui (the owner's Grok Bot) deploys and pulls the encrypted backups over SSH as `ubuntu`, which has passwordless sudo,
+from a cloud machine shared by every bot in that xAI account. The owner asked Yui to move to a `peto-deploy` account
+that may only run a root-owned `/usr/local/sbin/peto-deploy` (pull, install, build, restart, print the last 30 log
+lines) and read `peto-backups-offsite`. Because `backup-peto.sh` runs with `umask 077`, new `.age`/`.sha256` files are
+mode 600 and a default ACL on the folder would be masked off, so `grant_reader` runs `setfacl -m u:peto-deploy:r` on
+each file while it still has its dot name; with no `peto-deploy` account it does nothing, and with the account but no
+`setfacl` (package `acl`, not installed on the VPS on 2026-12-10) the offsite step fails loudly. Tests: two in
+`test_operations.py`. The offsite folder moved from `/home/ubuntu/peto-backups-offsite` to `/srv/peto-backups-offsite`:
+`/home/ubuntu` also holds the bot's `peto` folder, an old database copy and `backend/data/peto_web.db` (mode 644), so
+giving `peto-deploy` even traverse access there would have let it read them. Yui proposed three more root-owned
+wrappers in the same sudoers line, reviewed and approved the same day: `peto-companion-update` (runs
+`deploy/update-companion.sh` as `ubuntu` with no arguments, then checks `127.0.0.1:8001/companion/`), `peto-bot-update`
+(pulls and restarts the Discord bot `peto`, refuses while `ffmpeg` runs) and `peto-logs <peto-web|peto|peto-backup>
+[1–300]`. Checked on 2026-12-10 with masked counts: no secrets or emails in the last 3000 lines of either service; the
+bot's log has member Discord IDs and `peto-web`'s access log has client IPs, which Yui can therefore read. The VPS side (account, script, sudoers line, removing Yui's key from `ubuntu`) is Yui's job.
+
 ## Backups at night, encrypted copy for another machine (2026-12-05, branch `backup-offsite-age`)
 
 While surveying open-source projects, a read-only look at the VPS showed two problems with the daily backup:

@@ -115,7 +115,7 @@ trên cùng VPS chỉ giúp phục hồi lỗi dữ liệu; để chịu đượ
 ## Bản sao mã hóa chép ra ngoài
 
 Từ ngày 5/12/2026, sau mỗi lần sao lưu thành công và web đã mở lại, `backup-peto.sh` mã hóa bản mới nhất bằng
-[age](https://github.com/FiloSottile/age) vào `/home/ubuntu/peto-backups-offsite` và chỉ giữ 7 bản. Một máy khác (chủ
+[age](https://github.com/FiloSottile/age) vào `/srv/peto-backups-offsite` và chỉ giữ 7 bản. Một máy khác (chủ
 web chọn máy của bot Yui trên Grok Bot) kéo các bản này về bằng SSH. Trên VPS chỉ có **khóa công khai**: VPS mã hóa
 được nhưng không giải mã được. Khóa giải mã chỉ nằm ở máy người vận hành, nên máy giữ bản chép (và nhà cung cấp của nó)
 không đọc được nội dung. Mất khóa giải mã là mất luôn mọi bản chép, nên giữ thêm một bản của khóa ở nơi an toàn khác
@@ -148,12 +148,27 @@ ngoài". Mã hóa lỗi thì service báo lỗi, log ghi "Bản sao trên VPS v�
 
    ```bash
    bash /home/ubuntu/peto-web/deploy/backup-peto.sh --offsite
-   ls -l /home/ubuntu/peto-backups-offsite
+   ls -l /srv/peto-backups-offsite
    ```
 
 4. Trên máy kéo bản sao, mỗi ngày sau 04:00 giờ Việt Nam: chép các cặp `.age` + `.sha256` chưa có, kiểm bằng
    `sha256sum -c`, và chỉ giữ 7 bản mới nhất (để lời hứa "dữ liệu đã xóa tự mất sau khoảng 7 ngày" trong trang Quyền
    riêng tư vẫn đúng). Máy đó chỉ cần quyền đọc thư mục `peto-backups-offsite`.
+
+   Từ 10/12/2026 máy kéo dùng tài khoản riêng `peto-deploy` (chỉ được chạy `sudo /usr/local/sbin/peto-deploy` và đọc
+   thư mục này), không dùng `ubuntu`. Thư mục nằm ở `/srv` (trước đó là `/home/ubuntu/peto-backups-offsite`) để
+   `peto-deploy` không phải đi qua `/home/ubuntu`, nơi có database, bản database cũ và bot Discord. Vì script chạy với
+   `umask 077`, khi tài khoản `peto-deploy` tồn tại nó cấp quyền đọc cho tài khoản đó trên từng tệp mới bằng `setfacl`
+   trước khi đổi sang tên thật; cần gói `acl` (`sudo apt install acl`), thiếu thì bước mã hóa báo lỗi để biết sớm.
+   Chuyển thư mục và cấp quyền, chạy một lần ngay sau khi deploy bản có đường dẫn mới:
+
+   ```bash
+   sudo install -d -m 750 -o ubuntu -g ubuntu /srv/peto-backups-offsite
+   sudo mv /home/ubuntu/peto-backups-offsite/peto-data-* /srv/peto-backups-offsite/
+   sudo rmdir /home/ubuntu/peto-backups-offsite
+   sudo setfacl -m u:peto-deploy:rx /srv/peto-backups-offsite
+   sudo setfacl -m u:peto-deploy:r /srv/peto-backups-offsite/peto-data-*
+   ```
 
 5. Diễn tập khôi phục một lần trên máy người vận hành: lấy một tệp `.age` từ máy kéo bản sao, rồi
 
