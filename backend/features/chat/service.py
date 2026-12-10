@@ -13,6 +13,7 @@ from pathlib import Path
 import anyio
 from fastapi import Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
+from features.usage import limits as usage_limits
 from features.agent import install as agent_install
 from ai import models as ai_models
 from shared import attachment_tools
@@ -993,6 +994,8 @@ async def stop_detached_turns() -> None:
 
 async def chat(request: ChatRequest, owner: str = Depends(current_owner), http_request: Request = None):
     setup = await _resolve_turn(request, owner, http_request)
+    # Hết mức dùng thì chặn trước khi ghi tin nhắn (Chat, Companion, Nghiên cứu sâu; features/usage/limits.py).
+    await usage_limits.guard(owner)
     request_id = setup.request_id
     await chat_turns.reserve(owner, request_id)
     turn = _ChatTurn(setup)

@@ -87,9 +87,48 @@ blocked (step 2). Step 1 only measures.
   dollar amounts. Settings → "Mức dùng" (`UsageSettings.tsx`, mockup A picked by the owner) draws one stacked bar,
   "47% đã dùng", "Đặt lại 20:00, thứ Ba 25/11" and "Đang đo thử, chưa giới hạn." Colour classes are prefixed
   (`usage-chat`…): bare `.chat`/`.imagine` are app layout classes with `flex: 1` and stretched the bar to 100%.
-- **Not yet.** No blocking, the Agent daily step cap and Giọng Peto monthly allowance are unchanged, Giọng Peto
-  characters are not in the pool, and the pool size is a placeholder until a week or two of real data.
+- **Step 2 (2026-12-10): limits.** See the next section. The Agent daily step cap and Giọng Peto monthly allowance
+  are unchanged and Giọng Peto characters are not in the pool.
 - Tests: `tests/test_usage_ledger.py`, `frontend/tests/usageSettings.test.tsx`, `browser-tests/usage-settings.spec.ts`.
+
+### Weekly usage pool, step 2: limits, tiers and gifted resets (since 2026-12-10)
+
+Why: in the week to 2026-12-10 one Google account (a friend of the owner) spent 33.52 USD of Grok through Peto Agent,
+31.47 USD of it on 2026-12-05 (590 calls, some reading 300k tokens), and the owner's xAI weekly pool, shared with the
+Discord bot, reached 97%. The owner estimates that pool at about 50 USD a week and uses Claude, not Grok, so the pool is
+for Peto's users; only the bot and Claude's live checks need room. The daily Agent step cap did not help because a
+step's cost varies more than tenfold.
+
+- **Three limits, checked before every new turn** by `limits.check(owner)`, in this order: the **week** (the
+  `usage_windows` 7-day window; 100% = `PETO_USAGE_WEEKLY_USD`, 5, or `PETO_USAGE_PLUS_WEEKLY_USD`, 15, for tier
+  Plus), the **session** (`PETO_USAGE_SESSION_PERCENT`, 30, % of the week in `PETO_USAGE_SESSION_HOURS`, 5, like
+  Claude's "Current session"; a session starts at the first ledger row after the previous one ended, derived from the
+  ledger, no table), and the **shared cap** (`PETO_USAGE_GLOBAL_WEEKLY_USD`, 40, the sum of every non-owner account
+  over the last 7 days, rolling; 0 = none). Unflushed in-memory ledger rows count. A running turn is never cut; only
+  the next one is refused, so one turn can overshoot, like Claude. Owner accounts are never blocked;
+  `PETO_USAGE_ENFORCE=0` goes back to measuring only. The shared total is cached 15 seconds.
+- **Where.** `POST /api/chat` (Chat, Companion, Deep research) before any message is written, `POST /api/agent/step`
+  before the daily step cap, the ph gateway `/api/agent/v1/responses` and `/search`, the AIRI gateway, and
+  `POST /api/imagine` (after the idempotent replay check). HTTP surfaces answer 429 with the Vietnamese message,
+  `Retry-After` and `X-Peto-Usage-Limit: session|week|global`. The two gateways answer OpenAI-style:
+  `{"error": {"type": "insufficient_quota", "code": "usage_session|usage_week|usage_global", "resets_at": <unix>}}`
+  with `x-should-retry: false` (Agent gateway) or `Retry-After`.
+- **Messages.** Week: "Bạn đã dùng hết mức dùng tuần này. Mức dùng đặt lại lúc 13:00, Chủ nhật 13/12." (plus "Bạn còn
+  lượt đặt lại trong Cài đặt → Mức dùng." when one is open); session: "…hết mức của phiên 5 giờ này. Phiên mới bắt đầu
+  lúc …"; shared: "Peto đã chạm mức dùng chung của tuần cho mọi tài khoản. Bạn thử lại sau … nhé." Times in
+  `PETO_DEFAULT_TIMEZONE`, date added only when not today.
+- **Tiers** (`usage_tiers`, no row = Cơ bản): the owner sets them with `PUT /api/admin/usage/tier`. No payment.
+- **Gifted resets** (`usage_resets`): the owner grants one with `POST /api/admin/usage/resets {owner, days 1–30}`; the
+  account sees it in `GET /api/usage` (`resets`) and uses it itself with `POST /api/usage/resets/{id}/use`, which
+  starts a new 7-day window (and session) now. It does not lift the shared cap.
+- **`GET /api/usage`** adds `tier`, `tier_label`, `session {hours, started_at, resets_at, used_percent}`, `blocked
+  {scope, resets_at, message}` and `resets`; `measuring` is now `not PETO_USAGE_ENFORCE`. Still percentages only.
+  `GET /api/admin/usage/accounts` lists accounts used in 7 days, Plus or holding a reset, with week and session percent
+  and the shared-cap percent. Research rows count under "Trò chuyện".
+- **UI not done yet**: only the Settings note changed ("Dùng hết 100% thì phải chờ tới lúc đặt lại."); the Chat error
+  shows the server message. The session bar, pace marker, resets section, block notice and the `/admin` controls wait
+  for the owner's mockup pick. ph and the CLI show the message as they do for the daily step cap.
+- Tests: `tests/test_usage_limits.py` (12).
 
 ### Security headers (`core/security_headers.py`)
 
@@ -182,6 +221,13 @@ default to `chat`. `conversations.persona` (`assistant` or `roleplay`) was added
 created (old databases keep it, unused).
 
 # Dated log (newest first)
+
+## Weekly usage pool, step 2: limits (2026-12-10, branch `usage-limits`)
+
+Backend of step 2, described under "Weekly usage pool, step 2" above. Numbers are the owner's: 5 USD a week per
+account (Plus 15), 30% per 5-hour session, 40 USD shared cap (about 80% of a ~50 USD Grok pool, leaving room for the
+Discord bot and Claude's checks). Tiers and gifted resets were the owner's pick from Claude's and Grok's usage pages;
+paid tiers and "usage credits" were left out because Peto takes no payments. The UI waits for mockups.
 
 ## Separate deploy account for the backup puller (2026-12-10, branch `backup-offsite-reader`)
 

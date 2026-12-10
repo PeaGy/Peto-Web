@@ -28,6 +28,12 @@ describe('Cài đặt → Mức dùng', () => {
     expect(container.querySelector('.usage-legend')!.textContent).toContain('Companion <1%');
   });
 
+  it('đã bật giới hạn thì nói phải chờ tới lúc đặt lại', async () => {
+    vi.spyOn(api, 'getUsage').mockResolvedValue({ ...usage, measuring: false });
+    render(<UsageSettings open onUnauthorized={() => {}} />);
+    expect(await screen.findByText('Dùng hết 100% thì phải chờ tới lúc đặt lại.')).toBeTruthy();
+  });
+
   it('chưa dùng gì trong tuần thì nói tuần mới bắt đầu từ lần dùng tới', async () => {
     vi.spyOn(api, 'getUsage').mockResolvedValue({ ...usage, started_at: null, resets_at: null, used_percent: 0,
       groups: usage.groups.map(group => ({ ...group, percent: 0 })) });

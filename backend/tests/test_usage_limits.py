@@ -1,0 +1,217 @@
+"""Hạn mức dùng, bước 2 của pool hằng tuần (10/12/2026): chặn theo phiên 5 giờ, theo tuần (hạng Cơ bản, Plus) và mức
+chung của mọi tài khoản không phải chủ web; lượt đặt lại do chủ web tặng. Không gọi AI thật."""
+import time
+
+import pytest
+
+from conftest import TEST_OWNER
+from core import config, usage_events
+from features.accounts import auth
+from features.admin import rates as rate_file
+from features.agent import gateway
+from features.usage import limits
+from storage.connection import connect
+import storage as db
+
+OTHER = 'google:ban-cua-chu-web'
+THIRD = 'google:nguoi-thu-ba'
+ADMIN = 'discord:999000999000999000'
+HOUR = 3600
+DAY = 86_400
+
+
+async def _wipe():
+    await db.init_db()
+    async with connect() as conn:
+        for table in ('usage_ledger', 'usage_windows', 'usage_tiers', 'usage_resets'):
+            await conn.execute(f'DELETE FROM {table}')
+        await conn.commit()
+    limits.clear_cache()
+
+
+@pytest.fixture
+async def clean(monkeypatch):
+    await _wipe()
+    monkeypatch.setattr(config, 'USAGE_ENFORCE', True)
+    monkeypatch.setattr(config, 'USAGE_WEEKLY_USD', 1.0)
+    monkeypatch.setattr(config, 'USAGE_PLUS_WEEKLY_USD', 3.0)
+    monkeypatch.setattr(config, 'USAGE_SESSION_HOURS', 5.0)
+    monkeypatch.setattr(config, 'USAGE_SESSION_PERCENT', 30.0)
+    monkeypatch.setattr(config, 'USAGE_GLOBAL_WEEKLY_USD', 10.0)
+    monkeypatch.setattr(config, 'OWNER_ACCOUNTS', frozenset())
+    monkeypatch.setattr(rate_file, 'load', lambda: ({}, 'ok'))
+    yield
+    await _wipe()
+
+
+async def spend(owner, usd, at, surface='chat'):
+    """Một lần gọi Grok đã tính tiền (xAI tự báo), và mở cửa sổ tuần nếu tài khoản chưa có."""
+    async with connect() as conn:
+        await conn.execute(
+            'INSERT INTO usage_ledger (owner, at, surface, service, model, slug, cost_ticks) VALUES (?, ?, ?, ?, ?, ?, ?)',
+            (owner, at, surface, 'xai', 'peto', 'grok-4.7', int(usd * 1e10)))
+        await conn.execute('INSERT INTO usage_windows (owner, started_at) VALUES (?, ?) ON CONFLICT(owner) DO NOTHING',
+                           (owner, at))
+        await conn.commit()
+    limits.clear_cache()
+
+
+async def user(owner):
+    await db.upsert_user(owner=owner, provider=owner.split(':')[0], discord_id=None, username=owner[-6:],
+                         display_name=f'Tên {owner[-6:]}', avatar_url='')
+
+
+async def test_week_used_up_blocks_until_the_window_resets(clean, client):
+    now = time.time()
+    await spend(TEST_OWNER, 0.25, now - 3 * DAY)
+    await spend(TEST_OWNER, 0.25, now - 2 * DAY)
+    await spend(TEST_OWNER, 0.25, now - 1 * DAY)
+    assert await limits.check(TEST_OWNER) is None
+    await spend(TEST_OWNER, 0.25, now - 10 * HOUR)
+    block = await limits.check(TEST_OWNER)
+    assert block.scope == 'week' and block.resets_at == pytest.approx(now - 3 * DAY + 7 * DAY)
+    assert 'hết mức dùng tuần này' in block.message
+    response = await client.post('/api/chat', json={'message': 'Chào Peto', 'web_search': 'off'})
+    assert response.status_code == 429 and response.headers['x-peto-usage-limit'] == 'week'
+    assert int(response.headers['retry-after']) > 3 * DAY
+    usage = (await client.get('/api/usage')).json()
+    assert usage['used_percent'] == 100.0 and usage['blocked']['scope'] == 'week' and not usage['measuring']
+
+
+async def test_a_five_hour_session_takes_at_most_thirty_percent(clean):
+    now = time.time()
+    await spend(TEST_OWNER, 0.1, now - 2 * HOUR)
+    await spend(TEST_OWNER, 0.1, now - 1 * HOUR)
+    assert await limits.check(TEST_OWNER) is None
+    await spend(TEST_OWNER, 0.1, now - 60)
+    block = await limits.check(TEST_OWNER)
+    assert block.scope == 'session' and block.resets_at == pytest.approx(now - 2 * HOUR + 5 * HOUR)
+    assert 'phiên 5 giờ' in block.message
+    state = await limits.account(TEST_OWNER)
+    assert state.session_started_at == pytest.approx(now - 2 * HOUR)
+
+
+async def test_an_old_session_no_longer_counts(clean):
+    now = time.time()
+    await spend(TEST_OWNER, 0.3, now - 6 * HOUR)
+    assert await limits.check(TEST_OWNER) is None
+    state = await limits.account(TEST_OWNER)
+    assert state.session_started_at is None and state.session_rows == []
+
+
+async def test_global_cap_covers_every_account_but_the_owner(clean, monkeypatch):
+    now = time.time()
+    monkeypatch.setattr(config, 'OWNER_ACCOUNTS', frozenset({ADMIN}))
+    await spend(ADMIN, 50, now - DAY)                       # chủ web không tính vào mức chung
+    for index in range(10):
+        await spend(f'google:nguoi-{index}', 1.0, now - (6 - index * 0.5) * DAY)
+    block = await limits.check(THIRD)                       # chưa dùng gì vẫn bị mức chung chặn
+    assert block.scope == 'global' and 'mức dùng chung' in block.message
+    # Tổng xuống dưới 10 USD khi dòng cũ nhất (6 ngày trước) ra khỏi khoảng 7 ngày.
+    assert block.resets_at == pytest.approx(now - 6 * DAY + 7 * DAY)
+    assert await limits.check(ADMIN) is None
+    monkeypatch.setattr(config, 'USAGE_GLOBAL_WEEKLY_USD', 0.0)
+    assert await limits.check(THIRD) is None
+
+
+async def test_owner_accounts_and_switching_enforcement_off_are_never_blocked(clean, monkeypatch):
+    now = time.time()
+    await spend(TEST_OWNER, 5, now - HOUR)
+    assert (await limits.check(TEST_OWNER)).scope == 'week'
+    monkeypatch.setattr(config, 'OWNER_ACCOUNTS', frozenset({TEST_OWNER}))
+    assert await limits.check(TEST_OWNER) is None
+    monkeypatch.setattr(config, 'OWNER_ACCOUNTS', frozenset())
+    monkeypatch.setattr(config, 'USAGE_ENFORCE', False)
+    assert await limits.check(TEST_OWNER) is None
+
+
+async def test_calls_not_yet_written_to_the_database_count(clean):
+    usage_events.enable()
+    try:
+        usage_events.record('call', owner=TEST_OWNER, service='xai', slug='grok-4.7', surface='agent',
+                            cost_ticks=int(1.2e10))
+        block = await limits.check(TEST_OWNER)
+        assert block and block.scope == 'week'
+    finally:
+        usage_events.disable()
+
+
+async def test_plus_tier_set_by_the_owner_raises_the_weekly_pool(clean, client, monkeypatch):
+    now = time.time()
+    await user(OTHER)
+    await spend(OTHER, 0.5, now - 3 * DAY)
+    await spend(OTHER, 0.5, now - 2 * DAY)
+    assert (await limits.check(OTHER)).scope == 'week'
+    # Người không phải chủ web không thấy phần quản lý.
+    assert (await client.put('/api/admin/usage/tier', json={'owner': OTHER, 'tier': 'plus'})).status_code == 404
+    monkeypatch.setattr(config, 'OWNER_ACCOUNTS', frozenset({TEST_OWNER}))
+    assert (await client.put('/api/admin/usage/tier', json={'owner': OTHER, 'tier': 'plus'})).status_code == 200
+    assert await limits.check(OTHER) is None
+    listing = (await client.get('/api/admin/usage/accounts')).json()
+    other = next(item for item in listing['accounts'] if item['owner'] == OTHER)
+    assert other['tier'] == 'plus' and other['used_percent'] == pytest.approx(33.3) and other['name'] == 'Tên hu-web'
+    assert 'usd' not in str(other).lower()
+    assert (await client.put('/api/admin/usage/tier', json={'owner': OTHER, 'tier': 'basic'})).status_code == 200
+    assert (await limits.check(OTHER)).scope == 'week'
+    assert (await client.put('/api/admin/usage/tier', json={'owner': OTHER, 'tier': 'vip'})).status_code == 400
+    assert (await client.put('/api/admin/usage/tier', json={'owner': 'google:khong-co', 'tier': 'plus'})).status_code == 404
+
+
+async def test_a_gifted_reset_is_used_by_the_account_itself(clean, client, monkeypatch):
+    now = time.time()
+    await user(ADMIN)
+    await spend(TEST_OWNER, 0.5, now - 3 * DAY)
+    await spend(TEST_OWNER, 0.5, now - 2 * DAY)
+    monkeypatch.setattr(config, 'OWNER_ACCOUNTS', frozenset({ADMIN}))
+    client.cookies.set(auth.SESSION_COOKIE, auth._sign(ADMIN))
+    granted = (await client.post('/api/admin/usage/resets', json={'owner': TEST_OWNER, 'days': 7})).json()
+    assert granted['expires_at'] == pytest.approx(now + 7 * DAY, abs=60)
+    client.cookies.set(auth.SESSION_COOKIE, auth._sign(TEST_OWNER))
+    usage = (await client.get('/api/usage')).json()
+    assert usage['blocked']['scope'] == 'week' and [item['id'] for item in usage['resets']] == [granted['id']]
+    assert 'còn lượt đặt lại' in usage['blocked']['message']
+    used = (await client.post(f'/api/usage/resets/{granted["id"]}/use')).json()
+    assert used['used_percent'] == 0 and used['blocked'] is None and used['resets'] == []
+    assert used['resets_at'] == pytest.approx(time.time() + 7 * DAY, abs=60)
+    assert (await client.post(f'/api/usage/resets/{granted["id"]}/use')).status_code == 404
+
+
+async def test_resets_are_per_account_and_expire(clean, client):
+    now = time.time()
+    async with connect() as conn:
+        mine = (await conn.execute('INSERT INTO usage_resets (owner, granted_at, expires_at) VALUES (?, ?, ?)',
+                                   (TEST_OWNER, now - 8 * DAY, now - DAY))).lastrowid
+        theirs = (await conn.execute('INSERT INTO usage_resets (owner, granted_at, expires_at) VALUES (?, ?, ?)',
+                                     (OTHER, now, now + DAY))).lastrowid
+        await conn.commit()
+    assert (await client.post(f'/api/usage/resets/{mine}/use')).status_code == 404
+    assert (await client.post(f'/api/usage/resets/{theirs}/use')).status_code == 404
+    assert (await client.get('/api/usage')).json()['resets'] == []
+
+
+async def test_agent_gateway_answers_like_openai_with_the_reset_time(clean):
+    now = time.time()
+    await spend(TEST_OWNER, 0.3, now - 60)
+    with pytest.raises(gateway.GatewayError) as caught:
+        await gateway._usage_guard(TEST_OWNER)
+    response = gateway._error_response(caught.value)
+    import json
+    body = json.loads(response.body)['error']
+    assert response.status_code == 429 and response.headers['x-should-retry'] == 'false'
+    assert body['type'] == 'insufficient_quota' and body['code'] == 'usage_session'
+    assert body['resets_at'] == int(now - 60 + 5 * HOUR) and int(response.headers['retry-after']) > 4 * HOUR
+
+
+async def test_imagine_is_blocked_too(clean, client):
+    await spend(TEST_OWNER, 2, time.time() - 60)
+    response = await client.post('/api/imagine', json={'prompt': 'Một con mèo'})
+    assert response.status_code == 429 and response.headers['x-peto-usage-limit'] == 'week'
+
+
+def test_reset_times_read_in_vietnam_time():
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    zone = ZoneInfo('Asia/Ho_Chi_Minh')
+    now = datetime(2026, 12, 10, 9, 0, tzinfo=zone).timestamp()
+    assert limits.when(datetime(2026, 12, 10, 20, 5, tzinfo=zone).timestamp(), now) == '20:05'
+    assert limits.when(datetime(2026, 12, 13, 13, 0, tzinfo=zone).timestamp(), now) == '13:00, Chủ nhật 13/12'

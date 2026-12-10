@@ -304,6 +304,19 @@ async def init_db() -> None:
             "CREATE TABLE IF NOT EXISTS chat_settings (owner TEXT PRIMARY KEY, past_chats INTEGER NOT NULL DEFAULT 1)")
         await db.execute(
             "CREATE TABLE IF NOT EXISTS usage_windows (owner TEXT PRIMARY KEY, started_at REAL NOT NULL)")
+        # Hạng mức dùng do chủ web gán (features/usage/limits.py); không có dòng là hạng Cơ bản.
+        await db.execute(
+            "CREATE TABLE IF NOT EXISTS usage_tiers (owner TEXT PRIMARY KEY, tier TEXT NOT NULL, set_at REAL NOT NULL)")
+        # Lượt đặt lại mức tuần chủ web tặng; người dùng tự bấm dùng trước expires_at.
+        await db.execute(
+            '''CREATE TABLE IF NOT EXISTS usage_resets (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                owner TEXT NOT NULL,
+                granted_at REAL NOT NULL,
+                expires_at REAL NOT NULL,
+                used_at REAL
+            )''')
+        await db.execute("CREATE INDEX IF NOT EXISTS idx_usage_resets_owner ON usage_resets(owner)")
         # Số liệu vận hành cho trang Quản trị (core/usage_events.py). Cố ý không có owner, mã hội thoại hay nội dung:
         # mỗi dòng là một lần gọi model ("call") hoặc một lượt chat/bước Agent ("turn").
         await db.execute(

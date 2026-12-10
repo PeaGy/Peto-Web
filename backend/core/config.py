@@ -91,9 +91,20 @@ OWNER_ACCOUNTS = parse_owner_accounts(os.getenv("PETO_OWNER_ACCOUNTS", ""))
 # mục {"input", "cached_input", "output"}, USD trên một triệu token, cùng định dạng với `ops.report --rates`. Bỏ trống
 # hoặc thiếu model nào thì model đó hiện "Chưa có đơn giá" (không tính là 0). Đọc lại khi tệp đổi, không cần khởi động lại.
 COST_RATES_FILE = os.getenv("PETO_COST_RATES_FILE", "").strip()
-# Pool mức dùng hằng tuần của mỗi tài khoản (features/usage, 23/11/2026, bước chỉ đo): USD ước tính trong 7 ngày ứng với
-# 100%. Tạm 5 USD (tuần đầu đo, chủ web dùng khoảng 10 USD theo số xAI tự báo); chỉnh sau khi đo, chưa chặn ai.
+# Pool mức dùng hằng tuần của mỗi tài khoản (features/usage): USD ước tính trong 7 ngày ứng với 100% của hạng Cơ bản.
+# Đo từ 23/11/2026; từ 10/12/2026 chặn khi hết (chủ web chọn 5 USD, hạn mức Grok của cả web khoảng 50 USD/tuần).
 USAGE_WEEKLY_USD = _env_float("PETO_USAGE_WEEKLY_USD", 5.0, 0.0, 10_000.0)
+# Hạng Plus do chủ web gán trong /admin (không có thanh toán).
+USAGE_PLUS_WEEKLY_USD = _env_float("PETO_USAGE_PLUS_WEEKLY_USD", 15.0, 0.0, 10_000.0)
+# Phiên như "Current session" của Claude: mỗi USAGE_SESSION_HOURS giờ chỉ được dùng USAGE_SESSION_PERCENT % mức tuần,
+# để không tiêu hết cả tuần trong một buổi (5/12/2026 một tài khoản tiêu 31 USD trong một ngày).
+USAGE_SESSION_HOURS = _env_float("PETO_USAGE_SESSION_HOURS", 5.0, 0.5, 168.0)
+USAGE_SESSION_PERCENT = _env_float("PETO_USAGE_SESSION_PERCENT", 30.0, 1.0, 100.0)
+# Mức chung của mọi tài khoản không phải chủ web trong 7 ngày gần nhất, để hạn mức Grok (dùng chung với bot Discord)
+# không bị chạm 100% dù có nhiều người đăng ký. 0 là không giới hạn chung.
+USAGE_GLOBAL_WEEKLY_USD = _env_float("PETO_USAGE_GLOBAL_WEEKLY_USD", 40.0, 0.0, 100_000.0)
+# Tắt (0) để quay về chỉ đo, không chặn ai.
+USAGE_ENFORCE = os.getenv("PETO_USAGE_ENFORCE", "true").strip().lower() in {"1", "true", "yes"}
 # Giá ước tính một ảnh của Tạo ảnh; 0 là chưa khai, ảnh được đếm nhưng chưa tính vào phần trăm.
 USAGE_IMAGE_USD = _env_float("PETO_USAGE_IMAGE_USD", 0.0, 0.0, 100.0)
 

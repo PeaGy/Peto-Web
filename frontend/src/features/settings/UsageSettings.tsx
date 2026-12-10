@@ -65,7 +65,8 @@ export default function UsageSettings({ open, onUnauthorized }: { open: boolean;
           {usage.groups.map(group => <li key={group.key}><span className={`usage-dot usage-${group.key}`} aria-hidden="true" />{group.label} <b>{percentLabel(group.percent)}</b></li>)}
         </ul>
         <p className="usage-note">
-          {usage.unlimited ? "Tài khoản chủ web không bị giới hạn; số này để đo." : "Đang đo thử, chưa giới hạn."}
+          {usage.unlimited ? "Tài khoản chủ web không bị giới hạn; số này để đo."
+            : usage.measuring ? "Đang đo thử, chưa giới hạn." : "Dùng hết 100% thì phải chờ tới lúc đặt lại."}
         </p>
       </div>
     </SettingsGroup>
