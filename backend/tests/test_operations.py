@@ -344,6 +344,9 @@ def backup_script(tmp_path):
             'grep -q "^age1" "$2" || exit 3\n'
             '{ printf "age-encryption.org/v1\\n"; cat "$5"; } > "$4"\n'
         ),
+        # Tài khoản deploy chỉ "có" khi bài kiểm tra bật PETO_TEST_READER; setfacl giả chỉ ghi lại tệp được cấp quyền.
+        "id": '#!/usr/bin/env bash\n[[ "$PETO_TEST_READER" == 1 && "$2" == peto-deploy ]] && echo 1001 || exit 1\n',
+        "setfacl": '#!/usr/bin/env bash\nprintf "setfacl %s %s\\n" "$2" "$(basename -- "$4")" >> "$PETO_TEST_TRACE"\n',
     }
     for name, content in commands.items():
         command = bin_dir / name
@@ -448,6 +451,37 @@ def test_offsite_mode_alone_does_not_touch_the_web(backup_script, tmp_path):
     assert result.returncode == 0, result.stdout + result.stderr
     assert trace.read_text().splitlines() == ["age"]
     assert [path.name for path in (tmp_path / "offsite").glob("*.age")] == [f"{NEW_ARCHIVE}.age"]
+
+
+def test_offsite_copy_is_readable_by_deploy_account_before_it_appears(backup_script, tmp_path):
+    """10/12/2026: Yui kéo bằng tài khoản peto-deploy; umask 077 nên phải cấp quyền đọc trước khi tệp có tên thật."""
+    bash, invoke, script, marker, trace, env = backup_script
+    (tmp_path / "age-recipients.txt").write_text("age1khoacongkhaigia\n", encoding="utf-8")
+    backups = tmp_path / "backups"
+    backups.mkdir()
+    (backups / NEW_ARCHIVE).write_text("du-lieu", encoding="utf-8")
+    env["PETO_TEST_READER"] = "1"
+    result = run_backup(bash, invoke, script, env, "--offsite")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert trace.read_text().splitlines() == ["age", f"setfacl u:peto-deploy:r .{NEW_ARCHIVE}.age.partial",
+                                              f"setfacl u:peto-deploy:r .{NEW_ARCHIVE}.age.sha256.partial"]
+    assert (tmp_path / "offsite" / f"{NEW_ARCHIVE}.age.sha256").exists()
+
+
+def test_offsite_copy_fails_loudly_when_deploy_account_exists_without_setfacl(backup_script, tmp_path):
+    bash, invoke, script, marker, trace, env = backup_script
+    # Bash của Git trên Windows có sẵn setfacl, nên đổi tên lệnh được tìm để giả lập máy chưa cài gói acl.
+    script.write_text(script.read_text(encoding="utf-8").replace("command -v setfacl", "command -v peto-khong-co-setfacl"),
+                      encoding="utf-8", newline="\n")
+    (tmp_path / "age-recipients.txt").write_text("age1khoacongkhaigia\n", encoding="utf-8")
+    backups = tmp_path / "backups"
+    backups.mkdir()
+    (backups / NEW_ARCHIVE).write_text("du-lieu", encoding="utf-8")
+    env["PETO_TEST_READER"] = "1"
+    result = run_backup(bash, invoke, script, env, "--offsite")
+    assert result.returncode == 1
+    assert "sudo apt install acl" in result.stdout
+    assert not (tmp_path / "offsite" / f"{NEW_ARCHIVE}.age").exists()
 
 
 def test_backup_timer_runs_at_night_in_vietnam():

@@ -155,6 +155,17 @@ ngoài". Mã hóa lỗi thì service báo lỗi, log ghi "Bản sao trên VPS v�
    `sha256sum -c`, và chỉ giữ 7 bản mới nhất (để lời hứa "dữ liệu đã xóa tự mất sau khoảng 7 ngày" trong trang Quyền
    riêng tư vẫn đúng). Máy đó chỉ cần quyền đọc thư mục `peto-backups-offsite`.
 
+   Từ 10/12/2026 máy kéo dùng tài khoản riêng `peto-deploy` (chỉ được chạy `sudo /usr/local/sbin/peto-deploy` và đọc
+   thư mục này), không dùng `ubuntu`. Vì script chạy với `umask 077`, khi tài khoản `peto-deploy` tồn tại nó cấp quyền
+   đọc cho tài khoản đó trên từng tệp mới bằng `setfacl` trước khi đổi sang tên thật; cần gói `acl`
+   (`sudo apt install acl`), thiếu thì bước mã hóa báo lỗi để biết sớm. Quyền vào thư mục, chạy một lần:
+
+   ```bash
+   sudo setfacl -m u:peto-deploy:x /home/ubuntu
+   sudo setfacl -m u:peto-deploy:rx /home/ubuntu/peto-backups-offsite
+   sudo setfacl -m u:peto-deploy:r /home/ubuntu/peto-backups-offsite/peto-data-*
+   ```
+
 5. Diễn tập khôi phục một lần trên máy người vận hành: lấy một tệp `.age` từ máy kéo bản sao, rồi
 
    ```powershell
