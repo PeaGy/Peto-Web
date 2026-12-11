@@ -4,7 +4,7 @@ from __future__ import annotations
 from features.companion import memory as companion_memory
 import storage as db
 from features.accounts import profile as profile_api
-from core.config import AGENT_DAILY_STEPS, discord_id_from_owner
+from core.config import discord_id_from_owner
 from features.accounts.discord_memory import discord_memory
 from features.companion import cards as companion_cards
 from prompts import (
@@ -37,7 +37,7 @@ async def keyword_guides(question: str, mode: str = "chat", install_command: str
     """
     # Danh mục từ bản CLI đang phục vụ, chỉ khi vài tin gần đây nói tới Agent.
     # Lệnh cài lấy từ địa chỉ trang đang mở (agent_install.install_command).
-    guides = build_agent_guide(install_command=install_command, daily_steps=AGENT_DAILY_STEPS, question=question)
+    guides = build_agent_guide(install_command=install_command, question=question)
     guides += docs_api.context(question)
     # Tiêu đề và kênh của link YouTube trong vài tin gần đây (đọc lại mỗi lượt, có nhớ tạm), cho mọi model.
     guides += await youtube.context(question)

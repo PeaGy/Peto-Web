@@ -61,7 +61,7 @@ beforeEach(() => {
   vi.mocked(api.getConversationPreview).mockResolvedValue({ messages: [], truncated: false });
   vi.mocked(api.deleteConversation).mockResolvedValue();
   vi.mocked(api.listImagineJobs).mockResolvedValue([]);
-  vi.mocked(api.listAgentDevices).mockResolvedValue({ devices: [], steps_used: 0, steps_limit: 200 });
+  vi.mocked(api.listAgentDevices).mockResolvedValue({ devices: [] });
   vi.mocked(documentApi.listDocuments).mockResolvedValue({ documents: [] });
   // vi.fn() trả undefined: không cài sẵn thì mọi test mở Cài đặt vỡ ở .then().
   vi.mocked(api.getProfile).mockResolvedValue({ profile: { full_name: '', nickname: '', occupation: '', instructions: '' },
@@ -724,12 +724,14 @@ it('liên kết của peto login mở hộp cho phép kết nối sau khi vào a
   expect(sessionStorage.getItem('peto-agent-code')).toBeNull();
 });
 
-it('liên kết ?settings=agent của Peto Agent bản desktop mở thẳng Cài đặt → Peto Agent', async () => {
+it('liên kết ?settings=agent của Peto Agent bản desktop mở Cài đặt → Tài khoản, nơi có bảng máy', async () => {
   window.history.replaceState(null, '', '/?settings=agent&x=1');
   await openApp();
   const dialog = within(await screen.findByRole('dialog', { name: 'Cài đặt' }));
-  expect(dialog.getByRole('button', { name: 'Peto Agent' }).getAttribute('aria-current')).toBe('page');
-  expect(await dialog.findByRole('heading', { name: 'Peto Agent' })).toBeTruthy();
+  // 11/12/2026: mục Peto Agent gộp vào Tài khoản, theo bảng "Where you're logged in" của Claude.
+  expect(dialog.getByRole('button', { name: 'Tài khoản' }).getAttribute('aria-current')).toBe('page');
+  expect(dialog.queryByRole('button', { name: 'Peto Agent' })).toBeNull();
+  expect(await dialog.findByRole('heading', { name: 'Máy chạy Peto Agent' })).toBeTruthy();
   expect(window.location.search).toBe('?x=1');
   expect(sessionStorage.getItem('peto-settings-link')).toBeNull();
   window.history.replaceState(null, '', '/');
@@ -2055,9 +2057,9 @@ describe('Menu tài khoản và hộp Cài đặt', () => {
     expect(element.dataset.page).toBe('section');
     fireEvent.click(dialog.getByRole('button', { name: 'Quay lại danh sách cài đặt' }));
     expect(element.dataset.page).toBe('list');
-    fireEvent.click(dialog.getByRole('button', { name: 'Peto Agent' }));
+    fireEvent.click(dialog.getByRole('button', { name: 'Link chia sẻ' }));
     expect(element.dataset.page).toBe('section');
-    expect(dialog.getByRole('heading', { name: 'Peto Agent' })).toBeTruthy();
+    expect(dialog.getByRole('heading', { name: 'Link chia sẻ' })).toBeTruthy();
     fireEvent.click(dialog.getByRole('button', { name: 'Đóng cài đặt' }));
     expect(screen.queryByRole('dialog', { name: 'Cài đặt' })).toBeNull();
     await waitFor(() => expect(document.activeElement).toBe(account()));
@@ -2438,7 +2440,7 @@ describe('Chọn model', () => {
     signIn([
       MODELS[0],
       { ...MODELS[1], efforts: ['none', 'low', 'medium', 'high', 'xhigh', 'max'] },
-      { key: 'haiku', label: 'Haiku 5.5', description: 'Nhanh, của Claude', step_cost: 1,
+      { key: 'haiku', label: 'Haiku 5.5', description: 'Nhanh, của Claude',
         efforts: ['low', 'medium', 'high', 'xhigh', 'max'] },
     ]);
     vi.mocked(api.sendMessage).mockImplementation(async (_payload, handlers) => handlers.onError?.('Giữ bản nháp'));
@@ -2475,8 +2477,8 @@ describe('Chọn model', () => {
     expect((await send('tiếp')).effort).toBe('auto');
   });
   const MODELS: api.ModelOption[] = [
-    { key: 'peto', label: 'Peto', description: 'Mặc định', step_cost: 1 },
-    { key: 'luna', label: '6 Luna', description: 'Nhanh, của OpenAI', step_cost: 1 },
+    { key: 'peto', label: 'Peto', description: 'Mặc định' },
+    { key: 'luna', label: '6 Luna', description: 'Nhanh, của OpenAI' },
   ];
   const signIn = (models: api.ModelOption[], extra: Partial<api.AccountUser> = {}) =>
     vi.mocked(api.getAuthState).mockResolvedValue({ authenticated: true, login_configured: true,

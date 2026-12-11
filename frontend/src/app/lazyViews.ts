@@ -10,7 +10,8 @@ const companion = preloadable(() => import('../features/companion/Companion'));
 const companionSettings = preloadable(() => import('../features/companion/settings/CompanionSettings'));
 const profileSettings = preloadable(() => import('../features/settings/ProfileSettings'));
 const memorySettings = preloadable(() => import('../features/settings/MemorySettings'));
-const agentSettings = preloadable(() => import('../features/settings/AgentSettings'));
+// Máy chạy Peto Agent, trong mục Tài khoản (11/12/2026; trước là mục Cài đặt → Peto Agent riêng).
+const agentDevices = preloadable(() => import('../features/settings/AgentDevices'));
 const usageSettings = preloadable(() => import('../features/settings/UsageSettings'));
 const archiveSettings = preloadable(() => import('../features/settings/ArchivedConversations'));
 const connectorSettings = preloadable(() => import('../features/connectors/ConnectorSettings'));
@@ -24,7 +25,7 @@ export const AdminDashboard = adminDashboard.View;
 export const loadImagine = imagine.preload;
 export const loadCompanion = companion.preload;
 export const loadSettings = () => Promise.all([
-  profileSettings.preload(), memorySettings.preload(), agentSettings.preload(), usageSettings.preload(), archiveSettings.preload(), connectorSettings.preload(),
+  profileSettings.preload(), memorySettings.preload(), agentDevices.preload(), usageSettings.preload(), archiveSettings.preload(), connectorSettings.preload(),
   shareSettings.preload(),
 ]);
 // Tải trước: lỗi ở đây bỏ qua, lần mở thật sẽ tải lại và LazyBoundary lo phần báo lỗi.
@@ -34,7 +35,7 @@ export const Companion = companion.View;
 export const CompanionSettings = companionSettings.View;
 export const ProfileSettings = profileSettings.View;
 export const MemorySettings = memorySettings.View;
-export const AgentSettings = agentSettings.View;
+export const AgentDevices = agentDevices.View;
 export const UsageSettings = usageSettings.View;
 export const ArchivedConversations = archiveSettings.View;
 export const ConnectorSettings = connectorSettings.View;

@@ -1,17 +1,38 @@
-/* ---------- Peto Agent: hộp cho phép kết nối và mục trong Cài đặt ---------- */
+/* ---------- Peto Agent: hộp cho phép kết nối và bảng máy trong Cài đặt → Tài khoản ---------- */
 .confirm-dialog .agent-code {
   margin: 14px 0 0; padding: 10px; border-radius: 10px; background: var(--panel-2); color: var(--text);
   font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 20px; letter-spacing: 0.12em; text-align: center;
 }
 .agent-device-name { color: var(--text); font-weight: 600; }
 .dialog-actions .agent-allow { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
-.agent-devices { list-style: none; margin: 0; padding: 0; }
-.agent-devices li { display: flex; align-items: center; justify-content: space-between; gap: 12px 24px; min-height: 62px; padding: 12px 0; }
-.agent-devices li + li { border-top: 1px solid var(--line); }
-.agent-devices li > div { display: grid; gap: 3px; min-width: 0; }
-.agent-devices strong { font-size: 14.5px; font-weight: 500; overflow-wrap: anywhere; }
-.agent-devices span { color: var(--muted); font-size: 13px; }
+/* Cài đặt → Tài khoản → Máy chạy Peto Agent: bảng như "Where you're logged in" của Claude (11/12/2026). */
+.agent-devices-group { margin-top: 26px; }
+.agent-devices-group + .settings-group { margin-top: 26px; }
+.agent-devices-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px 16px; flex-wrap: wrap; }
+.agent-devices-head .settings-group-title { margin: 0; }
+.agent-devices-head .settings-note { margin: 4px 0 0; padding: 0; }
+.agent-devices-wrap { margin-top: 12px; overflow-x: auto; }
+.agent-devices { width: 100%; border-collapse: collapse; font-size: 14px; }
+.agent-devices th, .agent-devices td { padding: 0 12px; height: 52px; text-align: left; font-weight: 400; white-space: nowrap; }
+.agent-devices thead th { height: 36px; color: var(--muted); font-size: 13px; }
+.agent-devices tbody th { color: var(--text); font-weight: 500; white-space: normal; overflow-wrap: anywhere; }
+.agent-devices td { color: var(--muted); }
+.agent-devices tbody tr { border-top: 1px solid var(--line); }
+.agent-devices tbody tr:hover { background: var(--panel-2); }
+.agent-devices th:first-child, .agent-devices td:first-child { padding-left: 10px; border-radius: 10px 0 0 10px; }
+.agent-devices td:last-child { width: 44px; padding-right: 6px; text-align: right; border-radius: 0 10px 10px 0; }
+.agent-device-menu { position: relative; display: inline-block; }
+.agent-device-more { display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 8px; background: transparent;
+  color: var(--muted); cursor: pointer; }
+.agent-device-more:hover, .agent-device-more[aria-expanded="true"] { background: var(--panel-2); color: var(--text); }
+.agent-device-more:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.agent-device-options { position: absolute; right: 0; top: calc(100% + 6px); width: 168px; z-index: 31; }
+.agent-device-options .danger { color: var(--danger); }
 .agent-empty code { font-size: 12px; }
+.agent-devices-group .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (max-width: 640px) {
+  .agent-devices .agent-devices-since { display: none; }
+}
 
 /* ---------- Nhân vật trong Cài đặt ---------- */
 

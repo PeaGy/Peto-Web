@@ -134,7 +134,7 @@ def test_models_switch_this_conversation_favorite_and_default_are_separate(run, 
     work, cat = session_with(screen, project)
     thread, done = in_thread(lambda: model_dialogs.models(screen.ui, work, cat))
     assert settle(lambda: "Chọn model" in rows(screen))
-    assert "● Peto" in rows(screen) and "4 bước" in rows(screen)
+    assert "● Peto" in rows(screen) and "bước" not in rows(screen), "không còn số bước mỗi model"
     screen.press(Key("down"), Key("ctrl", "f"))
     assert settle(lambda: "Yêu thích" in rows(screen) and "Đã thêm 6.1 Sol vào Yêu thích." in rows(screen))
     assert catalog.favorites() == ["peto||sol"]
@@ -144,7 +144,7 @@ def test_models_switch_this_conversation_favorite_and_default_are_separate(run, 
     screen.press(Key("enter"))
     # Mức "vừa" không còn hợp lệ? 6.1 Sol có medium nên không hỏi mức; đổi ngay.
     thread.join(timeout=3)
-    assert done["value"] is True and work.model == "sol" and work.model_step_cost == 4
+    assert done["value"] is True and work.model == "sol"
     assert "Hội thoại này giờ dùng 6.1 Sol" in rows(screen)
     assert catalog.recent() == ["peto||sol"]
 
@@ -245,7 +245,7 @@ def test_resume_continues_with_the_conversations_own_model_when_it_is_still_avai
     from peto_agent import history
 
     first = Session(cli._offline_client({}), Workspace(project), FakeUI())
-    first.select("peto", "sol", step_cost=4)
+    first.select("peto", "sol")
     first.items = [{"type": "message", "role": "user", "content": "sửa README"},
                    {"type": "message", "role": "assistant", "content": [{"type": "output_text", "text": "Xong"}]}]
     assert first.save()
@@ -255,7 +255,7 @@ def test_resume_continues_with_the_conversations_own_model_when_it_is_still_avai
     second.model_catalog = catalog.Catalog([PETO, SOL], logged_in=True)
     second.supported_efforts = ["low", "medium", "high"]
     cli._open_session(second.ui, second, saved)
-    assert (second.model, second.model_step_cost, second.model_label) == ("sol", 4, "6.1 Sol")
+    assert (second.model, second.model_label) == ("sol", "6.1 Sol")
     assert "giờ tiếp tục" not in second.ui.text and "model" not in config.load(), "không đổi mặc định"
 
     third = Session(cli._offline_client({}), Workspace(project), FakeUI())

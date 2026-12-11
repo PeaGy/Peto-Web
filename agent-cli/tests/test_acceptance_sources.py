@@ -125,7 +125,7 @@ def test_switch_source_mid_task_compact_reopen_and_verify(source, project, agent
         assert "Sửa nốt mul" in json.dumps(steps[-1]["body"]["input"], ensure_ascii=False), \
             "sau lần bị từ chối vì hết bước, không có /step nào nữa"
         assert "Hội thoại này giờ dùng GPT-6 Luna" in first.text
-        assert ("Using ChatGPT plan" if source == "chatgpt-plan" else "khóa riêng nên không tính bước Peto") in first.text
+        assert ("Using ChatGPT plan" if source == "chatgpt-plan" else "khóa riêng nên không tính vào mức dùng Peto") in first.text
         assert (project / "calc.py").read_text(encoding="utf-8") == FIXED, "add do Peto sửa, mul do nguồn mới sửa"
         assert (project / "runs.log").read_text(encoding="utf-8") == "run\n"
         compacts = [request for request in direct.requests if request["path"] == "/v1/responses"

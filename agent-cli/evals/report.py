@@ -63,7 +63,7 @@ def _voice_lines(results: list[dict]) -> list[str]:
 
 
 def compare(first: Path, second: Path) -> str:
-    """So hai lượt thi (trước, sau một thay đổi) trên những bài cả hai cùng có; không tốn bước nào."""
+    """So hai lượt thi (trước, sau một thay đổi) trên những bài cả hai cùng có; không gọi model nào."""
     run_a, results_a = load(first)
     run_b, results_b = load(second)
     by_a = {result.get("name") or result["task"]: result for result in results_a}
@@ -132,7 +132,9 @@ def _verified(result: dict) -> str:
 def render(run: dict, results: list[dict]) -> str:
     passed = sum(1 for result in results if result["passed"])
     steps = sum(result["steps"] for result in results)
-    server = [result["server_steps"] for result in results if result["server_steps"] is not None]
+    # Lượt thi trước 11/12/2026 ghi server_steps (bước tính trên máy chủ); từ đó ghi usage_percent (mức dùng tuần).
+    server = [result["server_steps"] for result in results if result.get("server_steps") is not None]
+    usage = [result["usage_percent"] for result in results if result.get("usage_percent") is not None]
     tokens_in = sum(result["tokens"]["input"] for result in results)
     tokens_out = sum(result["tokens"]["output"] for result in results)
     seconds = sum(result["seconds"] for result in results)
@@ -142,6 +144,7 @@ def render(run: dict, results: list[dict]) -> str:
         "khác, nên một lần trượt đơn lẻ chưa nói lên nhiều; so nhiều lần chạy.", "",
         f"**Đạt {passed}/{len(results)}** · {steps} lượt gọi model"
         + (f" ({sum(server)} bước tính trên máy chủ)" if server else "")
+        + (f" ({round(sum(usage), 1)}% mức dùng tuần)" if usage else "")
         + f" · {format_tokens(tokens_in)} token vào / {format_tokens(tokens_out)} ra · {format_duration(seconds)}", "",
         "| Bài | Loại | Kết quả | Lượt | Thời gian | Token vào | Tự kiểm tra sau sửa | Ghi chú |",
         "|---|---|---|---|---|---|---|---|",

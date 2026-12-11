@@ -27,18 +27,22 @@ results in the next step. The server stores no conversation (`store=False`), and
   device/{code}` allows or denies; `device/token` hands the CLI a `peto_…` token exactly once. The fixed routes must stay
   declared before `/device/{user_code}`. Pending codes live in RAM for 10 minutes, so this needs the single-process
   backend, like the voice relay. Only the token's SHA-256 is stored (`agent_devices`), and tokens unused for
-  `PETO_AGENT_TOKEN_IDLE_DAYS` stop working. Settings → Peto Agent (`AgentSettings.tsx`) lists and revokes devices.
+  `PETO_AGENT_TOKEN_IDLE_DAYS` stop working. Settings → Tài khoản → "Máy chạy Peto Agent" (`AgentDevices.tsx`, since 2026-12-11; before, a
+  Settings → Peto Agent section) lists devices in a Claude-style table and revokes one (⋯) or all (`DELETE /devices`).
 - **Every signed-in account can use the agent** (Discord, Google, GitHub). Guests could not until guest login was
   removed; `device_auth` still refuses a token whose owner no longer parses.
-- **Daily step cap.** `PETO_AGENT_DAILY_STEPS`, counted in `agent_usage` by `DEFAULT_TIMEZONE` day, is a per-account
-  quota the owner explicitly asked for, and only for the agent; chat stays unlimited. `take_agent_step` checks and
-  increments in one statement, and a step that fails before the model produces anything is refunded. Agent steps use
-  their own `Admission` instance, so they never take chat's slots.
+- **Usage, no step cap (since 2026-12-11).** The owner removed the daily step cap (`PETO_AGENT_DAILY_STEPS`) and the
+  per-model step costs, moving Agent to the same usage limits as Chat ("like Claude and ChatGPT"): `usage_limits.guard`
+  (5-hour session, week, real Grok pool; `features/usage/limits.py`) is the only per-account limit. `agent_usage` now
+  only collects the day's tokens (`add_agent_tokens` upserts its row); its `steps` column stays for old rows. `/me`
+  returns `usage` (plan, unlimited, measuring, session and week `used_percent`/`resets_at`, blocked) instead of
+  `steps_used`, `steps_limit` and `steps_reset_at`; `/devices` no longer returns steps. Agent calls use their own
+  `Admission` instance, so they never take chat's slots. Details below, "CLI 0.33.10: usage instead of steps".
 - **Effort.** `/step` takes `effort` (`low` / `medium` / `high`, default `PETO_AGENT_REASONING`, which `/me` returns as
-  `default_effort`). `STEP_COST` makes `high` cost 2 steps, taken and refunded together, by the owner's call. The CLI's
+  `default_effort`). Since 2026-12-11 effort no longer changes a step count (`EFFORTS` only validates it). The CLI's
   `/effort thap|vua|cao` is remembered in its `config.json`.
-- **Model.** `/step` takes `model` (default `peto`, checked by `ai_models.resolve` before any step is taken). A step costs
-  `STEP_COST[effort] × step_cost` of the model (Luna 1, Terra 2, Sol 4), by the owner's call. `/me` returns the account's
+- **Model.** `/step` takes `model` (default `peto`, checked by `ai_models.resolve` before the model is called). Larger models
+  use more of the usage limits through their real price; there is no `step_cost` any more. `/me` returns the account's
   `models`; the CLI's `/model` offers only those (`commands.use_models` rewrites the menu options) and remembers the
   choice in `config.json`. Switching models, or resuming a session saved with another model (`history` stores `model`),
   runs `loop.portable`: it drops `reasoning` items, whose encrypted content only the producing service can read, and
@@ -1004,11 +1008,36 @@ results in the next step. The server stores no conversation (`store=False`), and
     - `Path.resolve()` returns the redirected path. The harness therefore resolves the task root it prepares, so browser
       profile hashes match the ones `Workspace` computes.
     - Existing folders such as the owner's real `%LOCALAPPDATA%\PetoAgent`, and Temp, are not redirected.
-  - **Cost.** Steps still count against the account's daily cap, and `run` prints the budget and asks first. Never run
-    it without the owner's go-ahead.
+  - **Cost.** Runs count against the account's usage limits (session and week since 2026-12-11), and `run` prints
+    the most model calls and current usage and asks first. Never run it without the owner's go-ahead.
   - Tests: `agent-cli/tests/test_evals.py` covers the policy and a whole task against a scripted fake model.
 
 # Dated log (newest first)
+
+## CLI 0.33.10: usage instead of steps (2026-12-11, branch `agent-usage-no-steps`, not merged)
+
+The owner moved Peto Agent from the daily step cap to the account's usage limits, "like Claude and ChatGPT".
+- Server: `/api/agent/step` and the ph gateway (`/responses`, `/search`) no longer take, check or refund steps; only
+  `usage_limits` blocks. `PETO_AGENT_DAILY_STEPS`, `STEP_COST` (now `EFFORTS`, validation only), `Model.step_cost` and
+  the storage functions `take_agent_step`, `refund_agent_step`, `get_agent_steps` are gone. `add_agent_tokens` now
+  upserts its row: it used to rely on `take_agent_step` creating it, so without the upsert the day's tokens would stop
+  being recorded. The step `meta` fields, `/me` `steps_*` and `/devices` steps are gone; `/me` gains `usage`, built
+  from `features.usage.api.weekly_usage` (percentages only).
+- Peto Web: the Settings → Peto Agent section is gone (owner's call, "like Claude": its devices list moved to Tài
+  khoản as a table like Claude's "Where you're logged in", columns Máy, Kết nối lúc, Dùng lần cuối, a ⋯ menu with Ngắt kết
+  nối, and "Ngắt mọi máy" with a second click to confirm, backed by new `DELETE /api/agent/devices`; Xóa tài khoản moved
+  below the table; `?settings=agent` from older ph builds now opens Tài khoản; browser test
+  `browser-tests/account-devices.spec.ts` on PC and phone); `/download/`, `/docs/` (Cài
+  Peto Agent, Điều khoản and Quyền riêng tư, both dated 11/12/2026) and the Chat Agent guide speak of usage.
+- CLI: `peto status`, `/usage`, `/effort`, `/model` and the footer no longer mention steps; `_usage_text` prints
+  "mức dùng phiên 42% · tuần 18% (gói Free)" or "gói Owner, không giới hạn mức dùng", and `/usage` adds the block
+  message when blocked. `Session` lost `model_step_cost`, `steps_used`/`steps_limit` and the `step_cost` arguments.
+  The command catalog (`/docs/lenh-agent/`) follows. Bundle unchanged (`make_bundle.py --check` passes).
+- Evals: `run` no longer budgets steps; it skips the remaining tasks once `/me` reports a block, and each result
+  records `usage_percent` (week percent spent) instead of `server_steps`; reports still read old runs.
+- Old clients: CLI ≤ 0.33.9 and ph builds read `steps_*` only when present, so they simply stop showing steps; the
+  ph account card shows "steps unavailable" until ph gets its usage card.
+- Not tried with live models. The `/download/` account screenshot still shows the steps card until ph is updated.
 
 ## Haiku fails after the first answer (2026-12-07, backend only, not committed)
 

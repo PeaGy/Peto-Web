@@ -1,6 +1,6 @@
 """Model của mọi nguồn cho /models, /connect, /usage và ``peto models`` (lộ trình nhiều nguồn, M3–M5).
 
-Mỗi model là một dict cùng dạng model máy chủ trả trong /me (``key``, ``label``, ``step_cost``, ``efforts``…); model của
+Mỗi model là một dict cùng dạng model máy chủ trả trong /me (``key``, ``label``, ``efforts``…); model của
 nguồn trực tiếp có thêm ``source``, ``connection`` và ``model`` (mã model thật). Yêu thích và gần đây lưu trong
 ``config.json`` của hồ sơ người dùng như OpenCode lưu ``favorite``/``recent``, theo khóa nguồn|kết nối|model, tối đa
 10 mục gần đây.
@@ -17,7 +17,7 @@ from .providers.openai_key import EFFORTS as OPENAI_EFFORTS, OUTPUT_CAP as OPENA
 EFFORT_LABELS = {"none": "không suy luận", "low": "thấp", "medium": "vừa", "high": "cao",
                  "xhigh": "rất cao", "max": "tối đa"}
 # Máy chủ cũ chưa có /model thì chỉ có Peto.
-DEFAULT_MODELS = [{"key": "peto", "label": "Peto", "description": "Mặc định", "step_cost": 1}]
+DEFAULT_MODELS = [{"key": "peto", "label": "Peto", "description": "Mặc định"}]
 DIRECT_SOURCES = {OpenAIKeySource.id: OpenAIKeySource(), ChatGPTSource.id: ChatGPTSource()}
 SOURCE_NAMES = {PETO: "Peto", OpenAIKeySource.id: "OpenAI", ChatGPTSource.id: "ChatGPT"}
 # Chữ OpenAI yêu cầu cho chỗ hiện việc dùng gói (UI/UX guidelines); chủ web chọn giữ nguyên tiếng Anh (2026-10-21).
@@ -64,7 +64,7 @@ def direct_models(disabled=()) -> list[dict]:
             note = PLAN_IN_USE if plan else "không tính bước Peto"
             rows.append({"key": key, "label": label, "description": f"{item.label} · {note}",
                          "source": item.source, "connection": item.id, "connection_label": item.label,
-                         "model": slug, "step_cost": 0, "efforts": list(OPENAI_EFFORTS),
+                         "model": slug, "efforts": list(OPENAI_EFFORTS),
                          "context_limits": {name: info[name] for name in ("identity", "context", "input", "output")}})
     return rows
 

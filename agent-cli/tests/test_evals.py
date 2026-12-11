@@ -175,7 +175,7 @@ def test_a_whole_task_runs_scores_and_records(tmp_path, model):
     # Bộ chạy test gọi đúng Python của pytest, là đường dẫn tuyệt đối nên luật chung không cho: bài thử cho riêng lệnh đó.
     task.allow = (re.escape(f'"{sys.executable}" -m unittest'),)
     record = harness.run_task(task, Client(url, "peto_token_thu"), work=tmp_path / "work", out=tmp_path / "out",
-                              model="peto", effort="low", step_cost=1, timeout=120)
+                              model="peto", effort="low", timeout=120)
     assert record["passed"], record["checks"]
     assert record["outcome"] == "done" and record["steps"] == 5
     assert record["reply"] == "Đã sửa: checksum bỏ sót byte cuối, test qua hết."
@@ -212,7 +212,7 @@ def test_an_eval_keeps_its_own_step_budget(tmp_path, model):
 
     server.reply = working
     record = harness.run_task(task, Client(url, "peto_token_thu"), work=tmp_path / "work", out=tmp_path / "out",
-                              model="peto", effort="low", step_cost=1, timeout=120,
+                              model="peto", effort="low", timeout=120,
                               features=[*FEATURES, "wrapup"])
     assert record["outcome"] == "limit" and record["max_steps"] == 2 and record["steps"] == 3
     assert [entry["name"] for entry in record["calls"]] == ["list_files", "list_files"]
@@ -250,7 +250,7 @@ def test_a_task_solved_with_apply_patch_and_a_question_is_scored_like_edits(tmp_
     task = harness.load_tasks(["sua-loi-checksum"])[0]
     task.allow = (re.escape(f'"{sys.executable}" -m unittest'),)
     record = harness.run_task(task, Client(url, "peto_token_thu"), work=tmp_path / "work", out=tmp_path / "out",
-                              model="luna", effort="low", step_cost=1, timeout=120,
+                              model="luna", effort="low", timeout=120,
                               features=[*FEATURES, "explore_v2", "question", "patch"])
     assert record["passed"], record["checks"]
     assert record["changed"] == ["savetool/checksum.py"]
@@ -303,7 +303,7 @@ def test_recorder_forwards_wrapup_purpose():
         return [message("Đã hết lượt; phần chưa kiểm tra được ghi rõ.")]
 
     session = SimpleNamespace(
-        _step=step, _summary=lambda *args: None, steps_used=1,
+        _step=step, _summary=lambda *args: None,
         metrics=SimpleNamespace(usage={"model": {"input_tokens": 0, "output_tokens": 0}}),
         tools=SimpleNamespace(call=lambda *args: {}))
     recorder = harness.Recorder(session)

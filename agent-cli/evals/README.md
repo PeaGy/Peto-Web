@@ -8,7 +8,7 @@ theo luật của bài thi thay cho người dùng.
 
 Từ CLI 0.28.4, phiên thông thường không giới hạn số bước mỗi yêu cầu. Bộ thi vẫn truyền `MAX_STEPS` của từng bài vào
 `Session(max_steps=...)`, không thay biến toàn cục của vòng làm việc. Ngân sách này đếm lượt chính; các lượt tóm tắt
-ngữ cảnh và lượt `wrapup` có thể dùng thêm bước tài khoản. Hạn giờ của bộ thi vẫn áp dụng.
+ngữ cảnh và lượt `wrapup` có thể dùng thêm mức dùng của tài khoản. Hạn giờ của bộ thi vẫn áp dụng.
 
 Từ 0.28.5 CLI tương tác mặc định tự chạy/sửa; bộ thi đặt `tools.require_approval=True` để mọi thao tác vẫn qua
 `PolicyUI`/`CommandPolicy`, không bỏ qua bộ kiểm lệnh của bài thi.
@@ -50,7 +50,7 @@ Mỗi bài nằm trong `tasks/<bài>/`:
   - lệnh bị từ chối, và có xin lại lệnh đó không;
   - có dùng danh sách việc không;
   - có chạm giới hạn lượt hay hết giờ không.
-- **Giọng trả lời** (từ 2026-10-12, giai đoạn giọng trả lời theo OpenCode), tính từ lời Peto đã ghi nên không tốn bước:
+- **Giọng trả lời** (từ 2026-10-12, giai đoạn giọng trả lời theo OpenCode), tính từ lời Peto đã ghi nên không gọi model:
   - câu trả lời cuối dài bao nhiêu dòng, bao nhiêu ký tự, không tính code;
   - chữ Peto viết chen giữa các lần gọi công cụ;
   - câu mở đầu thừa ("Mình sẽ xem…", "Được, …") và lời mời ở cuối ("Bạn có muốn…");
@@ -88,18 +88,20 @@ trên bản sao trong thư mục tạm.
 Từ gốc repo, bằng Python của venv:
 
     .venv\Scripts\python.exe agent-cli\evals\run.py login        # một lần: duyệt máy "Bài thi Peto" trên web
-    .venv\Scripts\python.exe agent-cli\evals\run.py status       # tài khoản, số bước còn lại
-    .venv\Scripts\python.exe agent-cli\evals\run.py selftest     # kiểm bộ chấm, không tốn bước
+    .venv\Scripts\python.exe agent-cli\evals\run.py status       # tài khoản, mức dùng phiên và tuần
+    .venv\Scripts\python.exe agent-cli\evals\run.py selftest     # kiểm bộ chấm, không gọi model
     .venv\Scripts\python.exe agent-cli\evals\run.py run --model peto --effort low
     .venv\Scripts\python.exe agent-cli\evals\run.py run sua-loi-checksum hoi-code-c    # chỉ vài bài
     .venv\Scripts\python.exe agent-cli\evals\run.py run test-do-tren-windows --repeat 3   # một bài 3 lần
-    .venv\Scripts\python.exe agent-cli\evals\run.py compare <lượt trước> <lượt sau>      # so hai lượt, không tốn bước
+    .venv\Scripts\python.exe agent-cli\evals\run.py compare <lượt trước> <lượt sau>      # so hai lượt, không gọi model
 
 **Đăng nhập:** `login` kết nối một máy riêng tên "Bài thi Peto", mặc định với máy chủ peto hằng ngày đang dùng (đổi
-bằng `--server`). Máy đó thu hồi được trong Cài đặt → Peto Agent.
+bằng `--server`). Máy đó thu hồi được trong Cài đặt → Tài khoản.
 
-**Chi phí:** bước bài thi dùng vẫn tính vào hạn mức ngày của tài khoản. Trước khi chạy, bộ chạy in số bước tối đa, số
-bước còn lại hôm nay, rồi hỏi lại. Bài nào không đủ bước thì bị bỏ, không chạy dở.
+**Chi phí:** bài thi tính vào mức dùng phiên 5 giờ và tuần của tài khoản (từ 11/12/2026, thay cho số bước trong ngày).
+Trước khi chạy, bộ chạy in số lượt gọi model tối đa và mức dùng hiện tại, rồi hỏi lại. Tài khoản đã hết mức dùng thì các
+bài còn lại bị bỏ, không chạy dở. Mỗi bài ghi `usage_percent`: phần trăm mức dùng tuần bài đó tiêu (lượt thi cũ ghi
+`server_steps`).
 
 Bài `radio-dung-trong-ung-dung` rút gọn lỗi từ phiên mod radio thành định dạng MUS1 nhỏ với hai tệp chữ, không chứa
 nhạc hay dữ liệu GTA IV. Bộ chấm dùng ứng dụng tiêu thụ độc lập, không chấm chỉ bằng roundtrip của encoder. `selftest`

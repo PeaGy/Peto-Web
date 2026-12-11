@@ -30,7 +30,7 @@ def test_same_history_fits_large_model_and_compacts_small_one(project):
     session.items = [user_message("Keep exactly these requirements."), *[message("x" * 170000) for _ in range(3)]]
     assert session._compact_due() and session.context_share() > 1
     session.context_tokens = 123456
-    session.set_model("sol", 4)
+    session.set_model("sol")
     assert not session._compact_due() and session.context_share() < .2
     assert session.context_tokens is None
 
@@ -168,7 +168,7 @@ def test_saved_none_effort_is_not_sent_to_sol_61(monkeypatch):
 
 def test_sol_upgrade_rebuilds_portable_history_but_keeps_new_identity_reasoning(project):
     session = work(project)
-    session.set_model('sol', 4)
+    session.set_model('sol')
     rows = [user_message('unfinished goal'), {'type':'reasoning','encrypted_content':'old-model-state'}, message('observed')]
     session.resume(rows, model='sol', model_identity='openai/gpt-6-sol')
     assert all(row.get('type') != 'reasoning' for row in session.items)

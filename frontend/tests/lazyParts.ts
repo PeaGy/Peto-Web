@@ -13,7 +13,7 @@ export async function preloadLazyParts(): Promise<void> {
     import('../src/features/companion/speech/VoiceSettings'),
     import('../src/features/settings/MemorySettings'),
     import('../src/features/settings/SearchSettings'),
-    import('../src/features/settings/AgentSettings'),
+    import('../src/features/settings/AgentDevices'),
     import('../src/features/settings/ArchivedConversations'),
     import('../src/features/companion/characters/CharacterSettings'),
     import('../src/features/connectors/ConnectorSettings'),

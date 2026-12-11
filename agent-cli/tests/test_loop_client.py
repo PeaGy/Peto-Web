@@ -204,8 +204,10 @@ def test_login_uses_the_server_bundled_by_the_installer(peto, tmp_path, monkeypa
 def test_effort_is_remembered_and_resume_reopens_the_last_conversation(project, peto, monkeypatch):
     def reply(path, body):
         if path == "/api/agent/me":
-            return 200, {"account": "Bình", "device_name": "MAY-THU", "steps_used": 4, "steps_limit": 200,
-                         "tokens_used": 45210, "default_effort": "low"}
+            return 200, {"account": "Bình", "device_name": "MAY-THU", "tokens_used": 45210, "default_effort": "low",
+                         "usage": {"plan": "Owner", "unlimited": True, "measuring": False, "blocked": None,
+                                   "session": {"hours": 5, "used_percent": 0, "resets_at": None},
+                                   "week": {"used_percent": 3.2, "started_at": None, "resets_at": None}}}
         return demo_reply(path, body)
 
     peto.reply = reply
@@ -216,7 +218,7 @@ def test_effort_is_remembered_and_resume_reopens_the_last_conversation(project, 
     first = FakeUI(answers=["/effort", "/effort cao", "/efort", "Sửa README", "/thoat"])
     assert cli.session(first) == 0
     assert "mức thấp" in first.text and "Mức suy nghĩ: thấp." in first.text
-    assert "Đã chuyển sang mức cao; mỗi bước tính 2 bước." in first.text
+    assert "Đã chuyển sang mức cao." in first.text
     assert "Không có lệnh này" in first.text and "gõ /resume" not in first.text
     assert config.load()["effort"] == "high"
     steps = [request for request in peto.requests if request["path"] == "/api/agent/step"]
@@ -234,7 +236,7 @@ def test_effort_is_remembered_and_resume_reopens_the_last_conversation(project, 
 
     status = FakeUI()
     assert cli.status(status) == 0
-    assert f"· mức cao · hôm nay còn 196/200 bước · đã dùng 45k token · peto {__version__}." in status.text
+    assert f"· mức cao · gói Owner, không giới hạn mức dùng · đã dùng 45k token · peto {__version__}." in status.text
     assert "Có bản peto mới" not in status.text, "máy chủ không báo phiên bản thì không nhắc"
 
 
@@ -258,8 +260,11 @@ def test_commands_usage_and_update_notice(project, peto, monkeypatch):
     major, minor, _ = (int(part) for part in __version__.split("."))
     # Số phụ hai chữ số: so theo chuỗi thì bản mới này lại "nhỏ hơn", so theo từng số mới đúng.
     newer = f"{major}.{minor + 7}.0"
-    me = {"account": "Bình", "device_name": "MAY-THU", "steps_used": 10, "steps_limit": 200, "tokens_used": 1234,
-          "default_effort": "medium", "cli_version": newer}
+    me = {"account": "Bình", "device_name": "MAY-THU", "tokens_used": 1234, "default_effort": "medium",
+          "cli_version": newer,
+          "usage": {"plan": "Free", "unlimited": False, "measuring": False, "blocked": None,
+                    "session": {"hours": 5, "used_percent": 42.4, "resets_at": 1797152400},
+                    "week": {"used_percent": 0.3, "started_at": 1796600000, "resets_at": 1797204800}}}
 
     def reply(path, body):
         if path == "/api/agent/me":
@@ -286,7 +291,10 @@ def test_commands_usage_and_update_notice(project, peto, monkeypatch):
     steps = [request["body"] for request in peto.requests if request["path"] == "/api/agent/step"]
     assert [step["input"][0]["content"] for step in steps] == ["/api/users lỗi 500"], "đường dẫn API không phải lệnh"
     assert "  Đang dùng: Peto · tài khoản Peto · mức vừa." in ui.text
-    assert "  Peto hôm nay: còn 190/200 bước · đã dùng 1.2k token (tính cả hội thoại gửi lại mỗi bước)." in ui.text
+    # 11/12/2026: mức dùng phiên và tuần thay cho số bước trong ngày.
+    assert ("  Peto: mức dùng phiên 42% · tuần <1% (gói Free) · hôm nay Peto Agent dùng 1.2k token (tính cả hội thoại "
+            "gửi lại mỗi bước).") in ui.text
+    assert "bước hôm nay" not in ui.text and "còn 190/200" not in ui.text
     assert "  Hội thoại này: 1k token ngữ cảnh" in ui.text
     assert "Lệnh /new không nhận thêm gì phía sau." in ui.text and "Không có lệnh này" in ui.text
     assert ui.answers == ["/usage"], "/thoát gõ có dấu vẫn thoát"
@@ -350,12 +358,12 @@ def test_model_command_switches_this_conversation_and_the_default_is_set_separat
     assert cli.session(ui) == 0
     assert "Peto Agent" in ui.text and "project · Peto · mức vừa" in ui.text
     assert "  Model: Peto. Đổi bằng /model peto, /model luna, /model sol." in ui.text
-    assert "    sol   6.1 Sol · Mạnh nhất, của OpenAI · tính 4 bước" in ui.text
+    assert "    sol   6.1 Sol · Mạnh nhất, của OpenAI" in ui.text and "tính 4 bước" not in ui.text
     assert "Tài khoản này không dùng được model đó." in ui.text
     assert "Hội thoại này giờ dùng 6 Luna · mức vừa." in ui.text
-    assert "Đã chuyển sang mức cao; mỗi bước tính 2 bước." in ui.text
-    assert "Hội thoại này giờ dùng 6.1 Sol · mức cao; mỗi bước tính 8 bước." in ui.text
-    assert "  Đang dùng: 6.1 Sol · tài khoản Peto · mức cao, mỗi bước tính 8 bước." in ui.text
+    assert "Đã chuyển sang mức cao." in ui.text
+    assert "Hội thoại này giờ dùng 6.1 Sol · mức cao." in ui.text
+    assert "  Đang dùng: 6.1 Sol · tài khoản Peto · mức cao." in ui.text
     steps = [request["body"] for request in peto.requests if request["path"] == "/api/agent/step"]
     assert [step["model"] for step in steps] == ["luna"]
     settings = config.load()
@@ -453,14 +461,14 @@ def test_switching_models_drops_what_only_the_old_model_can_read(project, peto):
     kept = list(session.items)
     session.set_model("peto")
     assert session.items == kept, "chọn lại đúng model đang dùng thì không đụng hội thoại"
-    session.set_model("sol", 4)
+    session.set_model("sol")
     assert session.items == [
         {"type": "message", "role": "user", "content": "sửa README"},
         {"type": "function_call", "call_id": "call_1", "name": "read_file", "arguments": "{}"},
         {"type": "function_call_output", "call_id": "call_1", "output": "{}"},
         {"type": "message", "role": "assistant", "content": [{"type": "output_text", "text": "Xong"}]},
     ]
-    assert (session.model, session.model_step_cost) == ("sol", 4)
+    assert session.model == "sol"
 
     session.resume(kept, model="sol")
     assert session.items == kept, "mở lại hội thoại của đúng model thì giữ nguyên"
@@ -713,9 +721,9 @@ def test_the_input_line_carries_steps_status_and_resume_until_a_conversation_sta
     ui = Recording(["xin chào", "/thoat"])
     assert cli.session(ui) == 0
     (first_footer, first_status), (second_footer, second_status) = ui.seen
-    assert first_footer.startswith("còn 193/200 bước · /resume mở hội thoại lúc ")
-    assert second_footer == "còn 192/200 bước · ngữ cảnh 1% tới lúc tự tóm tắt", \
-        "số bước theo máy chủ sau mỗi bước, ngữ cảnh so với mức tự tóm tắt, và hết nhắc /resume"
+    assert first_footer.startswith("/resume mở hội thoại lúc ")
+    assert second_footer == "ngữ cảnh 1% tới lúc tự tóm tắt", \
+        "không còn số bước (11/12/2026); ngữ cảnh so với mức tự tóm tắt, và hết nhắc /resume"
     assert first_status == second_status == "◉ Peto · thấp"
 
 

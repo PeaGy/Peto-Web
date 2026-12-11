@@ -1,4 +1,4 @@
-"""Peto Agent: mã thiết bị, token của CLI, giới hạn bước và bước gọi mô hình giả."""
+"""Peto Agent: mã thiết bị, token của CLI, mức dùng trong /me và bước gọi mô hình giả."""
 
 from __future__ import annotations
 
@@ -7,7 +7,6 @@ import json
 import re
 import tomllib
 import uuid
-from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -17,7 +16,7 @@ from prompts.core import CORE_PROMPT
 from features.agent import install as agent_install
 from features.accounts import auth
 import storage as db
-from core.config import AGENT_DAILY_STEPS, SESSION_COOKIE, owner_key
+from core.config import SESSION_COOKIE, owner_key
 
 DEMO_TASK = {"type": "message", "role": "user", "content": "Sửa README giúp mình __demo__"}
 
@@ -67,7 +66,7 @@ async def test_compaction_has_no_tools_and_uses_normal_auth_quota(anon_client, c
     body = {"input": [DEMO_TASK], "effort": "low", "context": {"purpose": "compact"}}
     assert (await anon_client.post("/api/agent/step", json=body)).status_code == 401
     events = events_of(await anon_client.post("/api/agent/step", headers=bearer(token), json=body))
-    assert events[0]["steps_used"] == 1
+    assert events[0]["type"] == "meta" and "steps_used" not in events[0]
     assert events[-1]["purpose"] == "compact"
     assert seen[0]["tools"] == []
     assert seen[0]["instructions"] == agent_prompts.COMPACT_PROMPT
@@ -90,7 +89,7 @@ async def test_a_title_call_has_no_tools_and_counts_as_a_side_call(anon_client, 
     token = await connect(anon_client, client)
     body = {"input": [DEMO_TASK], "effort": "low", "context": {"purpose": "title", "features": ["question"]}}
     events = events_of(await anon_client.post("/api/agent/step", headers=bearer(token), json=body))
-    assert events[0]["steps_used"] == 1 and events[-1]["purpose"] == "title"
+    assert events[-1]["purpose"] == "title"
     assert seen[0]["tools"] == [] and seen[0]["web_search"] is False
     assert seen[0]["instructions"] == agent_prompts.TITLE_PROMPT
 
@@ -112,7 +111,7 @@ async def test_a_side_question_has_no_tools_keeps_the_persona_and_costs_a_normal
     body = {"input": [DEMO_TASK, {"type": "message", "role": "user", "content": "Peto đang làm gì vậy?"}],
             "effort": "low", "context": {"purpose": "btw", "features": ["question", "btw"]}}
     events = events_of(await anon_client.post("/api/agent/step", headers=bearer(token), json=body))
-    assert events[0]["steps_used"] == 1 and events[-1]["purpose"] == "btw"
+    assert events[-1]["purpose"] == "btw"
     assert seen[0]["tools"] == [] and seen[0]["web_search"] is False
     instructions = seen[0]["instructions"]
     # Từ 2026-10-15 Agent dùng chỉ dẫn tiếng Anh với mọi model, kể cả Peto.
@@ -122,7 +121,6 @@ async def test_a_side_question_has_no_tools_keeps_the_persona_and_costs_a_normal
 
     events = events_of(await anon_client.post("/api/agent/step", headers=bearer(token),
                                               json={**body, "model": "luna", "effort": "high"}))
-    assert events[0]["steps_used"] == 1 + 2, "mức cao tính 2 bước như lượt thường"
     assert agent_prompts.BTW_PROMPT in seen[1]["instructions"]
     assert "Grok" not in seen[1]["instructions"] and "xAI" not in seen[1]["instructions"]
 
@@ -191,11 +189,10 @@ async def test_device_flow_issues_token_once(client, anon_client):
 
     me = await anon_client.get("/api/agent/me", headers=bearer(token))
     assert me.status_code == 200
-    assert me.json()["device_name"] == "DESKTOP-BINH" and me.json()["steps_limit"] == AGENT_DAILY_STEPS
-    # Giờ có bước mới: nửa đêm sắp tới theo múi giờ máy chủ, có độ lệch để app tự đổi sang giờ của máy.
-    reset = datetime.fromisoformat(me.json()["steps_reset_at"])
-    assert reset.utcoffset() is not None and (reset.hour, reset.minute, reset.second) == (0, 0, 0)
-    assert timedelta(0) < reset - datetime.now(timezone.utc) <= timedelta(days=1, hours=1)
+    assert me.json()["device_name"] == "DESKTOP-BINH"
+    # Từ 11/12/2026 không còn số bước trong ngày: /me báo mức dùng phiên và tuần như trang Cài đặt → Mức dùng.
+    assert not any(key.startswith("steps_") for key in me.json())
+    assert set(me.json()["usage"]) == {"plan", "unlimited", "measuring", "session", "week", "blocked"}
     listed = (await client.get("/api/agent/devices")).json()
     assert [device["name"] for device in listed["devices"]].count("DESKTOP-BINH") >= 1
     assert all(set(device) == {"id", "name", "created_at", "last_used_at"} for device in listed["devices"])
@@ -248,14 +245,14 @@ async def test_bearer_token_rejections(client, anon_client, monkeypatch):
     assert (await anon_client.get("/api/agent/me", headers=bearer(idle))).status_code == 401
 
 
-async def test_step_streams_demo_script_and_counts_steps(anon_client, client):
+async def test_step_streams_demo_script(anon_client, client):
     await login_as(client, "google")
     token = await connect(anon_client, client)
     first = await anon_client.post("/api/agent/step", headers=bearer(token),
                                    json={"input": [DEMO_TASK], "context": {"project": "demo", "os": "Windows"}})
     assert first.status_code == 200
     events = events_of(first)
-    assert events[0] == {"type": "meta", "steps_used": 1, "steps_limit": AGENT_DAILY_STEPS}
+    assert events[0] == {"type": "meta"}
     assert {"thinking", "delta", "done"} <= {event["type"] for event in events}
     output = events[-1]["output"]
     call = next(item for item in output if item["type"] == "function_call")
@@ -268,28 +265,25 @@ async def test_step_streams_demo_script_and_counts_steps(anon_client, client):
     assert edit["name"] == "edit_file"
     assert json.loads(edit["arguments"]) == {"path": "README.md", "old_text": "# Dự án thử",
                                              "new_text": "# Dự án thử (Peto đã ghé qua)"}
-    assert (await client.get("/api/agent/devices")).json()["steps_used"] == 2
 
 
-async def test_daily_limit_is_per_account_and_failed_steps_are_refunded(anon_client, client, monkeypatch):
-    monkeypatch.setattr(agent_api, "AGENT_DAILY_STEPS", 2)
+async def test_no_daily_step_cap_and_a_failed_step_does_not_block_the_next(anon_client, client):
+    """11/12/2026: chủ web bỏ hạn mức bước theo ngày; chỉ mức dùng phiên và tuần chặn (test_usage_limits.py)."""
     await login_as(client, "google")
     token = await connect(anon_client, client)
-    for _ in range(2):
+    for _ in range(5):
         assert (await anon_client.post("/api/agent/step", headers=bearer(token), json={"input": [DEMO_TASK]})).status_code == 200
-    blocked = await anon_client.post("/api/agent/step", headers=bearer(token), json={"input": [DEMO_TASK]})
-    assert blocked.status_code == 429 and "2 bước" in blocked.json()["detail"]
 
     await login_as(client, "discord")
     other = await connect(anon_client, client, "Máy người khác")
     failed = await anon_client.post("/api/agent/step", headers=bearer(other),
                                     json={"input": [{"role": "user", "content": "__error__"}]})
     assert events_of(failed)[-1]["type"] == "error"
-    assert (await client.get("/api/agent/devices")).json()["steps_used"] == 0
+    assert "steps_used" not in (await client.get("/api/agent/devices")).json()
     assert (await anon_client.post("/api/agent/step", headers=bearer(other), json={"input": [DEMO_TASK]})).status_code == 200
 
 
-async def test_effort_reaches_the_model_and_high_costs_two_steps(anon_client, client, monkeypatch):
+async def test_effort_reaches_the_model(anon_client, client, monkeypatch):
     seen: list[str] = []
     original = agent_api.agent_step
 
@@ -299,36 +293,21 @@ async def test_effort_reaches_the_model_and_high_costs_two_steps(anon_client, cl
             yield event
 
     monkeypatch.setattr(agent_api, "agent_step", spy)
-    monkeypatch.setattr(agent_api, "AGENT_DAILY_STEPS", 4)
     await login_as(client, "google")
     token = await connect(anon_client, client)
 
     async def send(body):
         return await anon_client.post("/api/agent/step", headers=bearer(token), json=body)
 
-    assert events_of(await send({"input": [DEMO_TASK]}))[0]["steps_used"] == 1
-    assert events_of(await send({"input": [DEMO_TASK], "effort": "high"}))[0]["steps_used"] == 3
+    assert (await send({"input": [DEMO_TASK]})).status_code == 200
+    assert (await send({"input": [DEMO_TASK], "effort": "high"})).status_code == 200
     assert seen == [agent_api.AGENT_REASONING, "high"]
-
-    short = await send({"input": [DEMO_TASK], "effort": "high"})
-    assert short.status_code == 429
-    assert "chỉ còn 1 bước" in short.json()["detail"] and "/effort medium" in short.json()["detail"]
-    assert (await send({"input": [DEMO_TASK], "effort": "low"})).status_code == 200
-    blocked = await send({"input": [DEMO_TASK], "effort": "high"})
-    assert blocked.status_code == 429 and "dùng hết 4 bước" in blocked.json()["detail"]
     for bad in ("max", ["high"]):
         assert (await send({"input": [DEMO_TASK], "effort": bad})).status_code == 400
 
-    await login_as(client, "discord")
-    other = await connect(anon_client, client, "Máy khác")
-    failed = await anon_client.post("/api/agent/step", headers=bearer(other),
-                                    json={"input": [{"role": "user", "content": "__error__"}], "effort": "high"})
-    assert events_of(failed)[-1]["type"] == "error"
-    assert (await client.get("/api/agent/devices")).json()["steps_used"] == 0, "bước lỗi ở mức cao trả lại đủ 2 bước"
 
-
-@pytest.mark.parametrize("effort,cost", [("none", 1), ("low", 1), ("medium", 1), ("high", 2), ("xhigh", 2), ("max", 2)])
-async def test_openai_efforts_forwarded_and_charged(anon_client, client, monkeypatch, effort, cost):
+@pytest.mark.parametrize("effort", ["none", "low", "medium", "high", "xhigh", "max"])
+async def test_openai_efforts_forwarded(anon_client, client, monkeypatch, effort):
     seen = []
     original = agent_api.agent_step
 
@@ -348,17 +327,18 @@ async def test_openai_efforts_forwarded_and_charged(anon_client, client, monkeyp
     response = await anon_client.post("/api/agent/step", headers=bearer(token), json=body)
     assert response.status_code == 200
     assert seen == [effort]
-    assert events_of(response)[0]["steps_used"] == cost
 
 
-async def test_me_reports_steps_tokens_effort_and_cli_version(anon_client, client):
+async def test_me_reports_usage_tokens_effort_and_cli_version(anon_client, client):
     owner = await login_as(client, "google")
     token = await connect(anon_client, client)
     day = agent_api._today()
-    await db.take_agent_step(owner, day, agent_api.AGENT_DAILY_STEPS)
+    # Ghi token không cần dòng của ngày có sẵn (trước 11/12/2026 việc trừ bước tạo dòng đó).
     await db.add_agent_tokens(owner, day, 1200, 300)
     me = (await anon_client.get("/api/agent/me", headers=bearer(token))).json()
-    assert me["steps_used"] == 1 and me["tokens_used"] == 1500
+    assert me["tokens_used"] == 1500 and "steps_used" not in me
+    assert me["usage"]["plan"] == "Free" and me["usage"]["unlimited"] is False and me["usage"]["blocked"] is None
+    assert {"used_percent", "resets_at", "hours"} <= set(me["usage"]["session"])
     assert me["default_effort"] == agent_api.AGENT_REASONING
     project = tomllib.loads((agent_install.CLI_DIR / "pyproject.toml").read_text(encoding="utf-8"))
     assert me["cli_version"] == project["project"]["version"], "peto so bản này để nhắc cập nhật"
@@ -391,7 +371,6 @@ async def test_step_rejects_bad_input_without_spending_steps(anon_client, client
     monkeypatch.setattr(agent_api, "AGENT_MAX_REQUEST_BYTES", 1000)
     huge = {"input": [{"role": "user", "content": "x" * 2000}]}
     assert (await anon_client.post("/api/agent/step", headers=bearer(token), json=huge)).status_code == 413
-    assert (await client.get("/api/agent/devices")).json()["steps_used"] == 0
 
 
 def image_part(data: bytes, mime: str = "image/png", **extra) -> dict:
@@ -427,7 +406,6 @@ async def test_step_accepts_pasted_images_and_rejects_bad_ones(anon_client, clie
         assert (await anon_client.post("/api/agent/step", headers=bearer(token), json=body)).status_code == 400
     monkeypatch.setattr(agent_api, "MAX_STEP_IMAGE_BYTES", 1024)
     assert (await anon_client.post("/api/agent/step", headers=bearer(token), json=user(image_part(png)))).status_code == 413
-    assert (await client.get("/api/agent/devices")).json()["steps_used"] == 1, "ảnh bị từ chối không tốn bước"
 
 
 async def test_devices_are_isolated_between_accounts(client, anon_client):
@@ -439,6 +417,19 @@ async def test_devices_are_isolated_between_accounts(client, anon_client):
     assert all(device["id"] != mine["id"] for device in others)
     assert (await anon_client.delete(f"/api/agent/devices/{mine['id']}")).status_code == 404
     assert (await client.get("/api/agent/me", headers=bearer(token))).status_code == 200
+    # "Ngắt mọi máy" (11/12/2026) chỉ ngắt máy của chính tài khoản đó.
+    assert (await anon_client.delete("/api/agent/devices")).json() == {"revoked": 0}
+    assert (await client.get("/api/agent/me", headers=bearer(token))).status_code == 200
+
+
+async def test_revoke_all_devices_signs_every_device_out(client, anon_client):
+    first = await connect(anon_client, client, "Máy một")
+    second = await connect(anon_client, client, "Máy hai")
+    assert (await anon_client.delete("/api/agent/devices")).status_code == 401
+    assert (await client.delete("/api/agent/devices")).json()["revoked"] >= 2
+    assert (await client.get("/api/agent/devices")).json()["devices"] == []
+    for token in (first, second):
+        assert (await anon_client.get("/api/agent/me", headers=bearer(token))).status_code == 401
 
 
 async def test_web_search_is_offered_to_the_model_and_shown_to_the_cli(anon_client, client, monkeypatch):
@@ -741,7 +732,7 @@ async def test_wrapup_keeps_the_working_instructions_forbids_tools_and_costs_a_n
     context = {"purpose": "wrapup", "features": ["explore_v2", "wrapup"], "project": "du-an"}
     body = {"input": [DEMO_TASK], "effort": "medium", "context": context}
     events = events_of(await anon_client.post("/api/agent/step", headers=bearer(token), json=body))
-    assert events[0]["steps_used"] == 1 and events[-1]["purpose"] == "wrapup"
+    assert events[-1]["purpose"] == "wrapup"
     call = seen[0]
     assert call["final"] is True and call["web_search"] is False
     assert [tool["name"] for tool in call["tools"]][:2] == ["list_files", "read_file"], "công cụ vẫn khai báo"
@@ -779,7 +770,6 @@ async def test_transient_failures_are_marked_retryable_only_when_the_step_was_re
                                               json={"input": [task], "effort": "low"}))
     assert events[-1] == {"type": "error", "message": "Nhà cung cấp AI lỗi tạm thời (giả lập). Thử lại nhé.",
                           "retryable": True}
-    assert (await client.get("/api/agent/devices")).json()["steps_used"] == 0, "bước đã được hoàn lại"
 
     lasting = {"type": "message", "role": "user", "content": "thử __error__"}
     events = events_of(await anon_client.post("/api/agent/step", headers=bearer(token),
@@ -814,7 +804,7 @@ async def test_an_explore_step_gets_read_only_tools_and_its_own_prompt(anon_clie
     body = {"input": [{"type": "message", "role": "user", "content": "Tìm nơi in lời chào."}], "effort": "low",
             "context": context}
     events = events_of(await anon_client.post("/api/agent/step", headers=bearer(token), json=body))
-    assert events[0]["steps_used"] == 1 and events[-1]["purpose"] == "explore"
+    assert events[-1]["purpose"] == "explore"
     call = seen[0]
     assert [tool["name"] for tool in call["tools"]] == ["list_files", "read_file", "search_files", "find_files"]
     assert call["final"] is False and call["web_search"] is True

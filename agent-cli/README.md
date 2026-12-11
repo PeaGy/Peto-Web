@@ -180,7 +180,7 @@ Token được lưu ở `%APPDATA%\PetoAgent\config.json`. Đừng chia sẻ t�
 
 - `peto status`: tài khoản, tên máy, model, mức suy nghĩ, số bước còn lại và số token đã dùng hôm nay.
 - `peto logout`: ngắt kết nối máy này.
-- Ngắt từ xa (ví dụ mất máy): trên web, **Cài đặt → Peto Agent → Ngắt kết nối**.
+- Ngắt từ xa (ví dụ mất máy): trên web, **Cài đặt → Tài khoản**, bảng **Máy chạy Peto Agent**, nút **⋯ → Ngắt kết nối**.
 
 ## Dùng khóa OpenAI riêng (từ 0.31.0)
 

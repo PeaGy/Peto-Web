@@ -277,7 +277,6 @@ export interface ModelOption {
   key: string;
   label: string;
   description: string;
-  step_cost: number;
 }
 
 export interface AuthState {
@@ -912,8 +911,6 @@ export interface AgentDevice {
 
 export interface AgentDevices {
   devices: AgentDevice[];
-  steps_used: number;
-  steps_limit: number;
 }
 
 export async function getAgentDevice(userCode: string, signal?: AbortSignal): Promise<AgentDevicePending> {
@@ -958,6 +955,11 @@ export async function applyUsageReset(id: number): Promise<WeeklyUsage> {
 
 export async function listAgentDevices(): Promise<AgentDevices> {
   return json<AgentDevices>(await fetch("/api/agent/devices"));
+}
+
+/** Ngắt mọi máy Peto Agent của tài khoản (Cài đặt → Tài khoản → Ngắt mọi máy). */
+export async function revokeAllAgentDevices(): Promise<void> {
+  await json(await fetch("/api/agent/devices", { method: "DELETE" }));
 }
 
 export async function revokeAgentDevice(deviceId: string): Promise<void> {

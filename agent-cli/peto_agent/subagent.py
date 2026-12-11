@@ -145,9 +145,7 @@ def _step(session, items: list[dict], selection, final: bool) -> list[dict]:
         with contextlib.closing(session.models.stream(request)) as events:
             for event in events:
                 kind = event.get("type")
-                if kind == "meta":
-                    session._observe_steps(event)
-                elif kind == "error":
+                if kind == "error":
                     raise SubagentError(str(event.get("message") or "Máy chủ báo lỗi."))
                 elif kind == "done":
                     session._last_explore_request_id = event.get('_peto_request_id')

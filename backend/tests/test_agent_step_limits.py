@@ -20,7 +20,7 @@ from core import config
 from features.agent import api as agent_api
 from features.agent import gateway
 from test_agent_api import DEMO_TASK, connect, events_of
-from test_agent_gateway import bearer, request, signed_in, sse_events, steps_used
+from test_agent_gateway import bearer, request, signed_in, sse_events
 from test_claude import SCHEMA, TOOL, USER, message_events, sdk_with_responses
 from test_models import FakeStream
 
@@ -138,7 +138,6 @@ async def test_silence_before_any_output_is_a_retryable_timeout_and_refunds_the_
     error = response.json()["error"]
     assert error["code"] == "timeout" and response.headers["x-should-retry"] == "true"
     assert pi_ai_retries(error)
-    assert await steps_used(client) == 0
 
 
 async def test_silence_after_output_stops_without_making_the_app_resend_it(anon_client, client, monkeypatch, short_limits):
@@ -156,7 +155,6 @@ async def test_silence_after_output_stops_without_making_the_app_resend_it(anon_
     error = failed["response"]["error"]
     assert error["code"] == "stalled" and "làm tiếp" in error["message"]
     assert not pi_ai_retries(error)
-    assert await steps_used(client) == 1
 
 
 async def test_the_overall_cap_stops_a_busy_model_and_asks_to_split_the_work(anon_client, client, monkeypatch):

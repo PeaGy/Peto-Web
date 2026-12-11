@@ -5,7 +5,7 @@ from features.agent import install as agent_install
 
 
 def guide(question=''):
-    return agent_guide.build_agent_guide(install_command='', daily_steps=200, question=question)
+    return agent_guide.build_agent_guide(install_command='', question=question)
 
 
 def test_web_and_cli_share_all_command_summaries():
@@ -33,7 +33,7 @@ def test_the_guide_knows_the_desktop_app():
     # 1/12/2026: hỏi "peto agents app" thì Peto bảo không có .exe, vì hướng dẫn chỉ có CLI và chữ "agents" không bật nó.
     for text in ('peto agents app cơ', 'có ứng dụng máy tính không', 'Peto có app desktop không?'):
         assert guide(text).startswith('## Peto Agent reference'), text
-    text = agent_guide.build_agent_guide(install_command='irm https://peto.example/install.ps1 | iex', daily_steps=200,
+    text = agent_guide.build_agent_guide(install_command='irm https://peto.example/install.ps1 | iex',
                                          question='Peto Agent có file .exe không?')
     assert 'https://peto.example/download/' in text
     assert 'Desktop app: Windows 10/11 64-bit' in text and 'Run anyway' in text and 'No macOS build yet' in text

@@ -200,7 +200,7 @@ def direct_session(project, openai, *, max_steps=None, ui=None):
     direct = [*FEATURES, *(feature for feature in NEW_FEATURES if feature in cli.BUNDLE_FEATURES)]
     work.source_features = {"peto": list(FEATURES), "openai-key": direct}
     work.configure_models(cli._budget_rows(cli._direct_models()))
-    work.select("openai-key", "gpt-6-luna", connection=item.id, step_cost=0)
+    work.select("openai-key", "gpt-6-luna", connection=item.id)
     work.supported_efforts = ["low", "medium", "high"]
     return work
 
@@ -223,7 +223,7 @@ def test_direct_workflow_needs_no_peto_login_and_spends_no_peto_steps(project, o
     assert (project / "README.md").read_bytes() == "# Dự án thử (Peto)\r\nnội dung\r\n".encode()
     assert "Đã sửa dòng đầu README và lệnh kiểm chạy được." in ui.text
     assert "peto login" not in ui.text and "chưa đăng nhập" not in ui.text
-    assert "khóa riêng nên không tính bước Peto" in ui.text, "/usage chạy được khi không có máy chủ Peto"
+    assert "khóa riêng nên không tính vào mức dùng Peto" in ui.text, "/usage chạy được khi không có máy chủ Peto"
     assert "Khóa riêng trong phiên này · OpenAI: " in ui.text and "từ cache" in ui.text
     assert "platform.openai.com/usage" in ui.text, "token khóa riêng là số OpenAI trả, không phải hóa đơn"
     work = responses(openai, "work")

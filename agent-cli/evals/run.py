@@ -53,7 +53,6 @@ import harness  # noqa: E402
 import report  # noqa: E402
 
 EFFORT_LABELS = {"low": "thấp", "medium": "vừa", "high": "cao"}
-EFFORT_COST = {"low": 1, "medium": 1, "high": 2}
 
 
 def use_home(home: Path) -> None:
@@ -83,17 +82,15 @@ def cmd_login(args) -> int:
     host = socket.gethostname()
     config.device_name = lambda: f"Bài thi Peto · {host}"
     print("Đăng nhập riêng cho bài thi: trên web sẽ hiện thêm một máy tên \"Bài thi Peto\", thu hồi được trong "
-          "Cài đặt → Peto Agent. Bước bài thi dùng vẫn tính vào hạn mức ngày của tài khoản.")
+          "Cài đặt → Tài khoản. Bài thi tính vào mức dùng phiên và tuần của tài khoản.")
     return cli.login(UI(), server)
 
 
 def cmd_status(args) -> int:
     client = saved_client()
     me = client.json("GET", "/api/agent/me")
-    left = int(me.get("steps_limit") or 0) - int(me.get("steps_used") or 0)
-    models = ", ".join(f"{m.get('label')} ({m.get('key')}, {m.get('step_cost', 1)} bước/lượt)"
-                       for m in me.get("models") or [])
-    print(f"{client.server} · tài khoản {me.get('account')} · còn {left}/{me.get('steps_limit')} bước hôm nay")
+    models = ", ".join(f"{m.get('label')} ({m.get('key')})" for m in me.get("models") or [])
+    print(f"{client.server} · tài khoản {me.get('account')} · {cli._usage_text(me) or 'chưa có số liệu mức dùng'}")
     print(f"Model: {models or 'Peto'} · mức mặc định {me.get('default_effort')} · CLI trên máy chủ "
           f"{me.get('cli_version')} · bộ thi dùng peto {__version__}")
     return 0
@@ -143,20 +140,17 @@ def cmd_run(args) -> int:
             raise SystemExit(f"Bài {task.id} cần {', '.join(missing)} mà máy này chưa có.")
     client = saved_client()
     me = client.json("GET", "/api/agent/me")
-    models = me.get("models") or [{"key": "peto", "label": "Peto", "step_cost": 1}]
+    models = me.get("models") or [{"key": "peto", "label": "Peto"}]
     model = next((item for item in models if item.get("key") == args.model), None)
     if model is None:
         raise SystemExit(f"Tài khoản không dùng được model {args.model}. Có: {', '.join(m['key'] for m in models)}")
     effort = args.effort
     offered = me.get("agent_features") if isinstance(me.get("agent_features"), list) else []
     features = [*FEATURES, *(feature for feature in NEW_FEATURES if feature in offered)]
-    cost = EFFORT_COST[effort] * int(model.get("step_cost") or 1)
-    budget = sum(task.max_steps for task in tasks) * cost
-    left = int(me.get("steps_limit") or 0) - int(me.get("steps_used") or 0)
-    print(f"{len(tasks)} bài · {model.get('label')} · mức {EFFORT_LABELS[effort]} · mỗi lượt tính {cost} bước · "
-          f"tối đa {budget} bước (thường ít hơn nhiều) · hôm nay còn {left} bước.")
-    if budget > left:
-        print("Cảnh báo: có thể hết bước giữa chừng; bài nào không đủ bước sẽ bị bỏ.")
+    calls = sum(task.max_steps for task in tasks)
+    print(f"{len(tasks)} bài · {model.get('label')} · mức {EFFORT_LABELS[effort]} · tối đa {calls} lượt gọi model "
+          f"(thường ít hơn nhiều) · {cli._usage_text(me) or 'chưa có số liệu mức dùng'}.")
+    print("Bài thi tính vào mức dùng của tài khoản; hết mức giữa chừng thì các bài sau bị bỏ.")
     if not args.yes:
         try:
             if input("Chạy? [y/N] ").strip().lower() != "y":
@@ -177,16 +171,16 @@ def cmd_run(args) -> int:
         name = task.id if seen[task.id] == 1 else f"{task.id}~{seen[task.id]}"
         try:
             me = client.json("GET", "/api/agent/me")
-            left = int(me.get("steps_limit") or 0) - int(me.get("steps_used") or 0)
+            blocked = (me.get("usage") or {}).get("blocked")
         except ApiError:
-            left = task.max_steps * cost
-        if left < task.max_steps * cost:
-            print(f"–  {name}: bỏ qua, hôm nay chỉ còn {left} bước")
+            blocked = None
+        if isinstance(blocked, dict):
+            print(f"–  {name}: bỏ qua, {blocked.get('message') or 'tài khoản đã hết mức dùng'}")
             run["skipped"].append(name)
             continue
         print(f"▶  {name} · {task.title}", flush=True)
         record = harness.run_task(task, client, work=work, out=out, model=model["key"], effort=effort,
-                                  step_cost=int(model.get("step_cost") or 1), timeout=args.timeout, keep=args.keep,
+                                  timeout=args.timeout, keep=args.keep,
                                   name=name, features=features)
         run["tasks"].append(name)
         (out / "run.json").write_text(json.dumps(run, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -255,7 +249,7 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--yes", action="store_true", help="không hỏi lại trước khi chạy")
     again = commands.add_parser("report", help="viết lại report.md")
     again.add_argument("folder")
-    versus = commands.add_parser("compare", help="so hai lượt thi (trước và sau một thay đổi), không tốn bước")
+    versus = commands.add_parser("compare", help="so hai lượt thi (trước và sau một thay đổi), không gọi model")
     versus.add_argument("first")
     versus.add_argument("second")
     args = parser.parse_args(argv)

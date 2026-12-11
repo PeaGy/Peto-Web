@@ -5,9 +5,9 @@ import { getConversationSettings, updateConversation, type ModelOption } from '.
 
 vi.mock('../src/shared/api/api', async original => ({ ...await original<typeof import('../src/shared/api/api')>(), updateConversation: vi.fn(), getConversationSettings: vi.fn() }));
 const models: ModelOption[] = [
-  { key: 'peto', label: 'Peto', description: '', step_cost: 1, efforts: ['low', 'medium', 'high'] },
-  { key: 'luna', label: 'Luna', description: '', step_cost: 1, efforts: ['none', 'low', 'medium', 'high', 'xhigh', 'max'] },
-  { key: 'haiku', label: 'Haiku', description: '', step_cost: 1, efforts: ['low', 'medium', 'high', 'xhigh', 'max'] },
+  { key: 'peto', label: 'Peto', description: '', efforts: ['low', 'medium', 'high'] },
+  { key: 'luna', label: 'Luna', description: '', efforts: ['none', 'low', 'medium', 'high', 'xhigh', 'max'] },
+  { key: 'haiku', label: 'Haiku', description: '', efforts: ['low', 'medium', 'high', 'xhigh', 'max'] },
 ];
 const deferred = () => { let resolve!: () => void; const promise = new Promise<void>(yes => { resolve = yes; }); return { promise, resolve }; };
 beforeEach(() => { localStorage.clear(); vi.resetAllMocks(); vi.mocked(updateConversation).mockResolvedValue(); });

@@ -43,10 +43,8 @@ class Suggestion:
 
 
 def model_option(model: dict) -> tuple[str, str]:
-    """("sol", "6.1 Sol · Mạnh nhất, của OpenAI · tính 4 bước") từ một model máy chủ trả trong /api/agent/me."""
-    cost = int(model.get("step_cost") or 1)
-    description = f"{model.get('label') or model['key']} · {model.get('description') or ''}".rstrip(" ·")
-    return model["key"], description + (f" · tính {cost} bước" if cost > 1 else "")
+    """("sol", "6.2 Sol · Mạnh nhất, của OpenAI") từ một model máy chủ trả trong /api/agent/me."""
+    return model["key"], f"{model.get('label') or model['key']} · {model.get('description') or ''}".rstrip(" ·")
 
 
 def use_models(models: list[dict]) -> None:
@@ -58,8 +56,8 @@ def use_models(models: list[dict]) -> None:
 
 
 EFFORT_CHOICES = {"none": "Không suy luận", "low": "Nhanh, suy nghĩ ít", "medium": "Cân bằng giữa nhanh và kỹ",
-                  "high": "Cao · nhân đôi số bước", "xhigh": "Rất cao · nhân đôi số bước",
-                  "max": "Tối đa · nhân đôi số bước"}
+                  "high": "Cao · suy nghĩ kỹ hơn", "xhigh": "Rất cao · suy nghĩ rất kỹ",
+                  "max": "Tối đa · suy nghĩ kỹ nhất"}
 
 
 def use_efforts(efforts: list[str]) -> None:
