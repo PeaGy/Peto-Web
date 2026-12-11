@@ -103,7 +103,7 @@ async def get_usage(response: Response, owner: str = Depends(current_owner)) -> 
 
 @router.post('/api/usage/resets/{reset_id}/use')
 async def use_reset(reset_id: int, owner: str = Depends(current_owner)) -> dict:
-    """Dùng một lượt đặt lại: cửa sổ tuần (và phiên) mới bắt đầu từ bây giờ. Không gỡ mức chung của cả web."""
+    """Dùng một lượt đặt lại: cửa sổ tuần (và phiên) mới bắt đầu từ bây giờ. Không gỡ chặn theo hạn mức Grok của cả web."""
     now = time.time()
     async with connect() as db:
         cursor = await db.execute(
@@ -164,13 +164,10 @@ async def admin_accounts(response: Response, _owner: str = Depends(owner_only)) 
     accounts.sort(key=lambda item: -item['_spent'])
     for item in accounts:
         del item['_spent']
-    total, frees_at = await limits.global_state(now)
     pool = await grok_pool.state(now)
     return {
         'grok_pool': pool.public() if pool else None,
         'accounts': accounts,
-        'global': {'used_percent': percent(total, config.USAGE_GLOBAL_WEEKLY_USD),
-                   'limited': config.USAGE_GLOBAL_WEEKLY_USD > 0, 'frees_at': frees_at},
         'enforced': config.USAGE_ENFORCE,
         'tiers': [{'key': key, 'label': label, 'weekly_usd': limits.tier_pool(key)} for key, label in limits.TIERS.items()],
     }

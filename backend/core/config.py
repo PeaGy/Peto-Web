@@ -100,9 +100,6 @@ USAGE_PLUS_WEEKLY_USD = _env_float("PETO_USAGE_PLUS_WEEKLY_USD", 15.0, 0.0, 10_0
 # để không tiêu hết cả tuần trong một buổi (5/12/2026 một tài khoản tiêu 31 USD trong một ngày).
 USAGE_SESSION_HOURS = _env_float("PETO_USAGE_SESSION_HOURS", 5.0, 0.5, 168.0)
 USAGE_SESSION_PERCENT = _env_float("PETO_USAGE_SESSION_PERCENT", 30.0, 1.0, 100.0)
-# Mức chung của mọi tài khoản không phải chủ web trong 7 ngày gần nhất, để hạn mức Grok (dùng chung với bot Discord)
-# không bị chạm 100% dù có nhiều người đăng ký. 0 là không giới hạn chung.
-USAGE_GLOBAL_WEEKLY_USD = _env_float("PETO_USAGE_GLOBAL_WEEKLY_USD", 40.0, 0.0, 100_000.0)
 # Hạn mức tuần thật của gói Grok (features/usage/grok_pool.py): endpoint mà lệnh /usage của Grok CLI gọi, đọc bằng chính
 # token OAuth của Peto. Khi hạn mức Grok (dùng chung với bot Discord) vượt PETO_GROK_POOL_GUARD_PERCENT %, mọi tài khoản
 # không phải chủ web tạm dừng tới lúc đặt lại; 0 là chỉ hiện trên /admin, không chặn. Để trống URL là tắt hẳn.

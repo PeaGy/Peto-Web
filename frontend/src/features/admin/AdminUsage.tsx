@@ -71,10 +71,8 @@ export function AdminUsageCard({ onUnauthorized, onForbidden }: { onUnauthorized
     }
   }
 
-  const aside = data && <span className="adm-usage-global">
-    {data.global.limited ? <>Mức chung đã dùng <b>{percentLabel(data.global.used_percent)}</b></> : 'Không giới hạn chung'}
-    {!data.enforced && ' · đang chỉ đo'}
-  </span>;
+  // Mức chung 40 USD đã bỏ (11/12/2026): chỉ còn ô hạn mức Grok thật bên dưới; báo khi máy chủ đang chỉ đo.
+  const aside = data && !data.enforced && <span className="adm-usage-aside">Đang chỉ đo, chưa chặn ai</span>;
   const label = (key: string) => data?.tiers.find(tier => tier.key === key)?.label ?? key;
 
   return <section className="adm-card adm-usage">

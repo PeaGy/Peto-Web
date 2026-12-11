@@ -124,7 +124,6 @@ export interface AdminGrokPool {
 export interface AdminUsage {
   grok_pool?: AdminGrokPool | null;
   accounts: AdminUsageAccount[];
-  global: { used_percent: number; limited: boolean; frees_at: number | null };
   enforced: boolean;
   tiers: { key: 'basic' | 'plus'; label: string; weekly_usd: number }[];
 }

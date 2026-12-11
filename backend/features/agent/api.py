@@ -464,7 +464,7 @@ async def step(request: Request, device: dict = Depends(device_auth)):
         raise HTTPException(status_code=err.status, detail=err.message) from None
     if effort not in ai_models.supported_efforts(model.key):
         raise HTTPException(status_code=400, detail="Model này không hỗ trợ mức suy nghĩ đã chọn.")
-    # Hạn mức theo tuần, phiên và mức chung (features/usage/limits.py) trước giới hạn bước theo ngày.
+    # Hạn mức theo tuần, phiên và hạn mức Grok thật (features/usage/limits.py) trước giới hạn bước theo ngày.
     await usage_limits.guard(owner)
     day = _today()
     # Chủ web chọn tính bước theo giá: model đắt tính nhiều bước hơn, nhân với mức suy nghĩ.

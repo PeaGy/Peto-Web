@@ -4,7 +4,8 @@ Peto đăng nhập xAI bằng client OAuth của Grok CLI, và cùng token đó 
 ``GET {PETO_GROK_POOL_URL}`` (mặc định ``https://cli-chat-proxy.grok.com/v1/billing?format=credits``, chính đường dẫn
 lệnh ``/usage`` của Grok CLI gọi) trả ``config.creditUsagePercent``, ``config.currentPeriod`` (tuần, ``start``/``end``) và
 ``config.productUsage``. Endpoint này không có trong tài liệu của xAI nên có thể đổi bất cứ lúc nào: lỗi chỉ làm ô trên
-/admin ghi "chưa đọc được" và bỏ qua lớp chặn theo hạn mức Grok; mức chung của Peto (features/usage/limits.py) vẫn chạy.
+/admin ghi "chưa đọc được" và bỏ qua lớp chặn theo hạn mức Grok; khi đó chỉ còn mức tuần và phiên của từng tài khoản
+(mức chung 40 USD đã bỏ ngày 11/12/2026, chủ web chọn dựa vào pool thật).
 
 Hạn mức này dùng chung với bot Discord và với chủ web, nên khi nó vượt PETO_GROK_POOL_GUARD_PERCENT thì mọi tài khoản
 không phải chủ web tạm dừng tới lúc đặt lại. Đọc lại tối đa mỗi REFRESH_SECONDS giây; lỗi giữ FAILURE_SECONDS giây.
