@@ -159,11 +159,11 @@ Short map; the full sections are in the note files named in each line.
 - Registration is open by the owner's explicit decision. Do not add an allowlist or invite code unless asked for it.
   Per-account usage is a weekly pool like Grok's (owner's call, 2026-11-23): `features/usage` and `usage_ledger`
   measure every model call and image per account, Peto included, with a 7-day window. Since 2026-12-10
-  (`features/usage/limits.py`) a new turn is blocked when the account's 5-hour session, its week (plan Free 5 USD,
-  Plus 15 USD, set by the owner in `/admin`) or the shared cap of all non-owner accounts (40 USD over 7 days, about 80%
-  of the owner's Grok pool, which the Discord bot shares) is used up; owner accounts are never blocked, and
+  (`features/usage/limits.py`) a new turn is blocked when the account's 5-hour session or its week (plan Free 5 USD,
+  Plus 15 USD, set by the owner in `/admin`) is used up; owner accounts are never blocked, and
   `PETO_USAGE_ENFORCE=0` goes back to measuring. Non-owner accounts also pause when the real Grok pool (read with Peto's
-  token, `features/usage/grok_pool.py`) reaches `PETO_GROK_POOL_GUARD_PERCENT` (90). The Peto Agent daily step cap and the monthly Giọng Peto allowance
+  token, `features/usage/grok_pool.py`; the Discord bot shares it) reaches `PETO_GROK_POOL_GUARD_PERCENT` (90). The
+  40 USD rolling shared cap was removed on 2026-12-11 by the owner's choice. The Peto Agent daily step cap and the monthly Giọng Peto allowance
   (`PETO_TTS_FREE_CHARS_MONTHLY`) stay as they are. The OpenAI model gates in `ai/models.py` (Luna for
   signed-in accounts, Terra and Sol for `PETO_OWNER_ACCOUNTS`) are also the owner's call.
 - Google, GitHub and email accounts must never resolve to a Discord ID — that isolation is the

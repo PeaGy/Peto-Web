@@ -99,14 +99,14 @@ Discord bot, reached 97%. The owner estimates that pool at about 50 USD a week a
 for Peto's users; only the bot and Claude's live checks need room. The daily Agent step cap did not help because a
 step's cost varies more than tenfold.
 
-- **Three limits, checked before every new turn** by `limits.check(owner)`, in this order: the **week** (the
+- **Limits checked before every new turn** by `limits.check(owner)`, in this order: the **week** (the
   `usage_windows` 7-day window; 100% = `PETO_USAGE_WEEKLY_USD`, 5, or `PETO_USAGE_PLUS_WEEKLY_USD`, 15, for tier
   Plus), the **session** (`PETO_USAGE_SESSION_PERCENT`, 30, % of the week in `PETO_USAGE_SESSION_HOURS`, 5, like
   Claude's "Current session"; a session starts at the first ledger row after the previous one ended, derived from the
-  ledger, no table), and the **shared cap** (`PETO_USAGE_GLOBAL_WEEKLY_USD`, 40, the sum of every non-owner account
-  over the last 7 days, rolling; 0 = none). Unflushed in-memory ledger rows count. A running turn is never cut; only
+  ledger, no table), then the real Grok pool guard (below). The 40 USD rolling shared cap was removed on 2026-12-11
+  (see the log). Unflushed in-memory ledger rows count. A running turn is never cut; only
   the next one is refused, so one turn can overshoot, like Claude. Owner accounts are never blocked;
-  `PETO_USAGE_ENFORCE=0` goes back to measuring only. The shared total is cached 15 seconds.
+  `PETO_USAGE_ENFORCE=0` goes back to measuring only.
 - **Where.** `POST /api/chat` (Chat, Companion, Deep research) before any message is written, `POST /api/agent/step`
   before the daily step cap, the ph gateway `/api/agent/v1/responses` and `/search`, the AIRI gateway, and
   `POST /api/imagine` (after the idempotent replay check). HTTP surfaces answer 429 with the Vietnamese message,
@@ -123,7 +123,7 @@ step's cost varies more than tenfold.
   name like Claude ("Peagy · Owner").
 - **Gifted resets** (`usage_resets`): the owner grants one with `POST /api/admin/usage/resets {owner, days 1–30}`; the
   account sees it in `GET /api/usage` (`resets`) and uses it itself with `POST /api/usage/resets/{id}/use`, which
-  starts a new 7-day window (and session) now. It does not lift the shared cap.
+  starts a new 7-day window (and session) now. It does not lift the Grok pool guard.
 - **`GET /api/usage`** adds `tier`, `tier_label`, `session {hours, started_at, resets_at, used_percent}`, `blocked
   {scope, resets_at, message}` and `resets`; `measuring` is now `not PETO_USAGE_ENFORCE`. Still percentages only.
   `GET /api/admin/usage/accounts` lists accounts used in 7 days, Plus or holding a reset, with week and session percent
@@ -161,7 +161,7 @@ a week (`cursor.included_usage.weekly_cents: 4615` in grok.com `/rest/plan/profi
 - Cached 120 s (errors 60 s). The per-turn check uses `state(wait=False)`: a stale reading is used at once and the
   refresh runs in the background, so a turn never waits on xAI (only the very first reading after a restart is awaited).
 - Guard: when the pool reaches `PETO_GROK_POOL_GUARD_PERCENT` (90; 0 = show only) every non-owner account is blocked
-  until the pool's `end`, as scope `global` (so the app and ph show it like the shared cap): "Peto tạm dừng vì hạn mức Grok
+  until the pool's `end`, as scope `global` (code `usage_global` on the gateways): "Peto tạm dừng vì hạn mức Grok
   của cả web sắp hết. Bạn thử lại sau … nhé." Off when `PETO_AI_PROVIDER` is not `xai`.
 - `/admin` → "Mức dùng theo tài khoản" shows "Hạn mức Grok của cả web N%", the reset time, each product and the guard.
 - Tests: six in `test_usage_limits.py` (the live reply shape, off without xAI, guard and owner, unreadable never blocks,
@@ -258,6 +258,19 @@ default to `chat`. `conversations.persona` (`assistant` or `roleplay`) was added
 created (old databases keep it, unused).
 
 # Dated log (newest first)
+
+## Shared cap removed, the real Grok pool decides (2026-12-11, branch `usage-drop-global`)
+
+`/admin` showed "Mức chung đã dùng 85%" while the real Grok pool stood at 4%. The shared cap summed non-owner spend
+over a rolling 7 days, so about 33.5 USD one account spent on 12-05/06 still counted, although the Grok pool had
+reset at 21:11 on 12-09. At 100% it would have blocked every non-owner account with the real pool nearly empty.
+Offered: align the cap to the Grok week, or drop it. The owner dropped it, since the real pool is read already.
+`PETO_USAGE_GLOBAL_WEEKLY_USD`, `limits.global_state` and its cache are gone; `/api/admin/usage/accounts` no longer
+sends `global`, and `/admin` only says "Đang chỉ đo, chưa chặn ai" when enforcement is off. Scope `global` and code
+`usage_global` stay for the Grok pool guard. Trade-off accepted by the owner: when the pool cannot be read (token
+error, xAI changes the endpoint) only each account's week and session limit remain. Tests: the old shared-cap test
+became one where ten accounts spending 9 USD together block nobody and the admin payload has no `global`;
+`AdminDashboard.test.tsx` checks the "Mức chung" line is gone.
 
 ## Owner accounts show "Owner", not "Pro" (2026-12-10, branch `usage-owner-label`)
 

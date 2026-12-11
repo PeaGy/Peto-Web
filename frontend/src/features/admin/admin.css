@@ -157,8 +157,7 @@
 
 /* Mức dùng theo tài khoản (AdminUsage.tsx, 10/12/2026). */
 .adm-usage { margin-top: 12px; }
-.adm-usage-global { color: var(--muted); font-size: 13px; }
-.adm-usage-global b { color: var(--text); font-weight: 600; }
+.adm-usage-aside { color: var(--muted); font-size: 13px; }
 .adm-usage-name { display: grid; text-align: left; }
 .adm-usage-name small { font-size: 12px; }
 .adm-usage-cell { display: inline-flex; align-items: center; justify-content: flex-end; gap: 8px; }

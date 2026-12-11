@@ -19,7 +19,7 @@ const usageData: adminApi.AdminUsage = {
     { owner: 'discord:1', provider: 'discord', name: 'Chủ web', tier: 'basic', unlimited: true, used_percent: 48,
       session_percent: 10, resets_at: 1_760_500_000, open_resets: 0 },
   ],
-  global: { used_percent: 34, limited: true, frees_at: null }, enforced: true,
+  enforced: true,
   tiers: [{ key: 'basic', label: 'Free', weekly_usd: 5 }, { key: 'plus', label: 'Plus', weekly_usd: 15 }],
 };
 
@@ -73,7 +73,7 @@ describe('Trang Quản trị → Mức dùng theo tài khoản', () => {
     const card = within(await screen.findByRole('table', { name: 'Mức dùng theo tài khoản' }));
     expect(card.getByText('Bạn của chủ web')).toBeTruthy();
     expect(card.getByText('Owner', { selector: 'td' })).toBeTruthy();
-    expect(screen.getByText(/Mức chung đã dùng/).textContent).toBe('Mức chung đã dùng 34%');
+    expect(screen.queryByText(/Mức chung/)).toBeNull();
     expect(screen.getByText(/Hạn mức Grok của cả web/).textContent).toBe('Hạn mức Grok của cả web 12%');
     expect(screen.getByText(/Grok Bot 9% · API 3%/).textContent).toContain('tới 90% thì tạm dừng');
     fireEvent.change(card.getByRole('combobox', { name: 'Hạng của Bạn của chủ web' }), { target: { value: 'plus' } });

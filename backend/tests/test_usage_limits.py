@@ -26,7 +26,6 @@ async def _wipe():
         for table in ('usage_ledger', 'usage_windows', 'usage_tiers', 'usage_resets'):
             await conn.execute(f'DELETE FROM {table}')
         await conn.commit()
-    limits.clear_cache()
     grok_pool.clear()
 
 
@@ -38,7 +37,6 @@ async def clean(monkeypatch):
     monkeypatch.setattr(config, 'USAGE_PLUS_WEEKLY_USD', 3.0)
     monkeypatch.setattr(config, 'USAGE_SESSION_HOURS', 5.0)
     monkeypatch.setattr(config, 'USAGE_SESSION_PERCENT', 30.0)
-    monkeypatch.setattr(config, 'USAGE_GLOBAL_WEEKLY_USD', 10.0)
     monkeypatch.setattr(config, 'OWNER_ACCOUNTS', frozenset())
     monkeypatch.setattr(rate_file, 'load', lambda: ({}, 'ok'))
     yield
@@ -54,7 +52,6 @@ async def spend(owner, usd, at, surface='chat'):
         await conn.execute('INSERT INTO usage_windows (owner, started_at) VALUES (?, ?) ON CONFLICT(owner) DO NOTHING',
                            (owner, at))
         await conn.commit()
-    limits.clear_cache()
 
 
 async def user(owner):
@@ -100,19 +97,15 @@ async def test_an_old_session_no_longer_counts(clean):
     assert state.session_started_at is None and state.session_rows == []
 
 
-async def test_global_cap_covers_every_account_but_the_owner(clean, monkeypatch):
+async def test_no_shared_cap_only_the_real_grok_pool_pauses_everyone(clean, client, monkeypatch):
+    """11/12/2026: mức chung 40 USD trượt theo 7 ngày đã bỏ; nhiều tài khoản cộng lại tiêu nhiều cũng không chặn ai."""
     now = time.time()
-    monkeypatch.setattr(config, 'OWNER_ACCOUNTS', frozenset({ADMIN}))
-    await spend(ADMIN, 50, now - DAY)                       # chủ web không tính vào mức chung
     for index in range(10):
-        await spend(f'google:nguoi-{index}', 1.0, now - (6 - index * 0.5) * DAY)
-    block = await limits.check(THIRD)                       # chưa dùng gì vẫn bị mức chung chặn
-    assert block.scope == 'global' and 'mức dùng chung' in block.message
-    # Tổng xuống dưới 10 USD khi dòng cũ nhất (6 ngày trước) ra khỏi khoảng 7 ngày.
-    assert block.resets_at == pytest.approx(now - 6 * DAY + 7 * DAY)
-    assert await limits.check(ADMIN) is None
-    monkeypatch.setattr(config, 'USAGE_GLOBAL_WEEKLY_USD', 0.0)
+        await spend(f'google:nguoi-{index}', 0.9, now - (6 - index * 0.5) * DAY)
     assert await limits.check(THIRD) is None
+    monkeypatch.setattr(config, 'OWNER_ACCOUNTS', frozenset({TEST_OWNER}))
+    admin = (await client.get('/api/admin/usage/accounts')).json()
+    assert 'global' not in admin and 'accounts' in admin
 
 
 async def test_owner_accounts_and_switching_enforcement_off_are_never_blocked(clean, monkeypatch):

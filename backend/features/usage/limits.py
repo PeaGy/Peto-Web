@@ -1,17 +1,18 @@
 """Hạn mức dùng theo tài khoản: bước 2 của pool hằng tuần như Grok (10/12/2026).
 
 Bước 1 (23/11/2026) chỉ đo: ``usage_ledger`` ghi từng lần gọi model và ảnh. Từ bước 2, trước mỗi lượt (Chat, Nghiên
-cứu sâu, Companion, Peto Agent, cổng của ph, cổng AIRI, Tạo ảnh) máy chủ kiểm ba mức, theo thứ tự:
+cứu sâu, Companion, Peto Agent, cổng của ph, cổng AIRI, Tạo ảnh) máy chủ kiểm, theo thứ tự:
 
 - **Phiên**: mỗi USAGE_SESSION_HOURS giờ chỉ được USAGE_SESSION_PERCENT % mức tuần (như "Current session" của Claude).
   Phiên bắt đầu ở lần dùng đầu tiên sau khi phiên trước hết, suy ra từ chính sổ mức dùng nên không cần bảng riêng.
 - **Tuần**: cửa sổ 7 ngày của ``usage_windows``; mức theo hạng (Free, Plus do chủ web gán).
-- **Chung**: tổng của mọi tài khoản không phải chủ web trong 7 ngày gần nhất, để hạn mức Grok (dùng chung với bot
-  Discord) không chạm 100% dù nhiều người đăng ký.
+- **Hạn mức Grok thật** (features/usage/grok_pool.py): tới PETO_GROK_POOL_GUARD_PERCENT thì mọi tài khoản không phải
+  chủ web tạm dừng tới lúc pool đặt lại. Mức chung 40 USD trượt theo 7 ngày đã bỏ (11/12/2026, chủ web chọn): nó không
+  khớp tuần của pool Grok nên còn đếm phần pool đã đặt lại.
 
 Chi phí lấy như trang Quản trị: Grok dùng số tiền xAI tự báo, model khác dùng tệp đơn giá, ảnh dùng PETO_USAGE_IMAGE_USD;
 dòng chưa có giá không tính. Lượt đang chạy không bị cắt ngang: chỉ lượt sau bị chặn, như Claude. Tài khoản chủ web
-không bị giới hạn. Lượt đặt lại do chủ web tặng mở cửa sổ tuần mới ngay lúc người dùng bấm dùng, nhưng không gỡ mức chung.
+không bị giới hạn. Lượt đặt lại do chủ web tặng mở cửa sổ tuần mới ngay lúc người dùng bấm dùng, nhưng không gỡ chặn theo hạn mức Grok.
 """
 from __future__ import annotations
 
@@ -33,11 +34,8 @@ from storage.connection import connect
 # Tên hạng giữ nguyên tiếng Anh như mọi app (chủ web dặn 10/12/2026); tài khoản chủ web hiện là Owner (chủ web chọn 10/12/2026: không phải gói trả tiền).
 TIERS = {'basic': 'Free', 'plus': 'Plus'}
 OWNER_PLAN = 'Owner'
-GLOBAL_CACHE_SECONDS = 15
 ROW_COLUMNS = ('at', 'surface', 'service', 'slug', 'input_tokens', 'cached_tokens', 'output_tokens',
                'cache_write_tokens', 'search_calls', 'cost_ticks', 'images')
-
-_global_cache: dict = {}
 
 
 def tier_pool(tier: str) -> float:
@@ -156,42 +154,6 @@ async def account(owner: str, now: float | None = None) -> Account:
                    week_rows=rows, session_started_at=session_start, session_rows=session_rows, rates=rates)
 
 
-async def global_state(now: float | None = None) -> tuple[float, float | None]:
-    """Tổng chi phí 7 ngày gần nhất của mọi tài khoản không phải chủ web, và lúc tổng sẽ xuống dưới mức chung (nếu đang
-    vượt). Giữ kết quả vài giây vì mọi lượt của mọi người đều hỏi."""
-    now = time.time() if now is None else now
-    cached = _global_cache.get('value')
-    if cached and now - cached[0] < GLOBAL_CACHE_SECONDS:
-        return cached[1], cached[2]
-    since = now - WINDOW_SECONDS
-    owners = sorted(config.OWNER_ACCOUNTS)
-    exclude = f' AND owner NOT IN ({", ".join("?" * len(owners))})' if owners else ''
-    async with connect() as db:
-        rows = await _rows(db, f'SELECT owner, {", ".join(ROW_COLUMNS)} FROM usage_ledger WHERE at >= ?{exclude}',
-                           (since, *owners))
-    rows += [row for row in _pending() if row['owner'] not in config.OWNER_ACCOUNTS and row['at'] >= since]
-    rates, _ = rate_file.load()
-    priced = sorted(((row['at'], row_cost(row, rates)) for row in rows), key=lambda item: item[0])
-    priced = [(at, cost) for at, cost in priced if cost is not None]
-    total = sum(cost for _, cost in priced)
-    cap = config.USAGE_GLOBAL_WEEKLY_USD
-    frees_at = None
-    if cap > 0 and total >= cap:
-        # Mức chung trượt theo 7 ngày: tổng xuống dưới mức khi đủ dòng cũ nhất ra khỏi khoảng 7 ngày.
-        left = total
-        for at, cost in priced:
-            left -= cost
-            if left < cap:
-                frees_at = at + WINDOW_SECONDS
-                break
-    _global_cache['value'] = (now, total, frees_at)
-    return total, frees_at
-
-
-def clear_cache() -> None:
-    _global_cache.clear()
-
-
 def when(at: float, now: float) -> str:
     """Giờ đặt lại theo giờ Việt Nam: "20:00" nếu trong hôm nay, "20:00, Thứ Ba 25/11" nếu ngày khác."""
     zone = ZoneInfo(config.DEFAULT_TIMEZONE)
@@ -234,14 +196,8 @@ async def check(owner: str, now: float | None = None) -> Block | None:
         return Block('session', state.session_resets_at,
                      f'Bạn đã dùng hết mức của phiên {hours} giờ này. Phiên mới bắt đầu lúc '
                      f'{when(state.session_resets_at, now)}.')
-    if config.USAGE_GLOBAL_WEEKLY_USD > 0:
-        total, frees_at = await global_state(now)
-        if total >= config.USAGE_GLOBAL_WEEKLY_USD:
-            frees_at = frees_at or now + 3600
-            return Block('global', frees_at,
-                         'Peto đã chạm mức dùng chung của tuần cho mọi tài khoản. Bạn thử lại sau '
-                         f'{when(frees_at, now)} nhé.')
-    # Hạn mức Grok thật (dùng chung với bot Discord) sắp hết: cùng loại "global" để ứng dụng và ph hiện như mức chung.
+    # Hạn mức Grok thật (dùng chung với bot Discord) sắp hết. Loại "global" (mã usage_global ở hai cổng) vì chặn mọi
+    # tài khoản không phải chủ web, không riêng ai; ứng dụng và ph đã hiện loại này.
     guard = config.GROK_POOL_GUARD_PERCENT
     if guard > 0:
         pool = await grok_pool.state(now, wait=False)
