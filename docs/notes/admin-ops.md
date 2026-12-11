@@ -316,7 +316,7 @@ bot's log has member Discord IDs and `peto-web`'s access log has client IPs, whi
 First night (2026-12-11): the `.age` pair of 20:31 UTC (03:31 Vietnam time; the file name carries the UTC date,
 12-10) has `user:peto-deploy:r--` and Yui's 04:00 pull fetched it as `peto-deploy`. Yui's older 03:03 job "Sao lưu
 database peto-web", a separate database copy pulled with `ssh peto-vps` as `ubuntu`, failed because that key was
-removed, leaving a 0-byte file; its last good run was 03:01 on 12-10. It will fail every night until Yui removes it.
+removed, leaving a 0-byte file; its last good run was 03:01 on 12-10. Yui removed that job and the 0-byte file the same day.
 
 ## Backups at night, encrypted copy for another machine (2026-12-05, branch `backup-offsite-age`)
 
