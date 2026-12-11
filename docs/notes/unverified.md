@@ -27,6 +27,9 @@ line once it has been tried, and record the result in the area's note file. Paid
   The drill files were deleted — `admin-ops.md`, "Backups at night, encrypted copy for another machine".
 - [ ] The first night run with encryption (2026-12-05 20:33 UTC): the log shows "Đã mã hóa bản sao để chép ra ngoài",
   the web was down only for the backup itself, and Yui pulled the new pair at about 04:00 Vietnam time and kept 7.
+- [ ] The Grok pool alert mail through real Resend: after `PETO_ALERT_EMAIL` is set on the VPS, a real outage (or a
+  wrong `PETO_GROK_POOL_URL` for 30 minutes on a test run the owner allows) sends one mail and a recovery mail —
+  `admin-ops.md`, "Mail when the Grok pool cannot be read".
 - [ ] Grok pool on the VPS (`grok-pool`): /admin shows the same percent and reset as grok.com's Usage page, the reading
   refreshes every couple of minutes, and a pool at 90% pauses a non-owner test account — `admin-ops.md`, "The real Grok
   pool".

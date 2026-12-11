@@ -9,14 +9,20 @@ lệnh ``/usage`` của Grok CLI gọi) trả ``config.creditUsagePercent``, ``c
 
 Hạn mức này dùng chung với bot Discord và với chủ web, nên khi nó vượt PETO_GROK_POOL_GUARD_PERCENT thì mọi tài khoản
 không phải chủ web tạm dừng tới lúc đặt lại. Đọc lại tối đa mỗi REFRESH_SECONDS giây; lỗi giữ FAILURE_SECONDS giây.
+
+Báo lỗi (11/12/2026, chủ web chọn thư thay vì nhờ Yui dò log): không đọc được liên tục PETO_GROK_POOL_ALERT_MINUTES
+phút thì gửi một thư tới PETO_ALERT_EMAIL qua Resend, đọc lại được thì gửi thêm một thư. Mỗi đợt lỗi chỉ một thư.
+Pool chỉ được đọc khi có người dùng hoặc mở /admin, nên lúc web vắng thư có thể tới muộn hơn.
 """
 from __future__ import annotations
 
 import asyncio
 from dataclasses import dataclass, field
 from datetime import datetime
+import html
 import logging
 import time
+from zoneinfo import ZoneInfo
 
 import httpx
 
@@ -97,12 +103,63 @@ async def _fetch() -> Pool:
         logger.warning("Chưa đọc được hạn mức Grok: HTTP %s", response.status_code)
         return Pool(error=f'xAI trả HTTP {response.status_code}.')
     try:
-        return parse(response.json())
+        pool = parse(response.json())
     except ValueError:
-        return Pool(error='Dữ liệu hạn mức Grok không phải JSON.')
+        pool = Pool(error='Dữ liệu hạn mức Grok không phải JSON.')
+    if pool.error:
+        logger.warning("Chưa đọc được hạn mức Grok: %s", pool.error)
+    return pool
 
 
 _refreshing: asyncio.Task | None = None
+# Đợt lỗi đang diễn ra: bắt đầu lúc nào, đã gửi thư chưa. Thư gửi nền; giữ tham chiếu để task không bị thu dọn.
+_failing_since: float | None = None
+_alerted = False
+_mail_tasks: set[asyncio.Task] = set()
+
+
+def _clock(at: float) -> str:
+    return datetime.fromtimestamp(at, ZoneInfo(config.DEFAULT_TIMEZONE)).strftime('%H:%M ngày %d/%m')
+
+
+async def _mail(subject: str, text: str, key: str) -> None:
+    from features.accounts.email_login import EmailError, deliver
+    body = ''.join(f'<p>{html.escape(line)}</p>' for line in text.split('\n') if line)
+    try:
+        await deliver(config.ALERT_EMAIL, subject, text, body, key)
+    except EmailError:
+        logger.warning("Chưa gửi được thư báo hạn mức Grok.")
+
+
+def _send(subject: str, text: str, key: str) -> None:
+    if not config.ALERT_EMAIL or not config.RESEND_API_KEY:
+        logger.warning("Không có PETO_ALERT_EMAIL hoặc RESEND_API_KEY nên không gửi thư báo hạn mức Grok.")
+        return
+    task = asyncio.create_task(_mail(subject, text, key))
+    _mail_tasks.add(task)
+    task.add_done_callback(_mail_tasks.discard)
+
+
+def _watch(pool: Pool, now: float) -> None:
+    """Theo dõi đợt lỗi: đủ lâu thì báo một lần; đọc lại được sau khi đã báo thì báo đã ổn."""
+    global _failing_since, _alerted
+    if pool.error is None:
+        if _alerted:
+            _send('Peto đọc lại được hạn mức Grok',
+                  f'Peto đã đọc lại được hạn mức Grok lúc {_clock(now)}: đang dùng {pool.percent:g}%.\n'
+                  'Lớp chặn theo hạn mức Grok chạy lại như thường.', f'grok-pool-ok-{int(_failing_since or now)}')
+        _failing_since, _alerted = None, False
+        return
+    if _failing_since is None:
+        _failing_since = now
+    if not _alerted and now - _failing_since >= config.GROK_POOL_ALERT_MINUTES * 60:
+        _alerted = True
+        _send('Peto không đọc được hạn mức Grok',
+              f'Từ {_clock(_failing_since)} Peto không đọc được hạn mức Grok. Lỗi gần nhất: {pool.error}\n'
+              'Trong lúc này lớp chặn theo hạn mức Grok không chạy: các tài khoản chỉ còn bị giới hạn theo tuần và phiên '
+              'của riêng mình.\n'
+              'Thường là token xAI của Peto hết hạn hoặc xAI đổi đường dẫn. Xem /admin → Mức dùng theo tài khoản và log '
+              'của peto-web. Peto sẽ gửi thêm một thư khi đọc lại được.', f'grok-pool-down-{int(_failing_since)}')
 
 
 def _stale(now: float) -> bool:
@@ -118,6 +175,7 @@ async def _refresh(now: float) -> Pool:
         pool = await _fetch()
         pool.fetched_at = time.time()
         _cache = pool
+        _watch(pool, now)
         return pool
 
 
@@ -141,5 +199,5 @@ async def state(now: float | None = None, *, wait: bool = True) -> Pool | None:
 
 
 def clear() -> None:
-    global _cache, _refreshing
-    _cache, _refreshing = None, None
+    global _cache, _refreshing, _failing_since, _alerted
+    _cache, _refreshing, _failing_since, _alerted = None, None, None, False
