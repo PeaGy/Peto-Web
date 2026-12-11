@@ -70,7 +70,8 @@ line once it has been tried, and record the result in the area's note file. Paid
 - [x] Deep research stage 3 on the live site (checked 2026-12-06 on `8031bb6`): the report became an 8-page Word
   document with a "Nguồn" list, docx and PDF exports are valid files, ⤢ opened the document panel — `chat.md`,
   "Deep research stage 3 tried live". The table inside Word itself was not opened in Word.
-- [ ] Yui's `peto-deploy` account: after the VPS change, check read-only that `/usr/local/sbin/peto-deploy` is
+- [x] Yui's `peto-deploy` account (checked 2026-12-10 and 2026-12-11: the pair of 20:31 UTC on 12-10, 03:31 Vietnam
+  time on 12-11, carries `user:peto-deploy:r--`, and Yui reports it on their machine): after the VPS change, check read-only that `/usr/local/sbin/peto-deploy` is
   root-owned and not writable by Yui, sudoers allows only that one command, Yui's key is gone from `ubuntu`,
   `peto-deploy` cannot enter `/home/ubuntu`, and the next night's `.age` pair in `/srv/peto-backups-offsite` is
   readable by `peto-deploy` and pulled — `admin-ops.md`, "Separate deploy account".
