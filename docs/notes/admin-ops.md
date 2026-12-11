@@ -163,6 +163,11 @@ a week (`cursor.included_usage.weekly_cents: 4615` in grok.com `/rest/plan/profi
 - Guard: when the pool reaches `PETO_GROK_POOL_GUARD_PERCENT` (90; 0 = show only) every non-owner account is blocked
   until the pool's `end`, as scope `global` (code `usage_global` on the gateways): "Peto tạm dừng vì hạn mức Grok
   của cả web sắp hết. Bạn thử lại sau … nhé." Off when `PETO_AI_PROVIDER` is not `xai`.
+- Alert mail: when every reading fails for `PETO_GROK_POOL_ALERT_MINUTES` (30) the server sends one mail through Resend
+  to `PETO_ALERT_EMAIL` ("Peto không đọc được hạn mức Grok", with the latest error and what still limits accounts), and
+  one more when a reading succeeds again. One mail per outage (Resend idempotency key from the outage start). Empty
+  address or no `RESEND_API_KEY`: only a log line. The pool is read only when someone uses Peto or opens /admin, so on
+  a quiet site the mail can come later than 30 minutes.
 - `/admin` → "Mức dùng theo tài khoản" shows "Hạn mức Grok của cả web N%", the reset time, each product and the guard.
 - Tests: six in `test_usage_limits.py` (the live reply shape, off without xAI, guard and owner, unreadable never blocks,
   stale reading not awaited, admin payload) and one in `AdminDashboard.test.tsx`.
@@ -258,6 +263,15 @@ default to `chat`. `conversations.persona` (`assistant` or `roleplay`) was added
 created (old databases keep it, unused).
 
 # Dated log (newest first)
+
+## Mail when the Grok pool cannot be read (2026-12-11, branch `grok-pool-alert`, built on `usage-drop-global`)
+
+With the shared cap gone, nothing shared limits non-owner accounts while the pool cannot be read. The owner asked how
+to be told; offered a server mail or Yui reading `peto-logs`, and picked the mail. `grok_pool._watch` runs after
+each reading: it notes when an outage started, mails once after 30 minutes and once on recovery (see the Grok pool
+section). A reading that parses but has the wrong shape now also logs a warning. Needs `PETO_ALERT_EMAIL` in the VPS
+`.env`, which the owner sets. Tests: two in `test_usage_limits.py` (one mail after 30 minutes, none for a second
+reading, a recovery mail, a new outage gets a new key; a short glitch or no address sends nothing).
 
 ## Shared cap removed, the real Grok pool decides (2026-12-11, branch `usage-drop-global`)
 

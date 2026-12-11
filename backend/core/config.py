@@ -105,6 +105,10 @@ USAGE_SESSION_PERCENT = _env_float("PETO_USAGE_SESSION_PERCENT", 30.0, 1.0, 100.
 # không phải chủ web tạm dừng tới lúc đặt lại; 0 là chỉ hiện trên /admin, không chặn. Để trống URL là tắt hẳn.
 GROK_POOL_URL = os.getenv("PETO_GROK_POOL_URL", "https://cli-chat-proxy.grok.com/v1/billing?format=credits").strip()
 GROK_POOL_GUARD_PERCENT = _env_float("PETO_GROK_POOL_GUARD_PERCENT", 90.0, 0.0, 100.0)
+# Không đọc được hạn mức Grok liên tục PETO_GROK_POOL_ALERT_MINUTES phút thì gửi một thư qua Resend tới
+# PETO_ALERT_EMAIL (đọc lại được thì gửi thêm một thư). Trống = không gửi, chỉ ghi log và ô trên /admin.
+ALERT_EMAIL = os.getenv("PETO_ALERT_EMAIL", "").strip()
+GROK_POOL_ALERT_MINUTES = _env_float("PETO_GROK_POOL_ALERT_MINUTES", 30.0, 5.0, 1440.0)
 # Tắt (0) để quay về chỉ đo, không chặn ai.
 USAGE_ENFORCE = os.getenv("PETO_USAGE_ENFORCE", "true").strip().lower() in {"1", "true", "yes"}
 # Giá ước tính một ảnh của Tạo ảnh; 0 là chưa khai, ảnh được đếm nhưng chưa tính vào phần trăm.

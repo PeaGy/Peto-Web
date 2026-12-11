@@ -299,3 +299,65 @@ async def test_plan_name_sits_with_the_account_like_claude(clean, client, monkey
     assert (await client.get('/api/auth/me')).json()['user']['plan'] == 'Owner'
     usage = (await client.get('/api/usage')).json()
     assert usage['tier_label'] == 'Owner'
+
+
+async def _sent_mail(monkeypatch):
+    from features.accounts import email_login
+    sent = []
+
+    async def fake_deliver(to, subject, text, html, key):
+        sent.append({'to': to, 'subject': subject, 'text': text, 'key': key})
+    monkeypatch.setattr(email_login, 'deliver', fake_deliver)
+    return sent
+
+
+async def _settle():
+    import asyncio
+    await asyncio.gather(*list(grok_pool._mail_tasks))
+
+
+async def test_unreadable_grok_pool_mails_the_owner_once_then_when_it_recovers(clean, grok, monkeypatch):
+    """11/12/2026: không đọc được hạn mức Grok 30 phút thì gửi một thư; đọc lại được thì gửi thêm một thư."""
+    monkeypatch.setattr(config, 'ALERT_EMAIL', 'chu-web@example.com')
+    monkeypatch.setattr(config, 'RESEND_API_KEY', 're_test')
+    monkeypatch.setattr(config, 'GROK_POOL_ALERT_MINUTES', 30.0)
+    sent = await _sent_mail(monkeypatch)
+    now = time.time()
+    grok['pool'] = grok_pool.Pool(error='xAI trả HTTP 401.')
+    await grok_pool.state(now)
+    await grok_pool.state(now + 20 * 60)
+    await _settle()
+    assert sent == []                                       # chưa đủ 30 phút
+    await grok_pool.state(now + 31 * 60)
+    await grok_pool.state(now + 50 * 60)
+    await _settle()
+    assert len(sent) == 1 and sent[0]['to'] == 'chu-web@example.com'
+    assert sent[0]['subject'] == 'Peto không đọc được hạn mức Grok' and 'HTTP 401' in sent[0]['text']
+    grok['pool'] = grok_pool.Pool(percent=12.0, resets_at=now + DAY)
+    await grok_pool.state(now + 52 * 60)
+    await _settle()
+    assert len(sent) == 2 and sent[1]['subject'] == 'Peto đọc lại được hạn mức Grok' and '12%' in sent[1]['text']
+    # Đợt lỗi mới bắt đầu đếm lại từ đầu, khóa thư khác đợt trước.
+    grok['pool'] = grok_pool.Pool(error='Chưa kết nối được tới xAI.')
+    await grok_pool.state(now + 60 * 60)
+    await grok_pool.state(now + 95 * 60)
+    await _settle()
+    assert len(sent) == 3 and sent[2]['key'] != sent[0]['key']
+
+
+async def test_a_short_glitch_or_no_alert_address_sends_nothing(clean, grok, monkeypatch):
+    sent = await _sent_mail(monkeypatch)
+    monkeypatch.setattr(config, 'RESEND_API_KEY', 're_test')
+    monkeypatch.setattr(config, 'GROK_POOL_ALERT_MINUTES', 30.0)
+    now = time.time()
+    monkeypatch.setattr(config, 'ALERT_EMAIL', 'chu-web@example.com')
+    grok['pool'] = grok_pool.Pool(error='xAI trả HTTP 502.')
+    await grok_pool.state(now)
+    grok['pool'] = grok_pool.Pool(percent=5.0)
+    await grok_pool.state(now + 10 * 60)                    # lỗi chốc lát rồi ổn: không thư nào
+    monkeypatch.setattr(config, 'ALERT_EMAIL', '')
+    grok['pool'] = grok_pool.Pool(error='xAI trả HTTP 502.')
+    await grok_pool.state(now + 20 * 60)
+    await grok_pool.state(now + 60 * 60)                    # lỗi lâu nhưng chưa đặt địa chỉ: chỉ ghi log
+    await _settle()
+    assert sent == []
