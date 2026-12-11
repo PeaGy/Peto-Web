@@ -163,8 +163,10 @@ Short map; the full sections are in the note files named in each line.
   Plus 15 USD, set by the owner in `/admin`) is used up; owner accounts are never blocked, and
   `PETO_USAGE_ENFORCE=0` goes back to measuring. Non-owner accounts also pause when the real Grok pool (read with Peto's
   token, `features/usage/grok_pool.py`; the Discord bot shares it) reaches `PETO_GROK_POOL_GUARD_PERCENT` (90). The
-  40 USD rolling shared cap was removed on 2026-12-11 by the owner's choice. The Peto Agent daily step cap and the monthly Giọng Peto allowance
-  (`PETO_TTS_FREE_CHARS_MONTHLY`) stay as they are. The OpenAI model gates in `ai/models.py` (Luna for
+  40 USD rolling shared cap was removed on 2026-12-11 by the owner's choice. The Peto Agent daily step cap
+  (`PETO_AGENT_DAILY_STEPS`, per-model step costs) was removed the same day, also the owner's call ("usage like Claude
+  and ChatGPT"): Agent counts only against these usage limits. The monthly Giọng Peto allowance
+  (`PETO_TTS_FREE_CHARS_MONTHLY`) stays as it is. The OpenAI model gates in `ai/models.py` (Luna for
   signed-in accounts, Terra and Sol for `PETO_OWNER_ACCOUNTS`) are also the owner's call.
 - Google, GitHub and email accounts must never resolve to a Discord ID — that isolation is the
   only thing keeping the bot's memory private now that anyone can sign in.

@@ -205,8 +205,8 @@ owner picked "Peto Web searches for it" and asked for it as close to DeepSeek as
 "Web search".
 - `POST /api/agent/v1/search` (`gateway.search`): device token; body as the DeepSeek Search API (`query` ≤ 500,
   `count` 1–20 default 10, optional `ori_question` cut to 128, `need_content` ignored); reply `{"results": [{url,
-  title, snippet, summary?, date}]}` in that API's shape, `no-store`. Costs `STEP_COST["low"] × peto.step_cost` (1)
-  of the daily Agent steps, refunded on any failure; admission slot `agent:<owner>`, 60 s timeout; errors OpenAI-shaped
+  title, snippet, summary?, date}]}` in that API's shape, `no-store`. Counts against the account's usage limits like any other
+  call (until 2026-12-11 it cost one daily Agent step); admission slot `agent:<owner>`, 60 s timeout; errors OpenAI-shaped
   like the rest of the gateway. Off with `PETO_AGENT_WEB_SEARCH` / `PETO_WEB_SEARCH_ENABLED` false (503
   `search_disabled`). Usage events: purpose `search`, `search_calls` 1, xAI's reported cost.
 - `ai/web_lookup.py`: one xAI Responses call (`AGENT_MODEL`, reasoning low, `tools=[web_search]`,
@@ -227,7 +227,8 @@ Account; the card itself lives in ph (`PETO.md` "Account card"). Peto Web side:
   (`api._steps_reset_at`). The CLI ignores it; ph shows it in the viewer's zone. Test in `test_agent_api.py`.
 - `/?settings=<section>` opens Settings at that section after sign-in (`features/settings/settingsLink.ts`, kept in
   sessionStorage across OAuth like `?agent_code=`; unknown sections are dropped). ph's "Manage on Peto Web" opens
-  `?settings=agent`. Two `App.test.tsx` cases.
+  `?settings=agent`, which since 2026-12-11 maps to Tài khoản (its device table; the Peto Agent section is gone).
+  Two `App.test.tsx` cases.
 - ph builds before 0.2.2-rc.1.20261106.4 have no account card; ph against an older Peto Web shows no reset time and
   "Manage" lands on the home page.
 
@@ -277,8 +278,8 @@ Responses protocol, no Peto prompt injected, steps charged like the CLI, open to
   `display_name`, `context_window`, `max_output_tokens`, plus Peto's own `reasoning_efforts`, the model's
   `supported_efforts`, added after `e29858f` so ph offers only real levels; not deployed yet) and `POST /responses`
   (stream only). Auth is the CLI's
-  `device_auth` (Bearer `peto_…` from the device flow); quota is `STEP_COST[effort] × step_cost` on the same daily cap,
-  refunded when nothing was produced. Calls `ai.agent.agent_step` with the app's instructions/tools, web search off.
+  `device_auth` (Bearer `peto_…` from the device flow); quota is the account's usage limits (`_usage_guard`; the daily
+  step cap and its refunds were removed on 2026-12-11). Calls `ai.agent.agent_step` with the app's instructions/tools, web search off.
   `agent_step` gained an optional `tool_choice` (auto/none/required; Claude only honours none).
 - Input: leading `system`/`developer` messages (pi-ai's form) become `instructions`; later ones become a user message
   prefixed `System update:`. Item types message/function_call/function_call_output/reasoning only; function tools only;

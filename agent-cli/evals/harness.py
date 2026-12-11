@@ -168,8 +168,7 @@ class Recorder:
                 "ok": output is not None, "text": "\n".join(text for text in messages if text).strip(),
                 "calls": [item.get("name") for item in output or [] if item.get("type") == "function_call"],
                 "input_tokens": after["input_tokens"] - before["input_tokens"],
-                "output_tokens": after["output_tokens"] - before["output_tokens"],
-                "server_steps_used": session.steps_used})
+                "output_tokens": after["output_tokens"] - before["output_tokens"]})
             return output
 
         def call(name: str, arguments: str) -> dict:
@@ -242,7 +241,7 @@ def behavior(calls: list[dict], requests: list[dict]) -> dict:
             "plan_used": bool(plans), "plan_left": left}
 
 
-# Giọng trả lời (giai đoạn V của bản làm lại theo OpenCode, 2026-10-12): đo lời Peto, không tốn bước nào. So khớp trên
+# Giọng trả lời (giai đoạn V của bản làm lại theo OpenCode, 2026-10-12): đo lời Peto, không gọi model nào. So khớp trên
 # chữ đã bỏ dấu, chữ thường.
 # Lần đo sau đổi lời nhắc (12/10) cho thấy Peto chỉ bỏ chữ "sẽ": "Mình xem cấu trúc…", "Mình tìm…" vẫn là báo kế hoạch.
 PREAMBLE = re.compile(r"^(duoc(\s*roi)?|ok(ay)?|vang|chac chan|tuyet|minh se|de minh|duoi day( la)?|sau day( la)?|"
@@ -299,7 +298,7 @@ def score(task: Task, ctx: Context) -> list[Check]:
     return ctx.checks
 
 
-def run_task(task: Task, client: Client, *, work: Path, out: Path, model: str, effort: str, step_cost: int,
+def run_task(task: Task, client: Client, *, work: Path, out: Path, model: str, effort: str,
              timeout: int, keep: bool = False, name: str | None = None, features: list[str] | None = None) -> dict:
     """Cho Peto làm một bài; trả bản ghi kết quả (cũng lưu vào ``out``/<name>/, name mặc định là mã bài; chạy một bài
     nhiều lần trong một lượt thì mỗi lần một name)."""
@@ -309,17 +308,17 @@ def run_task(task: Task, client: Client, *, work: Path, out: Path, model: str, e
     root = prepare(task, work / name)
     ui = PolicyUI(Policy(root, sites=task.sites, allow=task.allow, deny=task.deny))
     log = TaskLog(task.project)
-    session = Session(client, Workspace(root), ui, log=log, effort=effort, model=model, model_step_cost=step_cost,
+    session = Session(client, Workspace(root), ui, log=log, effort=effort, model=model,
                       max_steps=task.max_steps)
     # CLI tương tác mặc định allow, nhưng bài thi phải qua PolicyUI/CommandPolicy cho từng thao tác như trước.
     session.tools.require_approval = True
-    # Bài thi không đặt tên hội thoại: mỗi lần đặt là một bước Peto ngoài bài.
+    # Bài thi không đặt tên hội thoại: mỗi lần đặt là một lần gọi model ngoài bài.
     session.auto_title = False
     if features:
         # Như phiên thật: khả năng mới chỉ bật khi máy chủ có trong /me.
         session.tools.features = list(features)
     recorder = Recorder(session)
-    before = _steps_used(client)
+    before = _week_percent(client)
     shots_before = set(config.screenshots_dir().glob("*")) if config.screenshots_dir().is_dir() else set()
     timed_out = threading.Event()
 
@@ -346,7 +345,7 @@ def run_task(task: Task, client: Client, *, work: Path, out: Path, model: str, e
         except KeyboardInterrupt:
             pass
         browser.forget_project(root)
-    after = _steps_used(client)
+    after = _week_percent(client)
     ctx = Context(root, task.dir, reply=recorder.reply, text=recorder.text, calls=recorder.calls,
                   requests=ui.requests)
     patch = _patch(root)
@@ -358,7 +357,8 @@ def run_task(task: Task, client: Client, *, work: Path, out: Path, model: str, e
         "prompt": task.prompt,
         "max_steps": task.max_steps, "outcome": outcome, "crash": crashed, "seconds": round(wall, 1),
         "steps": len(recorder.steps),
-        "server_steps": (after - before) if before is not None and after is not None else None,
+        # Phần trăm mức dùng tuần của tài khoản mà bài này tiêu (từ 11/12/2026 thay cho số bước tính trên máy chủ).
+        "usage_percent": round(after - before, 1) if before is not None and after is not None else None,
         "tokens": {"input": usage["input_tokens"], "output": usage["output_tokens"], "reported": usage["reported"]},
         "reply": recorder.reply, "text": recorder.text[:20000], "changed": ctx.changed,
         "checks": [asdict(check) for check in checks],
@@ -402,11 +402,14 @@ def selftest(task: Task, work: Path) -> tuple[bool, str]:
         f" (phụ chưa qua: {', '.join(bonus)})" if bonus else "")
 
 
-def _steps_used(client: Client) -> int | None:
+def _week_percent(client: Client) -> float | None:
+    """Phần trăm mức dùng tuần đã dùng của tài khoản bài thi; None khi máy chủ không báo (tài khoản chủ không giới hạn
+    vẫn báo phần trăm)."""
     try:
-        return int(client.json("GET", "/api/agent/me").get("steps_used") or 0)
-    except (ApiError, ValueError, TypeError):
+        value = client.json("GET", "/api/agent/me").get("usage", {}).get("week", {}).get("used_percent")
+    except (ApiError, AttributeError):
         return None
+    return float(value) if isinstance(value, (int, float)) else None
 
 
 def _patch(root: Path) -> str:

@@ -181,7 +181,7 @@ class TaskLog:
 
 class Session:
     def __init__(self, client: Client, workspace: Workspace, ui: AgentUI, *, log: TaskLog | None = None,
-                 effort: str = "medium", model: str = "peto", model_step_cost: int = 1,
+                 effort: str = "medium", model: str = "peto",
                  max_steps: int | None = None):
         if max_steps is not None and (type(max_steps) is not int or max_steps < 1):
             raise ValueError("Giới hạn bước phải là số nguyên dương hoặc None.")
@@ -203,9 +203,8 @@ class Session:
         self.effort = effort
         # Phiên thường không giới hạn bước; bộ chấm có thể đặt ngân sách riêng cho mỗi yêu cầu của phiên đó.
         self.max_steps = max_steps
-        # Model chọn bằng /model, và số bước mỗi lần gọi model đó (trước khi nhân mức suy nghĩ).
+        # Model chọn bằng /model.
         self.model = model
-        self.model_step_cost = model_step_cost
         # Nguồn model của phiên (lộ trình nhiều nguồn): "peto" gọi qua máy chủ Peto. connection là mã kết nối (tài khoản)
         # của nguồn có nhiều kết nối; nguồn Peto không có.
         self.source = "peto"
@@ -216,8 +215,6 @@ class Session:
         # Tên model hiện cho người dùng ở dòng cuối yêu cầu; phiên đặt lại theo danh sách model của máy chủ.
         self.model_label = model
         self.items: list[dict] = []
-        self.steps_used: int | None = None
-        self.steps_limit: int | None = None
         # Độ dài hội thoại mô hình thấy ở bước gần nhất (token vào + ra): cho biết lúc nào nên /new.
         self.context_tokens: int | None = None
         self.context_budget = Tracker()
@@ -258,11 +255,6 @@ class Session:
 
     def _budget_key(self) -> str:
         return self.selection().budget_key
-
-    def _observe_steps(self, event: dict) -> None:
-        """Số bước Peto đã dùng trong ngày: chỉ nguồn Peto báo, nguồn khác không làm mất con số đang hiện."""
-        if "steps_used" in event or "steps_limit" in event:
-            self.steps_used, self.steps_limit = event.get("steps_used"), event.get("steps_limit")
 
     def _identity(self) -> str:
         """Mã model thực của model đang chọn, nếu danh mục ngữ cảnh biết; chuỗi rỗng khi chưa biết."""
@@ -498,8 +490,6 @@ class Session:
         request = self.models.request("btw", body, self.selection(effort=effort))
         with contextlib.closing(self.models.stream(request)) as events:
             for event in events:
-                if event.get("type") == "meta":
-                    self._observe_steps(event)
                 if event.get("type") == "error":
                     raise ApiError(0, str(event.get("message") or "Không hỏi được câu này."))
                 if event.get("type") != "done":
@@ -538,11 +528,11 @@ class Session:
         return (len(self.items) >= 240 or (self.context_share() or 0) >= 1
                 or request_size >= self.context_budget.max_request_bytes * .8)
 
-    def set_model(self, model: str, step_cost: int = 1) -> None:
+    def set_model(self, model: str) -> None:
         """Đổi model trong nguồn đang dùng."""
-        self.select(self.source, model, connection=self.connection, step_cost=step_cost)
+        self.select(self.source, model, connection=self.connection)
 
-    def select(self, source: str, model: str, *, connection: str | None = None, step_cost: int = 1) -> None:
+    def select(self, source: str, model: str, *, connection: str | None = None) -> None:
         """Đổi nguồn hoặc model (M2). Hội thoại, kết quả công cụ, kế hoạch và tiêu chí nghiệm thu giữ nguyên, cùng mã
         hội thoại; chỉ bỏ phần mờ mà lựa chọn mới không đọc được. Chỉ đổi ở ranh giới an toàn: giữa hai yêu cầu, khi
         không còn lượt gọi hay công cụ nào đang chạy, để không lượt nào đổi nguồn giữa chừng hay chạy lại công cụ."""
@@ -555,7 +545,7 @@ class Session:
             self.context_budget.reset()
             self.context_tokens = None
         self.source, self.connection = source, connection
-        self.model, self.model_step_cost = model, step_cost
+        self.model = model
         if source in self.source_features:
             self.tools.features = list(self.source_features[source])
 
@@ -1057,8 +1047,6 @@ class Session:
                 try:
                     with metrics.measure("compact"), contextlib.closing(self.models.stream(request, on_idle=waiting)) as events:
                         for event in events:
-                            if event.get("type") == "meta":
-                                self._observe_steps(event)
                             if event.get("type") == "error":
                                 if info and event.get("code") == "context_overflow":
                                     raise _ContextOverflow()
@@ -1429,7 +1417,6 @@ class Session:
                         if 'context_budget' in self.tools.features:
                             self.context_budget.observe(selection.model, event.get('context_budget'), context,
                                                         key=selection.budget_key)
-                        self._observe_steps(event)
                     elif kind == "search":
                         # Tìm web chạy ở phía dịch vụ AI; ở đây chỉ báo cho người dùng biết bước này có tra web.
                         if event.get("text") == "searching" and not searching:

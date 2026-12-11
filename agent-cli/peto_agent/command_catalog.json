@@ -42,7 +42,7 @@
       "options": [],
       "usage": "/btw <câu hỏi>",
       "since": "0.23.0",
-      "details": "Hỏi một câu về hội thoại đang mở, kể cả lúc Peto đang làm. Câu trả lời hiện trong một hộp nổi (c chép, Esc đóng) và không vào hội thoại. Tốn một bước của model đang dùng, ở mức suy nghĩ thấp; không đọc tệp hay chạy lệnh."
+      "details": "Hỏi một câu về hội thoại đang mở, kể cả lúc Peto đang làm. Câu trả lời hiện trong một hộp nổi (c chép, Esc đóng) và không vào hội thoại. Dùng một lần gọi model đang dùng, ở mức suy nghĩ thấp, tính vào mức dùng; không đọc tệp hay chạy lệnh."
     },
     {
       "name": "/editor",
@@ -66,7 +66,7 @@
       "options": [],
       "usage": "/guide",
       "since": "0.25.0",
-      "details": "Mở trong trình soạn của /editor. Hướng dẫn chung nằm trong hồ sơ của bạn (%APPDATA%\\PetoAgent\\AGENTS.md), đi kèm mọi bước ở mọi dự án; AGENTS.md của dự án được ưu tiên về quy ước code. Không tốn bước."
+      "details": "Mở trong trình soạn của /editor. Hướng dẫn chung nằm trong hồ sơ của bạn (%APPDATA%\\PetoAgent\\AGENTS.md), đi kèm mọi yêu cầu ở mọi dự án; AGENTS.md của dự án được ưu tiên về quy ước code. Không gọi model."
     },
     {
       "name": "/plan",
@@ -110,15 +110,15 @@
     },
     {
       "name": "/init",
-      "description": "Khảo sát dự án rồi viết AGENTS.md (dùng vài bước)",
+      "description": "Khảo sát dự án rồi viết AGENTS.md (dùng vài lần gọi model)",
       "options": [],
       "usage": "/init",
       "since": "0.0.0",
-      "details": "Khảo sát dự án rồi viết AGENTS.md (dùng vài bước)."
+      "details": "Khảo sát dự án rồi viết AGENTS.md (dùng vài lần gọi model)."
     },
     {
       "name": "/remember",
-      "description": "Ghi một điều Peto cần nhớ về dự án vào AGENTS.md (không tốn bước)",
+      "description": "Ghi một điều Peto cần nhớ về dự án vào AGENTS.md (không gọi model)",
       "options": [],
       "usage": "/remember <ghi chú>",
       "since": "0.0.0",
@@ -204,20 +204,20 @@
         ],
         [
           "high",
-          "Suy nghĩ kỹ hơn, mỗi bước tính 2 bước"
+          "Suy nghĩ kỹ hơn, chậm hơn và dùng nhiều mức dùng hơn"
         ]
       ],
       "usage": "/effort [mức]",
       "since": "0.0.0",
-      "details": "Lựa chọn phụ thuộc model đang chọn; /effort hiển thị các mức thực tế từ máy chủ. low=low, medium=medium, high=high. Với model OpenAI được hỗ trợ còn có none, xhigh, max; không khẳng định mọi model nhận mọi mức. /effort none, /effort xhigh, /effort max. Mức high/xhigh/max nhân đôi chi phí bước cơ sở của model; không phải mọi model đều tốn đúng 1 hoặc 2 bước."
+      "details": "Lựa chọn phụ thuộc model đang chọn; /effort hiển thị các mức thực tế từ máy chủ. low=low, medium=medium, high=high. Với model OpenAI được hỗ trợ còn có none, xhigh, max; không khẳng định mọi model nhận mọi mức. /effort none, /effort xhigh, /effort max. Mức cao hơn suy nghĩ lâu hơn nên dùng nhiều mức dùng hơn."
     },
     {
       "name": "/usage",
-      "description": "Model đang dùng, bước Peto hôm nay, token của phiên",
+      "description": "Model đang dùng, mức dùng Peto (phiên, tuần), token của phiên",
       "options": [],
       "usage": "/usage",
       "since": "0.0.0",
-      "details": "Model và nguồn đang dùng, số bước Peto còn hôm nay, cỡ ngữ cảnh của hội thoại, token khóa riêng đã dùng trong phiên (số nhà cung cấp trả về, không phải hóa đơn), rồi thời gian và token của yêu cầu gần nhất."
+      "details": "Model và nguồn đang dùng, mức dùng Peto theo phiên 5 giờ và theo tuần, cỡ ngữ cảnh của hội thoại, token khóa riêng đã dùng trong phiên (số nhà cung cấp trả về, không phải hóa đơn), rồi thời gian và token của yêu cầu gần nhất."
     },
     {
       "name": "/update",

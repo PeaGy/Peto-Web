@@ -51,9 +51,8 @@ def switch(ui, work, entry: dict) -> bool:
     if (source, model, connection) == (work.source, work.model, work.connection):
         ui.line(f"  Đang dùng {label(entry)} rồi.", "dim")
         return False
-    step_cost = int(entry.get("step_cost") or 1) if source == PETO else 0
     try:
-        work.select(source, model, connection=connection, step_cost=step_cost)
+        work.select(source, model, connection=connection)
     except RuntimeError as err:
         ui.failure(str(err))
         return False
@@ -89,15 +88,13 @@ def announce(ui, work, entry: dict) -> None:
     effort = catalog.EFFORT_LABELS[work.effort]
     if source == chatgpt_provider.ChatGPTSource.id:
         ui.success(f"Hội thoại này giờ dùng {label(entry)} · {where} · mức {effort}. {catalog.PLAN_IN_USE}: tính vào "
-                   f"hạn mức gói ChatGPT của bạn, không tính bước Peto. {chatgpt_provider.MANAGE_USAGE}.")
+                   f"hạn mức gói ChatGPT của bạn, không tính vào mức dùng Peto. {chatgpt_provider.MANAGE_USAGE}.")
         return
     if source != PETO:
         ui.success(f"Hội thoại này giờ dùng {label(entry)} · {where} · mức {effort}; tiền tính vào tài khoản OpenAI "
-                   "của bạn, không tính bước Peto.")
+                   "của bạn, không tính vào mức dùng Peto.")
         return
-    cost = (2 if work.effort in {"high", "xhigh", "max"} else 1) * work.model_step_cost
-    ui.success(f"Hội thoại này giờ dùng {label(entry)} · mức {effort}"
-               + (f"; mỗi bước tính {cost} bước." if cost > 1 else "."))
+    ui.success(f"Hội thoại này giờ dùng {label(entry)} · mức {effort}.")
 
 
 # ---- /models ---------------------------------------------------------------------------------------------------
@@ -119,9 +116,6 @@ def _model_options(work, cat: catalog.Catalog, only=None) -> list[Option]:
         else:
             description = str(entry.get("description") or "") if source == PETO else ""
         footer = "mặc định" if key == default else ""
-        if source == PETO and not footer:
-            cost = int(entry.get("step_cost") or 1)
-            footer = f"{cost} bước"
         return Option(label(entry), value=key, description=description, footer=footer, category=group,
                       current=catalog.entry_selection(entry) == current, search_footer=home,
                       search_text=f"{entry['key']} {entry.get('model', '')}", searchable=searchable)

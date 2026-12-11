@@ -313,9 +313,7 @@ AGENT_MODEL = os.getenv("PETO_AGENT_MODEL", "").strip() or XAI_MODEL
 AGENT_REASONING = os.getenv("PETO_AGENT_REASONING", "medium").strip().lower()
 if AGENT_REASONING not in {"low", "medium", "high"}:
     AGENT_REASONING = "medium"
-# Mỗi lần gọi mô hình là một bước. Chủ web yêu cầu giới hạn này riêng cho agent;
-# chat vẫn không giới hạn lượt.
-AGENT_DAILY_STEPS = _env_int("PETO_AGENT_DAILY_STEPS", 200, 1, 10000)
+# PETO_AGENT_DAILY_STEPS (hạn mức bước theo ngày) bị bỏ ngày 11/12/2026: Peto Agent tính vào mức dùng như Chat.
 # Số lần gọi model của Agent chạy cùng lúc, chung cho mọi tài khoản. 6 từ 15/11/2026 (trước là 2): một lần gọi giờ có
 # thể kéo dài nhiều phút (viết tệp dài), mà lần gọi chủ yếu là chờ dịch vụ AI nên ít tốn tài nguyên máy chủ.
 AGENT_MAX_CONCURRENT = _env_int("PETO_AGENT_MAX_CONCURRENT", 6, 1, 10)

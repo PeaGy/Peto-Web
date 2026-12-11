@@ -37,7 +37,7 @@ def _fold(text):
                    if unicodedata.category(c) != 'Mn')
 
 
-def build_agent_guide(*, install_command: str, daily_steps: int, question: str = '') -> str:
+def build_agent_guide(*, install_command: str, question: str = '') -> str:
     """Hướng dẫn Peto Agent cho chat web, chỉ khi vài tin gần đây nói tới Agent/CLI hay một lệnh `peto …`: không chèn cả hướng dẫn CLI
     vào câu hỏi không liên quan. Danh mục lệnh thật giữ nguyên ngôn ngữ của nó."""
     folded = _fold(question[-12000:])
@@ -55,7 +55,7 @@ def build_agent_guide(*, install_command: str, daily_steps: int, question: str =
     download = f'{site.group(0)}/download/' if site else 'https://<địa chỉ Peto>/download/'
     blocks = [
         '## Peto Agent reference',
-        'Peto Agent comes in two forms that share the Peto account and the daily step allowance. Point people who ask '
+        'Peto Agent comes in two forms that share the Peto account and its usage limits. Point people who ask '
         f'for an app, an installer or a .exe to the desktop app first: {download}',
         'Desktop app: Windows 10/11 64-bit installer (.exe) from that page; no Python or terminal needed. Open it, click '
         '“Sign in”, then approve with “Cho phép” on Peto Web. The preview build is not code-signed, so SmartScreen may show '
@@ -72,9 +72,11 @@ def build_agent_guide(*, install_command: str, daily_steps: int, question: str =
         'If Python is missing: `winget install -e --id Python.Python.3.14`. For “is not recognized”, reopen the terminal for PATH.',
         '`peto login`, verify the device code on web, then run `peto` in the project. `/` lists commands, Tab/Enter selects; '
         'Ctrl+C stops work. Alt+V pastes images or drag an image file into the terminal. CLI announces available updates.',
-        f'Configured daily allowance: {daily_steps} steps. Model base costs differ; high/xhigh/max double base cost. '
-        'Use /usage, `peto status` or Cài đặt → Peto Agent for actual quota/devices; do not infer account rights or remaining quota.',
-        'Own sources skip Peto steps and the Peto server: `peto connect openai` (own OpenAI API key, billed to the '
+        'Usage: there is no daily step count any more (removed 2026-12-11). Agent shares the account\'s usage limits with '
+        'Chat, Companion and Imagine: a 5-hour session and a week, shown as percentages with reset times. Larger models '
+        'and higher effort use more of them. Use /usage, `peto status`, the desktop app\'s Settings → Account or '
+        'Cài đặt → Mức dùng on Peto Web for the actual numbers; do not infer account rights or remaining usage.',
+        'Own sources skip Peto usage and the Peto server: `peto connect openai` (own OpenAI API key, billed to the '
         'user\'s OpenAI account; CLI 0.31+) and `peto connect chatgpt` ("Continue with ChatGPT": sign in to use the '
         'ChatGPT plan; CLI 0.33+). In a session: /connect and /models; changing a model affects only that conversation. '
         'Keys and tokens stay encrypted on the user\'s Windows machine; never ask the user to paste a key or token into '

@@ -46,6 +46,7 @@ const ICONS = {
     <circle cx="12" cy="16.9" r=".95" fill="currentColor" stroke="none" />
   </>,
   logout: <><path d="M14 4.5H7A2.5 2.5 0 0 0 4.5 7v10A2.5 2.5 0 0 0 7 19.5h7" /><path d="M10.5 12h10M17 8.5l3.5 3.5-3.5 3.5" /></>,
+  more: <>{[6, 12, 18].map((x) => <circle key={x} cx={x} cy="12" r="1.3" fill="currentColor" stroke="none" />)}</>,
   chevronRight: <path d="m9.5 6 6 6-6 6" />,
   chevronLeft: <path d="m14.5 6-6 6 6 6" />,
   close: <path d="M6.5 6.5l11 11M17.5 6.5l-11 11" />,

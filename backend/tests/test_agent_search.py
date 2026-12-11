@@ -8,7 +8,7 @@ import pytest
 
 from ai import web_lookup
 from features.agent import gateway
-from tests.test_agent_gateway import bearer, signed_in, steps_used
+from tests.test_agent_gateway import bearer, signed_in
 
 
 async def test_search_returns_deepseek_shaped_results_from_the_search_only(anon_client, client):
@@ -21,7 +21,6 @@ async def test_search_returns_deepseek_shaped_results_from_the_search_only(anon_
          "snippet": "Trang mẫu nói về python asyncio.", "summary": "Trang mẫu nói về python asyncio.", "date": "2026-11-01"},
         {"url": "https://example.org/python-asyncio", "title": "Tìm hiểu python asyncio", "snippet": "", "date": None},
     ]}
-    assert await steps_used(client) == 1
 
 
 async def test_search_honours_count_and_question(anon_client, client, monkeypatch):
@@ -42,12 +41,11 @@ async def test_search_honours_count_and_question(anon_client, client, monkeypatc
     {"query": ""}, {"query": "a" * 501}, {"query": "ok", "count": 0}, {"query": "ok", "count": 21},
     {"query": "ok", "count": True}, {"query": "ok", "ori_question": 3}, [],
 ])
-async def test_invalid_searches_take_no_step(anon_client, client, body):
+async def test_invalid_searches_are_refused(anon_client, client, body):
     token = await signed_in(anon_client, client)
     response = await anon_client.post("/api/agent/v1/search", headers=bearer(token), json=body)
     assert response.status_code == 400
     assert "error" in response.json()
-    assert await steps_used(client) == 0
 
 
 async def test_search_needs_a_device_token(anon_client):
@@ -56,26 +54,22 @@ async def test_search_needs_a_device_token(anon_client):
     assert response.json()["error"]["type"] == "authentication_error"
 
 
-async def test_failed_or_disabled_searches_give_the_step_back(anon_client, client, monkeypatch):
+async def test_failed_or_disabled_searches(anon_client, client, monkeypatch):
     token = await signed_in(anon_client, client)
     failed = await anon_client.post("/api/agent/v1/search", headers=bearer(token), json={"query": "__error__"})
     assert failed.status_code == 503
     assert failed.headers["x-should-retry"] == "true"
-    assert await steps_used(client) == 0
     monkeypatch.setattr(gateway, "AGENT_WEB_SEARCH", False)
     off = await anon_client.post("/api/agent/v1/search", headers=bearer(token), json={"query": "x"})
     assert off.status_code == 503
     assert off.json()["error"]["code"] == "search_disabled"
-    assert await steps_used(client) == 0
 
 
-async def test_search_counts_against_the_daily_steps(anon_client, client, monkeypatch):
-    monkeypatch.setattr(gateway, "AGENT_DAILY_STEPS", 1)
+async def test_search_has_no_daily_step_cap(anon_client, client):
+    """11/12/2026: tra web chỉ còn bị chặn bởi mức dùng phiên và tuần, như mọi lần gọi khác."""
     token = await signed_in(anon_client, client)
-    assert (await anon_client.post("/api/agent/v1/search", headers=bearer(token), json={"query": "x"})).status_code == 200
-    blocked = await anon_client.post("/api/agent/v1/search", headers=bearer(token), json={"query": "x"})
-    assert blocked.status_code == 429
-    assert blocked.json()["error"]["code"] == "insufficient_quota"
+    for _ in range(3):
+        assert (await anon_client.post("/api/agent/v1/search", headers=bearer(token), json={"query": "x"})).status_code == 200
 
 
 def message(text: str, annotations: list[dict] | None = None) -> dict:

@@ -11,7 +11,6 @@ from types import SimpleNamespace
 
 import pytest
 
-from features.agent import api as agent_api
 import ai
 from core import config
 import storage as db
@@ -49,9 +48,9 @@ def keys(models: list[dict]) -> list[str]:
 async def test_web_offers_luna_to_signed_in_accounts(client, anon_client, monkeypatch):
     me = (await client.get("/api/auth/me")).json()["user"]
     assert me["models"] == [
-        {"key": "peto", "label": "Peto", "description": "Mặc định", "step_cost": 1, "efforts": ['low', 'medium', 'high']},
-        {"key": "luna", "label": "6 Luna", "description": "Nhanh, của OpenAI", "step_cost": 1, "efforts": ['none', 'low', 'medium', 'high', 'xhigh', 'max']},
-        {"key": "haiku", "label": "Haiku 5.5", "description": "Nhanh, của Claude", "step_cost": 1, "efforts": ['low', 'medium', 'high', 'xhigh', 'max']},
+        {"key": "peto", "label": "Peto", "description": "Mặc định", "efforts": ['low', 'medium', 'high']},
+        {"key": "luna", "label": "6 Luna", "description": "Nhanh, của OpenAI", "efforts": ['none', 'low', 'medium', 'high', 'xhigh', 'max']},
+        {"key": "haiku", "label": "Haiku 5.5", "description": "Nhanh, của Claude", "efforts": ['low', 'medium', 'high', 'xhigh', 'max']},
     ]
     seen = spy_models(monkeypatch)
     events = await read_events(await client.post("/api/chat", json={"message": "chào", "model": "luna"}))
@@ -88,7 +87,7 @@ async def test_openai_models_disappear_without_a_key(client, monkeypatch):
     assert response.status_code == 503 and "chưa bật 6 Luna" in response.json()["detail"]
 
 
-async def test_agent_models_and_step_costs(anon_client, client, monkeypatch):
+async def test_agent_models_for_accounts_and_owners(anon_client, client, monkeypatch):
     owner = await login_as(client, "discord")
     token = await connect(anon_client, client)
     me = (await anon_client.get("/api/agent/me", headers=bearer(token))).json()
@@ -102,22 +101,15 @@ async def test_agent_models_and_step_costs(anon_client, client, monkeypatch):
     refused = await step("sol")
     assert refused.status_code == 403 and refused.json()["detail"] == "6.2 Sol chỉ dành cho chủ web."
     assert (await step("gpt")).status_code == 400
-    assert (await client.get("/api/agent/devices")).json()["steps_used"] == 0, "model bị từ chối không tốn bước"
 
     monkeypatch.setattr(config, "OWNER_ACCOUNTS", frozenset({owner}))
     me = (await anon_client.get("/api/agent/me", headers=bearer(token))).json()
-    assert [(model["key"], model["step_cost"]) for model in me["models"]] == [
-        ("peto", 1), ("luna", 1), ("terra", 2), ("sol", 4), ("haiku", 1), ("sonnet", 2)]
-    for model, effort, expected in (("luna", "medium", 1), ("terra", "medium", 3), ("sol", "high", 11)):
+    assert keys(me["models"]) == ["peto", "luna", "terra", "sol", "haiku", "sonnet"]
+    # Từ 11/12/2026 không còn số bước mỗi lần gọi: model đắt trừ mức dùng theo chi phí thật.
+    assert all("step_cost" not in model for model in me["models"])
+    for model, effort in (("luna", "medium"), ("terra", "medium"), ("sol", "high")):
         response = await step(model, effort)
         assert response.status_code == 200 and events_of(response)[-1]["type"] == "done"
-        assert (await client.get("/api/agent/devices")).json()["steps_used"] == expected
-
-    monkeypatch.setattr(agent_api, "AGENT_DAILY_STEPS", 14)
-    short = await step("sol")
-    assert short.status_code == 429
-    assert "6.2 Sol" in short.json()["detail"] and "chỉ còn 3 bước" in short.json()["detail"]
-    assert "/model peto" in short.json()["detail"]
 
 
 def test_owner_accounts_accept_bare_discord_ids():

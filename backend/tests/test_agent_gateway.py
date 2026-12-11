@@ -53,10 +53,6 @@ def request(**extra) -> dict:
                       {"role": "user", "content": [{"type": "input_text", "text": "Xin chào"}]}], **extra}
 
 
-async def steps_used(web) -> int:
-    return (await web.get("/api/agent/devices")).json()["steps_used"]
-
-
 async def test_models_need_a_device_token_and_list_the_accounts_models(anon_client, client):
     denied = await anon_client.get("/api/agent/v1/models")
     assert denied.status_code == 401
@@ -90,7 +86,6 @@ async def test_a_reply_streams_as_openai_responses_events_and_costs_a_step(anon_
     completed = events[-1]["response"]
     assert completed["status"] == "completed" and completed["model"] == "peto"
     assert completed["usage"]["total_tokens"] == completed["usage"]["input_tokens"] + completed["usage"]["output_tokens"]
-    assert await steps_used(client) == 1
 
 
 async def test_the_apps_instructions_tools_and_choices_reach_the_model_unchanged(anon_client, client, monkeypatch):
@@ -250,12 +245,10 @@ async def test_up_to_fifty_images_count_tool_results_too_and_no_step_is_taken_be
     shot = png_url()
     fifty = {"model": "peto", "stream": True, "input": screenshots(gateway.MAX_IMAGES, shot)}
     assert (await anon_client.post("/api/agent/v1/responses", headers=bearer(token), json=fifty)).status_code == 200
-    used = await steps_used(client)
     more = {"model": "peto", "stream": True, "input": screenshots(gateway.MAX_IMAGES + 1, shot)}
     refused = await anon_client.post("/api/agent/v1/responses", headers=bearer(token), json=more)
     assert refused.status_code == 400
     assert str(gateway.MAX_IMAGES) in refused.json()["error"]["message"]
-    assert await steps_used(client) == used
 
 
 @pytest.mark.parametrize("part", [
@@ -269,7 +262,6 @@ async def test_tool_results_carry_only_text_and_data_url_images(anon_client, cli
     refused = await anon_client.post("/api/agent/v1/responses", headers=bearer(token),
                                      json={"model": "peto", "stream": True, "input": items})
     assert refused.status_code == 400
-    assert await steps_used(client) == 0
 
 
 async def test_webp_images_reach_peto_as_png(anon_client, client, monkeypatch):
@@ -340,7 +332,7 @@ async def test_the_gateway_reads_gzip_bodies_within_the_same_limit(anon_client, 
     assert other.json()["error"]["message"] == agent_api.BAD_ENCODING
 
 
-async def test_too_many_items_asks_for_a_new_session_without_taking_a_step(anon_client, client, monkeypatch):
+async def test_too_many_items_asks_for_a_new_session(anon_client, client, monkeypatch):
     monkeypatch.setattr(gateway, "MAX_ITEMS", 2)
     token = await signed_in(anon_client, client)
     turns = [{"role": "user", "content": f"Tin {n}"} for n in range(3)]
@@ -350,17 +342,13 @@ async def test_too_many_items_asks_for_a_new_session_without_taking_a_step(anon_
     error = refused.json()["error"]
     assert error["code"] == "context_length_exceeded"
     assert "mở phiên mới" in error["message"]
-    assert await steps_used(client) == 0
 
 
-async def test_daily_quota_answers_429_insufficient_quota_without_retry(anon_client, client, monkeypatch):
-    monkeypatch.setattr(gateway, "AGENT_DAILY_STEPS", 1)
+async def test_no_daily_step_cap(anon_client, client):
+    """11/12/2026: chủ web bỏ hạn mức bước theo ngày; chỉ mức dùng phiên và tuần chặn (test_usage_limits.py)."""
     token = await signed_in(anon_client, client)
-    assert (await anon_client.post("/api/agent/v1/responses", headers=bearer(token), json=request())).status_code == 200
-    blocked = await anon_client.post("/api/agent/v1/responses", headers=bearer(token), json=request())
-    assert blocked.status_code == 429
-    assert blocked.json()["error"]["code"] == "insufficient_quota"
-    assert blocked.headers["x-should-retry"] == "false"
+    for _ in range(5):
+        assert (await anon_client.post("/api/agent/v1/responses", headers=bearer(token), json=request())).status_code == 200
 
 
 @pytest.mark.parametrize(("failure", "status", "code", "retry"), [
@@ -368,7 +356,7 @@ async def test_daily_quota_answers_429_insufficient_quota_without_retry(anon_cli
     (ProviderError("lỗi hẳn"), 502, "provider_error", "false"),
     (ProviderError("quá dài", code="context_overflow"), 400, "context_length_exceeded", "false"),
 ])
-async def test_failures_before_any_output_are_http_errors_and_refund_the_step(
+async def test_failures_before_any_output_are_http_errors(
         anon_client, client, monkeypatch, failure, status, code, retry):
     async def model(**kwargs):
         raise failure
@@ -380,7 +368,6 @@ async def test_failures_before_any_output_are_http_errors_and_refund_the_step(
     assert response.status_code == status
     assert response.json()["error"]["code"] == code
     assert response.headers["x-should-retry"] == retry
-    assert await steps_used(client) == 0
 
 
 async def test_a_failure_after_output_ends_the_stream_with_response_failed(anon_client, client, monkeypatch):
@@ -395,8 +382,6 @@ async def test_a_failure_after_output_ends_the_stream_with_response_failed(anon_
     events = sse_events(response)
     assert events[-1]["type"] == "response.failed"
     assert events[-1]["response"]["error"]["code"] == "server_error"
-    # Đã có phản hồi nên bước không được hoàn.
-    assert await steps_used(client) == 1
 
 
 async def test_a_slow_model_opens_the_stream_and_keeps_it_alive(anon_client, client, monkeypatch):
@@ -430,4 +415,3 @@ async def test_bad_requests_are_refused_before_spending_a_step(anon_client, clie
     response = await anon_client.post("/api/agent/v1/responses", headers=bearer(token), json=request(**change))
     assert response.status_code == status
     assert response.json()["error"]["code"] == code
-    assert await steps_used(client) == 0

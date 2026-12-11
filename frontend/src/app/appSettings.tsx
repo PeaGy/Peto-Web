@@ -9,7 +9,7 @@ import type { MotionChoice } from '../shared/motion';
 import LazyBoundary from '../shared/ui/LazyBoundary';
 import { LoadingIndicator } from '../shared/ui/LoadingIndicator';
 import { AccountAvatar, accountLine } from './accountUi';
-import { AgentSettings, ArchivedConversations, ConnectorSettings, MemorySettings, ProfileSettings, ShareLinks, UsageSettings } from './lazyViews';
+import { AgentDevices, ArchivedConversations, ConnectorSettings, MemorySettings, ProfileSettings, ShareLinks, UsageSettings } from './lazyViews';
 import { MOTIONS, THEMES, type ThemeChoice } from './preferences';
 
 // Nội dung từng mục của hộp Cài đặt chung. Tách khỏi App.tsx (G3.3, 13/11/2026): vẫn là hàm vẽ, không phải component,
@@ -103,7 +103,9 @@ export function renderAppSettings(section: SettingsSection, active: boolean, ctx
       );
     case "tai-khoan":
       return (
-        <AccountSettings key={auth.user?.id} user={auth.user} disabled={streaming || deleting} onUnauthorized={handleUnauthorized}
+        <AccountSettings after={<LazyBoundary><Suspense fallback={settingsLoading}>
+            <AgentDevices open={active} onUnauthorized={handleUnauthorized} />
+          </Suspense></LazyBoundary>} key={auth.user?.id} user={auth.user} disabled={streaming || deleting} onUnauthorized={handleUnauthorized}
           onDeleted={() => { closeSettings(); accountDeleted(); }}>
           <div className="settings-row settings-account">
             <AccountAvatar user={auth.user} size={40} />
@@ -140,12 +142,6 @@ export function renderAppSettings(section: SettingsSection, active: boolean, ctx
       return (
         <LazyBoundary><Suspense fallback={settingsLoading}>
           <UsageSettings open={active} onUnauthorized={handleUnauthorized} />
-        </Suspense></LazyBoundary>
-      );
-    case "agent":
-      return (
-        <LazyBoundary><Suspense fallback={settingsLoading}>
-          <AgentSettings open={active} onUnauthorized={handleUnauthorized} />
         </Suspense></LazyBoundary>
       );
     case "tri-nho":

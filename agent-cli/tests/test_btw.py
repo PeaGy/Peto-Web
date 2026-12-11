@@ -49,7 +49,6 @@ def test_a_side_question_sends_a_snapshot_and_leaves_the_conversation_alone(proj
     assert pending and json.loads(pending[0]["output"]) == PENDING_RESULT, "lời gọi đang chạy vẫn có kết quả hợp lệ"
     assert json.dumps(work.items) == before, "không thêm gì vào hội thoại"
     assert not history.list_sessions(project, peto.url), "không lưu gì"
-    assert work.steps_used == 12
 
     peto.reply = lambda path, body: (200, [{"type": "error", "message": "Hôm nay đã dùng hết bước."}])
     with pytest.raises(ApiError, match="hết bước"):

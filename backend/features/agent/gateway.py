@@ -2,8 +2,8 @@
 
 Ứng dụng tự viết chỉ dẫn hệ thống và tự khai báo công cụ, như với mọi cổng tương thích OpenAI. Máy chủ chỉ:
 - xác thực bằng token thiết bị ``peto_…`` mà ``peto login`` cấp (cùng ``device_auth`` với CLI);
-- trừ bước trong hạn mức ngày như ``/api/agent/step`` (mức suy nghĩ × hệ số model), trả lại khi model chưa kịp phản
-  hồi gì;
+- kiểm mức dùng của tài khoản (phiên 5 giờ, tuần, hạn mức Grok thật; ``features/usage/limits.py``) trước mỗi lần gọi.
+  Từ 11/12/2026 Peto Agent không còn hạn mức bước theo ngày: chủ web chuyển hẳn sang mức dùng như Chat;
 - gọi Grok, GPT hoặc Claude bằng khóa của máy chủ qua ``ai.agent.agent_step``, rồi phát lại đúng dạng sự kiện stream
   của OpenAI Responses để bộ nối ``openai-responses`` của pi-ai (``dsh-llm-pi-ai``) đọc như một cổng tương thích.
 
@@ -35,13 +35,13 @@ from ai.agent import AgentEvent, agent_step
 from ai.web_lookup import web_lookup
 from ai.base import ProviderError
 from core import usage_events
-from core.config import AGENT_DAILY_STEPS, AGENT_MODEL, AGENT_REASONING, AGENT_WEB_SEARCH
+from core.config import AGENT_MODEL, AGENT_REASONING, AGENT_WEB_SEARCH
 from core.rate_limit import AdmissionDenied
 from features.usage import limits as usage_limits
 from features.agent import budget, gateway_images
 from features.agent.step_limits import StepLimits
 from features.agent.api import (
-    STEP_COST, _check_image, _count_images, _read_body, _today, admission, device_auth,
+    _check_image, _count_images, _read_body, _today, admission, device_auth,
 )
 
 logger = logging.getLogger("peto_web.agent")
@@ -62,7 +62,7 @@ MAX_IMAGES = 50
 MAX_REQUEST_BYTES = 32 * 1024 * 1024
 TOO_LARGE = "Yêu cầu quá 32 MB. Hãy mở phiên mới hoặc gửi ít ảnh hơn."
 EFFORT_ORDER = ("none", "minimal", "low", "medium", "high", "xhigh", "max")
-# Chờ sự kiện đầu tiên tối đa chừng này trước khi gửi header: lỗi xảy ra ngay (hết bước, khóa hỏng, giới hạn lượt)
+# Chờ sự kiện đầu tiên tối đa chừng này trước khi gửi header: lỗi xảy ra ngay (hết mức dùng, khóa hỏng, giới hạn lượt)
 # trả về đúng mã HTTP để SDK tự thử lại hoặc dừng. Quá lâu thì mở stream luôn, vì Cloudflare cắt kết nối chưa có
 # header sau khoảng 100 giây.
 FIRST_EVENT_SECONDS = 15.0
@@ -79,7 +79,7 @@ PLACEHOLDER_REASONING = "rs_peto_"
 class GatewayError(Exception):
     """Lỗi trả về theo dạng ``{"error": {...}}`` của OpenAI.
 
-    ``retry``: gửi header ``x-should-retry`` để pi-ai biết có nên tự gửi lại (lỗi tạm thời, bước đã được hoàn lại)
+    ``retry``: gửi header ``x-should-retry`` để pi-ai biết có nên tự gửi lại (lỗi tạm thời, model chưa trả gì)
     hay không (hết hạn mức, lỗi đã tốn token).
     """
 
@@ -107,7 +107,7 @@ def _error_response(err: GatewayError) -> JSONResponse:
 
 
 async def _usage_guard(owner: str) -> None:
-    """Hết mức dùng (features/usage/limits.py): 429 ``insufficient_quota`` như hết bước trong ngày, không tự gửi lại.
+    """Hết mức dùng (features/usage/limits.py): 429 ``insufficient_quota``, không tự gửi lại.
     ``code`` cho biết mức nào (usage_session, usage_week, usage_global) để app hiện đúng lời và giờ đặt lại."""
     block = await usage_limits.check(owner)
     if block:
@@ -465,7 +465,7 @@ def _provider_failure(err: ProviderError) -> GatewayError:
 
 # Tra web cho công cụ web_search của bản desktop (nhà cung cấp tìm kiếm "Peto"), theo dạng API tìm kiếm của DeepSeek:
 # nhận query, count, ori_question; trả {"results": [{url, title, snippet, summary, date}]}. Mỗi lần tìm là một lần gọi
-# Grok ở mức thấp, nên tính như một bước Peto mức thấp.
+# Grok ở mức thấp, tính vào mức dùng của tài khoản như mọi lần gọi khác.
 SEARCH_COUNT = 10
 MAX_SEARCH_COUNT = 20
 MAX_QUERY_CHARS = 500
@@ -510,10 +510,6 @@ async def search(request: Request):
         await _usage_guard(owner)
         model = ai_models.MODELS["peto"]
         day = _today()
-        cost = STEP_COST["low"] * model.step_cost
-        if await db.take_agent_step(owner, day, AGENT_DAILY_STEPS, cost) is None:
-            raise GatewayError(429, f"Hôm nay tài khoản đã dùng hết {AGENT_DAILY_STEPS} bước Peto Agent. Lượt mới bắt đầu "
-                               "lúc 0 giờ.", code="insufficient_quota", kind="insufficient_quota", retry=False)
     except GatewayError as err:
         return _error_response(err)
 
@@ -524,8 +520,6 @@ async def search(request: Request):
             async with asyncio.timeout(SEARCH_TIMEOUT_SECONDS):
                 results, usage = await web_lookup(query, count, question)
     except (AdmissionDenied, ProviderError, TimeoutError) as err:
-        with anyio.CancelScope(shield=True):
-            await db.refund_agent_step(owner, day, cost)
         if isinstance(err, AdmissionDenied):
             outcome = err.reason
             failure = GatewayError(429, "Peto Agent đang bận với nhiều người, thử lại sau chút nhé.",
@@ -543,10 +537,6 @@ async def search(request: Request):
                             purpose="search", complete=False, outcome=outcome,
                             elapsed_ms=round((time.monotonic() - started) * 1000))
         return _error_response(failure)
-    except asyncio.CancelledError:
-        with anyio.CancelScope(shield=True):
-            await db.refund_agent_step(owner, day, cost)
-        raise
     with anyio.CancelScope(shield=True):
         await db.add_agent_tokens(owner, day, usage.get("input_tokens", 0), usage.get("output_tokens", 0))
     usage_events.record("call", owner=owner, service=model.service, model=model.key, slug=AGENT_MODEL, surface="agent",
@@ -593,18 +583,11 @@ async def create_response(request: Request):
         parsed = replace(parsed, items=items)
         await _usage_guard(owner)
         day = _today()
-        cost = STEP_COST[effort] * model.step_cost
-        if await db.take_agent_step(owner, day, AGENT_DAILY_STEPS, cost) is None:
-            left = max(0, AGENT_DAILY_STEPS - await db.get_agent_steps(owner, day))
-            message = (f"Mỗi lần gọi {model.label} ở mức suy nghĩ này tính {cost} bước, nhưng hôm nay chỉ còn {left} "
-                       "bước." if 0 < left < cost else
-                       f"Hôm nay tài khoản đã dùng hết {AGENT_DAILY_STEPS} bước Peto Agent. Lượt mới bắt đầu lúc 0 giờ.")
-            raise GatewayError(429, message, code="insufficient_quota", kind="insufficient_quota", retry=False)
     except GatewayError as err:
         return _error_response(err)
 
     queue: asyncio.Queue = asyncio.Queue()
-    task = asyncio.create_task(_pump(queue, owner=owner, day=day, cost=cost, model=model, effort=effort,
+    task = asyncio.create_task(_pump(queue, owner=owner, day=day, model=model, effort=effort,
                                      parsed=parsed))
     try:
         try:
@@ -663,11 +646,10 @@ async def _body(writer: ResponseWriter, queue: asyncio.Queue, task: asyncio.Task
             await task
 
 
-async def _pump(queue: asyncio.Queue, *, owner: str, day: str, cost: int, model, effort: str, parsed: Parsed) -> None:
+async def _pump(queue: asyncio.Queue, *, owner: str, day: str, model, effort: str, parsed: Parsed) -> None:
     """Chạy một lần gọi model trong task riêng; đưa sự kiện, rồi ("end", None) hoặc ("error", GatewayError), vào hàng.
 
-    Hoàn bước khi lỗi xảy ra trước phản hồi đầu tiên, như /api/agent/step. Bị hủy (ứng dụng ngắt kết nối) thì cũng
-    hoàn nếu chưa có gì, rồi ném lại CancelledError.
+    Bị hủy (ứng dụng ngắt kết nối) thì ghi lại lượt rồi ném lại CancelledError.
     """
     produced = False
     completed = False
@@ -738,9 +720,6 @@ async def _pump(queue: asyncio.Queue, *, owner: str, day: str, cost: int, model,
         failure = GatewayError(500, "Có lỗi ở phía máy chủ. Thử lại sau nhé.", code="server_error",
                                kind="server_error", retry=False)
     finally:
-        if (failure is not None or outcome == "cancelled") and not produced:
-            with anyio.CancelScope(shield=True):
-                await db.refund_agent_step(owner, day, cost)
         elapsed = time.monotonic() - started
         first_ms = round((first_at - started) * 1000) if first_at is not None else None
         logger.info("agent_timing model=%s effort=%s mode=gateway first_text_ms=%s total_ms=%d complete=%s outcome=%s",
@@ -749,6 +728,6 @@ async def _pump(queue: asyncio.Queue, *, owner: str, day: str, cost: int, model,
                             purpose="agent", outcome=outcome, complete=completed, elapsed_ms=round(elapsed * 1000),
                             first_text_ms=first_ms)
     if failure is not None and failure.retry and produced:
-        # Đã có phản hồi nên bước không được hoàn: không để pi-ai tự gửi lại lần gọi đã tính.
+        # Đã có phản hồi (đã tốn token): không để pi-ai tự gửi lại lần gọi này.
         failure.retry = False
     await queue.put(("error", failure) if failure is not None else ("end", None))

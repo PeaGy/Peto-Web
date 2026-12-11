@@ -30,9 +30,8 @@ def test_catalog_limits_are_per_actual_model_and_deployment_cap(monkeypatch):
     assert budget.limits('peto')['context'] == 64000 and budget.limits('peto')['output'] == 4096
 
 
-async def test_budget_preflight_refunds_without_calling_provider_and_old_client_still_works(client, anon_client, monkeypatch):
+async def test_budget_preflight_stops_without_calling_provider_and_old_client_still_works(client, anon_client, monkeypatch):
     token = await connect(anon_client, client)
-    before = (await anon_client.get('/api/agent/me', headers=bearer(token))).json()['steps_used']
     calls = []
     async def fake(**kwargs):
         calls.append(kwargs)
@@ -45,8 +44,6 @@ async def test_budget_preflight_refunds_without_calling_provider_and_old_client_
             'context':{'features':['context_budget']}}
     events = events_of(await anon_client.post('/api/agent/step', headers=bearer(token), json=task))
     assert events[-1]['code'] == 'context_overflow' and not calls
-    me = (await anon_client.get('/api/agent/me', headers=bearer(token))).json()
-    assert me['steps_used'] == before
     task['context'] = {}
     events = events_of(await anon_client.post('/api/agent/step', headers=bearer(token), json=task))
     assert events[-1]['type'] == 'done' and len(calls) == 1
@@ -80,7 +77,7 @@ async def test_sol_routes_new_api_id_with_supported_efforts_and_no_key_leak(clie
     monkeypatch.setattr(agent, '_openai_client', SimpleNamespace(responses=SimpleNamespace(create=create)))
     me = (await anon_client.get('/api/agent/me', headers=bearer(token))).json()
     sol = next(row for row in me['models'] if row['key'] == 'sol')
-    assert sol['label'] == '6.2 Sol' and sol['step_cost'] == 4 and 'none' not in sol['efforts']
+    assert sol['label'] == '6.2 Sol' and 'none' not in sol['efforts']
     assert 'fake-test-key' not in str(me)
     body = {'model':'sol', 'effort':'none', 'input':[{'type':'message','role':'user','content':'hi'}]}
     assert (await anon_client.post('/api/agent/step',headers=bearer(token),json=body)).status_code == 400
@@ -119,9 +116,8 @@ async def test_provider_overflow_is_classified_before_web_fallback(monkeypatch):
     assert failure.value.code == 'context_overflow' and len(calls) == 1
 
 
-async def test_partial_output_overflow_is_neither_refunded_nor_marked_safe_to_retry(client, anon_client, monkeypatch):
+async def test_partial_output_overflow_is_not_marked_safe_to_retry(client, anon_client, monkeypatch):
     token = await connect(anon_client, client)
-    before = (await anon_client.get('/api/agent/me', headers=bearer(token))).json()['steps_used']
     async def fake(**kwargs):
         yield agent.AgentEvent('delta', 'partial')
         raise ProviderError('failed after output', code='context_overflow')
@@ -129,7 +125,6 @@ async def test_partial_output_overflow_is_neither_refunded_nor_marked_safe_to_re
     events = events_of(await anon_client.post('/api/agent/step', headers=bearer(token), json={
         'input':[{'type':'message','role':'user','content':'hi'}], 'context':{'features':['context_budget']}}))
     assert events[-1]['type'] == 'error' and 'code' not in events[-1] and 'retryable' not in events[-1]
-    assert (await anon_client.get('/api/agent/me', headers=bearer(token))).json()['steps_used'] == before + 1
 
 
 def test_cli_and_backend_estimates_match_on_unicode_media_and_opaque_reasoning():

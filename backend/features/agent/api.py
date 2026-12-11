@@ -2,7 +2,7 @@
 
 CLI giữ vòng lặp và chạy công cụ ngay trên máy người dùng. Máy chủ chỉ:
 - cấp token cho từng máy khi người dùng bấm Cho phép trên web, và chỉ lưu mã băm của token;
-- đếm số bước mỗi ngày cho mỗi tài khoản, giới hạn riêng của agent theo yêu cầu chủ web;
+- kiểm mức dùng của tài khoản (phiên 5 giờ, tuần) như Chat; từ 11/12/2026 không còn hạn mức bước theo ngày;
 - gọi mô hình bằng token xAI của máy chủ, không bao giờ gửi token đó xuống CLI.
 
 Mã thiết bị đang chờ nằm trong RAM như hàng chờ giọng nói, nên backend chạy
@@ -21,7 +21,7 @@ import secrets
 import time
 import zlib
 from collections.abc import AsyncIterator
-from datetime import datetime, time as clock, timedelta
+from datetime import datetime
 from zoneinfo import ZoneInfo
 
 import anyio
@@ -42,7 +42,7 @@ from shared.attachments import sniff_image_mime
 from ai.base import ProviderError
 from shared.time_tools import agent_time_context, resolve_timezone
 from core import usage_events
-from core.config import AGENT_DAILY_STEPS, AGENT_DISABLED_SOURCES, AGENT_MODEL, AGENT_MAX_CONCURRENT, AGENT_MAX_QUEUE, AGENT_MAX_REQUEST_BYTES, AGENT_REASONING, AGENT_SLOW_STEP_SECONDS, AGENT_TOKEN_IDLE_DAYS, AGENT_WEB_SEARCH, provider_from_owner
+from core.config import AGENT_DISABLED_SOURCES, AGENT_MODEL, AGENT_MAX_CONCURRENT, AGENT_MAX_QUEUE, AGENT_MAX_REQUEST_BYTES, AGENT_REASONING, AGENT_SLOW_STEP_SECONDS, AGENT_TOKEN_IDLE_DAYS, AGENT_WEB_SEARCH, provider_from_owner
 from prompts import agent as agent_prompts  # noqa: F401 - test và module khác lấy qua đây
 from core.rate_limit import Admission, AdmissionDenied
 
@@ -61,8 +61,8 @@ MAX_STEP_IMAGES = 8
 MAX_STEP_IMAGE_BYTES = 3 * 1024 * 1024
 STEP_IMAGE_MIMES = {"image/png", "image/jpeg", "image/gif", "image/webp"}
 BAD_IMAGE = "Ảnh gửi kèm không hợp lệ. Peto nhận ảnh PNG, JPEG, GIF hoặc WebP."
-# Mức suy nghĩ CLI chọn bằng /effort. Mức cao tốn nhiều token hơn nên tính 2 bước, theo quyết định của chủ web.
-STEP_COST = {"none": 1, "low": 1, "medium": 1, "high": 2, "xhigh": 2, "max": 2}
+# Mức suy nghĩ CLI chọn bằng /effort. Từ 11/12/2026 không còn tính bước: mọi lần gọi trừ vào mức dùng theo chi phí thật.
+EFFORTS = frozenset({"none", "low", "medium", "high", "xhigh", "max"})
 # Bỏ các ký tự dễ đọc nhầm như O/0 và I/1.
 CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
@@ -80,13 +80,6 @@ def _hash(token: str) -> str:
 
 def _today() -> str:
     return datetime.now(ZoneInfo(resolve_timezone())).date().isoformat()
-
-
-def _steps_reset_at() -> str:
-    """Lúc số bước trong ngày về 0: nửa đêm sắp tới theo múi giờ máy chủ, dạng ISO 8601 có độ lệch."""
-    zone = ZoneInfo(resolve_timezone())
-    tomorrow = datetime.now(zone).date() + timedelta(days=1)
-    return datetime.combine(tomorrow, clock(0), zone).isoformat()
 
 
 def _sse(payload: dict) -> str:
@@ -247,9 +240,13 @@ async def device_answer(user_code: str, body: DeviceAnswer, owner: str = Depends
 async def list_devices(owner: str = Depends(web_owner)) -> dict:
     return {
         "devices": await db.list_agent_devices(owner),
-        "steps_used": await db.get_agent_steps(owner, _today()),
-        "steps_limit": AGENT_DAILY_STEPS,
     }
+
+
+@router.delete("/devices")
+async def revoke_all_devices(owner: str = Depends(web_owner)) -> dict:
+    """Ngắt mọi máy đã kết nối, như "Log out of all devices" của Claude (chủ web chọn 11/12/2026)."""
+    return {"revoked": await db.revoke_all_agent_devices(owner)}
 
 
 @router.delete("/devices/{device_id}")
@@ -261,6 +258,23 @@ async def revoke_device(device_id: str, owner: str = Depends(web_owner)) -> dict
 
 # --- Dành cho CLI ----------------------------------------------------------
 
+async def _usage(owner: str) -> dict:
+    """Phần mức dùng của /me, rút từ đúng số liệu trang Cài đặt → Mức dùng đọc (features/usage/api.py)."""
+    from features.usage.api import weekly_usage
+
+    full = await weekly_usage(owner)
+    session = full["session"]
+    return {
+        "plan": full["tier_label"],
+        "unlimited": full["unlimited"],
+        "measuring": full["measuring"],
+        "session": {"hours": session["hours"], "used_percent": session["used_percent"],
+                    "resets_at": session["resets_at"]},
+        "week": {"used_percent": full["used_percent"], "started_at": full["started_at"], "resets_at": full["resets_at"]},
+        "blocked": full["blocked"],
+    }
+
+
 @router.get("/me")
 async def me(device: dict = Depends(device_auth)) -> dict:
     owner = device["owner"]
@@ -268,17 +282,16 @@ async def me(device: dict = Depends(device_auth)) -> dict:
     return {
         "account": _account_name(await db.get_user(owner)),
         "device_name": device["name"],
-        "steps_used": usage["steps"],
-        "steps_limit": AGENT_DAILY_STEPS,
-        # Peto Agent bản desktop hiện giờ có bước mới trên thẻ tài khoản.
-        "steps_reset_at": _steps_reset_at(),
+        # Mức dùng phiên 5 giờ và tuần, chung với Chat, Companion và Tạo ảnh (chỉ phần trăm, không số tiền). Từ
+        # 11/12/2026 thay cho số bước trong ngày; CLI và bản desktop cũ không thấy steps_* thì ẩn phần bước.
+        "usage": await _usage(owner),
         # Tổng token cả ngày, tính cả phần hội thoại gửi lại ở mỗi bước: đúng lượng dịch vụ AI tính.
         "tokens_used": usage["input_tokens"] + usage["output_tokens"],
         # CLI dùng mức này khi người dùng chưa chọn bằng /effort.
         "default_effort": AGENT_REASONING,
         # Bản peto máy chủ đang phát; CLI cũ hơn thì nhắc chạy lại lệnh cài.
         "cli_version": cli_version(),
-        # Model tài khoản này chọn được bằng /model, kèm số bước mỗi lần gọi (trước khi nhân mức suy nghĩ).
+        # Model tài khoản này chọn được bằng /model.
         "models": [{**row, "context_limits": budget.limits(row["key"])}
                    for row in ai_models.public(ai_models.usable(owner, "agent"))],
         # Khả năng máy chủ hiểu: CLI chỉ khai báo khả năng mới khi máy chủ có trong danh sách, để CLI mới gặp máy chủ
@@ -408,7 +421,7 @@ def _parse_step(raw: bytes) -> tuple[list[dict], dict, str]:
                                                     "hội thoại mới nhé.")
     # CLI cũ không gửi mức suy nghĩ thì dùng mức mặc định của máy chủ.
     effort = payload.get("effort") or AGENT_REASONING
-    if not isinstance(effort, str) or effort not in STEP_COST:
+    if not isinstance(effort, str) or effort not in EFFORTS:
         raise HTTPException(status_code=400, detail="Mức suy nghĩ không hợp lệ.")
     context = payload.get("context")
     # CLI cũ không gửi model thì dùng Peto.
@@ -464,20 +477,10 @@ async def step(request: Request, device: dict = Depends(device_auth)):
         raise HTTPException(status_code=err.status, detail=err.message) from None
     if effort not in ai_models.supported_efforts(model.key):
         raise HTTPException(status_code=400, detail="Model này không hỗ trợ mức suy nghĩ đã chọn.")
-    # Hạn mức theo tuần, phiên và hạn mức Grok thật (features/usage/limits.py) trước giới hạn bước theo ngày.
+    # Mức dùng theo phiên 5 giờ, tuần và hạn mức Grok thật (features/usage/limits.py). Từ 11/12/2026 đây là giới hạn
+    # duy nhất của Peto Agent: chủ web bỏ hạn mức bước theo ngày, chuyển sang mức dùng như Chat (giống Claude, ChatGPT).
     await usage_limits.guard(owner)
     day = _today()
-    # Chủ web chọn tính bước theo giá: model đắt tính nhiều bước hơn, nhân với mức suy nghĩ.
-    cost = STEP_COST[effort] * model.step_cost
-    used = await db.take_agent_step(owner, day, AGENT_DAILY_STEPS, cost)
-    if used is None:
-        left = max(0, AGENT_DAILY_STEPS - await db.get_agent_steps(owner, day))
-        if 0 < left < cost:
-            detail = (f"Mỗi bước {model.label} ở mức suy nghĩ này tính {cost} bước, nhưng hôm nay chỉ còn {left} bước. "
-                      "Gõ /effort medium hoặc /model peto để dùng nốt.")
-        else:
-            detail = f"Hôm nay tài khoản của bạn đã dùng hết {AGENT_DAILY_STEPS} bước Peto Agent. Lượt mới bắt đầu lúc 0 giờ."
-        raise HTTPException(status_code=429, detail=detail)
     prepared = assembly.prepare(context, service=model.service, web_search=AGENT_WEB_SEARCH,
                                 clock=agent_time_context())
     special, exploring, final = prepared.special, prepared.exploring, prepared.final
@@ -487,7 +490,7 @@ async def step(request: Request, device: dict = Depends(device_auth)):
 
     async def event_stream() -> AsyncIterator[str]:
         failure: str | None = None
-        # Lỗi tạm thời mà bước chưa có phản hồi (đã được hoàn lại): CLI 0.25.0 tự thử lại, không tốn bước.
+        # Lỗi tạm thời mà bước chưa có phản hồi (chưa tốn token): CLI 0.25.0 tự thử lại.
         retryable = False
         error_code = None
         produced = False
@@ -499,8 +502,7 @@ async def step(request: Request, device: dict = Depends(device_auth)):
         try:
             window = budget.request_budget(model.key, instructions, step_tools, items, compact=special == "compact",
                                            web_search=searching and not final) if budgeting else None
-            yield _sse({"type": "meta", "steps_used": used, "steps_limit": AGENT_DAILY_STEPS,
-                        **({"context_budget": window} if window else {})})
+            yield _sse({"type": "meta", **({"context_budget": window} if window else {})})
             if window and (window["max_output_tokens"] < 1024 or
                            (special is None and window["request_tokens"] >= window["ceiling"])):
                 raise ProviderError("Ngữ cảnh đã tới ngân sách model; cần tóm tắt trước khi tiếp tục.", code="context_overflow")
@@ -524,7 +526,7 @@ async def step(request: Request, device: dict = Depends(device_auth)):
                             continue
                         if event.kind in {"tool_start", "tool_delta"}:
                             # CLI chỉ đọc lời gọi công cụ trong "done"; đoạn đang viết chỉ cho ứng dụng máy tính. Model
-                            # đã bắt đầu viết nên bước đã có phản hồi (không hoàn, không tự thử lại), như ở cổng.
+                            # đã bắt đầu viết nên bước đã có phản hồi (không tự thử lại), như ở cổng.
                             if not produced:
                                 first_at = time.monotonic()
                             produced = True
@@ -577,10 +579,6 @@ async def step(request: Request, device: dict = Depends(device_auth)):
             logger.exception("Lỗi không mong đợi ở bước agent")
             failure = "Có lỗi ở phía máy chủ. Thử lại sau nhé."
         finally:
-            # Mô hình chưa kịp phản hồi gì thì trả lại bước, người dùng không mất lượt oan.
-            if failure and not produced:
-                with anyio.CancelScope(shield=True):
-                    await db.refund_agent_step(owner, day, cost)
             # Một bước chậm có thể do dịch vụ AI lâu mới trả lời, hoặc do SDK lặng lẽ gửi lại sau lỗi (móc HTTP trong
             # ai/agent.py ghi riêng mã lỗi đó). Tách thời gian chờ chữ đầu ra khỏi tổng thời gian để phân biệt.
             elapsed = time.monotonic() - started

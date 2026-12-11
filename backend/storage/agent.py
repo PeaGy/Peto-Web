@@ -60,6 +60,16 @@ async def list_agent_devices(owner: str) -> list[dict]:
         return [dict(row) for row in await cursor.fetchall()]
 
 
+async def revoke_all_agent_devices(owner: str) -> int:
+    """Ngắt mọi máy Peto Agent của tài khoản (Cài đặt → Tài khoản → Ngắt mọi máy). Trả số máy vừa ngắt."""
+    async with db_connection.connect() as db:
+        cursor = await db.execute(
+            "UPDATE agent_devices SET revoked_at = ? WHERE owner = ? AND revoked_at IS NULL", (time.time(), owner)
+        )
+        await db.commit()
+        return cursor.rowcount
+
+
 async def revoke_agent_device(owner: str, device_id: str) -> bool:
     async with db_connection.connect() as db:
         cursor = await db.execute(

@@ -55,7 +55,7 @@ def test_suggestions_filter_commands_and_effort_levels():
     commands.use_models([{"key": "peto", "label": "Peto", "description": "Mặc định", "step_cost": 1},
                          {"key": "sol", "label": "6.1 Sol", "description": "Mạnh nhất, của OpenAI", "step_cost": 4}])
     assert [(item.text, item.description) for item in suggestions("/model s")] == [
-        ("/model sol", "6.1 Sol · Mạnh nhất, của OpenAI · tính 4 bước")]
+        ("/model sol", "6.1 Sol · Mạnh nhất, của OpenAI")]
 
 
 def test_enter_runs_the_highlighted_command_only_after_something_was_typed():

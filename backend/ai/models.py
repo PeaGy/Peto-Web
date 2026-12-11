@@ -42,21 +42,19 @@ class Model:
     service: str
     # Tên model trong API; Peto theo XAI_MODEL (web) hoặc PETO_AGENT_MODEL (agent).
     slug: str
-    # Số bước mỗi lần gọi trong Peto Agent, trước khi nhân với mức suy nghĩ.
-    step_cost: int
     web: bool
     owner_only: bool
 
 
 MODELS: dict[str, Model] = {
-    "peto": Model("peto", "Peto", "Mặc định", "xai", "", 1, web=True, owner_only=False),
-    "luna": Model("luna", "6 Luna", "Nhanh, của OpenAI", "openai", "gpt-6-luna", 1, web=True, owner_only=False),
-    "terra": Model("terra", "6.1 Terra", "Cân bằng, của OpenAI", "openai", "gpt-6.1-terra", 2, web=False,
+    "peto": Model("peto", "Peto", "Mặc định", "xai", "", web=True, owner_only=False),
+    "luna": Model("luna", "6 Luna", "Nhanh, của OpenAI", "openai", "gpt-6-luna", web=True, owner_only=False),
+    "terra": Model("terra", "6.1 Terra", "Cân bằng, của OpenAI", "openai", "gpt-6.1-terra", web=False,
                    owner_only=True),
-    "sol": Model("sol", "6.2 Sol", "Mạnh nhất, của OpenAI", "openai", "gpt-6.2-sol", 4, web=False, owner_only=True),
-    "haiku": Model("haiku", "Haiku 5.5", "Nhanh, của Claude", "anthropic", "claude-haiku-5-5", 1,
+    "sol": Model("sol", "6.2 Sol", "Mạnh nhất, của OpenAI", "openai", "gpt-6.2-sol", web=False, owner_only=True),
+    "haiku": Model("haiku", "Haiku 5.5", "Nhanh, của Claude", "anthropic", "claude-haiku-5-5",
                    web=True, owner_only=False),
-    "sonnet": Model("sonnet", "Sonnet 5.5", "Cân bằng, của Claude", "anthropic", "claude-sonnet-5-5", 2,
+    "sonnet": Model("sonnet", "Sonnet 5.5", "Cân bằng, của Claude", "anthropic", "claude-sonnet-5-5",
                     web=False, owner_only=True),
 }
 
@@ -104,6 +102,6 @@ def resolve(owner: str, key: object, surface: str) -> Model:
 
 
 def public(models: list[Model]) -> list[dict]:
-    return [{"key": model.key, "label": model.label, "description": model.description, "step_cost": model.step_cost,
+    return [{"key": model.key, "label": model.label, "description": model.description,
              "efforts": list(supported_efforts(model.key))}
             for model in models]

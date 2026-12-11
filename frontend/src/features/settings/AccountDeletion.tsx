@@ -30,23 +30,31 @@ const ICON_DISCORD = <Icon><path d="M8 12a1 1 0 1 0 2 0 1 1 0 0 0-2 0M14 12a1 1 
 const ICON_WARNING = <Icon size={30}><path d="M12 9v4" /><path d="M10.36 3.59L2.26 17.13a1.91 1.91 0 0 0 1.63 2.87h16.22a1.91 1.91 0 0 0 1.63-2.87L13.64 3.59a1.91 1.91 0 0 0-3.28 0z" /><path d="M12 16h.01" /></Icon>;
 const ICON_BACK = <Icon><path d="M5 12h14M5 12l6 6M5 12l6-6" /></Icon>;
 
-/** Mục Cài đặt → Tài khoản: các hàng cũ (`children`) rồi hàng Xóa tài khoản; bấm vào thì cả mục thành bảng xác nhận. */
-export default function AccountSettings({ user, disabled, onUnauthorized, onDeleted, children }: {
+/**
+ * Mục Cài đặt → Tài khoản: các hàng cũ (`children`), rồi `after` (bảng máy chạy Peto Agent), rồi hàng Xóa tài khoản
+ * ở cuối cùng; bấm Xóa tài khoản thì cả mục thành bảng xác nhận.
+ */
+export default function AccountSettings({ user, disabled, onUnauthorized, onDeleted, children, after }: {
   user?: AccountUser;
   /** Đang trả lời hay đang xóa hội thoại: chưa cho mở bảng xóa. */
   disabled: boolean;
   onUnauthorized: () => void;
   onDeleted: () => void;
   children: ReactNode;
+  /** Nhóm nằm giữa nhóm tài khoản và hàng Xóa tài khoản, ẩn khi đang xác nhận xóa. */
+  after?: ReactNode;
 }) {
   const [confirming, setConfirming] = useState(false);
   if (confirming) {
     return <DeletePanel user={user} onBack={() => setConfirming(false)} onUnauthorized={onUnauthorized} onDeleted={onDeleted} />;
   }
   const admin = !!user?.is_owner;
-  return (
+  return (<>
     <SettingsGroup>
       {children}
+    </SettingsGroup>
+    {after}
+    <SettingsGroup>
       <SettingsRow label="Xóa tài khoản"
         desc={admin ? 'Tài khoản quản trị không xóa được ở đây.' : 'Xóa vĩnh viễn tài khoản và mọi dữ liệu của bạn trên Peto.'}>
         {!admin && (
@@ -56,7 +64,7 @@ export default function AccountSettings({ user, disabled, onUnauthorized, onDele
         )}
       </SettingsRow>
     </SettingsGroup>
-  );
+  </>);
 }
 
 function DeletePanel({ user, onBack, onUnauthorized, onDeleted }: {

@@ -2,13 +2,18 @@ import { SETTINGS_SECTIONS, type SettingsSection } from "./SettingsDialog";
 
 const LINK_KEY = "peto-settings-link";
 
+// Mục Peto Agent đã gộp vào Tài khoản (11/12/2026); ứng dụng Peto Agent cũ vẫn mở `?settings=agent`.
+const MOVED: Record<string, SettingsSection> = { agent: "tai-khoan" };
+
 function section(value: string | null): SettingsSection | null {
-  return SETTINGS_SECTIONS.find((item) => item.id === value)?.id ?? null;
+  const wanted = value !== null && value in MOVED ? MOVED[value] : value;
+  return SETTINGS_SECTIONS.find((item) => item.id === wanted)?.id ?? null;
 }
 
 /**
  * Mục Cài đặt mà liên kết `?settings=<mục>` muốn mở, rồi xóa tham số khỏi thanh địa chỉ. Peto Agent bản desktop mở
- * `?settings=agent` từ nút "Manage on Peto Web" để người dùng tới thẳng danh sách thiết bị và số bước.
+ * `?settings=agent` từ nút "Manage on Peto Web" để người dùng tới thẳng danh sách thiết bị (nay nằm trong mục Tài
+ * khoản); bản có thẻ mức dùng mở `?settings=muc-dung`.
  *
  * Mục được giữ trong sessionStorage vì đăng nhập Discord/Google/GitHub chuyển hướng đi rồi quay về, làm mất tham số.
  */

@@ -347,7 +347,7 @@ def plan_session(project, openai, ui=None):
     direct = [*FEATURES, *(feature for feature in NEW_FEATURES if feature in cli.BUNDLE_FEATURES)]
     work.source_features = {"peto": list(FEATURES), "openai-key": direct, "chatgpt-plan": direct}
     work.configure_models(catalog.budget_rows(catalog.direct_models()))
-    work.select("chatgpt-plan", "gpt-6.1-sol", connection=item.id, step_cost=0)
+    work.select("chatgpt-plan", "gpt-6.1-sol", connection=item.id)
     work.supported_efforts = ["low", "medium", "high"]
     return work, item
 

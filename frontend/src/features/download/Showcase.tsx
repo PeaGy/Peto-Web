@@ -60,8 +60,8 @@ const FEATURES = [
     shot: { src: `${ASSETS}/tai-khoan.webp`, caption: 'Settings · Account',
       alt: 'Settings, Account của Peto Agent: đã đăng nhập tài khoản Peto, số bước còn lại hôm nay và số bước mỗi model dùng.' },
     title: 'Một tài khoản Peto, không cần khóa API.',
-    text: 'Đăng nhập một lần bằng tài khoản Peto Web rồi chọn Peto, Luna hay Haiku. Bước dùng tính chung hạn mức hằng ngày với Peto Agent CLI.',
-    bullets: ['Đăng nhập qua Peto Web, bấm “Cho phép” là xong', 'Chọn Peto, Luna hay Haiku', 'Xem số bước còn lại ngay trong ứng dụng'],
+    text: 'Đăng nhập một lần bằng tài khoản Peto Web rồi chọn Peto, Luna hay Haiku. Peto Agent tính chung mức dùng theo phiên 5 giờ và theo tuần với Peto Web.',
+    bullets: ['Đăng nhập qua Peto Web, bấm “Cho phép” là xong', 'Chọn Peto, Luna hay Haiku', 'Xem mức dùng ngay trong ứng dụng'],
   },
   {
     id: 'quyen', eyebrow: 'Quyền',

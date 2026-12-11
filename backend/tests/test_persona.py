@@ -40,18 +40,19 @@ def test_no_discord_user_ids():
 
 def test_agent_guide_teaches_the_given_install_command():
     command = "irm https://peto.example/install.ps1 | iex"
-    guide = persona.build_agent_guide(install_command=command, daily_steps=150, question="cài Peto Agent thế nào?")
+    guide = persona.build_agent_guide(install_command=command, question="cài Peto Agent thế nào?")
     assert f"`{command}`" in guide
-    for marker in ("150 steps", "peto login", "Python 3.12", "Discord/Google/GitHub", "user approvals", "peto logout",
-                   "/effort", "double base cost", "is not recognized", "/usage", "`/` lists commands",
+    for marker in ("5-hour session", "no daily step count", "peto login", "Python 3.12", "Discord/Google/GitHub",
+                   "user approvals", "peto logout",
+                   "/effort", "higher effort use more", "is not recognized", "/usage", "`/` lists commands",
                    "announces available updates", "Alt+V", "drag an image file", "`/model`"):
         assert marker in guide, marker
-    generic = persona.build_agent_guide(install_command="", daily_steps=200, question="peto agent")
+    generic = persona.build_agent_guide(install_command="", question="peto agent")
     assert "https://<địa chỉ Peto>/install.ps1" in generic and "never guess a domain" in generic
     for text in (guide, generic):
         assert not names_in(text)
     # Chỉ gắn khi câu hỏi nói tới Agent: các lượt khác không tốn token cho cả hướng dẫn CLI.
-    assert persona.build_agent_guide(install_command=command, daily_steps=150, question="giải thích asyncio") == ""
+    assert persona.build_agent_guide(install_command=command, question="giải thích asyncio") == ""
 
 
 def test_does_not_promise_tools_web_lacks():
@@ -120,7 +121,7 @@ def test_peto_answers_honestly_about_its_model():
     """23/11/2026 chủ web bỏ luật giấu model: phần suy nghĩ hiện ra vẫn ghi "xAI và grok-4.7… sẽ không công bố" rồi câu
     trả lời lại chối, nên luật chỉ làm Peto trông vừa giấu vừa lộ. Giờ hỏi thì nói thật theo khối runtime."""
     assert "answer honestly from the runtime context" in core.CORE_PROMPT
-    guide = persona.build_agent_guide(install_command="irm https://peto.example/install.ps1 | iex", daily_steps=200,
+    guide = persona.build_agent_guide(install_command="irm https://peto.example/install.ps1 | iex",
                                       question="peto agent")
     hiding = ("do not disclose the underlying model", "not naming the model", "don't talk about the model behind me")
     for text in (*chat_prompts(), core.CORE_PROMPT, agent.AGENT_PROMPT, persona.COMPANION_SYSTEM_PROMPT, guide,

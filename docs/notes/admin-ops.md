@@ -87,8 +87,9 @@ blocked (step 2). Step 1 only measures.
   dollar amounts. Settings → "Mức dùng" (`UsageSettings.tsx`, mockup A picked by the owner) draws one stacked bar,
   "47% đã dùng", "Đặt lại 20:00, thứ Ba 25/11" and "Đang đo thử, chưa giới hạn." Colour classes are prefixed
   (`usage-chat`…): bare `.chat`/`.imagine` are app layout classes with `flex: 1` and stretched the bar to 100%.
-- **Step 2 (2026-12-10): limits.** See the next section. The Agent daily step cap and Giọng Peto monthly allowance
-  are unchanged and Giọng Peto characters are not in the pool.
+- **Step 2 (2026-12-10): limits.** See the next section. The Giọng Peto monthly allowance is unchanged and Giọng
+  Peto characters are not in the pool. The Agent daily step cap was removed on 2026-12-11 (owner's call): Agent counts
+  only against these limits (`agent-cli.md`, "CLI 0.33.10: usage instead of steps").
 - Tests: `tests/test_usage_ledger.py`, `frontend/tests/usageSettings.test.tsx`, `browser-tests/usage-settings.spec.ts`.
 
 ### Weekly usage pool, step 2: limits, tiers and gifted resets (since 2026-12-10)

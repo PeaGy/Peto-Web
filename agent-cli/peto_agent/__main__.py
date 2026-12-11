@@ -35,8 +35,6 @@ from .journal import DurabilityError
 PLAIN_COMMANDS = {"/exit", "/new", "/help", "/usage", "/retry", "/diff", "/undo", "/compact", "/init", "/thinking", "/pending",
                   "/plan", "/timeline", "/fork", "/update", "/export", "/guide", "/models", "/connect"}
 EFFORT_LABELS = catalog.EFFORT_LABELS
-# Giống STEP_COST của máy chủ: mức cao tính gấp đôi, nhân với số bước của model.
-EFFORT_COST = {"none": 1, "low": 1, "medium": 1, "high": 2, "xhigh": 2, "max": 2}
 DEFAULT_MODELS = catalog.DEFAULT_MODELS
 # Tên tiếng Anh như lệnh khác; tên tiếng Việt cũ, gõ có dấu hay không dấu, vẫn nhận.
 EFFORT_ALIASES = {"thap": "low", "thấp": "low", "low": "low", "vua": "medium", "vừa": "medium", "tb": "medium",
@@ -106,15 +104,23 @@ def _current_entry(work: Session, models: list[dict]) -> dict | None:
                  if _entry_selection(entry) == (work.source, work.model, work.connection)), None)
 
 
-def _steps_text(work: Session) -> str:
-    """Số bước còn lại hôm nay, cập nhật sau mỗi bước theo máy chủ: "193/200"."""
-    limit = int(work.steps_limit or 0)
-    return f"{max(0, limit - int(work.steps_used or 0))}/{limit}"
+def _percent(value: object) -> str:
+    number = float(value) if isinstance(value, (int, float)) else 0.0
+    return f"{round(number)}%" if number >= 1 or number == 0 else "<1%"
 
 
-def _steps_left(me: dict) -> str:
-    limit = int(me.get("steps_limit") or 0)
-    return f"{max(0, limit - int(me.get('steps_used') or 0))}/{limit}"
+def _usage_text(me: dict) -> str:
+    """Mức dùng Peto của tài khoản từ /api/agent/me: "mức dùng phiên 42% · tuần 18% (gói Free)". Từ 11/12/2026 thay
+    cho số bước trong ngày. CLI này chỉ đến từ máy chủ đã có mức dùng, nên không cần đọc kiểu cũ."""
+    usage = me.get("usage")
+    if not isinstance(usage, dict):
+        return ""
+    plan = usage.get("plan") or ""
+    if usage.get("unlimited"):
+        return f"gói {plan}, không giới hạn mức dùng" if plan else "không giới hạn mức dùng"
+    session, week = usage.get("session") or {}, usage.get("week") or {}
+    text = f"mức dùng phiên {_percent(session.get('used_percent'))} · tuần {_percent(week.get('used_percent'))}"
+    return text + (f" (gói {plan})" if plan else "")
 
 
 def _version(value: object) -> tuple[int, ...]:
@@ -138,7 +144,7 @@ def _update_notice(ui: UI, client: Client, me: dict) -> None:
 
 
 def _usage_parts(me: dict) -> list[str]:
-    parts = [f"hôm nay còn {_steps_left(me)} bước"]
+    parts = [text] if (text := _usage_text(me)) else []
     tokens = me.get("tokens_used")
     # Máy chủ cũ chưa trả số token thì bỏ phần này.
     if isinstance(tokens, int):
@@ -169,15 +175,6 @@ def _model(models: list[dict]) -> dict:
     return next((model for model in models if model["key"] == saved), models[0])
 
 
-def _cost(work: Session) -> int:
-    return EFFORT_COST[work.effort] * work.model_step_cost
-
-
-def _cost_note(work: Session) -> str:
-    cost = _cost(work)
-    return f"mỗi bước tính {cost} bước" if cost > 1 else ""
-
-
 def _effort(me: dict) -> str:
     """Mức người dùng đã chọn bằng /effort trên máy này; chưa chọn thì theo mặc định của máy chủ."""
     supported = _supported_efforts(_model(_models(me)))
@@ -192,7 +189,7 @@ def _change_effort(ui: UI, work: Session, value: str) -> None:
     choices = ", ".join(f"/effort {effort}" for effort in supported)
     if not value:
         ui.line(f"  Mức suy nghĩ: {EFFORT_LABELS[work.effort]}. Đổi bằng {choices}.")
-        ui.line("  Cao, rất cao và tối đa nhân đôi số bước của model; có thể chờ lâu và dùng nhiều token hơn.", "dim")
+        ui.line("  Cao, rất cao và tối đa suy nghĩ kỹ hơn; có thể chờ lâu và dùng nhiều mức dùng hơn.", "dim")
         return
     effort = EFFORT_ALIASES.get(fold(value).replace(" ", ""))
     if effort not in supported:
@@ -202,8 +199,7 @@ def _change_effort(ui: UI, work: Session, value: str) -> None:
     settings = config.load()
     settings["effort"] = effort
     config.save(settings)
-    note = _cost_note(work)
-    ui.success(f"Đã chuyển sang mức {EFFORT_LABELS[effort]}" + (f"; {note}." if note else "."))
+    ui.success(f"Đã chuyển sang mức {EFFORT_LABELS[effort]}.")
 
 
 def _change_model(ui: UI, work: Session, value: str, models: list[dict] | None = None) -> None:
@@ -260,34 +256,37 @@ def _help(ui: UI) -> None:
 
 
 def _usage(ui: UI, work: Session) -> None:
-    """/usage: model đang dùng, bước Peto hôm nay, ngữ cảnh của hội thoại và token khóa riêng trong phiên (M4)."""
+    """/usage: model đang dùng, mức dùng Peto (phiên 5 giờ, tuần), ngữ cảnh của hội thoại và token khóa riêng (M4)."""
     me = None
     if work.client.token:
         try:
             me = work.client.json("GET", "/api/agent/me")
         except ApiError as err:
-            # Nguồn trực tiếp không cần máy chủ Peto: không lấy được số bước Peto thì vẫn báo phần của phiên.
+            # Nguồn trực tiếp không cần máy chủ Peto: không lấy được mức dùng Peto thì vẫn báo phần của phiên.
             if work.source == PETO:
                 ui.failure(err.message)
                 return
-            ui.line(f"  Peto: chưa lấy được số bước hôm nay ({err.message}).", "dim")
+            ui.line(f"  Peto: chưa lấy được mức dùng ({err.message}).", "dim")
     label = getattr(work, "model_label", "") or work.model
     if work.source == PETO:
-        note = _cost_note(work)
-        ui.line(f"  Đang dùng: {label} · tài khoản Peto · mức {EFFORT_LABELS[work.effort]}"
-                + (f", {note}." if note else "."))
+        ui.line(f"  Đang dùng: {label} · tài khoản Peto · mức {EFFORT_LABELS[work.effort]}.")
     elif work.source == chatgpt_provider.ChatGPTSource.id:
         where = catalog.source_label(work.source, work.connection)
         ui.line(f"  Đang dùng: {label} · {where} · mức {EFFORT_LABELS[work.effort]} · {catalog.PLAN_IN_USE}.")
     else:
         where = catalog.source_label(work.source, work.connection)
-        ui.line(f"  Đang dùng: {label} · {where} · mức {EFFORT_LABELS[work.effort]}, khóa riêng nên không tính bước "
-                "Peto.")
+        ui.line(f"  Đang dùng: {label} · {where} · mức {EFFORT_LABELS[work.effort]}, khóa riêng nên không tính vào "
+                "mức dùng Peto.")
     if me:
         tokens = me.get("tokens_used")
-        ui.line(f"  Peto hôm nay: còn {_steps_left(me)} bước"
-                + (f" · đã dùng {format_tokens(tokens)} token (tính cả hội thoại gửi lại mỗi bước)."
+        usage = me.get("usage") if isinstance(me.get("usage"), dict) else {}
+        ui.line(f"  Peto: {_usage_text(me) or 'chưa có số liệu mức dùng'}"
+                + (f" · hôm nay Peto Agent dùng {format_tokens(tokens)} token (tính cả hội thoại gửi lại mỗi bước)."
                    if isinstance(tokens, int) else "."))
+        if isinstance(usage.get("blocked"), dict) and usage["blocked"].get("message"):
+            ui.line(f"  {usage['blocked']['message']}", "yellow")
+        elif not usage.get("unlimited") and usage:
+            ui.line("  Mức dùng chung với Trò chuyện, Companion và Tạo ảnh trên Peto Web (Cài đặt → Mức dùng).", "dim")
     if work.context_tokens:
         share = work.context_share()
         ui.line(f"  Hội thoại này: {format_tokens(work.context_tokens)} token ngữ cảnh"
@@ -810,7 +809,7 @@ def connect(ui: UI, provider: str, *, label: str = "", endpoint: str | None = No
     entry = next(row for row in _direct_models() if _entry_selection(row) == (item.source, chosen, item.id))
     _remember_selection(entry)
     ui.success(f"Đã kết nối “{item.label}” ({item.id}) · model dùng được: {', '.join(item.models)}.")
-    ui.line(f"Từ giờ peto dùng {chosen} qua khóa này, không cần máy chủ Peto và không tính bước Peto; tiền tính vào "
+    ui.line(f"Từ giờ peto dùng {chosen} qua khóa này, không cần máy chủ Peto và không tính vào mức dùng Peto; tiền tính vào "
             "tài khoản OpenAI của bạn. Trong phiên, gõ /models để đổi model hay quay lại Peto.", "dim")
     return 0
 
@@ -826,7 +825,7 @@ def connect_chatgpt(ui: UI, *, open_browser=None) -> int:
         ui.failure(model_dialogs.OFF_MESSAGE)
         return 1
     ui.line(f"{catalog.CONTINUE}: Peto Agent mở trình duyệt để bạn đăng nhập ChatGPT. Chọn {catalog.PLAN_FEATURE} để "
-            "các yêu cầu tính vào hạn mức gói ChatGPT của bạn, không tính bước Peto.", "dim")
+            "các yêu cầu tính vào hạn mức gói ChatGPT của bạn, không tính vào mức dùng Peto.", "dim")
 
     def on_url(url, opened) -> None:
         if url and not opened:
@@ -856,7 +855,7 @@ def connect_chatgpt(ui: UI, *, open_browser=None) -> int:
     rows = [row for row in _direct_models() if row.get("connection") == item.id]
     if rows:
         _remember_selection(rows[0])
-        ui.line(f"Từ giờ peto dùng {rows[0]['label']} qua gói ChatGPT ({catalog.PLAN_IN_USE}), không tính bước Peto. "
+        ui.line(f"Từ giờ peto dùng {rows[0]['label']} qua gói ChatGPT ({catalog.PLAN_IN_USE}), không tính vào mức dùng Peto. "
                 f"{chatgpt_provider.MANAGE_USAGE}. Trong phiên, gõ /models để đổi.", "dim")
     return 0
 
@@ -1068,9 +1067,7 @@ def session(ui: UI, resume: str | None = None) -> int:
                 f"{why} nên peto dùng {model.get('label') or model['key']}. Gõ /models để chọn, hay /connect để thêm "
                 "khóa.", "yellow")
     work = Session(client, workspace, ui, log=TaskLog(root.name), effort=effort,
-                   model=model["key"] if direct is None else PETO,
-                   model_step_cost=int(model.get("step_cost") or 1))
-    work.steps_used, work.steps_limit = me.get("steps_used"), me.get("steps_limit")
+                   model=model["key"] if direct is None else PETO)
     # Khả năng của nguồn Peto (đọc có số dòng, find_files, sửa khớp gần đúng…) chỉ bật khi máy chủ đã hiểu chúng. Nguồn
     # trực tiếp dựng lời nhắc và schema ngay trên máy từ bản chép của máy chủ (peto_agent.bundle), nên bật mọi khả năng
     # CLI này xử lý được mà bản chép có.
@@ -1086,7 +1083,7 @@ def session(ui: UI, resume: str | None = None) -> int:
                                          logged_in=bool(client.token), problem=peto_problem,
                                          transport=me.get("context_transport"), disabled=tuple(server_off))
     if direct is not None:
-        work.select(direct["source"], direct["model"], connection=direct["connection"], step_cost=0)
+        work.select(direct["source"], direct["model"], connection=direct["connection"])
     work.supported_efforts = _supported_efforts(model)
     # Output đầy đủ của lệnh dài (CLI 0.25.0) chỉ giữ 7 ngày; kho ảnh chụp dự án (0.26.0) dọn mỗi ngày một lần.
     outputs.prune()
@@ -1122,12 +1119,12 @@ def session(ui: UI, resume: str | None = None) -> int:
                     # Phiên đã có hội thoại (vừa hỏi, /init hay /resume): tệp lưu đã hoặc sẽ bị ghi đè, lời nhắc hết đúng.
                     resume_hint = ""
                 if work.source == PETO:
-                    footer = [f"còn {_steps_text(work)} bước"] if work.steps_limit else []
+                    footer = []
                 elif work.source == chatgpt_provider.ChatGPTSource.id:
                     # UI/UX guidelines của OpenAI: "Using ChatGPT plan" gần ô nhập, kèm đường tới Manage usage.
                     footer = [catalog.PLAN_IN_USE, "Manage usage: /usage"]
                 else:
-                    footer = ["khóa riêng · không tính bước Peto"]
+                    footer = ["khóa riêng · không tính vào mức dùng Peto"]
                 if (share := work.context_share()) is not None:
                     # Để người dùng biết lúc nào nên /compact, hay lúc nào Peto sẽ tự tóm tắt.
                     footer.append(f"ngữ cảnh {min(100, round(share * 100))}% tới lúc tự tóm tắt")
@@ -1317,7 +1314,7 @@ def main(argv: list[str] | None = None) -> int:
     login_parser = commands.add_parser("login", help="kết nối máy này với tài khoản Peto")
     login_parser.add_argument("--server", help="địa chỉ Peto, ví dụ https://peto.example.com")
     commands.add_parser("logout", help="ngắt kết nối máy này")
-    commands.add_parser("status", help="xem tài khoản và số bước còn lại hôm nay")
+    commands.add_parser("status", help="xem tài khoản và mức dùng Peto")
     connect_parser = commands.add_parser("connect", help="dùng khóa API riêng (openai) hay gói ChatGPT (chatgpt), "
                                                          "không qua máy chủ Peto")
     connect_parser.add_argument("provider", choices=sorted(connections.PROVIDERS))

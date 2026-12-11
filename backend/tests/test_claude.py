@@ -364,7 +364,7 @@ async def test_availability_and_efforts_on_web(client, monkeypatch):
         models.resolve("anon:test", "haiku", "agent")
 
 
-async def test_agent_sonnet_owner_gate_and_claude_step_costs(client, anon_client, monkeypatch):
+async def test_agent_sonnet_owner_gate_and_claude_efforts(client, anon_client, monkeypatch):
     owner = await login_as(client, "discord")
     token = await connect(anon_client, client)
 
@@ -373,12 +373,10 @@ async def test_agent_sonnet_owner_gate_and_claude_step_costs(client, anon_client
 
     assert (await step("sonnet", "low")).status_code == 403
     assert (await step("haiku", "none")).status_code == 400
-    assert (await client.get("/api/agent/devices")).json()["steps_used"] == 0
     monkeypatch.setattr(config, "OWNER_ACCOUNTS", frozenset({owner}))
-    for model, effort, used in [("haiku", "low", 1), ("haiku", "max", 3), ("sonnet", "medium", 5), ("sonnet", "xhigh", 9)]:
+    for model, effort in [("haiku", "low"), ("haiku", "max"), ("sonnet", "medium"), ("sonnet", "xhigh")]:
         response = await step(model, effort)
         assert response.status_code == 200 and events_of(response)[-1]["type"] == "done"
-        assert (await client.get("/api/agent/devices")).json()["steps_used"] == used
 
 
 async def test_cache_reads_are_reported_like_responses_for_pricing(monkeypatch):
