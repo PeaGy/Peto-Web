@@ -313,6 +313,11 @@ wrappers in the same sudoers line, reviewed and approved the same day: `peto-com
 [1–300]`. Checked on 2026-12-10 with masked counts: no secrets or emails in the last 3000 lines of either service; the
 bot's log has member Discord IDs and `peto-web`'s access log has client IPs, which Yui can therefore read. The VPS side (account, script, sudoers line, removing Yui's key from `ubuntu`) is Yui's job.
 
+First night (2026-12-11): the `.age` pair of 20:31 UTC (03:31 Vietnam time; the file name carries the UTC date,
+12-10) has `user:peto-deploy:r--` and Yui's 04:00 pull fetched it as `peto-deploy`. Yui's older 03:03 job "Sao lưu
+database peto-web", a separate database copy pulled with `ssh peto-vps` as `ubuntu`, failed because that key was
+removed, leaving a 0-byte file; its last good run was 03:01 on 12-10. It will fail every night until Yui removes it.
+
 ## Backups at night, encrypted copy for another machine (2026-12-05, branch `backup-offsite-age`)
 
 While surveying open-source projects, a read-only look at the VPS showed two problems with the daily backup:
