@@ -240,7 +240,7 @@ motion were measured on deepseek.com/en/harness with REA and live scroll reading
 Since 2026-12-01 the sections, cards and motion described below are replaced by "Download page in Terax style"; the
 serving, release reading, menu, CLI command and backend parts still hold.
 - Public `/download/` (`main.tsx` mounts `features/download/Download.tsx`, its own chunk; `core/static_files.py` serves
-  index with its own title/description, no `/api/auth/me` preload, a `<noscript>` text with cached release links only,
+  index with its own title/description, no `/api/auth/me` preload, a text for readers without JavaScript (`snapshot.page_text`) with cached release links only,
   so the HTML never waits for GitHub; `/download/x` stays 404). Uses Docs tokens, fonts, header and the shared theme and
   motion switches (moved from `Docs.tsx` into `docsShared.tsx`: `readLight`, `saveLight`, `useMotion`, `useScrolled`,
   `Switch`).

@@ -27,9 +27,16 @@ Chat and Companion turn (not the Agent CLI).
   physics, code) that must find none.
 
 - **Text for readers without JavaScript** (2026-10-06). Peto's own web search found the docs pages empty, since React
-  draws the article. `core/static_files.py` now adds `features/docs/snapshot.noscript` before `</body>`: the article
-  as escaped HTML (a small Markdown subset; links only to `/…` or https) plus the list of all articles, inside
-  `<noscript>`, so browsers ignore it. Article pages also link their Markdown (`/api/docs/<slug>.md`). There is no
+  draws the article. `core/static_files.py` now adds `features/docs/snapshot.docs_text` before `</body>`: the article
+  as escaped HTML (a small Markdown subset; links only to `/…` or https) plus the list of all articles.
+  Until 2026-12-12 it sat in `<noscript>`, and the Peto Agent desktop app still read an empty page: its HTML-to-Markdown
+  step (ph `packages/web/tool-web/src/fetch.ts`, Turndown) drops `<noscript>` and anything hidden by attribute
+  (`hidden`, `aria-hidden`, inline `display:none`), as other fetch tools do. It is now a plain `<div id="page-text">`
+  (`snapshot.page_text`, shared with `/download/`) hidden only by a stylesheet rule: it lies under `#boot-splash` while
+  the bundle loads and goes `display: none` once `#root` has content, so visitors never see it and no frontend build is
+  needed. With JavaScript off the splash is removed and the text shows. Checked by running ph's own
+  `formatFetchOutput` on the old and new pages (about 170 → 4,100 characters for `/docs/cai-agent/`) and in Chromium
+  with a delayed bundle; `reader_text` in `test_static_files.py` strips the same elements. Article pages also link their Markdown (`/api/docs/<slug>.md`). There is no
   `robots.txt` or sitemap on purpose: the owner does not want the site promoted to search engines yet.
 - **FastAPI's own API docs are off** (`docs_url`, `redoc_url` and `openapi_url` are `None` in `main.py`). Its Swagger page
   answered `/docs` without the trailing slash, so only `/docs/` reached the guide (reported 2026-09-28).

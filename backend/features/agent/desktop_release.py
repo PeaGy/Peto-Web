@@ -136,7 +136,7 @@ async def _fetch(repo: str) -> dict | None:
 
 
 def peek() -> dict | None:
-    """Kết quả đã nhớ và còn hạn, không gọi GitHub (cho chữ <noscript> của trang tải)."""
+    """Kết quả đã nhớ và còn hạn, không gọi GitHub (cho phần chữ dành cho máy đọc của trang tải)."""
     cached = _cache.get(config.DESKTOP_RELEASES_REPO)
     return cached[1] if cached and cached[0] > time.monotonic() else None
 

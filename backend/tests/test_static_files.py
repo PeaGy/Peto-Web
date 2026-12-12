@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import struct
 
 import pytest
@@ -12,7 +13,7 @@ from core import static_files
 
 SITE_INDEX = (
     "<!doctype html><html><head><title>Peto</title></head>"
-    "<body><h1>Peto</h1></body></html>"
+    "<body><div id=\"root\"></div><h1>Peto</h1></body></html>"
 )
 AVATAR = "https://cdn.discordapp.com/app-icons/1/abc.png?size=256"
 
@@ -79,12 +80,26 @@ async def test_docs_deep_links(site_client):
     assert (await site_client.get('/docs/nonexistent/')).status_code == 404
 
 
+def reader_text(page: str) -> str:
+    """Phần thân trang như bộ đổi HTML sang Markdown của Peto Agent bản desktop thấy: bỏ nguyên script, style, noscript, và
+    phần tử ẩn bằng thuộc tính (packages/web/tool-web/src/fetch.ts của ph)."""
+    body = page[page.index('<body'):]
+    for tag in ('script', 'style', 'noscript'):
+        body = re.sub(rf'<{tag}\b.*?</{tag}>', '', body, flags=re.S)
+    text = re.search(r'<div id="page-text"([^>]*)>(.*)</div>', body, flags=re.S)
+    assert text and not text[1].strip(), 'thẻ chữ không được có hidden, aria-hidden hay style'
+    return text[2]
+
+
 async def test_docs_pages_carry_their_text_for_readers_without_javascript(site_client):
-    """Ngày 6/10/2026 Peto tra web về docs của chính nó và chỉ thấy trang trống: bài được vẽ bằng JavaScript."""
+    """Ngày 6/10/2026 Peto tra web về docs của chính nó và chỉ thấy trang trống: bài được vẽ bằng JavaScript. Ngày
+    12/12/2026 Peto Agent bản desktop vẫn thấy trang trống, vì chữ nằm trong <noscript>."""
     from features.docs import api as docs_api
     article = next(page for page in docs_api.pages()[1] if page['slug'] == 'bat-dau')
     page = (await site_client.get('/docs/bat-dau/')).text
-    snapshot = page[page.index('<noscript>'):page.index('</noscript>')]
+    snapshot = reader_text(page)
+    # Trình duyệt ẩn chữ này bằng CSS khi #root có nội dung, như màn khởi động.
+    assert '#root:not(:empty)~#page-text{display:none}' in page and page.index('id="root"') < page.index('id="page-text"')
     assert f'<h1>{article["title"]}</h1>' in snapshot and '<h2>Chọn cách bạn muốn bắt đầu</h2>' in snapshot
     assert '<strong>Trò chuyện</strong>' in snapshot and '<a href="/docs/khac-phuc/">' in snapshot
     assert '<link rel="alternate" type="text/markdown" href="/api/docs/bat-dau.md" />' in page
@@ -102,8 +117,8 @@ async def test_download_page_has_its_title_and_text_without_javascript(site_clie
     response = await site_client.get(path)
     assert response.status_code == 200
     assert '<title>Tải Peto Agent · Peto</title>' in response.text
-    noscript = response.text.split('<noscript>', 1)[1]
-    assert '<h1>Peto Agent</h1>' in noscript and f'<a href="{url}">Tải peto-x64.exe</a>' in noscript
+    text = reader_text(response.text)
+    assert '<h1>Peto Agent</h1>' in text and f'<a href="{url}">Tải peto-x64.exe</a>' in text
 
 
 async def test_download_page_never_waits_for_github(site_client, monkeypatch):
@@ -113,8 +128,8 @@ async def test_download_page_never_waits_for_github(site_client, monkeypatch):
         raise AssertionError('trang không được chờ GitHub')
     monkeypatch.setattr(desktop_release, 'latest', fail)
     monkeypatch.setattr(desktop_release, 'peek', lambda: None)
-    page = (await site_client.get('/download/')).text
-    assert '<noscript><main><h1>Peto Agent</h1>' in page and 'Tải ' not in page.split('<noscript>', 1)[1].split('</p>', 1)[1]
+    text = reader_text((await site_client.get('/download/')).text)
+    assert '<main><h1>Peto Agent</h1>' in text and 'Tải ' not in text.split('</p>', 1)[1]
 
 
 def test_snapshot_escapes_text_and_drops_unsafe_links():

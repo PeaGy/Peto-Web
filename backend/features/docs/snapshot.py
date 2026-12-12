@@ -1,7 +1,9 @@
-"""Bản chữ của trang /docs cho máy đọc không chạy JavaScript (công cụ tra web, Google), đặt trong <noscript>.
+"""Bản chữ của trang /docs và /download/ cho máy đọc không chạy JavaScript (công cụ đọc web, Google).
 
 Trang docs vẽ bài bằng React từ /api/docs, nên HTML máy chủ trả về chỉ có tiêu đề: ngày 6/10/2026 Peto tra web về docs của
-chính nó và chỉ thấy trang trống. Trình duyệt chạy JavaScript bỏ qua <noscript>, nên giao diện không đổi.
+chính nó và chỉ thấy trang trống. Chữ nằm trong một thẻ thường (``page_text``), không trong <noscript>: ngày 12/12/2026
+Peto Agent bản desktop đọc /docs/ vẫn ra trang trống, vì bộ đổi HTML sang Markdown của nó bỏ nguyên <noscript>, như nhiều
+công cụ khác. Nó cũng bỏ phần tử có ``hidden``, ``aria-hidden`` hay ``style="display:none"``, nên chữ chỉ được ẩn bằng CSS.
 
 Chỉ đổi một phần Markdown mà các bài dùng (tiêu đề ##, gạch đầu dòng, trích dẫn, khối mã, bảng, liên kết, in đậm, mã).
 Mọi chữ đều được thoát HTML; liên kết chỉ giữ đường dẫn trong trang (/…) và https.
@@ -83,7 +85,18 @@ def markdown_html(body: str) -> str:
     return '\n'.join(out)
 
 
-def noscript(page: dict | None, pages: list[dict]) -> str:
+# Trình duyệt: chữ nằm dưới màn khởi động #boot-splash (phủ kín, index.html) rồi tự ẩn khi #root có nội dung, đúng cách
+# màn khởi động tự ẩn, nên người xem không thấy chữ thô. Tắt hẳn JavaScript thì bỏ màn khởi động và đọc được chữ.
+_PAGE_TEXT_STYLE = ('<style>#page-text{position:fixed;inset:0;overflow:hidden}#root:not(:empty)~#page-text{display:none}</style>'
+                    '<noscript><style>#boot-splash{display:none}#page-text{position:static}</style></noscript>')
+
+
+def page_text(body: str) -> str:
+    """``body`` (HTML đã thoát) trong thẻ mà cả máy đọc bỏ qua <noscript> cũng thấy; chèn ngay trước </body>."""
+    return f'{_PAGE_TEXT_STYLE}<div id="page-text">{body}</div>'
+
+
+def docs_text(page: dict | None, pages: list[dict]) -> str:
     """Bài ``page`` (None là trang mục lục /docs/), kèm danh sách mọi bài để máy đọc đi tiếp được."""
     listing = '<ul>' + ''.join(
         f'<li><a href="/docs/{html.escape(item["slug"], quote=True)}/">{html.escape(item["title"])}</a>: '
@@ -93,4 +106,4 @@ def noscript(page: dict | None, pages: list[dict]) -> str:
     else:
         main = (f'<h1>{html.escape(page["title"])}</h1>\n<p>{html.escape(page["description"])}</p>\n'
                 + markdown_html(page['body']))
-    return f'<noscript><article>{main}</article><nav><h2>Các bài hướng dẫn</h2>{listing}</nav></noscript>'
+    return page_text(f'<article>{main}</article><nav><h2>Các bài hướng dẫn</h2>{listing}</nav>')

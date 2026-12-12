@@ -75,12 +75,13 @@ def _public_page(page: str, title: str, description: str) -> str:
     return page.replace('<link rel="preload" href="/api/auth/me" as="fetch" crossorigin />', "")
 
 
-def _download_noscript(origin: str | None) -> str:
-    """Chữ của trang tải cho máy đọc không chạy JavaScript (tra web). Chỉ dùng bản phát hành đã nhớ sẵn: không bắt trang
-    chờ GitHub."""
+def _download_text(origin: str | None) -> str:
+    """Chữ của trang tải cho máy đọc không chạy JavaScript (features/docs/snapshot.page_text). Chỉ dùng bản phát hành đã nhớ
+    sẵn: không bắt trang chờ GitHub."""
     from features.agent import desktop_release
+    from features.docs import snapshot
     release = desktop_release.peek()
-    parts = ["<noscript><main><h1>Peto Agent</h1>",
+    parts = ["<main><h1>Peto Agent</h1>",
              "<p>" + html.escape(_DOWNLOAD_DESCRIPTION) + "</p>"]
     if release and release.get("available"):
         for item in release["installers"]:
@@ -91,7 +92,7 @@ def _download_noscript(origin: str | None) -> str:
     if origin:
         parts.append("<p>Bản dòng lệnh: mở PowerShell rồi chạy <code>irm "
                      + html.escape(origin) + "/install.ps1 | iex</code></p>")
-    return "".join(parts) + "</main></noscript>"
+    return snapshot.page_text("".join(parts) + "</main>")
 
 
 def _safe_path(static_dir: Path, relative: str) -> Path | None:
@@ -226,9 +227,9 @@ def mount(app: FastAPI, static_dir: Path) -> bool:
             title = article['title'] + ' · Peto Docs' if article else 'Peto Docs · Cùng Peto, bắt đầu điều mới'
             description = article['description'] if article else 'Hướng dẫn tiếng Việt cho Peto Web, Companion và Agent CLI.'
             page = _public_page(await anyio.Path(index).read_text(encoding='utf-8'), title, description)
-            # Máy đọc không chạy JavaScript (tra web, Google) thấy chữ của bài; trình duyệt bỏ qua <noscript>.
+            # Máy đọc không chạy JavaScript (tra web, Google) thấy chữ của bài; trình duyệt ẩn nó khi React vẽ xong.
             from features.docs import snapshot
-            page = page.replace('</body>', snapshot.noscript(article, docs_api.pages()[1]) + '</body>', 1)
+            page = page.replace('</body>', snapshot.docs_text(article, docs_api.pages()[1]) + '</body>', 1)
             if article:
                 page = page.replace('</head>', f'<link rel="alternate" type="text/markdown" '
                                     f'href="/api/docs/{html.escape(article["slug"], quote=True)}.md" />\n</head>', 1)
@@ -247,7 +248,7 @@ def mount(app: FastAPI, static_dir: Path) -> bool:
 
         if full_path in ('download', 'download/'):
             page = _public_page(await anyio.Path(index).read_text(encoding='utf-8'), _DOWNLOAD_TITLE, _DOWNLOAD_DESCRIPTION)
-            page = page.replace('</body>', _download_noscript(public_origin(request)) + '</body>', 1)
+            page = page.replace('</body>', _download_text(public_origin(request)) + '</body>', 1)
             page = await with_preview(page, request)
             return HTMLResponse(page, headers={'Cache-Control': 'no-cache'})
 
