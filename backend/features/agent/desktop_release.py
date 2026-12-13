@@ -29,7 +29,8 @@ logger = logging.getLogger("peto_web")
 router = APIRouter(prefix="/api/agent/desktop")
 
 API_URL = "https://api.github.com/repos/{repo}/releases"
-PER_PAGE = 10
+# Bản của app (v…) và của lệnh peto (cli-v…) chung một danh sách, nên lấy dư để bản mới nhất của mỗi bên luôn có mặt.
+PER_PAGE = 30
 TIMEOUT_SECONDS = 5.0
 MAX_RESPONSE_BYTES = 2_000_000
 FOUND_SECONDS = 600
