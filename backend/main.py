@@ -4,6 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from features.agent import api as agent_api
 from features.agent import gateway as agent_gateway
+from features.agent import cli_release
 from features.agent import desktop_release
 from features.agent import desktop_update
 from features.agent import install as agent_install
@@ -70,8 +71,9 @@ app.include_router(desktop_update.router)
 app.add_middleware(canonical_host.CanonicalHost, origin=CANONICAL_ORIGIN)
 app.add_middleware(security_headers.SecurityHeaders, static_dir=STATIC_DIR, airi_dir=AIRI_DIR, enforce=CSP_ENFORCE)
 app.include_router(security_headers.router)
-# /install.ps1 nằm ngoài /api: phải đăng ký trước static_files.mount ở cuối tệp.
+# /install.ps1 và /install-moi.ps1 nằm ngoài /api: phải đăng ký trước static_files.mount ở cuối tệp.
 app.include_router(agent_install.router)
+app.include_router(cli_release.router)
 app.include_router(docs_api.router)
 
 app.include_router(chat_api.router)

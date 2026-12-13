@@ -1434,3 +1434,21 @@ checked_revision records an attempt, not task success. Prompt/reminder require a
 consumer/application checks for non-code tasks and preserve user failure feedback in compaction. No model, context
 threshold, quota, authorization or repair-budget change. `radio-dung-trong-ung-dung` is an offline MUS1-consumer eval;
 grader selftest is not evidence of improved live-model performance. Existing schema feature sets stay unchanged.
+
+## The Rust `peto`: release feed and trial installer (2026-12-13, branch `peto-cli-install`)
+
+The next `peto` is a Rust terminal client of the Peto Harness engine. Its code lives in peto-harness, `peto-cli/` (see that
+README). Peto Web only tells it about releases and installs the trial, as the command `peto-moi`; `/install.ps1`, the
+wheel and `/api/agent/step` still serve the Python CLI.
+
+- `features/agent/cli_release.py`: `GET /api/agent/cli/release` finds the newest non-draft GitHub Release tagged
+  `cli-v<version>` in `PETO_DESKTOP_RELEASES_REPO`, reads its `peto-cli.json`, checks names and sizes against the release's
+  real files, and answers with GitHub links and SHA-256 values. Results are cached like the desktop feed. A broken release
+  falls back to the one before. No file passes through the server.
+- `GET /install-moi.ps1` fills `features/agent/cli_install.ps1`: it downloads and checks the program, runs its `setup`
+  (which fetches the engine, about 125 MB) and adds `%LOCALAPPDATA%\PetoAgent\bin` to the user PATH. The same rules as
+  `install.ps1` apply: Windows PowerShell 5.1, `charset=utf-8`, everything inside `& { }`, never `exit`.
+- The `cli-` tag prefix keeps these releases out of `/download/` and the desktop update feed. All three read one list, so
+  `desktop_release.PER_PAGE` went from 10 to 30.
+- Tests: `tests/test_cli_release.py`. The installer was also run for real against a local server with a scratch
+  `LOCALAPPDATA`: fresh install, a connection cut halfway and continued, and updates from inside the terminal app.
