@@ -232,7 +232,7 @@ class ScreenEngine(FooterEngine):
         self._write("".join(parts))
         self._frame, self._size, self._full = rows, (columns, height), False
         self._columns = columns
-        self._last_draw = time.monotonic()
+        self._stamp()
         self._drawn_status = self.status
 
     def _compose(self, columns: int, height: int) -> tuple[list[str], tuple[int, int]]:

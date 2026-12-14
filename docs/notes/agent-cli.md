@@ -1014,6 +1014,15 @@ results in the next step. The server stores no conversation (`store=False`), and
 
 # Dated log (newest first)
 
+## Screen tests on Python 3.12 Windows (2026-12-14)
+
+GitHub Actions runs the CLI suite on Python 3.12. There `time.monotonic()` is `GetTickCount64`, which only advances
+every 15.6 ms. `Run.press` used to wait for `ScreenEngine._last_draw` to change. A key handled in the same tick
+redrew the screen but left the timestamp unchanged, so the wait hit its 3 s timeout. Local runs are Python 3.14,
+where `monotonic()` is `QueryPerformanceCounter` and the same tests passed. The engine now counts finished paints
+(`FooterEngine._drawn`, set from `_stamp`) and the tests wait on that count. The 15.6 ms clock is still fine for the
+50 ms status throttle and the 100 ms animation tick.
+
 ## CLI 0.33.10: usage instead of steps (2026-12-11, branch `agent-usage-no-steps`, not merged)
 
 The owner moved Peto Agent from the daily step cap to the account's usage limits, "like Claude and ChatGPT".

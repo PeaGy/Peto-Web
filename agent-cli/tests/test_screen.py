@@ -44,10 +44,12 @@ class Run:
     def press(self, *keys: Key) -> None:
         engine = self.ui.engine
         for key in keys:
-            drawn = engine._last_draw
+            drawn = engine._drawn
             self.console.press(key)
             # Luồng phím lấy phím ra rồi vẽ lại; chờ lần vẽ đó xong mới kiểm màn hình.
-            assert settle(lambda: not self.console.pending and engine._last_draw != drawn)
+            # Không so ``_last_draw``: trên Windows, Python 3.12 chỉ nhích time.monotonic() mỗi 15,6 ms,
+            # nên lần vẽ trong cùng nhịp không đổi mốc thời gian dù màn hình đã được ghi.
+            assert settle(lambda: not self.console.pending and engine._drawn != drawn)
             with engine.lock:
                 pass
 
@@ -88,6 +90,24 @@ def test_header_on_top_prompt_at_the_bottom_and_the_terminal_comes_back_clean(ru
     after = [screen.terminal.text(index) for index in range(screen.terminal.rows)]
     assert after[0] == "PS C:\\du-an> peto", "thoát ra là terminal như trước khi gõ peto"
     assert not any("Peto Agent" in row or "Nhờ Peto" in row for row in after)
+
+
+def test_redraw_in_the_same_windows_clock_tick_still_finishes(run, monkeypatch):
+    """Python 3.12 trên Windows chỉ nhích time.monotonic() mỗi 15,6 ms. Lần vẽ trong cùng nhịp vẫn phải xong."""
+    import time
+
+    real = time.perf_counter
+
+    def coarse() -> float:
+        return int(real() * 64) / 64
+
+    monkeypatch.setattr(time, "monotonic", coarse)
+    screen = run(80, 20)
+    for number in range(40):
+        screen.ui.line(f"dòng {number:02d}")
+    screen.press(Key("wheel", "up"), Key("wheel", "up"))
+    assert any("bên dưới" in row for row in screen.rows())
+    assert not any("dòng 39" in row for row in screen.rows())
 
 
 def test_new_lines_follow_the_bottom_and_scrolling_shows_older_ones(run):
