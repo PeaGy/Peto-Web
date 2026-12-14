@@ -4,12 +4,14 @@ Peto Agent (pi-ai) để ảnh mà công cụ trả về (ảnh chụp màn hìn
 sách phần chữ và ảnh. Cổng đưa các ảnh đó ra một tin vai user ngay sau chuỗi kết quả công cụ, như Peto Agent CLI vẫn
 làm với ảnh chụp trình duyệt, vì cả ba dịch vụ đều nhận dạng này. Sau đó, theo tài liệu của từng dịch vụ:
 
-- xAI chỉ nhận ảnh JPG/PNG, nên ảnh WebP/GIF được đổi sang PNG (GIF lấy khung đầu);
+- xAI chỉ nhận ảnh JPG/PNG. Peto Agent nén ảnh chụp lớn thành WebP, nên WebP được đổi sang JPG chất lượng cao (PNG của
+  cùng ảnh nặng gấp ba và đổi chậm hơn); WebP trong suốt thật và GIF (lấy khung đầu) thành PNG;
 - Claude nhận ảnh tới 8000 px, nhưng yêu cầu có hơn 20 ảnh thì mỗi ảnh tối đa 2000×2000 px, nên ảnh lớn hơn được
   thu nhỏ khi đó.
 
 Ảnh Pillow không đọc được thì giữ nguyên, để dịch vụ tự báo lỗi thay vì cổng làm hỏng cả yêu cầu. Kết quả đổi ảnh
-được nhớ theo mã băm, vì mỗi bước Peto Agent gửi lại đủ ảnh cũ.
+được nhớ theo mã băm, vì mỗi bước Peto Agent gửi lại đủ ảnh cũ. Bộ nhớ giới hạn theo dung lượng và chứa được vài phiên đủ
+50 ảnh: nếu nhỏ hơn một phiên, mọi ảnh của phiên đó phải đổi lại ở từng bước.
 """
 
 from __future__ import annotations
@@ -28,9 +30,14 @@ XAI_MIMES = {"image/png", "image/jpeg"}
 CLAUDE_MANY_IMAGES = 20
 CLAUDE_MAX_SIDE = 2000
 MAX_PIXELS = 40_000_000
-CACHE_SIZE = 24
+JPEG_QUALITY = 92
+# Ảnh chụp cửa sổ Windows chỉ trong suốt ở bốn góc bo tròn; dưới tỷ lệ này coi như ảnh đặc.
+MAX_CLEAR_RATIO = 0.01
+CACHE_ENTRIES = 1024
+CACHE_CHARS = 64 * 1024 * 1024
 
 _cache: OrderedDict[bytes, str | None] = OrderedDict()
+_cached_chars = 0
 _lock = threading.Lock()
 
 
@@ -38,9 +45,9 @@ def prepare(items: list[dict], service: str) -> list[dict]:
     """Item gửi cho model của dịch vụ ``service``; không sửa danh sách gốc."""
     items = lift_tool_images(items)
     if service == "xai":
-        return _map_images(items, lambda url: _converted(url, png=True, max_side=None))
+        return _map_images(items, lambda url: _converted(url, xai=True, max_side=None))
     if service == "anthropic" and count_images(items) > CLAUDE_MANY_IMAGES:
-        return _map_images(items, lambda url: _converted(url, png=False, max_side=CLAUDE_MAX_SIDE))
+        return _map_images(items, lambda url: _converted(url, xai=False, max_side=CLAUDE_MAX_SIDE))
     return items
 
 
@@ -96,40 +103,55 @@ def _map_images(items: list[dict], convert) -> list[dict]:
     return result
 
 
-def _converted(url: str, *, png: bool, max_side: int | None) -> str:
+def _converted(url: str, *, xai: bool, max_side: int | None) -> str:
     """Data URL đã đổi, hoặc chính ``url`` khi ảnh không cần đổi hay không đọc được."""
-    key = hashlib.sha256(f"{png}:{max_side}:".encode() + url.encode()).digest()
+    global _cached_chars
+    key = hashlib.sha256(f"{xai}:{max_side}:".encode() + url.encode()).digest()
     with _lock:
         if key in _cache:
             _cache.move_to_end(key)
             known = _cache[key]
             return url if known is None else known
-    changed = _convert(url, png=png, max_side=max_side)
+    changed = _convert(url, xai=xai, max_side=max_side)
     with _lock:
+        _cached_chars += len(changed or "") - len(_cache.get(key) or "")
         _cache[key] = changed
-        while len(_cache) > CACHE_SIZE:
-            _cache.popitem(last=False)
+        while len(_cache) > CACHE_ENTRIES or _cached_chars > CACHE_CHARS:
+            _, dropped = _cache.popitem(last=False)
+            _cached_chars -= len(dropped or "")
     return url if changed is None else changed
 
 
-def _convert(url: str, *, png: bool, max_side: int | None) -> str | None:
+def _nearly_opaque(frame: Image.Image) -> bool:
+    counts = frame.getchannel("A").histogram()
+    return sum(counts[:255]) <= MAX_CLEAR_RATIO * sum(counts)
+
+
+def _convert(url: str, *, xai: bool, max_side: int | None) -> str | None:
     header, _, encoded = url.partition(",")
     mime = header.removeprefix("data:").removesuffix(";base64")
     try:
         with Image.open(io.BytesIO(base64.b64decode(encoded))) as image:
             width, height = image.size
             too_big = max_side is not None and max(width, height) > max_side
-            if not too_big and not (png and mime not in XAI_MIMES):
+            if not too_big and not (xai and mime not in XAI_MIMES):
                 return None
             if width * height > MAX_PIXELS:
                 return None
             clear = image.mode in {"RGBA", "LA", "PA"} or "transparency" in image.info
             frame = image.convert("RGBA" if clear else "RGB")
+        if xai and mime == "image/webp" and frame.mode == "RGBA" and _nearly_opaque(frame):
+            solid = Image.new("RGB", frame.size, "white")
+            solid.paste(frame, mask=frame.getchannel("A"))
+            frame = solid
         if too_big:
             frame.thumbnail((max_side, max_side), Image.Resampling.LANCZOS)
         out = io.BytesIO()
         if mime == "image/jpeg" and frame.mode == "RGB":
             frame.save(out, "JPEG", quality=90)
+            kind = "image/jpeg"
+        elif xai and mime == "image/webp" and frame.mode == "RGB":
+            frame.save(out, "JPEG", quality=JPEG_QUALITY, subsampling=0)
             kind = "image/jpeg"
         else:
             frame.save(out, "PNG")

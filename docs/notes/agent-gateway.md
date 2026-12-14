@@ -6,6 +6,20 @@ Moved out of `CLAUDE.md` on 2026-11-12 (G0.2). Write new notes for this area her
 
 # Dated log (newest first)
 
+## Screenshots upload as compressed images (2026-12-14, not deployed)
+
+On 2026-12-14 a Computer Use turn took 135 s: the tools needed 8.5 s and the model about 18 s; the rest was uploading the
+conversation, 2.1 MB gzipped per step and almost all of it images, over a slow path from the owner's network to
+Cloudflare (about 50 KB/s; the VPS and tunnel were fast). ph's `llm-peto-account` now caps each request image at 256 KB
+(`requestImageMaxBytes`), which turns large screenshots into WebP. `features/agent/gateway_images.py` follows:
+- For Grok, WebP becomes JPEG (quality 92, 4:4:4) instead of PNG: about a third of the size and time. A window screenshot
+  with only its rounded corners transparent (at most 1% of the pixels) is put on white first; WebP with real transparency
+  and GIF still become PNG. The other services get the image as sent.
+- Conversions are remembered up to 64 MB instead of 24 entries. With 24, a session with more images converted every one
+  of them again on each step.
+Deploy before the ph build that compresses (an older Peto Web still works, only slower): restart the backend; no
+frontend rebuild, no migration. Tests: `tests/test_gateway_images.py`. Not run against the real Grok.
+
 ## Update feed serves the `develop` channel (2026-12-14, not deployed)
 
 DSH 0.3.0 renamed the app's "Development" update channel from `nightly` to `develop` and keeps `nightly` as a separate,

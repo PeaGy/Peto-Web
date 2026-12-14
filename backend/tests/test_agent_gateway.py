@@ -264,7 +264,7 @@ async def test_tool_results_carry_only_text_and_data_url_images(anon_client, cli
     assert refused.status_code == 400
 
 
-async def test_webp_images_reach_peto_as_png(anon_client, client, monkeypatch):
+async def test_webp_images_reach_peto_as_jpeg(anon_client, client, monkeypatch):
     seen = {}
 
     async def model(**kwargs):
@@ -279,7 +279,7 @@ async def test_webp_images_reach_peto_as_png(anon_client, client, monkeypatch):
     user = {"role": "user", "content": [{"type": "input_image", "image_url": webp}]}
     await anon_client.post("/api/agent/v1/responses", headers=bearer(token),
                            json={"model": "peto", "stream": True, "input": [user]})
-    assert seen["input_items"][0]["content"][0]["image_url"].startswith("data:image/png;base64,")
+    assert seen["input_items"][0]["content"][0]["image_url"].startswith("data:image/jpeg;base64,")
 
 
 async def test_the_gateway_takes_bigger_requests_than_the_clis_step(anon_client, client, monkeypatch):

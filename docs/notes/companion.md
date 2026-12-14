@@ -1033,7 +1033,7 @@ the AIRI build (postponed by the owner).
     (PNG/JPEG/GIF/WebP, 3 MB each, real type sniffed). At most 50 images and a 32 MB body, the Agent desktop gateway's
     limits. `http(s)` image URLs are refused with "Peto chỉ nhận ảnh gửi kèm dạng data URL…": the server fetches
     nothing for the browser. Audio and file parts are refused. Images in tool results are lifted into a user message
-    and WebP/GIF become PNG for Grok (`features/agent/gateway_images.prepare`, as for the Agent gateway). Text caps only
+    and WebP/GIF become JPEG/PNG for Grok (`features/agent/gateway_images.prepare`, as for the Agent gateway). Text caps only
     stop abnormal requests: 2,000 messages and 1,000,000 characters per request. The real bounds are the 32 MB body
     and the model's context window; a provider `context_overflow` reaches the browser before the first byte as HTTP
     400 `context_length_exceeded`.
@@ -1078,7 +1078,7 @@ the AIRI build (postponed by the owner).
     `tool` message (never becomes an item, in any turn), dropped orphan tool calls (dropped the same way in every
     later turn), images in user messages (kept as AIRI sends them; a PNG/JPEG data URL is not touched) and images in
     tool results (`gateway_images.prepare` lifts them into a user item right after the run of results and turns
-    WebP/GIF into PNG deterministically; the lifted item lands at the same place in every later turn).
+    WebP/GIF into JPEG/PNG deterministically; the lifted item lands at the same place in every later turn).
   - What still breaks the chain, by design or outside the gateway: a change of AIRI's system prompt (for example the
     memory index after a memory write, or a card edit), a change of the tool list, a changed `[Context]` block, or AIRI
     resending a user image with a different data URL (not seen; not tested with the real page).
