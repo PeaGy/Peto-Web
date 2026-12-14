@@ -93,6 +93,9 @@ class FooterEngine:
         self._thread: threading.Thread | None = None
         self._raw = None
         self._last_draw = 0.0
+        # Số lần vẽ đã xong. Không dùng ``_last_draw`` để biết "vừa vẽ": trên Windows, Python 3.12 chỉ nhích
+        # ``time.monotonic()`` mỗi 15,6 ms, nên hai lần vẽ trong cùng nhịp có cùng mốc thời gian.
+        self._drawn = 0
         self._drawn_status: str | None = None
         # /editor đang nhường terminal cho trình soạn: không vẽ gì, khung /btw tới lúc đó chờ tới khi quay lại.
         self._suspended = False
@@ -230,8 +233,13 @@ class FooterEngine:
         parts.append(SHOW_CURSOR + SYNC_OFF)
         self._write("".join(parts))
         self._rows, self._cursor, self._columns = widths, cursor, columns
-        self._last_draw = time.monotonic()
+        self._stamp()
         self._drawn_status = self.status
+
+    def _stamp(self) -> None:
+        """Ghi nhận một lần vẽ đã ghi ra terminal."""
+        self._last_draw = time.monotonic()
+        self._drawn += 1
 
     def commit(self, text: str) -> None:
         """In chữ vào lịch sử cuộn, phía trên phần chân."""
