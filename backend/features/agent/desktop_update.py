@@ -10,10 +10,11 @@ Mỗi bản phát hành trên GitHub có ``stable.yml`` (do ``peto-release-asset
 bộ cài có thật trong bản phát hành với đúng kích thước, rồi viết lại tệp chỉ với các trường cần thiết và link tải tuyệt
 đối trên github.com. Bộ cài không đi qua máy chủ; ứng dụng tự lấy ``<bộ cài>.blockmap`` cạnh nó để tải phần thay đổi.
 
-Ứng dụng hỏi khoảng 10 phút một lần; kết quả nhớ 10 phút (không có thì 2 phút) như trang /download/. Kênh ``nightly``
-(Development trong Cài đặt) nhận cùng tệp. ``PETO_DESKTOP_UPDATES=false`` tắt hẳn: trả 404 và ứng dụng chỉ coi như lần
-kiểm tra lỗi. Muốn ngừng phát một bản hỏng thì chuyển bản đó về nháp trên GitHub (hoặc xóa ``stable.yml`` của nó): tối
-đa 10 phút sau máy chủ quay về bản trước. Máy đã lên bản hỏng thì vẫn ở đó, vì ứng dụng không bao giờ hạ phiên bản.
+Ứng dụng hỏi khoảng 10 phút một lần; kết quả nhớ 10 phút (không có thì 2 phút) như trang /download/. Kênh ``develop``
+(Development trong Cài đặt từ bản 0.3.0) và ``nightly`` (tên của nó ở các bản trước) nhận cùng tệp.
+``PETO_DESKTOP_UPDATES=false`` tắt hẳn: trả 404 và ứng dụng chỉ coi như lần kiểm tra lỗi. Muốn ngừng phát một bản hỏng
+thì chuyển bản đó về nháp trên GitHub (hoặc xóa ``stable.yml`` của nó): tối đa 10 phút sau máy chủ quay về bản trước.
+Máy đã lên bản hỏng thì vẫn ở đó, vì ứng dụng không bao giờ hạ phiên bản.
 """
 
 from __future__ import annotations
@@ -37,7 +38,7 @@ logger = logging.getLogger("peto_web")
 router = APIRouter(prefix="/api/agent/desktop")
 
 TARGETS = {"win-x64"}
-CHANNELS = {"stable.yml", "nightly.yml"}
+CHANNELS = {"stable.yml", "develop.yml", "nightly.yml"}
 METADATA_NAME = "stable.yml"
 MAX_METADATA_BYTES = 64 * 1024
 MAX_REDIRECTS = 3

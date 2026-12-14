@@ -66,7 +66,7 @@ def github(monkeypatch):
     desktop_update._cache.clear()
 
 
-@pytest.mark.parametrize("channel", ["stable", "nightly"])
+@pytest.mark.parametrize("channel", ["stable", "develop", "nightly"])
 async def test_feed_points_at_the_github_installer(anon_client, github, channel):
     response = await anon_client.get(f"/api/agent/desktop/update/win-x64/{channel}.yml")
     assert response.status_code == 200

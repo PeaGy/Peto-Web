@@ -6,6 +6,14 @@ Moved out of `CLAUDE.md` on 2026-11-12 (G0.2). Write new notes for this area her
 
 # Dated log (newest first)
 
+## Update feed serves the `develop` channel (2026-12-14, not deployed)
+
+DSH 0.3.0 renamed the app's "Development" update channel from `nightly` to `develop` and keeps `nightly` as a separate,
+locked channel. `features/agent/desktop_update.py` now answers `develop.yml` with the same newest release as
+`stable.yml` and `nightly.yml`; older installs still ask for `nightly`. Builds default to `stable`, so only people who
+pick Development need it. Deploy this before publishing the first ph build on 0.3.0: restart the backend, no frontend
+rebuild, no migration. Test: `tests/test_desktop_update.py`.
+
 ## Download page in Terax style (2026-12-01, not committed)
 
 The owner pointed at terax.app (source: crynta/Terax-website, Apache-2.0) as the look they want for `/download/` and
