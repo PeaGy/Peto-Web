@@ -71,7 +71,7 @@ function Article({ page, version, previous, next }: { page: Page; version: strin
     <p className="docs-lead">{page.description}</p>
     <div className="docs-meta">
       <span>{minutes(page.body)} phút đọc</span>
-      {page.group === 'Agent CLI' && <span className="docs-badge">CLI {version}</span>}
+      {page.group === 'Agent CLI' && !page.trial && <span className="docs-badge">CLI {version}</span>}
       <span className="docs-meta-actions">
         <button type="button" onClick={() => copy(`# ${page.title}\n\n${page.body}\n`)}>
           <Icon name={copied === 'done' ? 'check' : 'copy'} size={15} />

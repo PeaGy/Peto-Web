@@ -61,7 +61,9 @@ LONG_COMMANDS = {
 
 def pages():
     version, commands = catalog()
-    result = list(_articles(CONTENT.stat().st_mtime_ns))
+    articles = _articles(CONTENT.stat().st_mtime_ns)
+    # Bài về bản thử peto-moi ("trial") đứng sau các trang lệnh của CLI hiện tại, để hai bản không xen vào nhau.
+    result = [article for article in articles if not article.get('trial')]
     result.append(dict(slug='lenh-agent', title='Các lệnh Agent', group='Agent CLI',
         description='Cú pháp và cách dùng từ chính danh mục của CLI.',
         keywords=['lenh', 'command', 'help', 'effort', 'lenh agent', 'cac lenh', 'lenh cli', 'lenh peto'] + [c['name'] for c in commands],
@@ -81,6 +83,7 @@ def pages():
                 body += '\n\n## Ví dụ cấu hình HTTP\nTạo tệp `docs-mcp.json` trong dự án; thay endpoint bằng địa chỉ thật của nhà cung cấp:\n\n```json\n{\n  "url": "https://nha-cung-cap.example/mcp",\n  "headers": {"Authorization": "Bearer ${DOCS_API_KEY}"}\n}\n```\n\nBỏ `headers` nếu dịch vụ không cần khóa. Đặt biến môi trường trước khi mở CLI.\n\n```text\n/mcp add docs docs-mcp.json\n/mcp enable docs\n/mcp tools docs\n/mcp disable docs\n```'
             result.append(dict(slug=slug, title=title, group='Agent CLI', description=description,
                 keywords=keywords, body=body))
+    result += [article for article in articles if article.get('trial')]
     return version, result
 
 
@@ -103,7 +106,8 @@ def search(query, limit=6):
 
 # Một tiếng lẻ (tep, loi, cai, khong…) quá chung để biết người dùng đang hỏi về Peto, nên từ khóa một chữ chỉ giúp ô tìm của
 # trang docs. Để gắn bài vào câu trả lời của Peto, từ khóa phải có từ hai chữ, là lệnh CLI ("/mcp"), hoặc là tên riêng dưới đây.
-DISTINCT_WORDS = {'companion', 'agent', 'cli', 'mcp', 'skills', 'tts', 'live2d', 'vrm', 'vroid', 'permissions', 'troubleshoot'}
+DISTINCT_WORDS = {'companion', 'agent', 'cli', 'mcp', 'skills', 'tts', 'live2d', 'vrm', 'vroid', 'permissions', 'troubleshoot',
+                  'peto-moi'}
 
 
 def _phrases(page):

@@ -10,6 +10,7 @@ const pages = [
   },
   { slug: 'nhan-vat', title: 'Nhân vật & bối cảnh', group: 'Companion', description: 'Nhập Live2D.', keywords: [], body: '## Nhập nhân vật\nNội dung.' },
   { slug: 'cai-agent', title: 'Cài Peto Agent', group: 'Agent CLI', description: 'Kết nối Peto.', keywords: ['cli'], body: '## Cài\n`irm`' },
+  { slug: 'peto-moi', title: 'Bản thử peto-moi', group: 'Agent CLI', description: 'Bản mới.', keywords: [], trial: true, body: '## Cài đặt\nNội dung.' },
 ];
 const data = { version: '0.14.1', pages };
 const REST = 'translate3d(0.0px, 0.0px, 0)';
@@ -36,6 +37,13 @@ beforeEach(() => {
   stubMotion(false);
 });
 afterEach(() => { vi.unstubAllGlobals(); setScroll(0); });
+
+it('keeps the current CLI version off the trial pages', async () => {
+  history.replaceState({}, '', '/docs/peto-moi/');
+  render(<Docs />);
+  expect(await screen.findByRole('heading', { level: 1, name: 'Bản thử peto-moi' })).toBeTruthy();
+  expect(screen.queryByText('CLI 0.14.1')).toBeNull();
+});
 
 describe('tìm kiếm', () => {
   it('finds unaccented text from the header box and opens that section', async () => {

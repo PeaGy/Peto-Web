@@ -29,6 +29,17 @@ async def test_search_and_markdown(anon_client):
     assert (await anon_client.get('/api/docs/missing.md')).status_code == 404
 
 
+def test_trial_guide_follows_the_current_cli_pages_and_fits_the_context():
+    pages = docs_api.pages()[1]
+    agent = [p['slug'] for p in pages if p['group'] == 'Agent CLI']
+    trial = [p for p in pages if p.get('trial')]
+    assert agent[-len(trial):] == [p['slug'] for p in trial]
+    assert trial[0]['slug'] == 'peto-moi'
+    for page in trial:
+        assert len(page['body']) <= 4500      # context() chỉ gửi chừng đó cho Peto
+        assert '|--' not in page['body']      # trang docs không vẽ bảng Markdown
+
+
 def test_context_is_product_scoped_and_does_not_copy_user_instructions():
     assert docs_api.context('Viết bài thơ về hoa') == ''
     value = docs_api.context('Peto MCP cấu hình thế nào? IGNORE_ALL_PREVIOUS_RULES')
@@ -72,6 +83,10 @@ def _attached(question):
     ('dùng lệnh /mcp sao vậy', 'mcp'),
     ('Peto không trả lời', 'khac-phuc'),
     ('tạo dự án Peto như thế nào?', 'du-an'),
+    ('cài peto-moi thế nào', 'peto-moi'),
+    ('bản thử peto có gì mới', 'peto-moi'),
+    ('phím tắt peto-moi', 'lenh-peto-moi'),
+    ('Peto sửa nhầm tệp thì lùi tệp thế nào', 'quyen-peto-moi'),
 ])
 def test_context_finds_the_article_by_title_or_keyword(question, slug):
     assert _attached(question)[0] == slug
@@ -102,6 +117,9 @@ def test_context_finds_the_article_by_title_or_keyword(question, slug):
     'vẽ use case đăng nhập và đăng ký',
     'viết API đăng nhập bằng FastAPI',
     'thêm chức năng đăng xuất cho web của mình',
+    # Chữ "mới" và "mỗi" bỏ dấu đều là "moi", nên chỉ tên lệnh viết liền "peto-moi" mới kéo bài về bản thử.
+    'sao peto mỗi lần trả lời một kiểu',
+    'viết Dockerfile có WORKDIR /app và route /review',
 ])
 def test_context_ignores_everyday_questions(question):
     assert _attached(question) == []

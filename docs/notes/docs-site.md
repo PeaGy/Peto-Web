@@ -26,6 +26,13 @@ Chat and Companion turn (not the Agent CLI).
   write them. `tests/test_docs_api.py` pins questions that must find their article and everyday questions (literature,
   physics, code) that must find none.
 
+- **Trial guide for `peto-moi`** (2026-12-17). Four articles with `"trial": true` in `articles.json` (`peto-moi`,
+  `lenh-peto-moi`, `quyen-peto-moi`, `mo-rong-peto-moi`) describe the Rust CLI from peto-harness, checked against its
+  1.0.0-dev.8 code. `pages()` puts them after the generated pages of the current CLI, and `DocsReader.tsx` leaves the
+  current CLI's version badge off them. `peto-moi` is in `DISTINCT_WORDS`; "peto moi" with a space is not a keyword,
+  because "Peto mỗi…" folds to the same letters. When `peto-moi` becomes the default `peto` (stage 4 of the CLI plan),
+  these replace `cai-agent`'s CLI part, `quyen`, `lenh-agent`, `skills` and `mcp`.
+
 - **Text for readers without JavaScript** (2026-10-06). Peto's own web search found the docs pages empty, since React
   draws the article. `core/static_files.py` now adds `features/docs/snapshot.docs_text` before `</body>`: the article
   as escaped HTML (a small Markdown subset; links only to `/…` or https) plus the list of all articles.
