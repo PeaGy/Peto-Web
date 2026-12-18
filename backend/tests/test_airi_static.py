@@ -8,7 +8,10 @@ import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 
+import storage as db
+from conftest import TEST_OWNER
 from core import airi_static, config, static_files
+from features.accounts import auth
 
 AIRI_INDEX = "<!doctype html><html><head><title>AIRI</title></head><body><div id=app></div></body></html>"
 SITE_INDEX = "<!doctype html><html><head><title>Peto</title></head><body></body></html>"
@@ -42,8 +45,10 @@ def _build(tmp_path):
     return airi, site
 
 
-async def _client(app):
-    return AsyncClient(transport=ASGITransport(app=app), base_url="http://test")
+async def _client(app, *, signed_in=True):
+    await db.init_db()
+    cookies = {config.SESSION_COOKIE: auth._sign(TEST_OWNER)} if signed_in else {}
+    return AsyncClient(transport=ASGITransport(app=app), base_url="http://test", cookies=cookies)
 
 
 @pytest.fixture
@@ -65,7 +70,34 @@ async def test_index_and_redirect(airi_client):
     assert response.status_code == 308
     response = await airi_client.get("/companion/")
     assert response.status_code == 200 and "<title>AIRI</title>" in response.text
-    assert response.headers["cache-control"] == "no-cache"
+    # Bấm Back sau khi đăng xuất phải hỏi lại máy chủ.
+    assert response.headers["cache-control"] == "no-store"
+
+
+@pytest.mark.parametrize("cookie", [None, "hong", "het-han"])
+async def test_signed_out_visitors_go_to_the_login_page(tmp_path, monkeypatch, cookie):
+    """Chat và khóa riêng của người dùng trước nằm trong trình duyệt: chưa đăng nhập thì không trang Companion nào mở."""
+    airi, site = _build(tmp_path)
+    monkeypatch.setattr(config, "AIRI_DIR", airi)
+    app = FastAPI()
+    assert airi_static.mount(app, airi)
+    assert static_files.mount(app, site)
+    async with await _client(app, signed_in=False) as client:
+        if cookie:
+            client.cookies.set(config.SESSION_COOKIE, auth._sign(TEST_OWNER) if cookie == "het-han" else cookie)
+        if cookie == "het-han":
+            monkeypatch.setattr(auth, "SESSION_MAX_AGE", -1)
+        for path in ("/companion/", "/companion/index.html", "/companion/settings/modules", "/companion/chat/"):
+            for method in ("GET", "HEAD"):
+                response = await client.request(method, path)
+                assert response.status_code == 303, (method, path)
+                assert response.headers["location"] == "/?tiep=companion"
+                assert response.headers["cache-control"] == "no-store"
+                assert "AIRI" not in response.text
+        # Tệp tĩnh không chứa dữ liệu của ai; trang đăng nhập mở được, không vòng lặp chuyển hướng.
+        assert (await client.get("/companion/assets/index-abc.js")).status_code == 200
+        login = await client.get("/?tiep=companion")
+        assert login.status_code == 200 and "<title>Peto</title>" in login.text
 
 
 async def test_client_routes_get_index(airi_client):

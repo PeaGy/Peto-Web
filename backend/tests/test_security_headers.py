@@ -10,7 +10,13 @@ from fastapi import FastAPI
 from fastapi.responses import StreamingResponse
 from httpx import ASGITransport, AsyncClient
 
-from core import security_headers, static_files
+import storage as db
+from conftest import TEST_OWNER
+from core import config, security_headers, static_files
+from features.accounts import auth
+
+# Trang Companion bản AIRI chỉ mở cho người đã đăng nhập (core/airi_static.py).
+SIGNED_IN = {config.SESSION_COOKIE: auth._sign(TEST_OWNER)}
 
 THEME = "\n      (function () { document.documentElement.dataset.theme = 'dark'; })();\n    "
 INDEX = f"<!doctype html><html><head><script>{THEME}</script><script type=\"module\" src=\"/assets/a.js\"></script>" \
@@ -178,7 +184,8 @@ async def airi_web(tmp_path, monkeypatch, request):
     app.add_middleware(security_headers.SecurityHeaders, static_dir=site, airi_dir=airi, enforce=request.param)
     assert airi_static.mount(app, airi)
     assert static_files.mount(app, site)
-    async with AsyncClient(transport=ASGITransport(app=app), base_url='http://test') as client:
+    await db.init_db()
+    async with AsyncClient(transport=ASGITransport(app=app), base_url='http://test', cookies=SIGNED_IN) as client:
         yield client, airi
 
 
@@ -297,7 +304,8 @@ async def test_airi_hashes_follow_a_switched_symlink(tmp_path, monkeypatch):
     app.add_middleware(security_headers.SecurityHeaders, static_dir=site, airi_dir=current)
     assert airi_static.mount(app, current)
     assert static_files.mount(app, site)
-    async with AsyncClient(transport=ASGITransport(app=app), base_url='http://test') as web:
+    await db.init_db()
+    async with AsyncClient(transport=ASGITransport(app=app), base_url='http://test', cookies=SIGNED_IN) as web:
         header = (await web.get('/companion/')).headers['content-security-policy-report-only']
         assert expected_hash(first) in header and expected_hash(second) not in header
         _switch(current, tmp_path / 'b2')

@@ -58,6 +58,29 @@ async function openApp() {
 const companionButton = () => screen.getByRole('button', { name: 'Companion', exact: true });
 
 describe('Companion bản AIRI bật', () => {
+  it('chưa đăng nhập mà mở Companion: đăng nhập xong thì sang trang /companion/ thật, chỉ một lần', async () => {
+    // Máy chủ chuyển /companion/… về "/?tiep=companion" (backend/core/airi_static.py).
+    window.history.replaceState(null, '', '/?tiep=companion');
+    vi.mocked(api.getAuthState).mockResolvedValue({ authenticated: false, login_configured: true, companion_airi: true,
+      providers: { discord: true, google: true, github: true } });
+    const login = render(<App />);
+    await screen.findByRole('heading', { name: 'Đăng nhập' });
+    await waitFor(() => expect(window.location.search).toBe(''));
+    expect(routes.openAiriCompanion).not.toHaveBeenCalled();
+    login.unmount();
+
+    signedIn(true);
+    const back = render(<App />);
+    await waitFor(() => expect(routes.openAiriCompanion).toHaveBeenCalledWith(true));
+    expect(screen.queryByText(/Companion mới chỉ mở được qua máy chủ Peto/)).toBeNull();
+    back.unmount();
+
+    window.history.replaceState(null, '', '/');
+    vi.mocked(routes.openAiriCompanion).mockClear();
+    await openApp();
+    expect(routes.openAiriCompanion).not.toHaveBeenCalled();
+  });
+
   it('nút Companion trên thanh bên điều hướng thật sang /companion/, không tải Companion React', async () => {
     signedIn(true);
     await openApp();

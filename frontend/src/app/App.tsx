@@ -3,7 +3,7 @@ import LoginScreen from './LoginScreen';
 import EmailLinkScreen from './EmailLinkScreen';
 import ResetPasswordScreen from './ResetPasswordScreen';
 import { forgetEmailToken, forgetResetToken, takeEmailToken, takeResetToken } from './emailLink';
-import { forgetChatLogin, rememberChatLogin, takeChatLogin } from './chatLoginReturn';
+import { forgetChatLogin, rememberChatLogin, rememberCompanionLogin, takeChatLogin } from './chatLoginReturn';
 import { BrowserRouter, useLocation, useNavigate } from 'react-router';
 import { AIRI_COMPANION_URL, appPath, appView, chatId, chatRoute, companionSettingsPage, legacyPath, openAiriCompanion, VIEW_PATHS } from './routes';
 import Sidebar from './Sidebar';
@@ -641,6 +641,11 @@ function AppContent() {
     if (auth?.authenticated && view === 'admin' && !auth.user?.is_owner) navigate('/', { replace: true });
   }, [auth?.authenticated, auth?.user?.is_owner, view, navigate]);
   const leaveAdmin = useCallback(() => navigate('/', { replace: true }), [navigate]);
+
+  // Mở Companion khi chưa đăng nhập: máy chủ đưa về đây, đăng nhập xong thì quay lại Companion.
+  useEffect(() => {
+    if (auth?.authenticated === false && rememberCompanionLogin()) navigate('/', { replace: true });
+  }, [auth?.authenticated, navigate]);
 
   // Callback đăng nhập về trang chủ thì mở lại bookmark chat đã yêu cầu.
   useEffect(() => {

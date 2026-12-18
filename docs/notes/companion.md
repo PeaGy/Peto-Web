@@ -925,6 +925,13 @@ the AIRI build (postponed by the owner).
 - **Build being replaced**: when `index.html` disappears after startup (the fork is rebuilding or a new `dist` is being
   copied in), pages under `/companion/` answer 503 with a short Vietnamese page ("Companion đang cập nhật", links to
   reload and to Peto Web, `Retry-After: 30`) instead of a 500 (since 2026-11-16).
+- **Signed in only** (since 2026-12-18, the owner's go-ahead): every page under `/companion/` answers a visitor without a
+  live session with a 303 to `/?tiep=companion`. The chats and the own API keys are in the browser, in the profile of the
+  account that used it last, and AIRI opens that profile with nobody signed in. The check is on the server, so no script
+  of the page runs. Pages are `no-store`, so Back after signing out asks the server again. Files under `assets/` stay
+  public (they hold no user data). React keeps the target for one sign-in (`chatLoginReturn.ts`, as it does for a chat)
+  and returns through its own route `/companion`, not `/companion/`: React treats the latter as a page that it serves
+  itself and shows the dev-only message. A tab that was open before the sign-out keeps showing until it loads again.
 - **Serving** (`core/airi_static.py`): only when `PETO_AIRI_DIR` points at a stage-web build made with
   `--base=/companion/` (the fork's `apps/stage-web/peto/build.sh` default). `/companion` is a 308 to `/companion/`. Real
   files are served (hashed `assets/` cached for a year), extensionless paths get AIRI's `index.html` (AIRI's own client
@@ -1208,6 +1215,16 @@ the text of Companion chats is now stored on the server (before, the gateway sto
   of unfinished uploads, blurred previews and their validation).
 
 # Dated log (newest first)
+
+## AIRI page: one profile per account, signed in only (2026-12-18)
+
+AIRI's local profiles (#3857, merged the same day) showed two gaps when two Peto accounts shared one browser. The second
+account saw the chats and the own API keys of the first, because AIRI switches profiles only for an AIRI account; the fork
+now selects the profile before the sync starts (`b5c02848d`, its `PETO.md`, "Chat sync"). And a visitor with nobody signed
+in still saw the last account; Peto Web now sends them to the login page ("Signed in only" in "AIRI Companion:
+`/companion/` serving and gateway"). Checked in a browser on the mock backend: two accounts 10/10, sign-out, Back, deep
+links and the return after signing in 8/8. The first version returned to `/companion/` and showed the dev-only message;
+the browser check caught it, and `tests/AiriCompanion.test.tsx` covers it now.
 
 ## AIRI page: blurred image previews (2026-12-07)
 
