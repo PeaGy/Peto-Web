@@ -44,8 +44,10 @@ Read the area's note file before changing code there. Each file puts current beh
 | Static serving and routing, Settings and account menu, Motion setting, frontend conventions | `docs/notes/frontend.md` and `DESIGN.md` |
 | Identity and isolation, profile and avatar, Discord memory gateway, Peto's memory | `docs/notes/accounts-memory.md` |
 
-Planning files (gitignored, only on the owner's machine): `PETO_AGENT_PLAN.md` (Agent/CLI), `PETO_COMPANION_PLAN.md`
-(Companion; read before any Companion work), `PETO_MINECRAFT_PLAN.md` (nothing built yet).
+`PETO_STATUS.md` says what each area (web, ph, CLI, Companion) is doing now. Read it before starting work; update your
+area's lines when you start, finish or stop. Planning files: `PETO_AGENT_PLAN.md`, `PETO_CLI_PLAN.md` (new CLI),
+`PETO_COMPANION_PLAN.md` (read before any Companion work), `PETO_MINECRAFT_PLAN.md` (nothing built yet). All are
+gitignored and only in the main checkout on the owner's machine, not in worktrees.
 
 ## Language convention
 
@@ -157,17 +159,12 @@ Short map; the full sections are in the note files named in each line.
   and neither does `PETO_VOICE_WORKER_TOKEN`. Keys users type under "Khóa của bạn" are their own: they stay in their
   browser, and the voice relay forwards them for one call without storing or logging them.
 - Registration is open by the owner's explicit decision. Do not add an allowlist or invite code unless asked for it.
-  Per-account usage is a weekly pool like Grok's (owner's call, 2026-11-23): `features/usage` and `usage_ledger`
-  measure every model call and image per account, Peto included, with a 7-day window. Since 2026-12-10
-  (`features/usage/limits.py`) a new turn is blocked when the account's 5-hour session or its week (plan Free 5 USD,
-  Plus 15 USD, set by the owner in `/admin`) is used up; owner accounts are never blocked, and
-  `PETO_USAGE_ENFORCE=0` goes back to measuring. Non-owner accounts also pause when the real Grok pool (read with Peto's
-  token, `features/usage/grok_pool.py`; the Discord bot shares it) reaches `PETO_GROK_POOL_GUARD_PERCENT` (90). The
-  40 USD rolling shared cap was removed on 2026-12-11 by the owner's choice. The Peto Agent daily step cap
-  (`PETO_AGENT_DAILY_STEPS`, per-model step costs) was removed the same day, also the owner's call ("usage like Claude
-  and ChatGPT"): Agent counts only against these usage limits. The monthly Giọng Peto allowance
-  (`PETO_TTS_FREE_CHARS_MONTHLY`) stays as it is. The OpenAI model gates in `ai/models.py` (Luna for
-  signed-in accounts, Terra and Sol for `PETO_OWNER_ACCOUNTS`) are also the owner's call.
+  Usage limits are the owner's call (`features/usage`, details in `docs/notes/admin-ops.md`): a new turn is blocked when
+  the account's 5-hour session or weekly pool (Free 5 USD, Plus 15 USD) is used up, and every non-owner account pauses
+  when the real Grok pool, shared with the Discord bot, reaches 90%. Owner accounts are never blocked. Agent counts
+  against the same limits. Do not bring back the 40 USD shared cap or the Agent daily step cap (removed 2026-12-11).
+  The monthly Giọng Peto allowance and the OpenAI model gates in `ai/models.py` (Luna for signed-in accounts, Terra and
+  Sol for `PETO_OWNER_ACCOUNTS`) are also the owner's call.
 - Google, GitHub and email accounts must never resolve to a Discord ID — that isolation is the
   only thing keeping the bot's memory private now that anyone can sign in.
 - Do not rename model slugs (`grok-4.7`, `grok-imagine-image-2.0`, `gpt-6-luna`, `gpt-5.6-terra`, `gpt-6-sol`), the `/api/imagine` path,
