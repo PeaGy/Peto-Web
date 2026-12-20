@@ -198,21 +198,23 @@ The bot writes its summary in its roleplay voice. On 2026-10-11 the owner's Disc
 Google account (no gateway) did not. A first rule forbade taking any form of address from the summary; the owner found
 it too rigid the same day (they wrote "peto không nhớ ad hả" and Peto still answered with "bạn"). They want Peto to
 adapt the way Claude's memory does, and to follow changes asked for in chat or in Settings. Now:
-- The assistant core (`prompts/core.py`) mirrors the user from Peto's side. Default "mình"/"bạn". Since 2026-11-29 it
-  says that Vietnamese forms of address are relative to the speaker ("mình/tớ/tôi" = whoever speaks, "bạn/cậu" = the
-  listener). Peer pairs keep the same words: the user writes "mình… cậu", so Peto says "mình" for itself and "cậu" for
-  them. Kinship terms, titles and names swap roles: "anh hỏi em" → Peto is "em"; "ad"/"Peto" → the user is "ad" and
-  Peto is "Peto". Peto never calls itself "bạn/cậu" or the user "mình/tớ". The preferred name may stand in for
-  "bạn/cậu". One order picks the pair: latest request in this chat, profile preferences, how the user addresses Peto
-  in this conversation, saved memories, default. Only forms of address change, never personality or character.
-  - **Why it changed.** The old sentence "answer with that same pair" made Grok reuse the user's own words for the
-    same people. The owner wrote "mình muốn chat với cậu". Peto then called itself "cậu" and the owner "mình"/Peagy.
-    Its visible reasoning said "dùng 'mình' cho người dùng và 'cậu' cho Peto" and then argued with itself; one turn
-    thought for 1 min 18 s.
-  - **Single order.** Each context block used to claim its own precedence. The order now lives only in the core.
-- `prompts/context.VOICE_RULE` (only when there is a summary) treats the forms of address the summary shows as the
-  "saved memories" step of that order, and forbids the character's voice, personality and actions. The profile's
-  preferred-name line says the name means the user, never Peto.
+- **No rule for forms of address** (the owner's choice, 2026-12-20, branch `no-address-rule`), like the published Grok and
+  Claude prompts. Peto says "mình" and "bạn", or the preferred name, from the tone examples alone. Anyone who wants
+  something else writes it in Settings → Hồ sơ, says it in the chat, or has it in saved memories. The owner also turned
+  down a "Cách xưng hô" picker in Settings. Do not add a rule back without trying it on real Grok.
+  - **Why.** The nine-line rule of 2026-11-29 (speaker and listener, peer and kinship pairs, a five-step order) fixed
+    swapped roles, but Grok kept weighing it: in the owner's saved thinking from 11-30 to 12-20, 9 of 27 first replies
+    and 4 of 53 later ones mention forms of address.
+  - **Measured on real Grok** (grok-4.7, VPS, 2026-12-20, about 330 single calls, thinking summaries matched by a regex).
+    Round 2, 42 calls per version, mentions in short messages / long tasks: nine lines 6/28, 2/14; a four-line rule
+    ending "do not reason about it" 3/28, **12/14**, with the first text after 25 s instead of 13; one sentence 1/28, 1/14;
+    no rule 1/28, 0/14. Round 3, 56 calls each on the final text: nine lines 13/56, no rule 1/56.
+  - **What it costs.** Without a rule Peto usually does not answer "cậu", "anh" or "ad" with the same word (1/7, 2/7, 0/7);
+    it avoids pronouns or uses the name. No swapped roles were seen. A profile asking for "ad"/"Peto" or "tớ"/"cậu", a
+    request in the chat ("gọi mình là sếp") and a bot summary with "ad" were all followed.
+- `prompts/context.VOICE_RULE` (only when there is a summary) says to take only the forms of address from the roleplay
+  bot's summary, never its voice, personality or actions. The profile line reads "Preferred name: X (the user's name,
+  never yours)".
 - Lasting changes come from the web's own memory, now shared by Chat and Companion (see "Memory (Brain)"): its
   extraction records how the user wants to be addressed, so a change said in chat carries over to later conversations,
   for every account type. Settings → Hồ sơ still works and the latest request wins.
