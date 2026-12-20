@@ -1014,6 +1014,11 @@ results in the next step. The server stores no conversation (`store=False`), and
 
 # Dated log (newest first)
 
+## CLI 0.33.11: no rule for forms of address (2026-12-20, branch `no-address-rule`)
+
+`bundle/core_prompt.py` follows `backend/prompts/core.py`, which dropped the rule (`accounts-memory.md`, "Discord memory
+gateway"). No other change.
+
 ## Screen tests on Python 3.12 Windows (2026-12-14)
 
 GitHub Actions runs the CLI suite on Python 3.12. There `time.monotonic()` is `GetTickCount64`, which only advances
