@@ -295,12 +295,11 @@ Order of operations inside `event_stream()`, and why:
 6. There is no automatic retry: a turn that timed out or failed may already have spent provider tokens, so it is
    never repeated invisibly (`test_empty_timeout_does_not_repeat_paid_turn`). The UI offers "Thử lại".
 
-A new conversation is also named here. The cut-from-first-message title is only a
-fallback: the first turn starts a second, tiny provider call (`titles.suggest_title`)
-**concurrently** with the answer and overwrites the title before the stream ends — the UI
-refreshes the sidebar right after `done`, so no extra SSE event is needed. `titles.resolve`
-caps the wait so a slow title never holds the turn, any failure keeps the fallback, and a
-message with no text (attachments only) skips it since the title call cannot see images.
+A new conversation is also named here. The cut-from-first-message title (or "Ảnh: <file>" when there is no text) is only
+a fallback: after the reply closes, `titles.maybe_generate` makes a second, tiny provider call with the first turns and
+overwrites it. A failure keeps the fallback and is retried on later turns, three attempts in all. A user message with
+only attachments is passed as "[Only attachments, no text: image.png]", so the topic comes from the reply; until
+2026-12-23 such chats were skipped and kept the file name for good (chats that used up their attempts keep it).
 The mock provider recognises the request by `titles.TITLE_MARKER`; provider spies in tests
 must filter it out or they capture the title call instead of the chat call.
 
