@@ -435,6 +435,15 @@ def _tool(name: str, **extra) -> dict:
     return {"type": "function", "function": {"name": name, **extra}}
 
 
+async def test_a_large_tool_of_airi_is_accepted(client, spy):
+    # builtIn_proposeRecipe của bản AIRI gộp ngày 22/12/2026 nặng khoảng 33 KB, quá trần 32 KB cũ.
+    tool = _tool("builtIn_proposeRecipe", description="x" * 40_000,
+                 parameters={"type": "object", "properties": {}, "additionalProperties": False}, strict=True)
+    response = await client.post(URL, json={"messages": MESSAGES, "tools": [tool]})
+    assert response.status_code == 200
+    assert [sent["name"] for sent in spy[0]["tools"]] == ["builtIn_proposeRecipe"]
+
+
 @pytest.mark.parametrize("tools, fragment", [
     ([{"type": "web_search"}], "dạng function"),
     ([_tool("có dấu")], "Tên công cụ"),

@@ -1029,7 +1029,7 @@ the AIRI build (postponed by the owner).
     items=… first_text_ms=… total_ms=…`).
   - Tools: the caller's `tools` (function schemas) and `tool_choice` (`auto`/`none`/`required` or a named function,
     converted to the Responses form) are forwarded; the server never runs them. Caps: 128 tools (Agent gateway), names
-    `[A-Za-z0-9_-]{1,64}`, no duplicates, 32 KB per declaration, 256 KB in total. The model's calls come back as
+    `[A-Za-z0-9_-]{1,64}`, no duplicates, 64 KB per declaration (32 KB until 2026-12-22), 256 KB in total. The model's calls come back as
     `tool_calls` deltas: the first delta for a call carries `index`, `id`, `type: "function"`, the name and empty
     arguments; the arguments follow in one delta taken from the final item (Responses argument pieces can be written
     differently from the final JSON, and xsai concatenates every piece), then `finish_reason: "tool_calls"`. History
@@ -1215,6 +1215,15 @@ the text of Companion chats is now stored on the server (before, the gateway sto
   of unfinished uploads, blurred previews and their validation).
 
 # Dated log (newest first)
+
+## AIRI page: a larger recipe tool (2026-12-22)
+
+The upstream merge of 2026-12-22 (xsAI v1, recipes with a manual and `/` code words) grew AIRI's tool
+`builtIn_proposeRecipe` to about 33 KB. The gateway allowed 32 KB per tool declaration, so it refused every chat turn
+of the new page with "Khai báo của công cụ builtIn_proposeRecipe quá lớn". The cap is now 64 KB per declaration; the
+256 KB total stays (the whole request of a first turn is about 69 KB, its 13 tools about 57 KB). Found by the fork's
+browser smoke test on the mock backend. Deploy order: Peto Web first, then the Companion release of that merge, or
+chat fails until both are in place.
 
 ## AIRI page: one profile per account, signed in only (2026-12-18)
 

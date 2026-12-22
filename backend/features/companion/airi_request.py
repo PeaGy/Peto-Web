@@ -31,10 +31,11 @@ MAX_IMAGES = agent_gateway.MAX_IMAGES
 MAX_REQUEST_BYTES = agent_gateway.MAX_REQUEST_BYTES
 TOO_LARGE = "Yêu cầu quá 32 MB. Hãy bắt đầu đoạn chat mới hoặc gửi ít ảnh hơn."
 # Công cụ do trình duyệt khai báo: số lượng như cổng Peto Agent; tên theo quy tắc của OpenAI; kích thước khai báo có
-# trần để một yêu cầu không nhồi cả chục MB schema vào prompt.
+# trần để một yêu cầu không nhồi cả chục MB schema vào prompt. Trần mỗi công cụ là 64 KB từ ngày 22/12/2026: bản AIRI
+# gộp hôm đó có công cụ ``builtIn_proposeRecipe`` khoảng 33 KB, vượt trần 32 KB cũ nên mọi lượt chat bị từ chối.
 MAX_TOOLS = agent_gateway.MAX_TOOLS
 TOOL_NAME = re.compile(r"[A-Za-z0-9_-]{1,64}\Z")
-MAX_TOOL_SCHEMA_BYTES = 32 * 1024
+MAX_TOOL_SCHEMA_BYTES = 64 * 1024
 MAX_TOOLS_TOTAL_BYTES = 256 * 1024
 TOOL_CHOICES = {"auto", "none", "required"}
 # Đầu khối ngữ cảnh chạy mà AIRI nối vào tin người dùng mới nhất (xem ``split_context``).
