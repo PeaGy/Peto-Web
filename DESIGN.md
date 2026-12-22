@@ -41,7 +41,8 @@ Dark is the default on `:root`; light lives on `:root[data-theme="light"]`.
 | Token | Dark | Light | Used for |
 | --- | --- | --- | --- |
 | `--bg` | `#141414` | `#ffffff` | Page background, input background inside the text-edit dialog |
-| `--panel` | `#1a1a1a` | `#f9f9f9` | Sidebar, composer, cards, dialogs, composer option menus, Dropdown lists |
+| `--panel` | `#1a1a1a` | `#f9f9f9` | Sidebar, cards, dialogs, Imagine option menus, Dropdown lists |
+| `--composer-bg` | `--panel-3` (phones: `--panel-2` with 4% `--text`) | same | Chat composer and every box that opens from it; set on `.chat-dock`, not on `:root` |
 | `--panel-2` | `#262626` | `#efefef` | Hover/selected rows, chips, secondary buttons, Settings inputs |
 | `--line` | `#2b2b2b` | `#e3e3e3` | 1px borders and dividers |
 | `--text` | `#ececec` | `#0d0d0d` | Primary text |
@@ -167,13 +168,13 @@ padding inside cards and dialogs is 16–24px.
 
 | Radius | Used for |
 | --- | --- |
-| 6px | Inline code, thumbnails inside chips |
+| 6px | Inline code |
 | 7–8px | Small in-row buttons (copy, edit), action-menu items, Dropdown options, conversation rows |
-| 9–10px | Settings navigation items (9); icon buttons, inputs, secondary buttons, error notices (10) |
+| 9–10px | Settings navigation items (9); icon buttons, inputs, secondary buttons, error notices, attachments in the composer (10) |
 | 11px | Segmented control frame |
-| 12px | Code blocks, tables, web source cards, Dropdown lists, **all action menus**, sidebar navigation items |
+| 12px | Sent images and file cards in messages, code blocks, tables, web source cards, Dropdown lists, **all action menus**, sidebar navigation items |
 | 14px | User bubble |
-| 16px | Composer option menus, file cards in messages, Admin cards |
+| 16px | Composer option menus, Admin cards |
 | 18px | Composer, Settings dialog, confirm dialogs |
 | 20px | Text-edit dialog, history search dialog |
 | `999px` | Pills: Send button, effort chip, sources pill |
@@ -194,6 +195,8 @@ padding inside cards and dialogs is 16–24px.
 | Settings input, Save button | 36 |
 | Dropdown field | 42 (36 inside Settings) |
 | Switch | 48×28, knob 22 |
+| Composer attachments | one row, 64px high: images 64×64, file and link cards up to 220 / 280 wide; ✕ 20×20 round on the corner |
+| Sent attachments | one image inside 240×240 with its own ratio, several 96×96; file cards 52 high, up to 240 wide |
 | Composer textarea | min 44, max 180 (`field-sizing: content`) |
 | Imagine | 38px desktop controls; details in the Imagine section of `CLAUDE.md` |
 
@@ -391,7 +394,7 @@ There are exactly two menu families. **A new menu joins one of them; do not crea
 | Family | Members | Style |
 | --- | --- | --- |
 | **Action menus** — class `popup-menu` (`shared/ui/menu.css`) | Account menu, conversation and project menus (also opened from the conversation name in the chat top bar), avatar menu, diagram download menu; the Share panel under the top bar's "Chia sẻ" button uses the same surface | `--menu-bg`, 1px `--menu-line`, radius 12, padding 6, `--menu-shadow`. Direct `button`/`a` children are items: 36px (44 on touch), radius 8, 14px text, 18px `--muted` icon. Separator `.popup-menu-sep`; destructive item `.danger-button` (uses `--danger`, keeps an icon so labels align) |
-| **Option menus** — class `effort-options` with `effort-option` items | Effort, model, image zoom, Imagine studio menus, Imagine library context menu, the composer "+" menu (`.composer-options`) | `--panel`, 1px `--line`, radius 16, padding 6, `--shadow`, opening from the trigger's corner. Items 40px (44 on touch), radius 10; heading 12px `--muted` |
+| **Option menus** — class `effort-options` with `effort-option` items | Effort, model, image zoom, Imagine studio menus, Imagine library context menu, the composer "+" menu (`.composer-options`) | `--panel`, 1px `--line`, radius 16, padding 6, `--shadow`, opening from the trigger's corner. Items 40px (44 on touch), radius 10; heading 12px `--muted`. Inside `.chat-dock` they, and the project picker and phone sheets (`.composer-sheet`), use `--composer-bg` instead, with `--panel-2` and `--line` remixed from it (`composer.css`) |
 
 - An action-menu component only sets its own position, width and open animation; surface and items come from
   `.popup-menu`. Never set `display` on `.popup-menu` itself: the conversation menu is a `<dialog>`.

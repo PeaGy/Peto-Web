@@ -1,6 +1,4 @@
-.attach-pasted-preview { display:flex; align-items:center; gap:9px; min-width:0; padding:0; border:0; border-radius:7px; background:transparent; color:inherit; text-align:left; font:inherit; cursor:pointer; touch-action:manipulation; }
-.attach-pasted-preview > span:last-child { display:grid; min-width:0; }
-.attach-pasted-preview strong { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.attach-pasted-preview { display:flex; align-items:center; gap:10px; min-width:0; height:100%; margin:0 -14px 0 -10px; padding:0 14px 0 10px; border:0; border-radius:9px; background:transparent; color:inherit; text-align:left; font:inherit; cursor:pointer; touch-action:manipulation; }
 .paste-conversion { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin:0 4px 2px; color:var(--muted); font-size:11px; line-height:1.5; }
 .paste-conversion button { border:0; border-radius:7px; padding:4px 7px; background:transparent; color:var(--text); font:inherit; cursor:pointer; touch-action:manipulation; }
 .paste-conversion button:disabled { color:var(--muted); opacity:.6; cursor:default; }
@@ -15,5 +13,5 @@
 .pasted-text-preview pre { min-height:0; margin:0; padding:20px; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; font-size:12px; line-height:1.7; overscroll-behavior:contain; }
 .pasted-text-preview > p { padding:12px 20px; margin:0; font-size:12px; }
 .pasted-preview-note { color:var(--muted); border-top:1px solid var(--line); }
-@media (hover:hover) and (pointer:fine) { .attach-pasted-preview:hover, .paste-conversion button:not(:disabled):hover, .pasted-text-preview header button:hover { background:var(--panel-2); } }
+@media (hover:hover) and (pointer:fine) { .attach-pasted-preview:hover { background:var(--menu-hover); } .paste-conversion button:not(:disabled):hover, .pasted-text-preview header button:hover { background:var(--panel-2); } }
 @media (pointer:coarse) { .pasted-text-preview header button { width:44px; height:44px; flex-basis:44px; } .paste-conversion button { min-height:36px; } }

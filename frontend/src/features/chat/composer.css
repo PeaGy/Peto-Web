@@ -33,26 +33,48 @@
 
 .composer:focus-within { border-color: color-mix(in srgb, var(--text) 24%, var(--line)); }
 
+/* Hàng đính kèm (AttachmentRail.tsx, 22/12/2026): ảnh là ô vuông 64 px, tệp và link là thẻ cùng chiều cao. Chừa 6 px phía
+   trên và bên phải cho nút ✕ nhô ra khỏi góc thẻ, vì khung cuộn cắt mọi thứ ngoài nó. */
+.attach-rail { position: relative; min-width: 0; margin-bottom: 6px; }
 .attach-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 0;
-  padding: 2px 2px 4px;
-  list-style: none;
+  display: flex; gap: 8px; margin: 0; padding: 6px 6px 2px 2px; list-style: none;
+  overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
 }
-
+.attach-list::-webkit-scrollbar { display: none; }
+.attach-chip {
+  position: relative; display: flex; align-items: center; gap: 10px; flex: none; box-sizing: border-box;
+  height: 64px; max-width: 220px; padding: 0 14px 0 10px;
+  border: 1px solid color-mix(in srgb, var(--text) 14%, transparent); border-radius: 10px;
+}
+.attach-chip > span:not(.message-file-icon, .link-chip-icon), .attach-pasted-preview > span:last-child { display: grid; min-width: 0; line-height: 1.35; }
+.attach-chip strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 500; }
+.attach-chip em { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-style: normal; font-size: 12px; color: var(--muted); }
+.attach-chip.image { width: 64px; padding: 0; border: 0; }
+.attach-image {
+  display: block; width: 100%; height: 100%; padding: 0; border: 0; border-radius: 10px; overflow: hidden;
+  background: color-mix(in srgb, var(--text) 8%, transparent); cursor: zoom-in;
+}
+.attach-image img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.attach-image:focus-visible, .chip-remove:focus-visible, .attach-rail-arrow:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .chip-remove {
-  margin-left: auto;
-  border: 0;
-  background: none;
-  color: var(--muted);
-  font-size: 16px;
-  line-height: 1;
-  cursor: pointer;
-  padding: 0 2px;
+  position: absolute; z-index: 1; top: -6px; right: -6px; display: grid; place-items: center; width: 20px; height: 20px;
+  padding: 0; border: 2px solid var(--composer-bg, var(--panel)); border-radius: 50%; background: var(--text);
+  color: var(--composer-bg, var(--panel)); cursor: pointer;
 }
-@media (hover: hover) and (pointer: fine) { .chip-remove:hover { color: var(--danger); } }
+/* Vùng chạm rộng hơn hình, chủ yếu lấn vào trong thẻ để không đè thẻ bên cạnh. */
+.chip-remove::after { content: ''; position: absolute; inset: -6px -4px -12px -12px; }
+.chip-remove:disabled { opacity: 0.45; cursor: default; }
+@media (hover: hover) and (pointer: fine) { .chip-remove:hover:not(:disabled) { background: var(--danger); } }
+.attach-rail-arrow {
+  position: absolute; z-index: 2; top: calc(50% + 2px); display: grid; place-items: center; width: 28px; height: 28px; padding: 0;
+  border: 1px solid color-mix(in srgb, var(--text) 16%, var(--composer-bg, var(--panel))); border-radius: 50%;
+  background: var(--composer-bg, var(--panel)); color: var(--text); box-shadow: 0 2px 8px rgb(0 0 0 / 22%);
+  transform: translateY(-50%); cursor: pointer;
+}
+.attach-rail-arrow.left { left: 0; }
+.attach-rail-arrow.right { right: 0; }
+/* Điện thoại vuốt ngang được, thẻ bị cắt ở mép đã báo là còn nữa. */
+@media (pointer: coarse) { .attach-rail-arrow { display: none; } }
 
 .composer textarea {
   flex: 1;
@@ -130,7 +152,7 @@
 
 
 /* Link dán vào ô nhắn (draftLinks.ts): thẻ cạnh tệp đính kèm, nhãn ngắn thay cho cả đường dẫn. */
-.link-chip { max-width: 280px; }
+.attach-chip.link-chip { max-width: 280px; }
 .link-chip-icon { display: inline-flex; flex: 0 0 auto; color: var(--muted); }
 .link-chip.github .link-chip-icon { color: var(--text); }
 
@@ -219,3 +241,12 @@
 .composer-options { transform-origin: bottom left; transition: opacity 180ms var(--ease-out), transform 180ms var(--ease-out); }
 @starting-style { .composer-options { opacity: 0; transform: scale(0.95); } }
 :root[data-motion="reduced"] .composer-options { transition: opacity 180ms ease; }
+
+/* Mọi hộp mở ra từ ô nhắn (menu +, chọn dự án, model và mức suy nghĩ, micro) cùng màu với ô nhắn (chủ web chọn
+   22/12/2026). --composer-bg đặt ở desktopComposer.css và mobileComposer.css. Trong hộp, nền rê chuột và đường kẻ
+   pha từ chính màu đó: --panel-2 và --line gốc tối hơn nền mới nên sẽ chìm mất. */
+.chat-dock :is(.composer-options, .effort-options, .composer-sheet) {
+  --panel-2: color-mix(in srgb, var(--text) 6%, var(--composer-bg));
+  --line: color-mix(in srgb, var(--text) 12%, var(--composer-bg));
+  background: var(--composer-bg);
+}
