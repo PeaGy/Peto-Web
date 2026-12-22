@@ -63,6 +63,8 @@ export async function mockPeto(page: Page, options: { long?: boolean; broken?: b
     }
     if (url.pathname === '/api/auth/me') return json({ authenticated: true, login_configured: true,
       user: { id: 'test-account', provider: 'discord', username: 'demo', display_name: 'Người kiểm thử', avatar_url: '' } });
+    // Trang Tài khoản luôn đọc danh sách máy; thiếu câu này thì mọi bài mở trang đó đều thấy thêm một thông báo lỗi.
+    if (url.pathname === '/api/agent/devices') return json({ devices: [] });
     if (url.pathname === '/api/app-info') return json({ name: 'Peto', avatar_url: null });
     if (url.pathname === '/api/projects') return json({ projects: [] });
     if (url.pathname === '/api/conversations') return json({ has_more: false, conversations: [
