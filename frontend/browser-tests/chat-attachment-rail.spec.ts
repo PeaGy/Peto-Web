@@ -36,7 +36,11 @@ test('hàng đính kèm luôn một hàng, cuộn tới tệp mới, xem ảnh t
   const back = page.getByRole('button', { name: 'Xem đính kèm phía trước' });
   if (info.project.name === 'pc') {
     await expect(page.getByRole('button', { name: 'Xem đính kèm phía sau' })).toHaveCount(0);
-    while (await back.isVisible()) await back.click();
+    // Mũi tên tự ẩn khi cuộn tới đầu hàng, có thể đúng lúc sắp bấm: bấm hụt thì đo lại vị trí thay vì chờ nút đã ẩn.
+    await expect(async () => {
+      if (await rail.evaluate(node => node.scrollLeft) > 1) await back.click({ timeout: 1000 });
+      expect(await rail.evaluate(node => node.scrollLeft)).toBeLessThanOrEqual(1);
+    }).toPass({ timeout: 20_000 });
     await expect(page.getByRole('button', { name: 'Xem đính kèm phía sau' })).toBeVisible();
   } else {
     await expect(back).toBeHidden();
