@@ -453,7 +453,8 @@ async def test_image_only_message_is_allowed(client):
     )
     assert events[-1]["type"] == "done"
     listed = await client.get("/api/conversations")
-    assert listed.json()["conversations"][0]["title"].startswith("Ảnh:")
+    # Tên tạm "Ảnh: cham.png" đã được thay bằng tên do model đặt (chi tiết: test_titles.py).
+    assert listed.json()["conversations"][0]["title_state"] == "generated"
 
 
 async def test_bad_attachment_is_rejected(client):

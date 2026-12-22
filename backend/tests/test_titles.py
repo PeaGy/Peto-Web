@@ -129,3 +129,43 @@ async def test_manual_title_wins_over_pending_generation(client, monkeypatch):
     monkeypatch.setattr(titles, 'suggest_title', manual)
     cid, _ = await _send(client, 'đặt tên')
     assert await _title(client, cid) == 'Tên tôi chọn'
+
+
+PNG = ("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==")
+
+
+async def _send_image(client) -> str:
+    events = await read_events(await client.post("/api/chat", json={"message": "", "attachments": [
+        {"name": "image.png", "mime": "image/png", "data": PNG}]}))
+    assert events[-1]["type"] == "done"
+    return next(event for event in events if event["type"] == "meta")["conversation_id"]
+
+
+async def test_chi_gui_anh_van_dat_ten_theo_cau_tra_loi(client, monkeypatch):
+    """Tin đầu không có chữ từng làm bước đặt tên bị bỏ qua, cuộc trò chuyện giữ mãi tên "Ảnh: image.png"."""
+    from ai.mock import MockProvider
+    calls = []
+    original = MockProvider.stream
+
+    async def stream(self, *, system_prompt, messages, **kwargs):
+        if titles.TITLE_MARKER in system_prompt:
+            calls.append(messages)
+            yield "SVI và định tuyến giữa các VLAN"
+            return
+        async for chunk in original(self, system_prompt=system_prompt, messages=messages, **kwargs):
+            yield chunk
+
+    monkeypatch.setattr(MockProvider, "stream", stream)
+    conversation_id = await _send_image(client)
+    assert await _title(client, conversation_id) == "SVI và định tuyến giữa các VLAN"
+    assert [message.role for message in calls[0]] == ["user", "assistant"]
+    assert calls[0][0].content == "[Only attachments, no text: image.png]"
+    assert calls[0][1].content.strip()
+
+
+async def test_chi_gui_anh_ma_dat_ten_hong_thi_giu_ten_tep(client, monkeypatch):
+    async def hong(*args, **kwargs):
+        return ""
+
+    monkeypatch.setattr(titles, "suggest_title", hong)
+    assert await _title(client, await _send_image(client)) == "Ảnh: image.png"

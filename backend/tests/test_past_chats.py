@@ -32,6 +32,7 @@ async def chat(owner, title, lines, project_id=None, persona='assistant', archiv
 
 async def fresh():
     await db.init_db()
+    await db.set_memory_enabled(TEST_OWNER, True)  # test_chat_context.py để lại công tắc đang tắt
     async with connect() as conn:
         await conn.execute('DELETE FROM conversations WHERE owner IN (?, ?)', (TEST_OWNER, OTHER))
         await conn.execute('DELETE FROM chat_settings WHERE owner=?', (TEST_OWNER,))
