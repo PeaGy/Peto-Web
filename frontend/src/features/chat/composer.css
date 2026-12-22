@@ -219,3 +219,12 @@
 .composer-options { transform-origin: bottom left; transition: opacity 180ms var(--ease-out), transform 180ms var(--ease-out); }
 @starting-style { .composer-options { opacity: 0; transform: scale(0.95); } }
 :root[data-motion="reduced"] .composer-options { transition: opacity 180ms ease; }
+
+/* Mọi hộp mở ra từ ô nhắn (menu +, chọn dự án, model và mức suy nghĩ, micro) cùng màu với ô nhắn (chủ web chọn
+   22/12/2026). --composer-bg đặt ở desktopComposer.css và mobileComposer.css. Trong hộp, nền rê chuột và đường kẻ
+   pha từ chính màu đó: --panel-2 và --line gốc tối hơn nền mới nên sẽ chìm mất. */
+.chat-dock :is(.composer-options, .effort-options, .composer-sheet) {
+  --panel-2: color-mix(in srgb, var(--text) 6%, var(--composer-bg));
+  --line: color-mix(in srgb, var(--text) 12%, var(--composer-bg));
+  background: var(--composer-bg);
+}

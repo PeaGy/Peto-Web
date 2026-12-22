@@ -41,7 +41,8 @@ Dark is the default on `:root`; light lives on `:root[data-theme="light"]`.
 | Token | Dark | Light | Used for |
 | --- | --- | --- | --- |
 | `--bg` | `#141414` | `#ffffff` | Page background, input background inside the text-edit dialog |
-| `--panel` | `#1a1a1a` | `#f9f9f9` | Sidebar, composer, cards, dialogs, composer option menus, Dropdown lists |
+| `--panel` | `#1a1a1a` | `#f9f9f9` | Sidebar, cards, dialogs, Imagine option menus, Dropdown lists |
+| `--composer-bg` | `--panel-3` (phones: `--panel-2` with 4% `--text`) | same | Chat composer and every box that opens from it; set on `.chat-dock`, not on `:root` |
 | `--panel-2` | `#262626` | `#efefef` | Hover/selected rows, chips, secondary buttons, Settings inputs |
 | `--line` | `#2b2b2b` | `#e3e3e3` | 1px borders and dividers |
 | `--text` | `#ececec` | `#0d0d0d` | Primary text |
@@ -391,7 +392,7 @@ There are exactly two menu families. **A new menu joins one of them; do not crea
 | Family | Members | Style |
 | --- | --- | --- |
 | **Action menus** — class `popup-menu` (`shared/ui/menu.css`) | Account menu, conversation and project menus (also opened from the conversation name in the chat top bar), avatar menu, diagram download menu; the Share panel under the top bar's "Chia sẻ" button uses the same surface | `--menu-bg`, 1px `--menu-line`, radius 12, padding 6, `--menu-shadow`. Direct `button`/`a` children are items: 36px (44 on touch), radius 8, 14px text, 18px `--muted` icon. Separator `.popup-menu-sep`; destructive item `.danger-button` (uses `--danger`, keeps an icon so labels align) |
-| **Option menus** — class `effort-options` with `effort-option` items | Effort, model, image zoom, Imagine studio menus, Imagine library context menu, the composer "+" menu (`.composer-options`) | `--panel`, 1px `--line`, radius 16, padding 6, `--shadow`, opening from the trigger's corner. Items 40px (44 on touch), radius 10; heading 12px `--muted` |
+| **Option menus** — class `effort-options` with `effort-option` items | Effort, model, image zoom, Imagine studio menus, Imagine library context menu, the composer "+" menu (`.composer-options`) | `--panel`, 1px `--line`, radius 16, padding 6, `--shadow`, opening from the trigger's corner. Items 40px (44 on touch), radius 10; heading 12px `--muted`. Inside `.chat-dock` they, and the project picker and phone sheets (`.composer-sheet`), use `--composer-bg` instead, with `--panel-2` and `--line` remixed from it (`composer.css`) |
 
 - An action-menu component only sets its own position, width and open animation; surface and items come from
   `.popup-menu`. Never set `display` on `.popup-menu` itself: the conversation menu is a `<dialog>`.

@@ -339,6 +339,20 @@ dislike it reduce it here, like Claude's Appearance → Motion.
 
 # Dated log (newest first)
 
+## Composer menus take the composer's colour (2026-12-22, branch `composer-attachments`)
+
+The owner found the near-black menus over the lighter composer unpleasant and asked for one colour. The composer had
+moved to `--panel-3` on desktop, but its menus still used `--panel` and `--menu-bg`.
+
+- `--composer-bg` is set on `.chat-dock`: `--panel-3` on desktop (`desktopComposer.css`), `--panel-2` with 4% `--text` on
+  phones (`mobileComposer.css`). The composer, the "+" menu, project picker, model and effort menus, mic menu and the
+  phone sheets all read it.
+- The same rule in `composer.css` remixes `--panel-2` (hover, search field) and `--line` (border, dividers) from
+  `--composer-bg` inside those boxes. The root values are darker than the new surface, so they would vanish on it.
+- Menus outside the composer (Imagine, image zoom, account and conversation menus) are unchanged.
+- Checked in a mock browser: computed colours equal the composer's for all four menus and the effort submenu, in both
+  themes, on desktop and phone.
+
 ## Racy unit tests in `App.test.tsx` (2026-12-22, branch `fix-flaky-unit-tests`)
 
 After the browser specs below were fixed, CI run 50986172106 passed all four browser jobs but the `frontend` job failed on

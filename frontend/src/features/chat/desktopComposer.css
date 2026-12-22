@@ -5,10 +5,11 @@
      chuột (pointer-events: none), nên nút đó vẫn bấm được. */
   .chat-layout > .chat > .chat-dock { z-index: 6; }
   .chat-layout > .chat.empty-state > .messages { padding-bottom: 14px; }
+  .chat > .chat-dock { --composer-bg: var(--panel-3); }
   .chat > .chat-dock .composer {
     gap: 0; padding: 8px; border-radius: 14px;
-    background: var(--panel-3);
-    border-color: color-mix(in srgb, var(--text) 10%, var(--panel-3));
+    background: var(--composer-bg);
+    border-color: color-mix(in srgb, var(--text) 10%, var(--composer-bg));
     box-shadow: 0 2px 6px rgb(0 0 0 / 6%);
   }
   .chat-dock .composer:focus-within {
@@ -63,7 +64,7 @@
 
   .chat-dock .composer-tools .composer-sheet {
     width: min(320px, 90vw); max-height: min(420px, 80dvh); padding: 10px;
-    color: var(--text); background: var(--menu-bg); border: 1px solid var(--menu-line);
+    color: var(--text); border: 1px solid var(--line);
     border-radius: 14px; box-shadow: var(--menu-shadow); overflow: auto;
   }
   .chat-dock .composer-tools .sheet-handle { display: none; }
