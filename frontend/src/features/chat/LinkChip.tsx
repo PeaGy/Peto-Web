@@ -4,6 +4,7 @@ import { YouTubeIcon } from '../../shared/ui/YouTubeIcon';
 import { describeLink, type LinkDescription, type LinkKind } from './draftLinks';
 import { GlobeIcon } from './WebSources';
 import { NEW_TAB } from '../../shared/ui/newTab';
+import { RemoveAttachment } from './AttachmentRail';
 
 // Tiêu đề video lấy qua địa chỉ oEmbed sẵn có của Player (máy chủ chỉ gọi YouTube với mã video đã kiểm tra, có nhớ
 // tạm). Mỗi mã chỉ hỏi một lần trong phiên; lỗi thì bỏ khỏi bộ nhớ để lần sau thử lại, thẻ vẫn hiện nhãn chung.
@@ -41,7 +42,7 @@ function LinkIcon({ kind }: { kind: LinkKind }) {
   return <GlobeIcon />;
 }
 
-/** Thẻ link phía trên ô nhắn, cạnh tệp đính kèm. */
+/** Thẻ link trong hàng đính kèm của ô nhắn. */
 export function ComposerLinkChip({ url, onRemove }: { url: string; onRemove: () => void }) {
   const link = useLinkDescription(url);
   return (
@@ -51,7 +52,7 @@ export function ComposerLinkChip({ url, onRemove }: { url: string; onRemove: () 
         <strong>{link.label}</strong>
         <em>{link.detail}</em>
       </span>
-      <button type="button" className="chip-remove" aria-label={`Gỡ link ${link.label}`} onClick={onRemove}>×</button>
+      <RemoveAttachment label={`Gỡ link ${link.label}`} onClick={onRemove} />
     </li>
   );
 }

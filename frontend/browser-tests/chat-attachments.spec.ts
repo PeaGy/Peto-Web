@@ -40,19 +40,19 @@ test('ảnh và tệp đứng riêng phía trên lời nhắn, tự xuống hàn
   await expect.poll(() => images.locator('img').evaluateAll(nodes => nodes.every(node => (node as HTMLImageElement).complete && (node as HTMLImageElement).naturalWidth > 0))).toBe(true);
   const imageBoxes = await images.evaluateAll(nodes => nodes.map(node => { const r = node.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; }));
   imageBoxes.forEach(box => {
-    expect(box.width).toBe(info.project.name === 'mobile' ? 96 : 112);
+    expect(box.width).toBe(96);
     expect(box.height).toBe(box.width);
   });
   expect(imageBoxes[3].y > imageBoxes[0].y).toBe(info.project.name === 'mobile');
   const cardBoxes = await cards.evaluateAll(nodes => nodes.map(node => { const r = node.getBoundingClientRect(); return { x: r.x, y: r.y, right: r.right, bottom: r.bottom, width: r.width, scrollWidth: node.scrollWidth }; }));
+  // Thẻ tệp xếp ngang rồi xuống hàng, không đè nhau; hàng cuối sát mép phải như lời nhắn.
   for (let i = 1; i < cardBoxes.length; i++) {
-    expect(cardBoxes[i].y).toBeGreaterThan(cardBoxes[i - 1].bottom);
-    expect(cardBoxes[i].right).toBeCloseTo(cardBoxes[0].right, 0);
+    expect(cardBoxes[i].x >= cardBoxes[i - 1].right || cardBoxes[i].y >= cardBoxes[i - 1].bottom).toBe(true);
   }
   cardBoxes.forEach(box => expect(box.scrollWidth).toBeLessThanOrEqual(box.width + 1));
   const text = await user.locator('.user-message-text').boundingBox();
   expect(text!.y).toBeGreaterThan(cardBoxes[2].bottom);
-  expect(text!.x + text!.width).toBeCloseTo(cardBoxes[0].right, 0);
+  expect(text!.x + text!.width).toBeCloseTo(cardBoxes[2].right, 0);
   expect(await user.evaluate(node => getComputedStyle(node).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
   await expect(cards.last()).toHaveAttribute('title', /Báo-cáo-phân-tích-dữ-liệu-.*2026.xlsx · Bảng tính · 8 KB/);
   await page.locator('.messages').evaluate(node => { node.scrollTop = 0; });

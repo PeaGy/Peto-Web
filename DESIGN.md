@@ -168,13 +168,13 @@ padding inside cards and dialogs is 16–24px.
 
 | Radius | Used for |
 | --- | --- |
-| 6px | Inline code, thumbnails inside chips |
+| 6px | Inline code |
 | 7–8px | Small in-row buttons (copy, edit), action-menu items, Dropdown options, conversation rows |
-| 9–10px | Settings navigation items (9); icon buttons, inputs, secondary buttons, error notices (10) |
+| 9–10px | Settings navigation items (9); icon buttons, inputs, secondary buttons, error notices, attachments in the composer (10) |
 | 11px | Segmented control frame |
-| 12px | Code blocks, tables, web source cards, Dropdown lists, **all action menus**, sidebar navigation items |
+| 12px | Sent images and file cards in messages, code blocks, tables, web source cards, Dropdown lists, **all action menus**, sidebar navigation items |
 | 14px | User bubble |
-| 16px | Composer option menus, file cards in messages, Admin cards |
+| 16px | Composer option menus, Admin cards |
 | 18px | Composer, Settings dialog, confirm dialogs |
 | 20px | Text-edit dialog, history search dialog |
 | `999px` | Pills: Send button, effort chip, sources pill |
@@ -195,6 +195,8 @@ padding inside cards and dialogs is 16–24px.
 | Settings input, Save button | 36 |
 | Dropdown field | 42 (36 inside Settings) |
 | Switch | 48×28, knob 22 |
+| Composer attachments | one row, 64px high: images 64×64, file and link cards up to 220 / 280 wide; ✕ 20×20 round on the corner |
+| Sent attachments | one image inside 240×240 with its own ratio, several 96×96; file cards 52 high, up to 240 wide |
 | Composer textarea | min 44, max 180 (`field-sizing: content`) |
 | Imagine | 38px desktop controls; details in the Imagine section of `CLAUDE.md` |
 

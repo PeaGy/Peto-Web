@@ -307,8 +307,8 @@ dislike it reduce it here, like Claude's Appearance → Motion.
   state is local to it. `files.tsx` holds what the composer and the message bubbles share
   (`DraftFile`, `formatSize`, `FileGlyph`) so `Composer.tsx` never imports from `App.tsx`
   and no import cycle can form.
-- `MessageAttachments.tsx` presents sent Chat attachments above and outside the user text bubble. Image thumbnails
-  have reserved square dimensions and wrap within the message width; document cards stack vertically with a file
+- `MessageAttachments.tsx` presents sent Chat attachments above and outside the user text bubble. Images
+  reserve their space before loading (sizes: "Attachments like Peto Harness" below); document cards wrap in a row with a file
   icon, full accessible filename, type, size and download link. Ordinary successfully read files have no
   "Đã đọc chữ" confirmation line; partial/failed reading and OCR retain their expandable notices. The
   `chat-user-message` class applies only to user messages with attachments, preserving text-only and Companion
@@ -338,6 +338,26 @@ dislike it reduce it here, like Claude's Appearance → Motion.
   between the native scrollbar and the separator. Resizing does not touch chat state, drafts, routes or history.
 
 # Dated log (newest first)
+
+## Attachments like Peto Harness, and ↑ recall (2026-12-22, branch `composer-attachments`)
+
+The owner preferred how Peto Harness handles attachments and picked the compact one of three mockups ("Gọn như
+Harness"). Frontend only: uploading as soon as a file is added and a message queue were proposed, not asked for.
+
+- **Composer row** (`AttachmentRail.tsx`): links, files and images share one row that never wraps, so the composer keeps
+  its height. It scrolls sideways by wheel, swipe or the edge arrows (mouse only), and a newly added item scrolls into
+  view. Images are 64px squares, files and links are cards of the same height, and ✕ sits on the corner.
+- **Preview before sending**: an image opens `ChatImageViewer`, portalled to `body` so it is outside the form and does
+  not inherit the `--panel-2`/`--line` remix of `.chat-dock`.
+- **Sent message**: one image keeps its ratio inside 240px (clamped to 1:4 and 4:1, never upscaled), several are 96px
+  squares, files are 52px cards that wrap.
+- **No jump** (`sentImageSize.ts`): the server stores no image dimensions, so the browser measures on load and remembers
+  them by file name and size, which do not change when the server's id and URL replace the local ones. An unknown image
+  reserves 240×240, the largest frame, so loading only shrinks it and the end of the chat stays in view.
+- **↑ / ↓** (`sentHistory.ts`): from an empty composer, ↑ brings back sent messages of the open conversation, newest
+  first. It goes on only while the text is exactly the recalled message, with the caret at the end and no link card, so
+  it never overwrites a draft. Attachments are not recalled.
+- Tests: `tests/sentHistory.test.tsx`, `browser-tests/chat-attachment-rail.spec.ts`.
 
 ## Composer menus take the composer's colour (2026-12-22, branch `composer-attachments`)
 

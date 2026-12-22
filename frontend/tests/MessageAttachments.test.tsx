@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
 import { ChatMessage } from '../src/features/chat/ChatMessage';
@@ -39,8 +39,12 @@ describe('đính kèm của tin nhắn Chat', () => {
     const { container } = draw({ content: '', attachments: [image] });
     expect(container.querySelector('.user-message-text')).toBeNull();
     const photo = screen.getByRole('img', { name: 'ảnh.png' });
-    expect(photo.getAttribute('width')).toBe('112');
-    expect(photo.getAttribute('height')).toBe('112');
+    // Chưa tải xong thì giữ chỗ bằng khung lớn nhất, tải xong mới theo tỉ lệ ảnh.
+    const frame = photo.closest('a')!;
+    expect([frame.style.width, frame.style.height]).toEqual(['240px', '240px']);
+    Object.defineProperties(photo, { naturalWidth: { value: 960 }, naturalHeight: { value: 600 } });
+    fireEvent.load(photo);
+    expect([frame.style.width, frame.style.height]).toEqual(['240px', '150px']);
     expect(photo.closest('a')?.getAttribute('href')).toBe(image.url);
     expect(photo.closest('a')?.getAttribute('target')).toBe('_blank');
     expect(screen.getByRole('button', { name: 'Sửa tin nhắn' })).toBeTruthy();

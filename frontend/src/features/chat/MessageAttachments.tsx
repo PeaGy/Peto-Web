@@ -1,30 +1,8 @@
 import { useState } from 'react';
 import type { ChatAttachment } from '../../shared/api/api';
-import { FileGlyph, formatSize } from './files';
+import { AttachmentIcon, FileGlyph, filePresentation, formatSize } from './files';
+import { knownImage, rememberImage, singleImageFit } from './sentImageSize';
 import ChatImageViewer from './ChatImageViewer';
-
-function filePresentation(file: ChatAttachment) {
-  const extension = file.name.split('.').pop()?.toLowerCase();
-  if (file.kind === 'image') return { kind: 'image', label: 'Ảnh' };
-  if (extension === 'pdf' || file.mime === 'application/pdf') return { kind: 'pdf', label: 'PDF' };
-  if (['xls', 'xlsx', 'xlsm', 'csv', 'tsv', 'ods'].includes(extension ?? '')) return { kind: 'sheet', label: 'Bảng tính' };
-  if (['ppt', 'pptx', 'odp'].includes(extension ?? '')) return { kind: 'slides', label: 'Bài trình chiếu' };
-  if (['py', 'js', 'jsx', 'ts', 'tsx', 'html', 'css', 'json', 'yml', 'yaml', 'sh', 'sql', 'java', 'c', 'cpp', 'rs', 'go'].includes(extension ?? '')) return { kind: 'code', label: 'Mã nguồn' };
-  if (['doc', 'docx', 'md', 'markdown', 'rtf', 'odt'].includes(extension ?? '')) return { kind: 'document', label: 'Tài liệu' };
-  if (['txt', 'log'].includes(extension ?? '') || file.mime.startsWith('text/')) return { kind: 'text', label: 'Văn bản' };
-  return { kind: 'file', label: 'Tệp' };
-}
-
-function AttachmentIcon({ kind }: { kind: string }) {
-  return <span className={`message-file-icon ${kind}`} aria-hidden="true">
-    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-      {kind === 'code' ? <><path d="m8 7-5 5 5 5m8-10 5 5-5 5m-3-12-2 14" /></>
-        : kind === 'sheet' ? <><rect x="4" y="3" width="16" height="18" rx="2" /><path d="M4 9h16M4 15h16M10 9v12" /></>
-        : kind === 'image' ? <><rect x="3" y="3" width="18" height="18" rx="3" /><circle cx="8" cy="8" r="1.5" /><path d="m3 17 5-5 4 4 4-6 5 7" /></>
-        : <><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" /><path d="M14 3v6h6M8 13h8m-8 4h5" /></>}
-    </svg>
-  </span>;
-}
 
 function DocumentReading({ document }: { document: NonNullable<ChatAttachment['document']> }) {
   // Tệp đã đọc đủ không cần thêm dòng xác nhận dưới thẻ; OCR vẫn có lưu ý về độ chính xác.
@@ -59,16 +37,24 @@ function FileAttachment({ file, sent }: { file: ChatAttachment; sent: boolean })
   </div>;
 }
 
-function ImageAttachment({ file, sent, onOpen }: { file: ChatAttachment; sent: boolean; onOpen: () => void }) {
+/** `single`: ảnh duy nhất của tin đã gửi, hiện to và giữ tỉ lệ; ảnh trong nhóm là ô vuông theo chat.css. */
+function ImageAttachment({ file, sent, single = false, onOpen }: { file: ChatAttachment; sent: boolean; single?: boolean; onOpen: () => void }) {
+  const [dimensions, setDimensions] = useState(() => knownImage(file));
+  const fit = single ? singleImageFit(dimensions) : null;
   return <a href={file.url} target="_blank" rel="noopener noreferrer" title={file.name}
     aria-haspopup="dialog" onClick={event => {
       if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
       event.preventDefault(); onOpen();
     }}
-    className={sent ? 'message-image-link' : 'bubble-image-link'}>
-    {/* Giữ chỗ trước khi ảnh tải, kể cả khi URL tạm được thay bằng URL máy chủ. */}
+    className={sent ? `message-image-link${single ? ' single' : ''}` : 'bubble-image-link'}
+    style={fit ? { width: fit.width, height: fit.height } : undefined}>
+    {/* Khung giữ chỗ trước khi ảnh tải, kể cả khi URL tạm được thay bằng URL máy chủ (sentImageSize.ts). */}
     <img src={file.url} alt={file.name} className={sent ? 'message-image' : 'bubble-image'}
-      width={sent ? 112 : undefined} height={sent ? 112 : undefined} />
+      style={fit ? { objectPosition: fit.objectPosition } : undefined}
+      onLoad={event => {
+        const loaded = rememberImage(file, event.currentTarget);
+        if (loaded) setDimensions(loaded);
+      }} />
   </a>;
 }
 
@@ -82,7 +68,7 @@ export default function MessageAttachments({ attachments, sent }: { attachments:
       : <FileAttachment key={file.id} file={file} sent={false} />)}
   </div> : <div className="message-attachments" role="group" aria-label="Đính kèm trong tin nhắn">
     {images.length > 0 && <div className="message-image-grid">
-      {images.map((file, index) => <ImageAttachment key={file.id} file={file} sent onOpen={() => setSelectedImage(index)} />)}
+      {images.map((file, index) => <ImageAttachment key={file.id} file={file} sent single={images.length === 1} onOpen={() => setSelectedImage(index)} />)}
     </div>}
     {files.length > 0 && <div className="message-file-list">
       {files.map(file => <FileAttachment key={file.id} file={file} sent />)}

@@ -1,10 +1,15 @@
-import { useEffect, useState, type ReactNode, type RefObject } from "react";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { createPortal } from 'react-dom';
 import { useCompact } from '../../shared/useCompact';
 import { ComposerSheet } from './ComposerSheet';
 import MobileChatSettings from './MobileChatSettings';
 import ComposerMenu, { ResearchIcon } from "./ComposerMenu";
 import { isSpreadsheetFile } from "./attachments";
-import { FileGlyph, formatSize, type DraftFile } from "./files";
+import { AttachmentIcon, filePresentation, formatSize, type DraftFile } from "./files";
+import AttachmentRail, { RemoveAttachment } from './AttachmentRail';
+import ChatImageViewer from './ChatImageViewer';
+import { recallSent } from './sentHistory';
+import { rememberImage } from './sentImageSize';
 import ChatSettingsMenu from "./ChatSettingsMenu";
 import { joinDraft, MAX_DRAFT_LINKS, pastedLink, splitDraft } from "./draftLinks";
 import { ComposerLinkChip } from "./LinkChip";
@@ -78,6 +83,8 @@ interface ComposerProps {
   quote?: QuotedSource;
   onRemoveQuote?: () => void;
   onJumpQuote?: (messageId: number) => void;
+  /** Tin đã gửi, mới nhất trước, cho phím ↑ (sentHistory.ts). Là hàm vì chỉ cần tính lúc bấm phím. */
+  sentTexts?: () => string[];
 }
 
 /**
@@ -91,14 +98,19 @@ export default function Composer({
   draft, onDraftChange, files, onAddFiles, onRemoveFile,
   streaming, stopping, canSend, onSubmit, onStop,
   effort, efforts, onEffortChange, webSearch, onToggleWeb, menuDisabled, research = false, onResearchChange,
-  model, models, onModelChange, formRef, boxRef, textareaRef, fileRef, contextKey, quote, onRemoveQuote, onJumpQuote, projectPicker,
+  model, models, onModelChange, formRef, boxRef, textareaRef, fileRef, contextKey, quote, onRemoveQuote, onJumpQuote, projectPicker, sentTexts,
 }: ComposerProps) {
   const compact = useCompact();
   // Nháp gồm chữ đang gõ và các link đã dán (draftLinks.ts); ô chữ chỉ hiện phần chữ, link hiện thành thẻ.
   const { text, links } = splitDraft(draft);
   const [converted, setConverted] = useState<{ file: File; expected: string; restored: string; caret: number } | null>(null);
   const [preview, setPreview] = useState<File | null>(null);
-  useEffect(() => { setConverted(null); setPreview(null); }, [contextKey]);
+  // Ảnh nháp đang xem to: nhớ theo mã để gỡ ảnh khác không làm nhảy sang ảnh sai.
+  const [viewing, setViewing] = useState<string | null>(null);
+  const images = files.filter(item => item.previewUrl);
+  const viewingAt = images.findIndex(item => item.id === viewing);
+  const recalled = useRef(-1);
+  useEffect(() => { setConverted(null); setPreview(null); setViewing(null); }, [contextKey]);
   // Micro: chữ nghe được nối vào phần chữ của nháp, link đã dán giữ nguyên.
   const dictation = useChatDictation(text, (value) => onDraftChange(joinDraft(value, links)), contextKey);
   const listening = dictation.phase !== 'off';
@@ -134,36 +146,28 @@ export default function Composer({
       <div className="composer" ref={boxRef}>
         {quote && <QuoteExcerpt quote={quote} onJump={onJumpQuote} onRemove={onRemoveQuote} />}
         {(files.length > 0 || links.length > 0) && (
-          <ul className="attach-list">
+          <AttachmentRail count={files.length + links.length}>
             {links.map((url) => (
               <ComposerLinkChip key={url} url={url}
                 onRemove={() => onDraftChange(joinDraft(text, links.filter((item) => item !== url)))} />
             ))}
-            {files.map((item) => (
-              <li key={item.id} className="attach-chip">
-                {isPastedTextFile(item.file) ? <button type="button" className="attach-pasted-preview" aria-label={`Xem ${item.file.name}`} onClick={() => setPreview(item.file)}>
-                  <FileGlyph name={item.file.name} kind="file" /><span><strong>{item.file.name}</strong><em>{formatSize(item.file.size)}</em></span>
-                </button> : <>{item.previewUrl ? (
-                  <img src={item.previewUrl} alt="" />
-                ) : (
-                  <FileGlyph name={item.file.name} kind="file" />
-                )}
-                <span>
-                  <strong>{item.file.name}</strong>
-                  <em>{formatSize(item.file.size)}</em>
-                </span></>}
-                <button
-                  type="button"
-                  disabled={streaming}
-                  className="chip-remove"
-                  aria-label={`Gỡ ${item.file.name}`}
-                  onClick={() => onRemoveFile(item.id)}
-                >
-                  ×
-                </button>
-              </li>
-            ))}
-          </ul>
+            {files.map((item) => {
+              const { name } = item.file;
+              const presentation = filePresentation({ name, mime: item.file.type, kind: 'file' });
+              const card = <>
+                <AttachmentIcon kind={presentation.kind} />
+                <span><strong>{name}</strong><em>{presentation.label} · {formatSize(item.file.size)}</em></span>
+              </>;
+              return <li key={item.id} className={`attach-chip${item.previewUrl ? ' image' : ''}`} title={name}>
+                {item.previewUrl ? <button type="button" className="attach-image" aria-label={`Xem ${name}`} onClick={() => setViewing(item.id)}>
+                  <img src={item.previewUrl} alt="" onLoad={(event) => rememberImage(item.file, event.currentTarget)} />
+                </button> : isPastedTextFile(item.file) ? <button type="button" className="attach-pasted-preview" aria-label={`Xem ${name}`} onClick={() => setPreview(item.file)}>
+                  {card}
+                </button> : card}
+                <RemoveAttachment label={`Gỡ ${name}`} disabled={streaming} onClick={() => onRemoveFile(item.id)} />
+              </li>;
+            })}
+          </AttachmentRail>
         )}
         {converted && <p className="paste-conversion" role="status">Đã thêm nội dung dán thành tệp
           <button type="button" disabled={draft !== converted.expected || streaming} title={draft !== converted.expected ? 'Bản nháp đã được sửa; tệp vẫn giữ nội dung đã dán' : undefined} onClick={() => {
@@ -225,7 +229,19 @@ export default function Composer({
             if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing && event.keyCode !== 229) {
               event.preventDefault();
               submit();
+              return;
             }
+            if ((event.key !== "ArrowUp" && event.key !== "ArrowDown") || !sentTexts || listening || dictation.interim
+              || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey || event.nativeEvent.isComposing) return;
+            // Con trỏ không ở cuối nghĩa là đang đi lại trong tin nhiều dòng: để phím di chuyển như thường.
+            const area = event.currentTarget;
+            if (links.length || area.selectionStart !== area.value.length || area.selectionEnd !== area.value.length) return;
+            const step = recallSent(sentTexts(), text, recalled.current, event.key === "ArrowUp");
+            if (!step) return;
+            event.preventDefault();
+            recalled.current = step.at;
+            onDraftChange(step.text);
+            requestAnimationFrame(() => area.setSelectionRange(area.value.length, area.value.length));
           }}
         />
 
@@ -313,6 +329,9 @@ export default function Composer({
       {files.some((item) => isSpreadsheetFile(item.file)) &&
         <p className="composer-note">Peto đọc dữ liệu, công thức, ghi chú, biểu đồ và bảng tổng hợp trong tệp Excel, và sửa thẳng được trên tệp mà giữ định dạng; chưa xem được hình ảnh và màu ô.</p>}
       {preview && <PastedTextPreview file={preview} onClose={() => setPreview(null)} />}
+      {/* Ra khỏi form và khung ô nhắn: màu hộp của .chat-dock không được áp vào khung xem ảnh. */}
+      {viewingAt >= 0 && createPortal(<ChatImageViewer index={viewingAt} onIndexChange={(next) => setViewing(images[next].id)} onClose={() => setViewing(null)}
+        images={images.map(({ id, file, previewUrl }) => ({ id, name: file.name, mime: file.type, kind: 'image', size: file.size, url: previewUrl! }))} />, document.body)}
     </form>
   );
 }

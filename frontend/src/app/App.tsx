@@ -58,6 +58,7 @@ import DocumentPanel, { RightPanelIcon } from '../features/documents/DocumentPan
 import { takeConnectorResult } from '../features/connectors/connectorApi';
 import SourcesPanel from '../features/chat/SourcesPanel';
 import { sendChatTurn, stopChatTurn, type ActiveReply, type ChatRevision, type ChatTurnContext, type StopTicket } from '../features/chat/chatTurn';
+import { sentTexts } from '../features/chat/sentHistory';
 import { useLiveChat } from '../features/chat/useLiveChat';
 import { QuoteSelection } from '../features/chat/QuotedFollowup';
 import { validReplyVariants } from '../features/chat/replyVariants';
@@ -1205,6 +1206,7 @@ function AppContent() {
           projectPicker={emptyChat && !routedConversationId && !conversationId && <ComposerProjectPicker state={projectState} activeId={activeProjectId}
             disabled={streaming || deleting || projectBusy} onSelect={id => id ? newProjectChat(id) : newConversation()} onCreate={openCreateProject} />}
           contextKey={JSON.stringify([auth.user?.id, draftConversationId, rootContext.projectId])}
+          sentTexts={() => sentTexts(messages)}
           quote={draftQuote} onRemoveQuote={() => setDraftQuote(null)} onJumpQuote={jumpToMessage}
           draft={draft}
           onDraftChange={setDraft}

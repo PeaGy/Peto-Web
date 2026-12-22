@@ -125,7 +125,7 @@ a.document-panel-edit { text-decoration: none; }
     box-shadow: 0 6px 24px #0003;
     max-height: 45dvh;
   }
-  .chat-dock .attach-list { max-height: 15dvh; overflow-y: auto; flex-shrink: 0; }
+  .chat-dock .attach-rail { flex-shrink: 0; }
   .chat-dock > .error {
     pointer-events: auto;
     background: var(--panel);
