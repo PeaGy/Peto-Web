@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { mockPeto, openChat, openSidebar, noPageOverflow, chatMessages } from './fixtures';
+import { mockPeto, openChat, openSidebar, noPageOverflow, chatMessages, closeSources } from './fixtures';
 
 test('citation badges, tooltip, nguồn và F5 giữ đúng ánh xạ', async ({ page, context }, testInfo) => {
   await mockPeto(page);
@@ -34,7 +34,7 @@ test('citation badges, tooltip, nguồn và F5 giữ đúng ánh xạ', async ({
   await expect(answer.locator('img[src="x"], img[onerror]')).toHaveCount(0);
   await answer.getByRole('button', { name: 'Mở 2 nguồn tham khảo' }).click();
   await expect(page.locator('.sources-panel .web-source-card').filter({ hasText: 'Ending C — nguồn gốc' })).toBeVisible();
-  await page.getByRole('button', { name: 'Đóng bảng nguồn' }).click();
+  await closeSources(page);
   await badge.scrollIntoViewIfNeeded();
   await badge.focus();
   await badge.press('Tab');

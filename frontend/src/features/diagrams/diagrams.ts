@@ -1,6 +1,6 @@
 /**
  * Sơ đồ Mermaid trong câu trả lời của Peto. Chủ web chọn cách "Thẻ bên phải" ngày 2026-09-30: trong chat là một thẻ nhỏ
- * có ảnh thu nhỏ (DiagramCard), bấm thì sơ đồ mở lớn ở bảng bên phải (DiagramPanel), như bảng tài liệu.
+ * có ảnh thu nhỏ (DiagramCard), bấm thì sơ đồ mở lớn ở bảng bên phải (DiagramPanel).
  *
  * Mermaid rất nặng nên chỉ tải khi có sơ đồ cần vẽ. Dùng bản 11: bản 12 (ra ngày 10/9/2026) đòi Safari 17.4 trở lên và
  * kèm sẵn bộ xếp hình ELK nặng hơn.

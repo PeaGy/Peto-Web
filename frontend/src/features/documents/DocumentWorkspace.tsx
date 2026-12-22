@@ -9,9 +9,9 @@ export function DocumentIcon() {
   return <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9l-6-6Zm0 0v6h6M8 13h8M8 17h6" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 }
 
-export default function DocumentWorkspace({ request, onUnauthorized, selection, onChanged }: {
+export default function DocumentWorkspace({ request, onUnauthorized, selection, onChanged, onDeleted }: {
   request: DocumentDraftRequest | null; onUnauthorized: () => void;
-  selection?: { id: string; version: number; key: number } | null; onChanged?: (document?: SavedDocument) => void;
+  selection?: { id: string; version: number; key: number } | null; onChanged?: (document?: SavedDocument) => void; onDeleted?: (id: string) => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const body = useRef<HTMLDivElement>(null);
@@ -107,7 +107,7 @@ export default function DocumentWorkspace({ request, onUnauthorized, selection, 
   async function remove() {
     if (!saved) return;
     setBusy('Đang xóa…'); setError('');
-    try { await deleteDocument(saved.id); if (alive.current) { setOpen(false); onChanged?.(); } }
+    try { await deleteDocument(saved.id); if (alive.current) { setOpen(false); onDeleted?.(saved.id); onChanged?.(); } }
     catch (reason) { report(reason); }
     finally { if (alive.current) setBusy(''); }
   }

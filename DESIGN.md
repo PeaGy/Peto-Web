@@ -86,7 +86,7 @@ Declared on the area's root class, with their own light values. Never use these 
 | `.adm` | `--adm-*` | Admin page; the three provider colours passed a colour-blindness check on both themes |
 | `.docs` | `--docs-*` | Public guides |
 | `.chat-image-viewer` | overrides `--text`, `--muted`, `--panel-2`, `--accent` | The image viewer is always dark, even on the light theme |
-| Sheet views | `--sheet-*` | Excel-like grid in the document panel |
+| Sheet views | `--sheet-*` | Excel-like grid in the right panel |
 
 ### Allowed hard-coded colours
 
@@ -126,7 +126,7 @@ Only these places may write hex directly. Any other new colour becomes a token.
 
 | Size | Used for |
 | --- | --- |
-| 11px | Tiny secondary lines: descriptions in the "+" menu and Imagine option menus, file sizes, the document panel note |
+| 11px | Tiny secondary lines: descriptions in the "+" menu and Imagine option menus, file sizes, the note under a document in the right panel |
 | 12px | Secondary lines, the note under the composer, the "Đã dừng" tag, copy buttons, Dropdown group labels |
 | 12.5px | Settings hints, per-step times in the work log |
 | 13px | Sidebar section labels ("Gần đây"), Settings row descriptions, empty hints |
@@ -304,7 +304,8 @@ Never `ease-in` for UI. Never `transition: all`: list the exact properties.
 | Hover colour/background | 120–150ms |
 | Menus, Dropdown, rotating chevrons | 150–180ms (Dropdown 150, effort menu, composer "+" and the desktop project picker 180, account, conversation, avatar and answer ⋯ menus open 160 / account menu close 110) |
 | Dialogs | 200ms, backdrop 180ms (Settings, and the shared entrance in `shared/ui/dialog.css` for `.text-edit-dialog`, `.confirm-dialog`, `.pasted-text-preview`; the full-screen image viewer only fades) |
-| Side panels: Diagram, Sources | 240ms (16px from the right on desktop, 24px up on phones) |
+| Right panel of Chat (`panel/rightPanel.css`) | opens 240ms, closes 170ms; the chat follows its edge. At 1100px and below it covers the screen: 260 / 170ms, `--ease-drawer`. Tabs 180ms, tab content 160ms fade, its menus 150ms |
+| Sources sheet (1100px and below, and the shared-chat page) | 240ms (24px up; 16px from the right on the shared page) |
 | Notices above the composer (error with "Thử lại", reply recovery) | 180ms, 4px up |
 | A formula still being written (`.math-growing`, opacity 0.55) becoming solid | 160ms opacity |
 | Sidebar resize | 240ms |
@@ -320,7 +321,9 @@ Stay under 300ms except page transitions on phones.
   or a keyframe `from`.
 - **Frequent actions do not animate:** opening a conversation, starting a new one, switching image versions, wheel
   zoom. Only the first send slides the composer down.
-- **Animate only `transform` and `opacity`.** Never animate size, layout position or `filter`.
+- **Animate only `transform` and `opacity`.** Never animate size, layout position or `filter`. Two exceptions, because the
+  chat beside them has to give or take the room: the sidebar's width, and the right panel (its negative right margin when
+  it opens and closes, its width when it widens). While a divider is being dragged, all transitions are off.
 - **Exit animations need a timer fallback** before unmounting: jsdom and hidden windows fire no `animationend`.
 - **Reduced motion is the app's own setting, not the OS media query.** The owner decided this on 2026-10-13, like
   Claude's Appearance → Motion.
@@ -384,7 +387,7 @@ second. Use the shared tooltip (`shared/ui/TooltipLayer.tsx`, mounted once in `A
   blur, and while the button's own menu is open (`aria-haspopup` + `aria-expanded="true"`). Rendered as a
   `popover="manual"` so it sits above open modal dialogs.
 - Native `title` stays only where it reveals the full text of a truncated name (conversation titles, file names,
-  source URLs, prompts). Shortcuts in use: Ctrl+K opens history search; Ctrl+Alt+B toggles the document panel;
+  source URLs, prompts). Shortcuts in use: Ctrl+K opens history search; Ctrl+Alt+B toggles the right panel;
   Ctrl+` shows formulas in sheets.
 
 ### Menus

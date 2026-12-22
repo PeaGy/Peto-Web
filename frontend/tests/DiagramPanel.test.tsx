@@ -72,39 +72,41 @@ it('khối mermaid thành thẻ; bấm thì bảng bên phải mở, chuyển qu
   expect(document.querySelector('.code-block')).toBeNull(); // không còn hiện như khối code thường
 
   fireEvent.click(first);
-  const panel = await screen.findByRole('dialog', { name: 'Sơ đồ trong hội thoại' });
+  const panel = await screen.findByRole('complementary', { name: 'Khung bên phải' });
   expect(first.getAttribute('aria-pressed')).toBe('true');
-  expect(within(panel).getByText('1 / 2')).toBeTruthy();
-  expect(within(panel).getByTitle('Sơ đồ lớp thư viện')).toBeTruthy();
+  expect(await within(panel).findByText('1 / 2')).toBeTruthy();
+  expect(within(panel).getByRole('tab', { name: 'Sơ đồ lớp thư viện', selected: true })).toBeTruthy();
   expect(document.querySelector('.chat-layout')!.className).toContain('documents-open');
 
+  // ‹ › đổi sơ đồ ngay trong thẻ, không mở thêm thẻ.
   fireEvent.click(within(panel).getByRole('button', { name: 'Sơ đồ sau' }));
   expect(within(panel).getByText('2 / 2')).toBeTruthy();
-  expect(within(panel).getByTitle('Sơ đồ tuần tự')).toBeTruthy();
+  expect(within(panel).getByRole('tab', { name: 'Sơ đồ tuần tự', selected: true })).toBeTruthy();
+  expect(within(panel).queryByRole('tab', { name: 'Sơ đồ lớp thư viện' })).toBeNull();
   expect((within(panel).getByRole('button', { name: 'Sơ đồ sau' }) as HTMLButtonElement).disabled).toBe(true);
 
   fireEvent.click(within(panel).getByRole('tab', { name: 'Mã' }));
   expect(panel.querySelector('pre')!.textContent).toBe(SEQUENCE);
-  fireEvent.click(within(panel).getByRole('button', { name: 'Tải' }));
+  fireEvent.click(within(panel).getByRole('button', { name: 'Tải xuống' }));
   expect(within(panel).getAllByRole('menuitem').map((item) => item.querySelector('strong')!.textContent)).toEqual(['Ảnh PNG', 'Ảnh SVG', 'PDF']);
   await waitFor(() => expect(within(panel).getByText('draw.io').closest('a')!.getAttribute('href')).toMatch(/^https:\/\/app\.diagrams\.net\/.*#create=/));
 
-  fireEvent.click(within(panel).getByRole('button', { name: 'Đóng bảng sơ đồ' }));
-  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Sơ đồ trong hội thoại' })).toBeNull());
+  fireEvent.click(within(panel).getByRole('button', { name: 'Đóng khung bên phải' }));
+  await waitFor(() => expect(screen.queryByRole('complementary', { name: 'Khung bên phải' })).toBeNull());
   expect(document.querySelector('.chat-layout')!.className).not.toContain('documents-open');
 });
 
-it('mở bảng tài liệu thì bảng sơ đồ nhường chỗ, đổi hội thoại thì bảng sơ đồ đóng', async () => {
+it('mỗi sơ đồ bấm từ chat một thẻ, thẻ mới nằm cạnh, đổi hội thoại thì khung đóng', async () => {
   fireEvent.click(await openDiagrams());
-  await screen.findByRole('dialog', { name: 'Sơ đồ trong hội thoại' });
-  fireEvent.click(screen.getByRole('button', { name: 'Mở bảng tài liệu' }));
-  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Sơ đồ trong hội thoại' })).toBeNull());
-
+  const panel = within(await screen.findByRole('complementary', { name: 'Khung bên phải' }));
   fireEvent.click(screen.getByRole('button', { name: /Sơ đồ tuần tự/ }));
-  await screen.findByRole('dialog', { name: 'Sơ đồ trong hội thoại' });
-  expect(screen.queryByRole('complementary', { name: 'Tài liệu trong hội thoại' })).toBeNull();
+  expect(panel.getByRole('tab', { name: 'Sơ đồ tuần tự', selected: true })).toBeTruthy();
+  fireEvent.click(panel.getByRole('button', { name: 'Thẻ mới' }));
+  expect(panel.getByRole('tab', { name: 'Sơ đồ lớp thư viện', selected: false })).toBeTruthy();
+  fireEvent.click(panel.getByRole('button', { name: 'Mở Sơ đồ lớp thư viện' }));
+  expect(panel.getByRole('tab', { name: 'Sơ đồ lớp thư viện', selected: true })).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'B', exact: true }));
-  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Sơ đồ trong hội thoại' })).toBeNull());
+  await waitFor(() => expect(screen.queryByRole('complementary', { name: 'Khung bên phải' })).toBeNull());
 });
 
 it('sơ đồ viết sai hiện lỗi kèm mã; tin đang viết chỉ báo đang vẽ, chưa gọi Mermaid', async () => {

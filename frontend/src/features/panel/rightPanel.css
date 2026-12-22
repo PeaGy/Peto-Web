@@ -1,0 +1,153 @@
+/* Khung bên phải của Trò chuyện (RightPanel): phẳng, chỉ một vạch dọc ngăn với chat. Hàng thẻ 46px, hàng công cụ 44px. */
+.right-panel {
+  --panel-default: 58%;
+  /* Chừa cho chat ít nhất 360px; các số khớp với usePanelResize.ts. */
+  --panel-size: clamp(380px, var(--panel-width, var(--panel-default)), max(380px, 100% - 360px));
+  display: none; position: relative; z-index: 6; isolation: isolate; flex: 0 0 auto; align-self: stretch; box-sizing: border-box;
+  width: var(--panel-size); max-width: none; max-height: none; height: auto; margin: 0; padding: 0; overflow: hidden;
+  border: 0; border-left: 1px solid var(--line); color: var(--text); background: var(--bg);
+}
+.right-panel.sources-only { --panel-default: min(33.333vw, 480px); }
+.right-panel[open] { display: flex; flex-direction: column; }
+.chat-layout.documents-open > .chat { min-width: 0; }
+.chat-layout.documents-open .document-panel-toggle { display: none; }
+
+.panel-head { display: flex; align-items: center; gap: 2px; flex-shrink: 0; height: 46px; padding: 0 8px; border-bottom: 1px solid var(--line); }
+.panel-head-space { flex: 1; }
+.panel-tabs { display: flex; align-items: center; gap: 4px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.panel-tabs::-webkit-scrollbar { display: none; }
+.panel-tab {
+  display: flex; align-items: center; flex: 0 0 auto; box-sizing: border-box; max-width: 210px; height: 34px;
+  border: 1px solid transparent; border-radius: 9px; color: var(--muted); font-size: 13.5px;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+.panel-tab.selected { border-color: var(--line); background: var(--panel-2); color: var(--text); }
+.panel-tab > button { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.panel-tab > [role="tab"] { display: flex; align-items: center; gap: 8px; min-width: 0; height: 100%; padding: 0 10px; border-radius: 8px; }
+.panel-tab.selected > [role="tab"] { padding-right: 4px; }
+.panel-tab > [role="tab"] > svg { flex: none; width: 17px; height: 17px; }
+.panel-tab > [role="tab"] > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.panel-tab-close { display: none; place-items: center; flex: none; width: 24px; height: 24px; margin-right: 4px; padding: 0; border-radius: 6px; }
+.panel-tab.selected > .panel-tab-close { display: grid; color: var(--muted); }
+.panel-tab > button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+.panel-content { position: relative; display: flex; flex: 1; min-width: 0; min-height: 0; }
+.panel-body { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; }
+.panel-body[hidden] { display: none; }
+.panel-body.new { overflow-y: auto; }
+
+/* Hàng công cụ của thẻ: lật trang bên trái, nút bên phải. */
+.panel-toolbar { display: flex; align-items: center; gap: 6px; flex-shrink: 0; min-height: 44px; padding: 5px 10px; border-bottom: 1px solid var(--line); }
+.panel-toolbar-space { flex: 1; min-width: 0; }
+.panel-button {
+  display: inline-flex; align-items: center; flex-shrink: 0; gap: 7px; height: 32px; padding: 0 10px; border: 0; border-radius: 9px;
+  background: none; color: var(--text); font: inherit; font-size: 13px; white-space: nowrap; text-decoration: none; cursor: pointer;
+  transition: background-color 150ms ease, transform 100ms ease-out;
+}
+.panel-button > svg { width: 17px; height: 17px; color: var(--muted); }
+.panel-button[aria-expanded="true"] { background: var(--panel-2); }
+.panel-button:active { transform: scale(0.97); }
+.panel-button[aria-disabled="true"] { opacity: 0.5; pointer-events: none; }
+.panel-pager { display: inline-flex; align-items: center; flex-shrink: 0; gap: 2px; color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.panel-pager > button { width: 30px; height: 30px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--text); font: inherit; font-size: 20px; line-height: 1; cursor: pointer; }
+.panel-pager > button:disabled { opacity: 0.35; cursor: default; }
+
+/* Nền, viền, bóng, rê và focus của menu lấy từ .popup-menu (shared/ui/menu.css); mục ở đây có hai dòng. */
+.panel-menu-root { position: relative; display: inline-flex; }
+.panel-menu { position: absolute; top: calc(100% + 6px); right: 0; z-index: 20; display: grid; min-width: 240px; transform-origin: top right; animation: panel-menu-in 150ms var(--ease-out); }
+.panel-menu.popup-menu > :is(a, button) { display: grid; gap: 2px; padding: 8px 10px; }
+.panel-menu strong { font-size: 13px; font-weight: 600; line-height: 1.4; }
+.panel-menu small { color: var(--muted); font-size: 12px; line-height: 1.4; }
+
+/* Thẻ mới. */
+.panel-new { box-sizing: border-box; width: 100%; max-width: 668px; margin: 0 auto; padding: clamp(28px, 11vh, 110px) 24px 40px; }
+.panel-new h3 { margin: 0 0 12px; color: var(--muted); font-size: 13px; font-weight: 600; }
+.panel-new section + section { margin-top: 32px; }
+.panel-new button { font: inherit; color: var(--text); text-align: left; cursor: pointer; transition: background-color 150ms ease, transform 100ms ease-out; }
+.panel-new-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.panel-new-grid button { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 12px; border: 1px solid var(--line); border-radius: 13px; background: none; font-size: 14px; line-height: 1.4; }
+.panel-new-grid button:active { transform: scale(0.98); }
+.panel-new-grid strong { display: block; font-weight: 500; }
+.panel-new small { color: var(--muted); font-size: 12px; }
+.panel-new-icon { --kind: var(--kind-document); display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 10px; background: color-mix(in srgb, var(--kind) 16%, transparent); color: var(--kind); }
+.panel-new-icon.slides { --kind: var(--kind-slides); }
+.panel-new-icon.sheet { --kind: var(--kind-sheet); }
+.panel-new-icon.diagram { --kind: var(--kind-diagram); }
+.panel-new .text-field { margin: 0 0 8px; }
+.panel-new-files { display: grid; margin: 0 -10px; }
+.panel-new-files button { display: flex; align-items: center; gap: 12px; width: 100%; min-width: 0; min-height: 40px; padding: 8px 10px; border: 0; border-radius: 10px; background: none; font-size: 14px; }
+.panel-new-files button > svg { flex: none; color: var(--muted); }
+.panel-new-files strong { min-width: 0; overflow: hidden; font-weight: 400; white-space: nowrap; text-overflow: ellipsis; }
+.panel-new-files small { flex: none; margin-left: auto; }
+.panel-new-note { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.6; }
+.panel-new-note button { padding: 4px 10px; border: 1px solid var(--line); border-radius: 8px; background: none; }
+
+/* Nguồn nằm trong thẻ: khung và chuyển động là của khung bên phải. */
+.right-panel .sources-panel.in-tab { display: flex; flex: 1; flex-direction: column; width: auto; min-width: 0; min-height: 0; border: 0; animation: none; }
+.right-panel .sources-panel.in-tab .sources-panel-scroll { padding-top: 8px; }
+
+/* Mép kéo rộng 9px đè lên vạch ngăn cho dễ bắt; vạch sáng lên khi rê, khi kéo hoặc khi focus. */
+.panel-resize-handle { position: absolute; inset: 0 auto 0 0; z-index: 3; width: 9px; cursor: col-resize; touch-action: none; outline: none; }
+.panel-resize-handle::after { content: ''; position: absolute; inset: 0 auto 0 0; width: 2px; background: var(--muted); opacity: 0; transition: opacity 150ms ease; }
+.panel-resize-handle:focus-visible::after, .right-panel.resizing .panel-resize-handle::after { opacity: 1; }
+html.panel-resizing, html.panel-resizing * { cursor: col-resize !important; user-select: none !important; }
+
+@media (hover: hover) and (pointer: fine) {
+  .panel-tab:not(.selected):hover { background: var(--panel); color: var(--text); }
+  .panel-tab-close:hover { background: var(--panel-3); color: var(--text) !important; }
+  .panel-button:hover, .panel-pager > button:hover:not(:disabled), .panel-new-files button:hover, .panel-new-note button:hover { background: var(--panel-2); }
+  .panel-new-grid button:hover { background: var(--panel); }
+  .panel-resize-handle:hover::after { opacity: 1; }
+}
+
+/* Chuyển động (23/12/2026). Mở và đóng: khung giữ nguyên bề ngang và trượt qua mép phải bằng lề âm, nên chat co giãn theo
+   từng nhịp như lúc kéo thanh bên, còn chữ trong khung không bị xếp lại. Lúc kéo thì tắt hết để bám sát tay. */
+@media (min-width: 1101px) {
+  .chat-layout:has(> .right-panel[open]) { overflow: clip; }
+  .right-panel[open] { animation: right-panel-in 240ms var(--ease-out); transition: width 240ms var(--ease-out), margin-left 240ms var(--ease-out); }
+  .right-panel.closing { animation: right-panel-out 170ms var(--ease-out) forwards; }
+  .right-panel.resizing { transition: none; }
+  /* Phóng rộng: khung nở đè lên chat bằng lề trái âm, chat bên dưới giữ nguyên bề ngang nên không mất chỗ đang đọc. */
+  .chat-layout.documents-expanded > .right-panel { width: 100%; margin-left: calc(var(--panel-size) - 100%); border-left-color: transparent; }
+  .chat-layout.documents-expanded > .chat { visibility: hidden; transition: visibility 0s 240ms; }
+}
+@keyframes right-panel-in { from { margin-right: calc(-1 * var(--panel-size)); } }
+@keyframes right-panel-out { to { margin-right: calc(-1 * var(--panel-size)); } }
+.panel-body:not([hidden]) > * { animation: panel-fade 160ms ease-out; }
+.panel-tab { animation: panel-tab-in 180ms var(--ease-out); }
+@keyframes panel-tab-in { from { opacity: 0; transform: scale(0.94); } }
+@keyframes panel-menu-in { from { opacity: 0; transform: scale(0.97) translateY(-2px); } }
+@keyframes panel-fade { from { opacity: 0; } }
+@keyframes panel-fade-out { to { opacity: 0; } }
+
+@media (max-width: 1100px) {
+  .right-panel { position: fixed; inset: 0; width: 100vw; height: 100dvh; border: 0; padding-top: env(safe-area-inset-top); }
+  .right-panel::backdrop { background: #0008; }
+  .right-panel[open] { animation: right-panel-cover 260ms var(--ease-drawer); }
+  .right-panel[open]::backdrop { animation: panel-fade 180ms ease-out; }
+  .right-panel.closing { animation: right-panel-uncover 170ms var(--ease-out) forwards; }
+  .right-panel.closing::backdrop { animation: panel-fade-out 170ms var(--ease-out) forwards; }
+  .right-panel .panel-expand { display: none; }
+  .panel-head { height: 52px; }
+}
+@keyframes right-panel-cover { from { transform: translateX(100%); } }
+@keyframes right-panel-uncover { to { transform: translateX(100%); } }
+@media (max-width: 600px) {
+  .panel-new { padding: 28px 16px calc(32px + env(safe-area-inset-bottom)); }
+  .panel-new-grid { grid-template-columns: 1fr; }
+  .panel-toolbar { padding-inline: 8px; }
+  .panel-toolbar .panel-menu-root .panel-button-label, a.panel-button .panel-button-label { display: none; }
+}
+@media (pointer: coarse) {
+  .panel-tab { height: 40px; }
+  .panel-tab-close { width: 36px; height: 36px; margin-right: 1px; }
+  .panel-button { height: 40px; }
+  .panel-pager > button { width: 40px; height: 40px; }
+  .panel-new-files button { min-height: 48px; }
+}
+
+/* Giảm chuyển động: chỉ mờ dần, không trượt, không phóng. */
+:root[data-motion="reduced"] .right-panel[open] { animation-name: panel-fade; transition: none; }
+:root[data-motion="reduced"] .right-panel.closing { animation-name: panel-fade-out; }
+:root[data-motion="reduced"] :is(.panel-tab, .panel-menu) { animation-name: panel-fade; }
+:root[data-motion="reduced"] .chat-layout.documents-expanded > .chat { transition: none; }

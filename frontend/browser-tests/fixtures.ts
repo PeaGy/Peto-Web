@@ -124,3 +124,6 @@ export async function openChat(page: Page) {
 export async function noPageOverflow(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
 }
+
+/** Đóng nguồn: màn rộng nguồn là một thẻ của khung bên phải, màn hẹp là bảng trồi lên. */
+export const closeSources = (page: Page) => page.getByRole('button', { name: /^Đóng (thẻ Nguồn|bảng nguồn)$/ }).click();

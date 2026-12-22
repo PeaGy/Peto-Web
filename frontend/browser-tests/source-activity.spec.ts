@@ -1,6 +1,6 @@
 import { createServer } from 'node:http';
 import { test, expect, type Page } from '@playwright/test';
-import { mockPeto, openChat, openSidebar, noPageOverflow, chatMessages } from './fixtures';
+import { mockPeto, openChat, openSidebar, noPageOverflow, chatMessages, closeSources } from './fixtures';
 import type { WebActivity } from '../src/features/chat/sourceActivity';
 
 function fixtureWeb(count = 105): WebActivity {
@@ -52,10 +52,13 @@ test('105 nguồn theo query, mở nhóm/cuộn riêng/đóng trả focus trên 
   await expect(panel.locator('.web-source-snippet').first()).toBeVisible();
   await expect(panel.locator('.web-source-icon img').first()).toBeVisible();
   if (info.project.name === 'pc') {
-    expect(await panel.evaluate(node => node.matches(':modal'))).toBe(false);
+    expect(await panel.evaluate(node => node.closest('dialog')!.matches(':modal'))).toBe(false);
+    // Khung trượt vào 240ms; đo khi đã đứng yên.
+    await expect.poll(() => page.locator('.right-panel').evaluate(node => node.getAnimations().length)).toBe(0);
     const chat = (await page.getByRole('main', { name: 'Trò chuyện với Peto' }).boundingBox())!;
     const box = (await panel.boundingBox())!;
     expect(chat.x + chat.width).toBeLessThanOrEqual(box.x + 1);
+    expect(box.width).toBeLessThanOrEqual(480);
     await expect(page.getByRole('textbox', { name: 'Nhắn cho Peto', exact: true })).toBeVisible();
   } else {
     expect(await panel.evaluate(node => node.matches(':modal'))).toBe(true);
@@ -74,7 +77,7 @@ test('105 nguồn theo query, mở nhóm/cuộn riêng/đóng trả focus trên 
   await panel.locator('.source-query-toggle').last().focus();
   await expect(panel.locator('.source-query-toggle').last()).toBeInViewport();
   expect(await page.locator('.messages').evaluate(node => node.scrollTop)).toBe(scroll);
-  await page.getByRole('button', { name: 'Đóng bảng nguồn' }).click();
+  await closeSources(page);
   await expect(panel).toHaveCount(0);
   await expect(trigger).toBeFocused();
   await expect(trigger).toHaveAttribute('aria-expanded', 'false');
@@ -116,7 +119,7 @@ test('metadata streaming đến muộn không đóng nhóm đang đọc, F5 gi�
     fixture.setMessages([...chatMessages, { id: 5, role: 'user', content: 'Kiểm tra stream' },
       { id: 6, role: 'assistant', content: 'Đang đối chiếu nguồn.', status: 'complete', work: { ms: 1000, steps: [], complete: true, web: complete } }]);
     response!.end(event({ type: 'work', work: { ms: 1000, steps: [], complete: true, web: complete } }) + event({ type: 'done' }));
-    await page.getByRole('button', { name: 'Đóng bảng nguồn' }).click();
+    await closeSources(page);
     await page.reload();
     await page.getByRole('button', { name: 'Mở 30 nguồn tham khảo' }).click();
     await expect(page.locator('.sources-panel .source-query-toggle')).toHaveCount(2);
@@ -136,19 +139,20 @@ test('hội thoại cũ không bị gán query giả, favicon lỗi vẫn xem đ
   await noPageOverflow(page);
 });
 
-test('bảng nguồn thay bảng tài liệu, đổi hội thoại và breakpoint không giữ nhầm nguồn', async ({ page }, info) => {
+test('nguồn đứng cạnh thẻ khác trong khung bên phải, đổi hội thoại và breakpoint không giữ nhầm nguồn', async ({ page }, info) => {
   await prepare(page);
   await page.getByRole('button', { name: 'Mở 105 nguồn tham khảo' }).click();
   if (info.project.name === 'pc') {
-    await page.getByRole('button', { name: 'Mở bảng tài liệu' }).click();
-    await expect(page.locator('.sources-panel')).toHaveCount(0);
-    await expect(page.locator('.document-panel')).toHaveAttribute('open', '');
+    await page.getByRole('button', { name: 'Thẻ mới' }).click();
+    await expect(page.locator('.sources-panel')).toBeHidden();
+    await expect(page.locator('.panel-new')).toBeVisible();
     await page.getByRole('button', { name: 'Mở 105 nguồn tham khảo' }).click();
-    await expect(page.locator('.document-panel')).not.toHaveAttribute('open');
+    await expect(page.locator('.sources-panel')).toBeVisible();
     await page.setViewportSize({ width: 900, height: 800 });
     await expect.poll(() => page.locator('.sources-panel').evaluate(node => node.matches(':modal'))).toBe(true);
+    await expect(page.locator('.sources-panel')).toHaveCount(1);
     await page.setViewportSize({ width: 1440, height: 900 });
-    await expect.poll(() => page.locator('.sources-panel').evaluate(node => node.matches(':modal'))).toBe(false);
+    await expect.poll(() => page.locator('.sources-panel').evaluate(node => node.closest('dialog')!.matches(':modal'))).toBe(false);
   } else await page.getByRole('button', { name: 'Đóng bảng nguồn' }).click();
   await openSidebar(page);
   await page.getByRole('button', { name: 'Một hội thoại khác', exact: true }).click();

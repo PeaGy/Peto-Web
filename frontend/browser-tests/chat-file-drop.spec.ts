@@ -75,11 +75,11 @@ test('bỏ kéo hoặc chuyển sang sidebar không thêm tệp, kéo chữ khô
   await files.dispose(); await text.dispose();
 });
 
-test('bảng tài liệu desktop vẫn nhận tệp, bảng modal điện thoại không nhận tệp vào chat phía sau', async ({ page }, info) => {
+test('khung bên phải desktop vẫn nhận tệp, khung modal điện thoại không nhận tệp vào chat phía sau', async ({ page }, info) => {
   const state = await mockPeto(page);
   await openChat(page);
-  await page.getByRole('button', { name: 'Mở bảng tài liệu', exact: true }).click();
-  const panel = page.locator('.document-panel');
+  await page.getByRole('button', { name: 'Mở khung bên phải', exact: true }).click();
+  const panel = page.locator('.right-panel');
   await expect(panel).toBeVisible();
   const files = await page.evaluateHandle(() => {
     const data = new DataTransfer(); data.items.add(new File(['hello'], 'panel.txt', { type: 'text/plain' })); return data;

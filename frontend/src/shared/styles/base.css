@@ -56,6 +56,11 @@
   /* Nền khi rê lên nút vốn đã có nền --panel-2 (nút biểu tượng có viền, chip, nút phụ). */
   --panel-3: #303030;
   /* Đường cong mạnh cho UI, lấy nguyên từ bộ chuẩn — đừng tự chế thêm. */
+  /* Màu nhận ra loại tệp ở ô "Tạo mới" của khung bên phải. */
+  --kind-document: #3299ed;
+  --kind-slides: #df9950;
+  --kind-sheet: #40ac7a;
+  --kind-diagram: #a18ee8;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);

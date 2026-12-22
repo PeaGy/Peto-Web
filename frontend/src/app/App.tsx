@@ -24,12 +24,10 @@ import { SidebarIcon } from './navigationIcons';
 import { PetoAvatar, AccountAvatar, accountSubtitle } from './accountUi';
 import { EFFORTS, readStoredTheme, readStoredCollapsed, type ThemeChoice, type AppView } from './preferences';
 import { isReducedMotion, readMotionChoice, type MotionChoice } from '../shared/motion';
-import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import '../shared/styles/styles.css';
 import { DiagramContext } from "../features/diagrams/DiagramCard";
 import { diagramBlocks } from "../features/diagrams/diagrams";
-import { diagramPanel } from "../features/diagrams/diagramPanelLazy";
-import LazyBoundary from "../shared/ui/LazyBoundary";
 import { loadCompanion, loadImagine, loadSettings, preload, usePreloadWhenIdle } from './lazyViews';
 import AgentConnectDialog, { forgetAgentCode, takeAgentCode } from "../features/settings/AgentConnectDialog";
 import AccountMenu from "./AccountMenu";
@@ -44,7 +42,8 @@ import { printConversation, saveConversationMarkdown } from "../features/chat/re
 import { opensDisclosure } from "../features/chat/disclosure";
 import ChatFileDropZone from '../features/chat/ChatFileDropZone';
 import { useChatDrafts } from '../features/chat/useChatDrafts';
-import { useChatPanels } from '../features/chat/useChatPanels';
+import { useRightPanel } from '../features/panel/useRightPanel';
+import { STARTERS } from '../features/panel/NewTabView';
 import { useComposerDock } from '../features/chat/useComposerDock';
 import { useDraftFileActions } from '../features/chat/useDraftFileActions';
 import { editDraftNotice, useEditDraftCheck, type EditDraftNoticeContext } from '../features/chat/useEditDraftCheck';
@@ -54,9 +53,8 @@ import { renderConversationDialogs, renderFeatureViews } from './appViews';
 import { useConversationList, useRefreshConversations, useTitlePolling } from './useConversationList';
 import { renderAppSettings, type AppSettingsContext } from './appSettings';
 import DocumentWorkspace from '../features/documents/DocumentWorkspace';
-import DocumentPanel, { RightPanelIcon } from '../features/documents/DocumentPanel';
+import RightPanel, { RightPanelIcon } from '../features/panel/RightPanel';
 import { takeConnectorResult } from '../features/connectors/connectorApi';
-import SourcesPanel from '../features/chat/SourcesPanel';
 import { sendChatTurn, stopChatTurn, type ActiveReply, type ChatRevision, type ChatTurnContext, type StopTicket } from '../features/chat/chatTurn';
 import { sentTexts } from '../features/chat/sentHistory';
 import { useLiveChat } from '../features/chat/useLiveChat';
@@ -150,10 +148,8 @@ function AppContent() {
   const messageRowsRef = useRef(messages);
   messageRowsRef.current = messages;
   const submitRevisionRef = useRef<((revision: ChatRevision) => Promise<void>) | null>(null);
-  const { sourcesIndex, setSourcesIndex, closeSources, openSources, documentRequest, documentSelection, setDocumentSelection,
-    documentRefresh, setDocumentRefresh, documentPanelOpen, documentPanelExpanded, setDocumentPanelExpanded, documentPreview,
-    setDocumentPreview, closeDocumentPanel, toggleDocumentPanel, diagram, setDiagram, closeDiagram, diagramApi, previewDocument,
-    editDocument, resetPanels } = useChatPanels(view, conversationId);
+  const { panel: rightPanel, panelSession, panelActions, sourcesIndex, closeSources, openSources, documentSelection, documentRefresh,
+    setDocumentRefresh, diagramApi, editDocument, resetPanels } = useRightPanel(view, conversationId);
   const [webSearch, setWebSearch] = useState<WebSearchMode>("auto");
   // Nhãn Nghiên cứu sâu trên khung nhập (5/12/2026): chỉ cho tin kế tiếp, chỉ với model Peto.
   const [research, setResearch] = useState(false);
@@ -259,14 +255,14 @@ function AppContent() {
     const target = messagesRef.current?.querySelector<HTMLElement>(`article[data-message-id="${id}"]`);
     if (!target) return;
     nearBottom.current = false;
-    setShowJump(true); setSourcesIndex(null);
+    setShowJump(true); closeSources();
     target.scrollIntoView({ block: 'center', behavior: isReducedMotion() ? 'instant' : 'smooth' });
     target.tabIndex = -1; target.focus({ preventScroll: true });
     messagesRef.current?.querySelectorAll('.quote-target-highlight').forEach(node => node.classList.remove('quote-target-highlight'));
     target.classList.add('quote-target-highlight');
     clearTimeout(messageFocusTimer.current);
     messageFocusTimer.current = setTimeout(() => target.classList.remove('quote-target-highlight'), 1400);
-  }, []);
+  }, [closeSources]);
   useEffect(() => () => clearTimeout(messageFocusTimer.current), []);
   const navigationBusy = useRef(false);
   navigationBusy.current = readOnly || streaming || loadingConversation || loadFailed || deleting;
@@ -276,10 +272,10 @@ function AppContent() {
     const answer = container?.querySelector<HTMLElement>(`article[data-message-id="${fromMessageId}"]`);
     variantSwap.current = { conversationId: choice.conversation_id, messageId: choice.message_id, loaded: false,
       anchorTop: container && answer ? answer.getBoundingClientRect().top - container.getBoundingClientRect().top : null };
-    setSourcesIndex(null);
+    closeSources();
     // Thay địa chỉ, không thêm lịch sử: nút Quay lại rời cuộc trò chuyện chứ không lật lại từng bản.
     navigate({ pathname: chatRoute(choice.conversation_id), search: window.location.search }, { replace: true });
-  }, [navigate]);
+  }, [navigate, closeSources]);
   const regenerateAnswer = useCallback((id: number) => {
     if (navigationBusy.current) return;
     const rows = messageRowsRef.current, index = rows.findIndex(row => row.id === id && row.role === 'assistant');
@@ -578,7 +574,18 @@ function AppContent() {
   // Cuộc trò chuyện còn trống thì lời chào và ô nhắn đứng chung giữa màn hình như
   // Claude; có tin nhắn là ô nhắn về đáy (CSS .chat.empty-state).
   const emptyChat = messages.length === 0 && !replyVisible && !loadingConversation && !loadFailed;
-  // Các sơ đồ của hội thoại theo thứ tự, để bảng sơ đồ chuyển qua lại; tin đang viết dở chưa tính.
+  // Ô "Tạo mới" ở khung bên phải: đặt câu mở đầu vào ô nhắn. Chữ đang gõ dở thành phần viết tiếp; bấm ô khác thì chỉ đổi
+  // câu mở đầu.
+  const startFromPanel = (text: string) => {
+    const old = STARTERS.find(item => draft.startsWith(item.text))?.text ?? '';
+    const next = text + draft.slice(old.length);
+    setDraft(next);
+    requestAnimationFrame(() => {
+      textareaRef.current?.focus({ preventScroll: true });
+      textareaRef.current?.setSelectionRange(next.length, next.length);
+    });
+  };
+  // Các sơ đồ của hội thoại theo thứ tự, để thẻ sơ đồ chuyển qua lại; tin đang viết dở chưa tính.
   const diagramCodes = useMemo(() => messages.flatMap((message, index) =>
     message.role === 'assistant' && !(replyVisible && index === messages.length - 1) ? diagramBlocks(message.content) : []),
   [messages, replyVisible]);
@@ -723,7 +730,7 @@ function AppContent() {
     // Đổi bản bằng ‹ ›: giữ khung tin nhắn đang hiện tới khi bản kia tải xong (variantSwap).
     const swap = variantSwap.current?.conversationId === id && !variantSwap.current.loaded ? variantSwap.current : null;
     if (!swap) variantSwap.current = null;
-    setSourcesIndex(null);
+    closeSources();
     recovery.cancel();
     loadRef.current?.abort();
     const controller = new AbortController();
@@ -872,7 +879,7 @@ function AppContent() {
     emptyChat, handleUnauthorized, isSelectedReply, loadFailed, loadingConversation, messages, navigate, nearBottom,
     readOnly, recovery, refreshConversations, replyRef, resolveEdit, retryRevision, saveEdit, setConversationId,
     setDocumentRefresh, setEditTarget, setError, setMessages, setNotice, setRetryAvailable, setShowJump,
-    setSourcesIndex, setStopping, setStreaming, snapshotDraft, stopTicketRef, textareaRef, viewRef, webSearch, ownRequests,
+    closeSources, setStopping, setStreaming, snapshotDraft, stopTicketRef, textareaRef, viewRef, webSearch, ownRequests,
     liveResync: live.resync, research: research && chosenModel === 'peto', clearResearch: () => setResearch(false),
   };
   const submit = (revision?: ChatRevision) => sendChatTurn(turn, revision);
@@ -1061,7 +1068,7 @@ function AppContent() {
         characters, characterIds, openCharacters, openHearingSettings, openCompanionSettings, openCompanionCards, location, navigate,
         changeCharacterMotion, leaveAdmin })}
       <DiagramContext.Provider value={diagramApi}>
-      <ChatFileDropZone className={`chat-layout${documentPanelOpen || diagram ? ' documents-open' : ''}${documentPanelOpen && documentPanelExpanded ? ' documents-expanded' : ''}${sourcesIndex !== null ? ' sources-open' : ''}`} hidden={view !== 'chat'}
+      <ChatFileDropZone className={`chat-layout${rightPanel.open ? ' documents-open' : ''}${rightPanel.open && rightPanel.expanded ? ' documents-expanded' : ''}`} hidden={view !== 'chat'}
         enabled={!streaming && !loadingConversation && !loadFailed && !readOnly && !deleting && !settingsOpen && !searchOpen}
         contextKey={JSON.stringify([auth.user?.id, draftConversationId, rootContext.projectId])}
         onFiles={addFiles}>
@@ -1088,7 +1095,7 @@ function AppContent() {
             const right = Math.max(12, Math.min(window.innerWidth - rect.right, window.innerWidth - width - 12));
             setShareTarget({item: openConversationItem, top: rect.bottom + 6, right});
           }} />}
-        <button type="button" className="artifact-icon document-panel-toggle" aria-label={documentPanelOpen ? 'Đóng bảng tài liệu' : 'Mở bảng tài liệu'} aria-expanded={documentPanelOpen} aria-controls="document-panel" data-tip="Tài liệu" data-tip-kbd="Ctrl+Alt+B" aria-keyshortcuts="Control+Alt+B" onClick={toggleDocumentPanel}><RightPanelIcon /></button>
+        <button type="button" className="artifact-icon document-panel-toggle" aria-label={rightPanel.open ? 'Đóng khung bên phải' : 'Mở khung bên phải'} aria-expanded={rightPanel.open} aria-controls="right-panel" data-tip="Khung bên phải" data-tip-kbd="Ctrl+Alt+B" aria-keyshortcuts="Control+Alt+B" onClick={panelActions.toggle}><RightPanelIcon /></button>
         </div>
 
         <div className="messages" role="region" aria-label="Nội dung hội thoại" tabIndex={0} ref={messagesRef} onClick={e => {
@@ -1154,7 +1161,7 @@ function AppContent() {
               onRetry={(message.stopped || (message.id && message.status === 'incomplete' && message.turn_state !== 'running'))
                 && index === messages.length - 1 && messages[index - 1]?.role === 'user' && messages[index - 1]?.id
                 ? () => void submit({ target: messages[index - 1], text: messages[index - 1].content }) : undefined}
-              onPreview={previewDocument} onEdit={editDocument} />
+              onPreview={panelActions.openDocument} onEdit={editDocument} />
           ))}
           <div ref={bottomRef} />
           <div ref={turnRoomRef} className="turn-room" aria-hidden="true" />
@@ -1236,22 +1243,17 @@ function AppContent() {
         />}
         </div>
       </main>
-      {sourcesIndex !== null && messages[sourcesIndex]?.role === 'assistant' && view === 'chat' ? (
-        <SourcesPanel key={`${conversationId}-${sourcesIndex}`} sources={messages[sourcesIndex].sources}
-          web={messages[sourcesIndex].work?.web} onClose={closeSources} />
-      ) : null}
-      <DocumentPanel key={`${auth.user?.id}-${conversationId}`} conversationId={conversationId} open={documentPanelOpen && view === 'chat'} expanded={documentPanelExpanded} selection={documentPreview} refreshKey={documentRefresh} onClose={closeDocumentPanel} onExpand={() => setDocumentPanelExpanded(value => !value)} onEdit={item => setDocumentSelection({ ...item, key: Date.now() })} onUnauthorized={handleUnauthorized} />
-      {diagram && view === 'chat' && (
-        <LazyBoundary><Suspense fallback={null}>
-          <diagramPanel.View codes={diagramCodes} current={diagram} onPick={setDiagram} onClose={closeDiagram} />
-        </Suspense></LazyBoundary>
-      )}
+      <RightPanel key={panelSession} panel={rightPanel} actions={panelActions} visible={view === 'chat'}
+        conversationId={conversationId} refreshKey={documentRefresh} diagrams={diagramCodes} onCloseSources={closeSources}
+        sourcesOf={index => messages[index]?.role === 'assistant' ? { sources: messages[index].sources, web: messages[index].work?.web } : null}
+        onStart={readOnly ? undefined : startFromPanel} onEditDocument={editDocument} onUnauthorized={handleUnauthorized} />
       </ChatFileDropZone>
       </DiagramContext.Provider>
-      <DocumentWorkspace key={auth.user?.id || 'session'} request={documentRequest} selection={documentSelection} onUnauthorized={handleUnauthorized} onChanged={item => {
-        setDocumentRefresh(value => value + 1);
-        if (item?.conversation_id === conversationId) setDocumentPreview({ id: item.id, version: item.version, key: Date.now() });
-      }} />
+      <DocumentWorkspace key={auth.user?.id || 'session'} request={null} selection={documentSelection} onUnauthorized={handleUnauthorized}
+        onDeleted={panelActions.closeDocument} onChanged={item => {
+          setDocumentRefresh(value => value + 1);
+          if (item?.conversation_id === conversationId) panelActions.openDocument(item);
+        }} />
       {accountMenu && (
         <AccountMenu
           place={accountMenu}

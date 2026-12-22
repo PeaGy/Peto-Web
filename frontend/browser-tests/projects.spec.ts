@@ -150,7 +150,7 @@ test('folder chỉ đóng mở chat, tên dự án ở góc trái và tệp gử
   const chatBounds=await page.locator('main.chat').boundingBox();
   expect(bounds!.y).toBeLessThan(70);
   expect(bounds!.x-chatBounds!.x).toBeLessThan(80);
-  const panel=await page.getByRole('button',{name:'Mở bảng tài liệu',exact:true}).boundingBox();
+  const panel=await page.getByRole('button',{name:'Mở khung bên phải',exact:true}).boundingBox();
   expect(panel!.x).toBeGreaterThan(bounds!.x+bounds!.width);
   await noPageOverflow(page);
   await expect(page).toHaveScreenshot('project-chat.png');

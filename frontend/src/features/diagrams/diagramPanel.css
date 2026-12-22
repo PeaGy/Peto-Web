@@ -1,13 +1,4 @@
-/* Bảng sơ đồ bên phải (DiagramPanel). Khung, đầu bảng và thanh công cụ dùng lại lớp của bảng tài liệu
-   (documentPanel.css), nên hai bảng cùng cỡ, cùng chỗ và cùng cách phủ màn hình trên điện thoại. */
-.diagram-panel[open] { animation: diagram-panel-in 240ms var(--ease-out); }
-@keyframes diagram-panel-in { from { opacity: 0; transform: translateX(16px); } }
-.diagram-panel .document-panel-head > svg { flex-shrink: 0; color: var(--muted); }
-.diagram-step { font-size: 20px; }
-.diagram-step:disabled { opacity: 0.35; cursor: default; }
-@media (hover: hover) and (pointer: fine) { .diagram-step:disabled:hover { background: none; color: var(--muted); } }
-
-.diagram-toolbar { gap: 8px; }
+/* Thẻ sơ đồ của khung bên phải (DiagramPanel). Hàng công cụ, nút và menu dùng chung ở panel/rightPanel.css. */
 .diagram-title { flex: 1; min-width: 0; overflow: hidden; font-size: 13px; white-space: nowrap; text-overflow: ellipsis; }
 .diagram-title small { color: var(--muted); font-size: 12.5px; font-weight: 400; }
 
@@ -27,45 +18,7 @@
 @media (hover: hover) and (pointer: fine) { .diagram-seg button:hover { color: var(--text); } }
 .diagram-seg button[aria-selected="true"] { background: var(--seg-on); color: var(--text); }
 
-.diagram-button {
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  gap: 6px;
-  height: 32px;
-  padding: 0 11px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: none;
-  color: var(--text);
-  font: inherit;
-  font-size: 13px;
-  white-space: nowrap;
-  text-decoration: none;
-  cursor: pointer;
-  transition: background-color 150ms ease, transform 100ms ease-out;
-}
-@media (hover: hover) and (pointer: fine) { .diagram-button:hover { background: var(--panel-2); } }
-.diagram-button:active { transform: scale(0.97); }
-.diagram-button[aria-disabled="true"] { opacity: 0.5; pointer-events: none; }
-
-.diagram-download { position: relative; display: inline-flex; }
-.diagram-menu {
-  position: absolute;
-  top: calc(100% + 6px);
-  right: 0;
-  z-index: 20;
-  display: grid;
-  min-width: 240px;
-  transform-origin: top right;
-  animation: diagram-menu-in 150ms var(--ease-out);
-}
-@keyframes diagram-menu-in { from { opacity: 0; transform: scale(0.97) translateY(-2px); } }
-/* Nền, viền, bóng, rê và focus lấy từ .popup-menu (shared/ui/menu.css); mục ở đây có hai dòng. */
-.diagram-menu button { display: grid; gap: 2px; padding: 8px 10px; }
-.diagram-menu strong { font-size: 13px; font-weight: 600; line-height: 1.4; }
-.diagram-menu small { color: var(--muted); font-size: 12px; line-height: 1.4; }
-.diagram-download-error { position: absolute; top: calc(100% + 6px); right: 0; color: var(--danger); font-size: 12px; white-space: nowrap; }
+.diagram-download-error { color: var(--danger); font-size: 12px; white-space: nowrap; }
 
 .diagram-panel-body { position: relative; display: flex; flex: 1; min-width: 0; min-height: 0; }
 .diagram-panel-scroll { flex: 1; min-width: 0; padding: 4px 16px 16px; overflow: auto; }
@@ -130,19 +83,12 @@
 .diagram-pz-scale { min-width: 46px; color: var(--muted); font-size: 12.5px; text-align: center; font-variant-numeric: tabular-nums; }
 
 @media (max-width: 1100px) {
-  .diagram-panel[open] { animation-name: diagram-panel-up; }
-  @keyframes diagram-panel-up { from { opacity: 0; transform: translateY(24px); } }
   .diagram-pz-controls { bottom: calc(16px + env(safe-area-inset-bottom)); }
 }
 
 @media (max-width: 600px) {
-  .diagram-toolbar { flex-wrap: wrap; }
-  /* Tên sơ đồ một dòng riêng. Cần hai lớp: ".document-panel-toolbar > strong { flex: 1 }" của bảng tài liệu mạnh hơn một
-     lớp, và trước đây nó giữ tên chung dòng với các nút, cắt còn "Đăng nhập · S…". */
-  .diagram-toolbar > .diagram-title { flex-basis: 100%; }
-  .diagram-seg { margin-right: auto; }
+  /* Tên sơ đồ đã có trên thẻ; bỏ chữ loại sơ đồ để hàng công cụ vừa một dòng. */
+  .panel-body.diagram .diagram-title { font-size: 0; }
 }
 
-@keyframes diagram-fade { from { opacity: 0; } }
-:root[data-motion="reduced"] .diagram-panel[open], :root[data-motion="reduced"] .diagram-menu { animation-name: diagram-fade; }
 :root[data-motion="reduced"] .diagram-pz-content.smooth { transition: none; }
