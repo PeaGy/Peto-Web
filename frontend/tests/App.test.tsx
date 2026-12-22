@@ -1249,6 +1249,8 @@ describe('Sending and stopping', () => {
     await act(async () => reply.resolve());
     await screen.findByText('Kết quả là 4.');
     expect(document.querySelector('.work-timeline')).toBeNull();
+    // Lượt vừa xong thì nhật ký tự thu lại trong useEffect; bấm trước lúc đó thì lần bấm bị xóa mất.
+    await act(async () => {});
     fireEvent.click(screen.getByRole('button', {name: 'Đã làm trong 8 giây'}));
     expect(screen.queryByText('The user wants 2 + 2.')).toBeNull();
     fireEvent.click(screen.getByText('Đã suy nghĩ'));
@@ -1272,6 +1274,7 @@ describe('Sending and stopping', () => {
     fireEvent.change(screen.getByPlaceholderText('Nhắn cho Peto…'), {target: {value: 'Log này lỗi gì?'}});
     fireEvent.click(screen.getByRole('button', {name:'Gửi', exact:true}));
     await screen.findByText('Lỗi ở dòng 19.996.');
+    await act(async () => {});
     fireEvent.click(screen.getByRole('button', {name: /Đã làm trong \d+ giây/}));
     expect(screen.getByText('Đã tìm “ERROR” trong app.log: 2 dòng khớp')).toBeTruthy();
     expect(screen.getByText('Đã đọc app.log, dòng 19.990–20.000')).toBeTruthy();
@@ -1318,6 +1321,7 @@ describe('Sending and stopping', () => {
     expect(document.querySelectorAll('.work-more li').length).toBe(1);
     await act(async () => reply.resolve());
     await screen.findByText('Đã khảo sát các tệp đọc được.');
+    await act(async () => {});
     fireEvent.click(screen.getByRole('button', {name: /Đã làm trong \d+ giây/}));
     expect(screen.getByText('Đọc GitHub · 11 mục đã đọc · 2 mục chưa đọc được')).toBeTruthy();
     expect(screen.getByText(issue)).toBeTruthy();
@@ -1608,7 +1612,8 @@ describe('Màn hình đăng nhập', () => {
     expect(api.checkEmail).toHaveBeenCalledWith('an@vidu.com');
     expect(screen.getByText('Peto sẽ tạo tài khoản mới cho an@vidu.com.')).toBeTruthy();
     const nameInput = screen.getByLabelText('Tên hiển thị');
-    expect(document.activeElement).toBe(nameInput);
+    // Con trỏ được đặt trong useEffect, có lúc chạy sau khi tiêu đề đã hiện.
+    await waitFor(() => expect(document.activeElement).toBe(nameInput));
     expect(nameInput.getAttribute('placeholder')).toBe('Không bắt buộc, mặc định là phần trước @ của email');
 
     fireEvent.change(screen.getByLabelText('Tạo mật khẩu'), { target: { value: '1234567' } });
@@ -1642,7 +1647,7 @@ describe('Màn hình đăng nhập', () => {
     expect(await screen.findByRole('heading', { name: 'Chào mừng trở lại' })).toBeTruthy();
     expect(screen.getByText('Tiếp tục với an@vidu.com.')).toBeTruthy();
     const passwordInput = screen.getByLabelText('Mật khẩu');
-    expect(document.activeElement).toBe(passwordInput);
+    await waitFor(() => expect(document.activeElement).toBe(passwordInput));
     expect(passwordInput.getAttribute('type')).toBe('password');
     expect(screen.getByRole('button', { name: 'Quên mật khẩu?' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Dùng email khác' })).toBeTruthy();
