@@ -339,6 +339,18 @@ dislike it reduce it here, like Claude's Appearance → Motion.
 
 # Dated log (newest first)
 
+## Racy unit tests in `App.test.tsx` (2026-12-22, branch `fix-flaky-unit-tests`)
+
+After the browser specs below were fixed, CI run 50986172106 passed all four browser jobs but the `frontend` job failed on
+one unit test; another had failed the same way on 2026-12-10. Both acted between a React commit and its `useEffect`:
+- Login steps focus their first field in an effect, and the test read `document.activeElement` as soon as the heading
+  appeared. It now uses `waitFor`.
+- When a turn ends, `WorkTimeline` resets the open state in an effect. A click before that effect was undone by it. The
+  three tests that click "Đã làm trong…" now flush effects first (`await act(async () => {})`). Repeated 60 times on a
+  busy PC, the old test failed and the new one passed.
+
+After `findBy…`, use `waitFor` for anything an effect sets, and flush effects before clicking something an effect resets.
+
 ## Browser tests green again (2026-12-22, branch `fix-frontend-ci`)
 
 "Kiểm tra frontend" was red on `main` from c80469e (2026-12-11) on. Only the browser specs were wrong, the app was not:
