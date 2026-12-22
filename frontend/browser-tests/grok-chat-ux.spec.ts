@@ -75,6 +75,10 @@ test('table, code and compact export actions work without model requests', async
   await expect(response.locator('pre')).toBeVisible();
   await expect(response.locator('.message-code')).toHaveClass(/wrapped/);
   const more = response.getByRole('button', { name: 'Thêm thao tác' });
+  // focus() cuộn nút vào tầm nhìn, còn menu đóng khi trang cuộn. Sự kiện scroll tới trễ một khung hình, có lúc sau cả phím
+  // mở menu, nên menu vừa mở đã đóng. Cuộn trước và chờ hai khung hình rồi mới mở.
+  await more.scrollIntoViewIfNeeded();
+  await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
   await more.focus(); await more.press('ArrowUp');
   await expect(page.getByRole('menuitem', { name: 'In / lưu PDF' })).toBeFocused();
   const markdown = page.waitForEvent('download');

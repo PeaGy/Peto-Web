@@ -339,6 +339,24 @@ dislike it reduce it here, like Claude's Appearance → Motion.
 
 # Dated log (newest first)
 
+## Browser tests green again (2026-12-22, branch `fix-frontend-ci`)
+
+"Kiểm tra frontend" was red on `main` from c80469e (2026-12-11) on. Only the browser specs were wrong, the app was not:
+- `archive` and `connectors` (PC): that commit removed Settings → Peto Agent on purpose, but the PC screenshots still
+  showed the entry. Regenerated after comparing old and new. `github-filter-pc` was older still (no "Mức dùng" or "Link
+  chia sẻ" either); its 0.5% tolerance had hidden that.
+- `discord-memory`: Settings → Tài khoản now always loads the Peto Agent devices. `mockPeto` had no answer for
+  `/api/agent/devices`, so a second alert appeared. It now returns an empty list.
+- `grok-chat-ux` "table, code and compact…" was flaky (red on 2026-12-10, retried on 2026-12-18; 2 of 8 mobile runs
+  locally). `focus()` scrolls the ⋯ button into view, and a scroll event landing after the key press closes the menu,
+  which closes on scroll by design. The test now scrolls and waits two frames first: 20 of 20 mobile runs pass.
+
+When a change adds or removes a Settings entry, or a request every Settings page makes, run `archive`, `connectors` and
+`discord-memory` too, and add the request to `mockPeto`.
+
+Local result: 364 passed and 33 failed with four workers on a PC already at 100% CPU (47 min, mostly timeouts); those 33
+all passed when rerun with one worker. Use at most two workers here, and check the load first.
+
 ## Motion polish, missed menus (2026-12-04, branch `composer-menu-motion`)
 
 After deploying "Motion polish" the owner saw that the composer's "+" menu and the "Dự án" picker still opened with no
