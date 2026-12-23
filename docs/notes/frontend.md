@@ -362,6 +362,18 @@ One panel with tabs on the right of Chat (`features/panel/`, 2026-12-23) holds d
 
 # Dated log (newest first)
 
+## The chat stays at its end when the right panel changes its width (2026-12-23, branch `panel-keep-bottom`)
+
+- Seen on the live site: at the end of a long chat, opening the panel left the reader hundreds of px above the end.
+  `settle` in `App.tsx` already keeps a visible end in view, but the reflow makes the browser anchor the scroll position,
+  and that scroll event came before `settle` and cleared `endVisible`. The scroll handler now skips `noteEnd` while the
+  width of `.messages` differs from the one last measured (`notedWidth`); `settle` measures it again.
+- Reading higher up is left alone. Browser test in `right-panel.spec.ts`: open, drag and close, with and without motion.
+- CI on `main` failed once in `Live2DStage.test.tsx` (MAGIC head angle 31.17 > 30): the spring overshoots for some random
+  seeds. The Live2D library clamps to the model's range, the fake model does not, so the test now uses a fixed seed.
+- `discord-memory.spec.ts` failed once locally: `uncheck()` wants to see the switch off, but the mocked 503 can roll it
+  back first. It clicks instead.
+
 ## One right panel with tabs, like Claude's (2026-12-23, branch `right-panel-tabs`)
 
 The owner asked whether the right sidebar could work like claude.ai's. After an audit of it (screenshots by the owner)

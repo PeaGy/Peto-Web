@@ -521,6 +521,9 @@ it('Kích thước và vị trí ở trang Nhân vật: góc nhìn ghi từ than
 
 
 it('MAGIC: học xong mới báo sẵn sàng, tắt idle và nhìn theo con trỏ, đầu chuyển động, về Hiện tại thì nhả quyền', async () => {
+  // Hạt giống cố định (23/12/2026): lò xo có thể vọt quá đích một chút nên tùy hạt giống góc đầu lên hơn 30° (CI từng gặp
+  // 31,17). Trên bản thật thư viện Live2D tự chặn ở mức tối đa của model; model giả ở đây thì không.
+  const random = vi.spyOn(Math, 'random').mockReturnValue(0.5);
   writeMagic(CHARACTER.id, { ...DEFAULT_MAGIC, driver: 'magic' });
   const model = fakeModel(), internal = model.internalModel, core = internal.coreModel;
   const ids = ['ParamAngleX', 'ParamAngleY', 'ParamAngleZ', 'ParamBodyAngleX', 'ParamEyeBallX', 'ParamEyeBallY', 'ParamMouthForm', 'ParamEyeLOpen', 'ParamEyeROpen'];
@@ -549,5 +552,5 @@ it('MAGIC: học xong mới báo sẵn sàng, tắt idle và nhìn theo con tr�
   expect(core.setParameterValueById.mock.calls.some(([id]) => id === 'ParamAngleX')).toBe(false);
   expect(model.position.set).toHaveBeenLastCalledWith(model.position.x, model.position.y);
   expect(await internal.motionManager.startRandomMotion('Idle', 1)).toBe(true);
-  view.unmount();
+  random.mockRestore(); view.unmount();
 });

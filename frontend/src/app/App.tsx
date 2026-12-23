@@ -601,6 +601,9 @@ function AppContent() {
   // nhắn) không, đo lúc cuộn và sau mỗi lần vẽ; khung hay ô nhắn đổi cỡ mà nó đang thấy thì cuộn vừa đủ để nó lại nằm
   // ngay trên ô nhắn, như Claude và ChatGPT. Đang cuộn lên đọc chỗ khác thì để yên.
   const endVisible = useRef(false);
+  // Độ rộng khung tin nhắn lúc đo lần cuối (23/12/2026). Mở, kéo hay đóng khung bên phải làm chữ xuống dòng lại, trình
+  // duyệt tự nhích vị trí cuộn và gửi sự kiện cuộn trước khi `settle` kịp bù: đo lúc đó sẽ tưởng người dùng đã rời đáy.
+  const notedWidth = useRef(0);
   const endGap = useCallback(() => {
     const container = messagesRef.current;
     const last = container ? [...container.querySelectorAll<HTMLElement>(':scope > article')].at(-1) : undefined;
@@ -609,7 +612,10 @@ function AppContent() {
     const bottom = Math.min(container.getBoundingClientRect().bottom, box && box.height ? box.top : Infinity) - 8;
     return bottom - last.getBoundingClientRect().bottom;
   }, [composerBoxRef]);
-  const noteEnd = useCallback(() => { endVisible.current = (endGap() ?? -1) >= -2; }, [endGap]);
+  const noteEnd = useCallback(() => {
+    endVisible.current = (endGap() ?? -1) >= -2;
+    notedWidth.current = messagesRef.current?.offsetWidth ?? 0;
+  }, [endGap]);
   useLayoutEffect(noteEnd, [messages, streaming, conversationId, noteEnd]);
   useEffect(() => {
     const dock = chatDockRef.current;
@@ -1120,7 +1126,7 @@ function AppContent() {
           }
           lastScrollTop.current = top;
           setShowJump(!nearBottom.current);
-          noteEnd();
+          if (element.offsetWidth === notedWidth.current) noteEnd();
         }} onClickCapture={event => {
           // Mở một mục trong tin nhắn ("Đang làm", Xem thêm, khối code…) thì thôi bám đáy (28/11/2026, như assistant-ui):
           // đang bám theo chữ mới thì phần vừa mở bị kéo tuột lên. Cuộn xuống đáy lại hay bấm "Tin mới nhất" thì bám tiếp.

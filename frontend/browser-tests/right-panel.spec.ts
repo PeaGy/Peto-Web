@@ -123,3 +123,35 @@ test('khung trượt cùng chat khi mở và đóng, thẻ và menu có chuyển
   await expect(panel).toBeHidden();
   await noPageOverflow(page);
 });
+
+// 23/12/2026, thấy trên bản thật: đang đứng ở cuối cuộc trò chuyện dài, mở khung thì chữ hẹp lại, dài ra và chỗ đang đọc lùi khỏi đáy vài trăm px.
+for (const motion of ['reduce', 'no-preference'] as const) {
+  test(`đang ở cuối thì mở, kéo và đóng khung vẫn ở cuối; đang đọc giữa chừng thì không bị kéo xuống (${motion})`, async ({ page, isMobile }) => {
+    test.skip(isMobile, 'Màn hẹp khung phủ lên chat, chữ không xuống dòng lại.');
+    await page.emulateMedia({ reducedMotion: motion });
+    await prepare(page);
+    const long = Array.from({ length: 40 }, (_, i) => `Đoạn ${i + 1}: ` + 'chữ đủ dài để xuống dòng lại khi khung chat hẹp đi. '.repeat(6)).join('\n\n');
+    await page.route('**/api/conversations/A/messages', route => route.fulfill({ json: { messages: [
+      { id: 1, role: 'user', content: 'Kể dài' }, { id: 2, role: 'assistant', content: long, status: 'complete' },
+      { id: 3, role: 'user', content: 'Kể tiếp' }, { id: 4, role: 'assistant', content: long, status: 'complete' }] } }));
+    await page.reload();
+    await expect(page.getByText('Đoạn 40:').last()).toBeVisible();
+    const box = page.locator('.messages');
+    const under = () => page.evaluate(() => Math.round([...document.querySelectorAll('.messages > article')].at(-1)!.getBoundingClientRect().bottom - document.querySelector('.chat-dock .composer')!.getBoundingClientRect().top));
+    await box.evaluate(node => { node.scrollTop = node.scrollHeight; });
+    await expect.poll(under).toBeLessThanOrEqual(0);
+    await open(page); await settled(page);
+    await expect.poll(under).toBeLessThanOrEqual(0);
+    const handle = (await page.getByRole('separator', { name: 'Đổi độ rộng khung bên phải' }).boundingBox())!;
+    await page.mouse.move(handle.x + 3, 400); await page.mouse.down();
+    await page.mouse.move(handle.x - 150, 400, { steps: 6 }); await page.mouse.up();
+    await expect.poll(under).toBeLessThanOrEqual(0);
+    await page.locator('.right-panel').getByRole('button', { name: 'Đóng khung bên phải' }).click(); await settled(page);
+    await expect(page.locator('.right-panel')).toBeHidden();
+    await expect.poll(under).toBeLessThanOrEqual(0);
+    await box.evaluate(node => { node.scrollTop = node.scrollHeight / 2; });
+    await expect.poll(under).toBeGreaterThan(500);
+    await open(page); await settled(page);
+    expect(await under()).toBeGreaterThan(500);
+  });
+}
