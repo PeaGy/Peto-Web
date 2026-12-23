@@ -10,7 +10,7 @@ const sources: WebSource[] = [
   { url: 'https://example.com/a', title: 'Nguồn A', citation_ids: ['web:21'], kind: 'citation' },
 ];
 function view(content: string, items = sources, writing = false, role: Message['role'] = 'assistant') {
-  return <ChatMessage message={{ role, content, sources: items }} live={writing} writing={writing} onPreview={() => {}} onEdit={() => {}} />;
+  return <ChatMessage message={{ role, content, sources: items }} live={writing} writing={writing} onPreview={() => {}} />;
 }
 
 it('ánh xạ bằng ID, nhóm citation cạnh nhau và giữ nút mở bảng nguồn', () => {

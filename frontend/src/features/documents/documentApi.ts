@@ -1,18 +1,24 @@
 import { UnauthorizedError } from '../../shared/api/api';
 
-export interface DocumentSummary { id: string; conversation_id: string; title: string; version: number; created_at: number; format?: 'docx' | 'pdf' | 'pptx' | 'xlsx' | null; pages?: number | null }
+export interface DocumentSummary { id: string; conversation_id: string; title: string; version: number; created_at: number; format?: 'docx' | 'pdf' | 'pptx' | 'xlsx' | null; pages?: number | null; updated_at?: number; style?: DocumentStyle }
+export type DocumentStyle = 'report' | 'essay' | 'classic' | 'band' | 'minimal' | 'clean' | 'academic' | 'bold' | 'sheet' | 'workbook' | 'wordedit';
 export interface SavedDocument extends DocumentSummary {
-  style?: 'report' | 'essay' | 'classic' | 'band' | 'minimal' | 'clean' | 'academic' | 'bold' | 'sheet' | 'workbook' | 'wordedit';
   content: string;
-  versions: { version: number; title: string; created_at: number }[];
+  /** Tăng mỗi lần tự lưu ghi đè lên cùng một phiên bản tự sửa. */
+  revision?: number; hand?: number;
+  /** Đã lưu nhưng chưa xuất tệp được, chẳng hạn công thức viết dở. */
+  problem?: string | null;
+  versions: { version: number; title: string; created_at: number; updated_at?: number; hand?: number }[];
 }
-export interface DocumentDraftRequest { conversationId: string; content: string; key: number }
+/** Tài liệu bằng chữ sửa thẳng được trên trang. Slide, bảng tính và tệp Office người dùng gửi thì nhờ Peto sửa. */
+export const isPage = (item: Pick<DocumentSummary, 'format' | 'style'>) => item.format !== 'pptx' && item.format !== 'xlsx' && item.style !== 'wordedit' && item.style !== 'workbook';
+export class DocumentError extends Error { constructor(message: string, public status: number) { super(message); } }
 
 async function checked(response: Response) {
   if (response.status === 401) throw new UnauthorizedError();
   if (!response.ok) {
     const error = await response.json().catch(() => null);
-    throw new Error(typeof error?.detail === 'string' ? error.detail : 'Chưa xử lý được tài liệu. Bạn thử lại nhé.');
+    throw new DocumentError(typeof error?.detail === 'string' ? error.detail : 'Chưa xử lý được tài liệu. Bạn thử lại nhé.', response.status);
   }
   return response;
 }
@@ -21,10 +27,20 @@ async function json<T>(url: string, init?: RequestInit): Promise<T> {
 }
 export const listDocuments = (id: string, signal?: AbortSignal) => json<{ documents: DocumentSummary[] }>(`/api/documents?conversation_id=${encodeURIComponent(id)}`, { signal });
 export const getDocument = (id: string, version?: number, signal?: AbortSignal) => json<SavedDocument>(`/api/documents/${encodeURIComponent(id)}${version ? `?version=${version}` : ''}`, { signal });
-export const saveDocument = (draft: { title: string; content: string }, conversationId: string, previous: SavedDocument | null) => json<SavedDocument>(
-  previous ? `/api/documents/${encodeURIComponent(previous.id)}/versions` : '/api/documents',
-  { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...draft, style: previous?.style || 'classic', ...(previous ? { base_version: previous.versions[0].version } : { conversation_id: conversationId }) }) },
-);
+const send = (method: string, body?: object, extra?: RequestInit): RequestInit => ({ method, ...(body ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}), ...extra });
+const path = (id: string) => `/api/documents/${encodeURIComponent(id)}`;
+type Page = { title: string; content: string; style?: DocumentStyle };
+/** Yêu cầu gửi lúc đóng trang chỉ được tối đa 64 KB; dài hơn thì gửi thường. */
+const parting = (page: Page, keepalive?: boolean) => keepalive && page.content.length < 20_000 ? { keepalive } : undefined;
+/** Tạo trang trống người dùng tự viết. Không có hội thoại thì máy chủ tạo luôn một hội thoại chưa có tên. */
+export const newPage = (page: Page, conversationId: string | null, projectId: string | null, keepalive?: boolean) =>
+  json<SavedDocument>('/api/documents/pages', send('POST', { ...page, conversation_id: conversationId, ...(conversationId ? {} : { project_id: projectId }) }, parting(page, keepalive)));
+export const savePage = (id: string, page: Page, base: { version: number; revision: number }, options: { newVersion?: boolean; keepalive?: boolean } = {}) =>
+  json<SavedDocument>(`${path(id)}/page`, send('PUT', { ...page, base_version: base.version, base_revision: base.revision, new_version: Boolean(options.newVersion) }, parting(page, options.keepalive)));
+export const renameDocument = (id: string, title: string) => json<SavedDocument>(path(id), send('PATCH', { title }));
+export const copyDocument = (id: string) => json<SavedDocument>(`${path(id)}/copy`, send('POST'));
+export const getPages = (id: string, version: number, signal?: AbortSignal) => json<{ pages: number; revision: number }>(`${path(id)}/pages?version=${version}`, { signal });
+export const getChatImages = (conversationId: string, signal?: AbortSignal) => json<{ images: { number: number; id: string; filename: string }[] }>(`/api/documents/images?conversation_id=${encodeURIComponent(conversationId)}`, { signal });
 /** Một ô của lưới xem: chữ đã định dạng kiểu Việt Nam, kiểu giá trị (số, chữ, đúng/sai) và công thức nếu có. */
 export interface SheetCell { d: string; t: 'n' | 's' | 'b'; f?: string }
 export interface SheetChartData {
@@ -71,7 +87,7 @@ export interface WordBlock {
 export interface WordPreview { kind: 'word'; title: string; blocks: WordBlock[]; truncated: boolean; changes: { text: string; revs: number[] }[] }
 export const getWordPreview = (id: string, version: number, signal?: AbortSignal) => json<WordPreview>(`/api/documents/${encodeURIComponent(id)}/word?version=${version}`, { signal });
 export const deleteDocument = (id: string) => json(`/api/documents/${encodeURIComponent(id)}`, { method: 'DELETE' });
-export async function downloadDocument(document: SavedDocument, format: 'docx' | 'pdf') {
+export async function downloadDocument(document: Pick<SavedDocument, 'id' | 'version'>, format: 'docx' | 'pdf') {
   const response = await checked(await fetch(`/api/documents/${encodeURIComponent(document.id)}/export/${format}?version=${document.version}`));
   return response.blob();
 }
@@ -85,8 +101,4 @@ export function slideNotes(document: SavedDocument): string[] {
   } catch {
     return [];
   }
-}
-
-export function draftTitle(content: string) {
-  return (content.split('\n').find(line => line.trim()) || 'Tài liệu Peto').replace(/^\s*#{1,6}\s+/, '').replace(/[*_`]/g, '').trim().slice(0, 120) || 'Tài liệu Peto';
 }

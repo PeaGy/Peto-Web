@@ -306,3 +306,7 @@ line once it has been tried, and record the result in the area's note file. Paid
 - [ ] G4.2: look at a real Chat answer with inline and display formulas (fractions, roots, sums) on desktop and phone after deploy; only a temporary Vite page was checked — `frontend.md`, "One KaTeX version (G4.2)".
 - [ ] Chat image viewer touch feel on physical Android/iOS — `frontend.md`, "Frontend conventions".
 - [ ] A live GitHub connection once the GitHub App and secrets are set up — `frontend.md`, "Frontend conventions".
+
+- [ ] Page editor on a real phone: typing Vietnamese with the phone's keyboard (Telex, suggestions), the bottom bar above
+  the keyboard, and selecting text. Only Chromium at phone size was used — `documents.md`, "Writing on the page".
+- [ ] Typing Vietnamese on Windows with UniKey in the page editor, especially right after `/`, `**` and in the title.

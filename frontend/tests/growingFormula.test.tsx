@@ -81,7 +81,7 @@ describe('đóng tạm công thức', () => {
 
 describe('tin nhắn đang chạy vẽ dần công thức', () => {
   const show = (content: string, writing: boolean) => render(<ChatMessage message={{ role: 'assistant', content }}
-    live={writing} writing={writing} onPreview={() => {}} onEdit={() => {}} />).container;
+    live={writing} writing={writing} onPreview={() => {}} />).container;
 
   it('công thức đang viết hiện mờ, không còn $$ thô; xong thì rõ hẳn', async () => {
     loadMarkdownExtra('math');

@@ -1,26 +1,29 @@
 import { useEffect, useMemo, useState } from 'react';
 import { UnauthorizedError } from '../../shared/api/api';
 import { DocumentFormatIcon, documentFilename, unitOf } from '../documents/DocumentView';
-import { DocumentIcon } from '../documents/DocumentWorkspace';
+import { DocumentIcon } from '../documents/DocumentIcon';
 import { SlidesIcon } from '../documents/DocumentArtifactCard';
 import { SheetIcon } from '../documents/SheetPreview';
 import { DiagramIcon } from '../diagrams/DiagramCard';
 import { describe, kindNote } from '../diagrams/diagrams';
 import { listDocuments, type DocumentSummary } from '../documents/documentApi';
 
-/** Bấm một ô là ô nhắn có sẵn câu mở đầu để người dùng viết tiếp rồi nhờ Peto làm. */
+/** Câu mở đầu của "Nhờ Peto viết giúp" trên trang trống. */
+export const WRITE_FOR_ME = 'Viết tài liệu về ';
+/** Bấm một ô là ô nhắn có sẵn câu mở đầu để người dùng viết tiếp rồi nhờ Peto làm. Riêng Tài liệu mở trang trống. */
 export const STARTERS = [
-  { key: 'document', name: 'Tài liệu', note: 'Word, PDF', text: 'Viết tài liệu về ', icon: <DocumentIcon /> },
   { key: 'slides', name: 'Slide', note: 'PowerPoint', text: 'Làm slide về ', icon: <SlidesIcon /> },
   { key: 'sheet', name: 'Bảng tính', note: 'Excel', text: 'Làm bảng tính ', icon: <SheetIcon /> },
   { key: 'diagram', name: 'Sơ đồ', note: 'Lưu đồ, sơ đồ lớp…', text: 'Vẽ sơ đồ ', icon: <DiagramIcon size={18} /> },
 ] as const;
+/** Mọi câu mở đầu mà khung bên phải có thể đặt vào ô nhắn. */
+export const OPENINGS = [WRITE_FOR_ME, ...STARTERS.map(item => item.text)];
 
 /** Thẻ mới: các ô tạo mới, rồi tới tệp và sơ đồ đã có trong cuộc trò chuyện. */
-export default function NewTabView({ conversationId, visible, refreshKey, diagrams, onStart, onOpenDocument, onOpenDiagram, onUnauthorized }: {
+export default function NewTabView({ conversationId, visible, refreshKey, diagrams, onStart, onNewPage, onOpenDocument, onOpenDiagram, onUnauthorized }: {
   conversationId: string | null; visible: boolean; refreshKey: number; diagrams: string[];
   /** Không có thì ẩn các ô tạo mới (hội thoại chỉ còn để xem). */
-  onStart?: (text: string) => void;
+  onStart?: (text: string) => void; onNewPage: () => void;
   onOpenDocument: (item: DocumentSummary) => void; onOpenDiagram: (code: string) => void; onUnauthorized: () => void;
 }) {
   const [files, setFiles] = useState<DocumentSummary[]>([]);
@@ -51,6 +54,7 @@ export default function NewTabView({ conversationId, visible, refreshKey, diagra
     {onStart && <section aria-labelledby="panel-new-title">
       <h3 id="panel-new-title">Tạo mới</h3>
       <div className="panel-new-grid">
+        <button type="button" onClick={onNewPage}><span className="panel-new-icon document"><DocumentIcon /></span><span><strong>Tài liệu</strong><small>Mở trang trống để viết</small></span></button>
         {STARTERS.map(item => <button key={item.key} type="button" onClick={() => onStart(item.text)}>
           <span className={`panel-new-icon ${item.key}`}>{item.icon}</span>
           <span><strong>{item.name}</strong><small>{item.note}</small></span>

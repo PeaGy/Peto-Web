@@ -41,7 +41,7 @@ describe('opensDisclosure', () => {
 describe('ChatMessage', () => {
   const source: WebSource = { url: 'https://example.com/a', title: 'Nguồn A', citation_ids: ['web:21'], kind: 'citation' };
   const view = (writing: boolean) => <ChatMessage message={{ role: 'assistant', content: 'Xem [trang](https://example.com) [web:21]', sources: [source] }}
-    live={writing} writing={writing} onPreview={() => {}} onEdit={() => {}} />;
+    live={writing} writing={writing} onPreview={() => {}} />;
 
   it('câu trả lời đang chạy có aria-busy, xong thì bỏ', () => {
     const { container, rerender } = render(view(true));

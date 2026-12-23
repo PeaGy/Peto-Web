@@ -14,7 +14,7 @@ describe('câu trả lời đang chạy chia khối', () => {
     const html = (single: boolean, writing = false) => {
       const text = single ? `${content}\n\n[khong-dung]: https://example.com` : content;
       const { container, unmount } = render(<ChatMessage message={{ role: 'assistant', content: text }} live={writing}
-        writing={writing} onPreview={() => {}} onEdit={() => {}} />);
+        writing={writing} onPreview={() => {}} />);
       const out = container.querySelector('[data-message-content]')!.innerHTML.replace(/>\s+</g, '><')
         .replace(/_r_[a-z0-9]+_/g, 'id'); // useId khác nhau giữa hai lần vẽ riêng
       unmount();

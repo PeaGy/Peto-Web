@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { ChatMessage } from '../src/features/chat/ChatMessage';
 
 const draw = (content: string) => render(<ChatMessage message={{ role: 'assistant', content }} live={false} writing={false}
-  onPreview={() => {}} onEdit={() => {}} />).container.querySelector('[data-message-content]')!;
+  onPreview={() => {}} />).container.querySelector('[data-message-content]')!;
 
 describe('dấu ngã trong câu trả lời', () => {
   it('"~" cuối câu không gạch ngang cả đoạn ở giữa, đúng câu bị báo ngày 2/12/2026', () => {

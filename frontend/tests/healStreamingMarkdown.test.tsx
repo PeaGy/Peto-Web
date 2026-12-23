@@ -65,7 +65,7 @@ describe('healStreamingMarkdown', () => {
 
 describe('câu trả lời đang chạy hiện Markdown viết dở', () => {
   const show = (content: string, writing: boolean) => render(<ChatMessage message={{ role: 'assistant', content }}
-    live={writing} writing={writing} onPreview={() => {}} onEdit={() => {}} />).container;
+    live={writing} writing={writing} onPreview={() => {}} />).container;
 
   it('đoạn mới mới có dấu ** thì chưa hiện gì', () => {
     const box = show('Đoạn trước xong rồi.\n\n**', true);

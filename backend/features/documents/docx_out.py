@@ -120,7 +120,7 @@ class _Writer:
         self.style_setup()
         if cover is not None:
             self.cover(cover)
-        else:
+        elif self.shown != base.UNTITLED:
             self.title_block()
         self.header_footer(cover)
         self.body(blocks)

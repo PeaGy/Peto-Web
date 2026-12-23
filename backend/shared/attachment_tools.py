@@ -144,7 +144,9 @@ class AttachmentFiles:
             if item.get("document_id"):
                 from storage import documents as document_store
                 if item.get('style') != 'workbook':
-                    document = await document_store.get_document(self.owner, item['document_id'], item['version'])
+                    # Tài liệu Peto tạo mà người dùng sửa tiếp trên trang thì đọc bản mới nhất, không phải bản lúc tạo.
+                    wanted = item['version'] if item.get('style') == 'wordedit' else None
+                    document = await document_store.get_document(self.owner, item['document_id'], wanted)
                     if self.conversation_id and document['conversation_id'] != self.conversation_id:
                         raise ToolError('Tài liệu không thuộc hội thoại này.')
                     self._lines[item['id']] = (document['content'].splitlines(),

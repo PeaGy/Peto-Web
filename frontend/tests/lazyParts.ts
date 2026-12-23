@@ -23,5 +23,6 @@ export async function preloadLazyParts(): Promise<void> {
     import('../src/features/diagrams/DiagramPanel'),
     import('../src/features/documents/SheetView'),
     import('../src/features/documents/WordView'),
+    import('../src/features/documents/page/PageTab'),
   ]);
 }

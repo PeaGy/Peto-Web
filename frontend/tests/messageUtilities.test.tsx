@@ -7,7 +7,7 @@ import { printableResponse, printResponse, responseMarkdown } from '../src/featu
 import type { Message, WebSource } from '../src/shared/api/api';
 
 const sources: WebSource[] = [{ url: 'https://example.com/report', title: 'Báo cáo', citation_ids: ['web:21'], kind: 'citation' }];
-const props = { live: false, writing: false, onPreview: () => {}, onEdit: () => {} };
+const props = { live: false, writing: false, onPreview: () => {} };
 const view = (message: Message, extra: Partial<Parameters<typeof ChatMessage>[0]> = {}) => <ChatMessage {...props} message={message} {...extra} />;
 const readBlob = (blob: Blob) => new Promise<string>((resolve, reject) => {
   const reader = new FileReader();

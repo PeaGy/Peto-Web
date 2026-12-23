@@ -83,7 +83,7 @@ it('Markdown giữ câu trả lời khi metadata sai, không thực thi HTML/JSX
     + '\n\n[Đường dẫn lạ](javascript:alert(1))\n\n```jsx\n<Widget onClick={() => alert(1)} />\n```'
     + '\n\n| Cột |\n| --- |\n| Nội dung |';
   const { container } = render(<ChatMessage message={{ role: 'assistant', content,
-    sources: [null, { url: 'javascript:bad' }] as unknown as WebSource[] }} live={false} writing={false} onPreview={vi.fn()} onEdit={vi.fn()} />);
+    sources: [null, { url: 'javascript:bad' }] as unknown as WebSource[] }} live={false} writing={false} onPreview={vi.fn()} />);
   expect(screen.getByText('Nội dung vẫn đọc được.')).toBeTruthy();
   expect(container.querySelector('script,img,widget,[onerror]')).toBeNull();
   expect(screen.getByText('Đường dẫn lạ').getAttribute('href')).not.toMatch(/^javascript:/);

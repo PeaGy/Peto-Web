@@ -8,19 +8,18 @@ import type { DocumentArtifact } from '../src/shared/api/api';
 const artifact: DocumentArtifact = { id: 'D1', title: 'Bài nghị luận', filename: 'Bài nghị luận.docx', format: 'docx', style: 'essay', pages: 3, version: 1 };
 
 it('mở đúng tệp và phiên bản trong panel, vẫn tải trực tiếp được', () => {
-  const edit = vi.fn();
   const open = vi.fn();
-  render(<DocumentArtifactCard artifact={artifact} onEdit={edit} onOpen={open} />);
+  render(<DocumentArtifactCard artifact={artifact} onOpen={open} />);
   expect(screen.getByRole('link', { name: 'Tải Bài nghị luận.docx' }).getAttribute('href')).toBe('/api/documents/D1/export/docx?version=1');
   fireEvent.click(screen.getByRole('button', { name: 'Mở rộng Bài nghị luận.docx' }));
   expect(open).toHaveBeenCalledWith(artifact);
   fireEvent.click(screen.getByRole('button', { name: 'Sửa nội dung' }));
-  expect(edit).toHaveBeenCalledWith(artifact);
+  expect(open).toHaveBeenCalledTimes(2); // sửa là mở trang soạn trong khung, không còn cửa sổ riêng
   expect(screen.queryByRole('dialog')).toBeNull();
 });
 
 it('lỗi ảnh xem trước không làm mất nút tải tài liệu', () => {
-  render(<DocumentArtifactCard artifact={artifact} onEdit={() => {}} onOpen={() => {}} />);
+  render(<DocumentArtifactCard artifact={artifact} onOpen={() => {}} />);
   fireEvent.error(screen.getByRole('img'));
   expect(screen.getByRole('alert').textContent).toContain('Chưa mở được');
   expect(screen.getByRole('link', { name: 'Tải Bài nghị luận.docx' })).toBeTruthy();
@@ -29,9 +28,8 @@ it('lỗi ảnh xem trước không làm mất nút tải tài liệu', () => {
 });
 
 it('bài thuyết trình hiện số slide, tải PPTX hoặc PDF, không có nút sửa tay', () => {
-  const edit = vi.fn();
   const slides: DocumentArtifact = { id: 'P1', title: 'Thư viện số', filename: 'Thư viện số.pptx', format: 'pptx', style: 'academic', pages: 6, version: 2 };
-  render(<DocumentArtifactCard artifact={slides} onEdit={edit} onOpen={() => {}} />);
+  render(<DocumentArtifactCard artifact={slides} onOpen={() => {}} />);
   expect(screen.getByRole('region', { name: 'Bài thuyết trình Thư viện số.pptx' })).toBeTruthy();
   expect(screen.getByRole('link', { name: 'Tải Thư viện số.pptx' }).getAttribute('href')).toBe('/api/documents/P1/export/pptx?version=2');
   expect(screen.getByRole('link', { name: 'Tải PDF' }).getAttribute('href')).toBe('/api/documents/P1/export/pdf?version=2');
@@ -46,7 +44,7 @@ it('bảng tính hiện lưới thu nhỏ từ số liệu máy chủ, tải XLS
   vi.stubGlobal('fetch', fetchMock);
   const open = vi.fn();
   const sheet: DocumentArtifact = { id: 'S1', title: 'Bảng điểm', filename: 'Bảng điểm.xlsx', format: 'xlsx', style: 'sheet', pages: 2, version: 3 };
-  render(<DocumentArtifactCard artifact={sheet} onEdit={() => {}} onOpen={open} />);
+  render(<DocumentArtifactCard artifact={sheet} onOpen={open} />);
   expect(screen.getByRole('region', { name: 'Bảng tính Bảng điểm.xlsx' })).toBeTruthy();
   expect(screen.getByRole('status').textContent).toContain('Đang mở bảng tính');
   expect(await screen.findByText('Nguyễn Minh Anh')).toBeTruthy();
@@ -65,7 +63,7 @@ it('bảng tính lỗi tải số liệu vẫn giữ nút tải và thử lại 
     .mockResolvedValue({ ok: true, status: 200, json: async () => sheetGrid });
   vi.stubGlobal('fetch', fetchMock);
   const sheet: DocumentArtifact = { id: 'S2', title: 'Chi tiêu', filename: 'Chi tiêu.xlsx', format: 'xlsx', style: 'sheet', pages: 1, version: 1 };
-  render(<DocumentArtifactCard artifact={sheet} onEdit={() => {}} onOpen={() => {}} />);
+  render(<DocumentArtifactCard artifact={sheet} onOpen={() => {}} />);
   expect((await screen.findByRole('alert')).textContent).toContain('Chưa mở được');
   expect(screen.getByRole('link', { name: 'Tải Chi tiêu.xlsx' })).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
@@ -77,7 +75,7 @@ it('tệp Excel Peto đã sửa: thẻ hiện danh sách thay đổi, không t�
   const fetchMock = vi.fn();
   vi.stubGlobal('fetch', fetchMock);
   const open = vi.fn();
-  render(<DocumentArtifactCard artifact={workbookArtifact} onEdit={() => {}} onOpen={open} />);
+  render(<DocumentArtifactCard artifact={workbookArtifact} onOpen={open} />);
   const card = within(screen.getByRole('region', { name: 'Bảng tính Bảng lương.xlsx' }));
   const items = card.getAllByRole('listitem');
   expect(items.map(item => item.textContent)).toEqual(['Hàng 4chèn 1 hàng trống (theo định dạng hàng 3)',
@@ -96,7 +94,7 @@ it('tệp Word Peto đã sửa: thẻ kể các thay đổi theo đoạn, tải 
   const open = vi.fn();
   const edited: DocumentArtifact = { id: 'W1', title: 'Bài tập 05', filename: 'Bài tập 05.docx', format: 'docx', style: 'wordedit', pages: 0,
     version: 1, change_count: 6, changes: ['Xóa Đoạn 2', 'Chèn sau Đoạn 5: 1 bảng', 'Điền Bảng 1, ô hàng 2 cột 1: 0', 'Thay chữ Đoạn 1: BÀI 5', 'Chèn sau Đoạn 7: 1 đoạn'] };
-  render(<DocumentArtifactCard artifact={edited} onEdit={() => {}} onOpen={open} />);
+  render(<DocumentArtifactCard artifact={edited} onOpen={open} />);
   const card = within(screen.getByRole('region', { name: 'Tệp Word Bài tập 05.docx' }));
   expect(card.getAllByRole('listitem').map(item => item.textContent)).toEqual(['Đoạn 2Xóa đoạn', 'Đoạn 5Chèn 1 bảng',
     'Bảng 1Điền ô hàng 2 cột 1: 0', 'Đoạn 1Thay BÀI 5']);

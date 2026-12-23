@@ -9,7 +9,7 @@ const image: ChatAttachment = { id: 'photo', name: 'ảnh.png', mime: 'image/png
 
 function draw(message: Partial<Message> = {}, editor?: ReactNode) {
   return render(<ChatMessage message={{ id: 1, role: 'user', content: 'Bạn xem giúp những tệp này nhé.', ...message }}
-    live={false} writing={false} onEdit={() => {}} onPreview={() => {}} editor={editor} />);
+    live={false} writing={false} onPreview={() => {}} editor={editor} />);
 }
 
 describe('đính kèm của tin nhắn Chat', () => {
@@ -89,7 +89,7 @@ describe('đính kèm của tin nhắn Chat', () => {
     expect(container.querySelector('.bubble.user .user-plain-text')?.textContent).toBe('**Lời nhắn**');
     expect(container.querySelector('.user-message-text')).toBeNull();
     expect(screen.queryByRole('group')).toBeNull();
-    rerender(<ChatMessage message={{ role: 'assistant', content: '**Câu trả lời**' }} live={false} writing={false} onEdit={() => {}} onPreview={() => {}} />);
+    rerender(<ChatMessage message={{ role: 'assistant', content: '**Câu trả lời**' }} live={false} writing={false} onPreview={() => {}} />);
     expect(container.querySelector('.bubble.assistant strong')?.textContent).toBe('Câu trả lời');
     expect(container.querySelector('.user-message-text')).toBeNull();
   });
@@ -102,7 +102,7 @@ describe('đính kèm của tin nhắn Chat', () => {
     expect(screen.queryByText(/Đã chuẩn bị 1 ảnh/)).toBeNull();
     rerender(<ChatMessage message={{ role: 'user', content: 'Xem hình', attachments: [{ ...file,
       document: { ...file.document, status: 'partial', images_unread: 1, notice: 'Có 1 hình Peto chưa xem được.' } }] }}
-      live={false} writing={false} onEdit={() => {}} onPreview={() => {}} />);
+      live={false} writing={false} onPreview={() => {}} />);
     expect(screen.getByText(/1 hình chưa xem được/)).toBeTruthy();
   });
 });

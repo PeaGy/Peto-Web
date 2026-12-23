@@ -304,7 +304,7 @@ Never `ease-in` for UI. Never `transition: all`: list the exact properties.
 | Hover colour/background | 120–150ms |
 | Menus, Dropdown, rotating chevrons | 150–180ms (Dropdown 150, effort menu, composer "+" and the desktop project picker 180, account, conversation, avatar and answer ⋯ menus open 160 / account menu close 110) |
 | Dialogs | 200ms, backdrop 180ms (Settings, and the shared entrance in `shared/ui/dialog.css` for `.text-edit-dialog`, `.confirm-dialog`, `.pasted-text-preview`; the full-screen image viewer only fades) |
-| Right panel of Chat (`panel/rightPanel.css`) | opens 240ms, closes 170ms; the chat follows its edge. At 1100px and below it covers the screen: 260 / 170ms, `--ease-drawer`. Tabs 180ms, tab content 160ms fade, its menus 150ms |
+| Right panel of Chat (`panel/rightPanel.css`) | opens 240ms, closes 170ms; the chat follows its edge. At 1100px and below it covers the screen: 260 / 170ms, `--ease-drawer`. Tabs 180ms, tab content 160ms fade, its menus 150ms; boxes of the page editor 140ms |
 | Sources sheet (1100px and below, and the shared-chat page) | 240ms (24px up; 16px from the right on the shared page) |
 | Notices above the composer (error with "Thử lại", reply recovery) | 180ms, 4px up |
 | A formula still being written (`.math-growing`, opacity 0.55) becoming solid | 160ms opacity |
