@@ -54,7 +54,8 @@ test('Discord memory switch persists across reload and a second device; failures
   dialog = await account(page); toggle = dialog.getByRole('switch', { name: 'Trí nhớ từ bot Discord' });
   await expect(toggle).toBeChecked();
   fail = true;
-  await toggle.uncheck();
+  // Không dùng uncheck(): máy chủ giả báo lỗi ngay nên công tắc có thể đã bật lại trước khi Playwright kịp thấy nó tắt.
+  await toggle.click();
   await expect(dialog.getByRole('alert')).toContainText('Chưa lưu được');
   await expect(toggle).toBeChecked(); await expect(toggle).toBeEnabled();
   expect(enabled).toBe(true); expect(writes).toBe(3);
