@@ -9,9 +9,10 @@ vi.mock('../src/features/documents/documentApi', async original => ({ ...await o
 import { sheetGrid } from './sheetFixture';
 import { preloadLazyParts } from './lazyParts';
 beforeAll(preloadLazyParts);
-const one: api.SavedDocument = { id: 'D1', conversation_id: 'C1', title: 'Bài văn', version: 1, created_at: 1, content: '# Bài văn\nNội dung', format: 'docx', pages: 3, versions: [{ version: 2, title: 'Bản mới', created_at: 2 }, { version: 1, title: 'Bài văn', created_at: 1 }] };
-const two: api.SavedDocument = { ...one, id: 'D2', title: 'Kế hoạch', format: 'pdf', pages: 1 };
-const spies = { onStart: vi.fn(), onEditDocument: vi.fn(), onUnauthorized: vi.fn() };
+// Bài trình chiếu: loại tệp vẫn xem bằng ảnh trang. Tài liệu bằng chữ (trang soạn) có bài kiểm riêng ở PageTab.test.tsx.
+const one: api.SavedDocument = { id: 'D1', conversation_id: 'C1', title: 'Bài văn', version: 1, created_at: 1, content: '{}', format: 'pptx', style: 'clean', pages: 3, versions: [{ version: 2, title: 'Bản mới', created_at: 2 }, { version: 1, title: 'Bài văn', created_at: 1 }] };
+const two: api.SavedDocument = { ...one, id: 'D2', title: 'Kế hoạch', pages: 1 };
+const spies = { onStart: vi.fn(), onUnauthorized: vi.fn() };
 type Opened = { id: string; version?: number };
 /** Khung thật nối với hook thật, như trong App. `open` mở sẵn một tài liệu, không có thì mở Thẻ mới. */
 function Panel({ open, sources = [], diagrams = [], readOnly = false }: { open?: Opened; sources?: { url: string; title: string }[]; diagrams?: string[]; readOnly?: boolean }) {
@@ -36,46 +37,44 @@ const narrowScreen = () => vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: t
 it('Thẻ mới liệt kê tệp; mỗi tệp một thẻ, giữ trang đang xem, tải đúng phiên bản', async () => {
   render(<Panel />);
   expect(tabs()).toEqual(['Thẻ mới*']);
-  fireEvent.click(await frame().findByRole('button', { name: 'Mở Bài văn.docx' }));
+  fireEvent.click(await frame().findByRole('button', { name: 'Mở Bài văn.pptx' }));
   expect(await frame().findByRole('img', { name: 'Bài văn — trang 1' })).toBeTruthy();
-  expect(tabs()).toEqual(['Bài văn.docx*']); // thẻ mới nhường chỗ cho tệp vừa chọn
-  fireEvent.click(frame().getByRole('button', { name: 'Trang sau' }));
+  expect(tabs()).toEqual(['Bài văn.pptx*']); // thẻ mới nhường chỗ cho tệp vừa chọn
+  fireEvent.click(frame().getByRole('button', { name: 'Slide sau' }));
   expect(frame().getByRole('img').getAttribute('src')).toContain('version=1&page=2');
   fireEvent.click(frame().getByRole('button', { name: 'Tải xuống' }));
-  expect(frame().getByRole('menuitem', { name: 'Tải Bài văn.docx' }).getAttribute('href')).toContain('/D1/export/docx?version=1');
+  expect(frame().getByRole('menuitem', { name: 'Tải Bài văn.pptx' }).getAttribute('href')).toContain('/D1/export/pptx?version=1');
   expect(frame().getByRole('menuitem', { name: 'Tải Bài văn.pdf' }).getAttribute('href')).toContain('/D1/export/pdf?version=1');
   fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
   expect(frame().queryByRole('menu')).toBeNull(); // Escape chỉ đóng menu, khung còn nguyên
 
   fireEvent.click(frame().getByRole('button', { name: 'Thẻ mới' }));
-  fireEvent.click(await frame().findByRole('button', { name: 'Mở Kế hoạch.pdf' }));
+  fireEvent.click(await frame().findByRole('button', { name: 'Mở Kế hoạch.pptx' }));
   expect(await frame().findByRole('img', { name: 'Kế hoạch — trang 1' })).toBeTruthy();
-  expect(frame().getByRole('button', { name: 'Trang sau' })).toHaveProperty('disabled', true);
-  expect(tabs()).toEqual(['Bài văn.docx', 'Kế hoạch.pdf*']);
-  fireEvent.click(frame().getByRole('button', { name: 'Sửa nội dung' }));
-  expect(spies.onEditDocument).toHaveBeenCalledWith(two);
+  expect(frame().getByRole('button', { name: 'Slide sau' })).toHaveProperty('disabled', true);
+  expect(tabs()).toEqual(['Bài văn.pptx', 'Kế hoạch.pptx*']);
 
-  fireEvent.click(frame().getByRole('tab', { name: 'Bài văn.docx' }));
-  expect(frame().getByText('Trang 2 / 3')).toBeTruthy();
+  fireEvent.click(frame().getByRole('tab', { name: 'Bài văn.pptx' }));
+  expect(frame().getByText('Slide 2 / 3')).toBeTruthy();
   // Mở lại tệp đang có thẻ thì về thẻ đó, không thêm thẻ.
   fireEvent.click(frame().getByRole('button', { name: 'Thẻ mới' }));
-  fireEvent.click(await frame().findByRole('button', { name: 'Mở Bài văn.docx' }));
-  expect(tabs()).toEqual(['Bài văn.docx*', 'Kế hoạch.pdf']);
+  fireEvent.click(await frame().findByRole('button', { name: 'Mở Bài văn.pptx' }));
+  expect(tabs()).toEqual(['Bài văn.pptx*', 'Kế hoạch.pptx']);
 });
 
 it('đóng khung giữ thẻ, đóng thẻ thì sang thẻ bên cạnh, đóng thẻ cuối là đóng khung', async () => {
   render(<Panel open={{ id: 'D1', version: 1 }} />);
   await frame().findByRole('img');
   fireEvent.click(frame().getByRole('button', { name: 'Thẻ mới' }));
-  fireEvent.click(await frame().findByRole('button', { name: 'Mở Kế hoạch.pdf' }));
+  fireEvent.click(await frame().findByRole('button', { name: 'Mở Kế hoạch.pptx' }));
   fireEvent.click(frame().getByRole('button', { name: 'Đóng khung bên phải' }));
   expect(screen.getByRole('complementary').className).toContain('closing'); // trượt ra rồi mới mất
   await waitFor(() => expect(screen.queryByRole('complementary')).toBeNull());
   fireEvent.keyDown(window, { code: 'KeyB', ctrlKey: true, altKey: true });
-  expect(tabs()).toEqual(['Bài văn.docx', 'Kế hoạch.pdf*']);
-  fireEvent.click(frame().getByRole('button', { name: 'Đóng thẻ Kế hoạch.pdf' }));
-  expect(tabs()).toEqual(['Bài văn.docx*']);
-  fireEvent.keyDown(frame().getByRole('tab', { name: 'Bài văn.docx' }), { key: 'Delete' });
+  expect(tabs()).toEqual(['Bài văn.pptx', 'Kế hoạch.pptx*']);
+  fireEvent.click(frame().getByRole('button', { name: 'Đóng thẻ Kế hoạch.pptx' }));
+  expect(tabs()).toEqual(['Bài văn.pptx*']);
+  fireEvent.keyDown(frame().getByRole('tab', { name: 'Bài văn.pptx' }), { key: 'Delete' });
   await waitFor(() => expect(screen.queryByRole('complementary')).toBeNull());
   fireEvent.click(screen.getByRole('button', { name: 'Bật tắt khung' }));
   expect(tabs()).toEqual(['Thẻ mới*']);
@@ -86,8 +85,8 @@ it('mũi tên đi giữa các thẻ, Escape đóng khung', async () => {
   await frame().findByRole('img');
   fireEvent.click(frame().getByRole('button', { name: 'Thẻ mới' }));
   fireEvent.keyDown(frame().getByRole('tab', { name: 'Thẻ mới' }), { key: 'ArrowLeft' });
-  expect(tabs()).toEqual(['Bài văn.docx*', 'Thẻ mới']);
-  await waitFor(() => expect(document.activeElement).toBe(frame().getByRole('tab', { name: 'Bài văn.docx' })));
+  expect(tabs()).toEqual(['Bài văn.pptx*', 'Thẻ mới']);
+  await waitFor(() => expect(document.activeElement).toBe(frame().getByRole('tab', { name: 'Bài văn.pptx' })));
   fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
   await waitFor(() => expect(screen.queryByRole('complementary')).toBeNull());
 });
@@ -99,20 +98,20 @@ it('ô Tạo mới đưa câu mở đầu ra ô nhắn; hội thoại chỉ xem 
   expect(frame().getByRole('button', { name: 'Mở sơ đồ Luồng mượn sách' })).toBeTruthy();
   unmount();
   render(<Panel readOnly />);
-  expect(await frame().findByRole('button', { name: 'Mở Bài văn.docx' })).toBeTruthy();
+  expect(await frame().findByRole('button', { name: 'Mở Bài văn.pptx' })).toBeTruthy();
   expect(frame().queryByText('Tạo mới')).toBeNull();
 });
 
 it('thẻ trong chat mở bản cũ, có thể chọn lại bản mới đã sửa', async () => {
-  vi.mocked(api.getDocument).mockResolvedValueOnce(one).mockResolvedValueOnce({ ...one, version: 2, content: '# Bản sửa\nNội dung đã sửa', format: null, pages: null });
+  vi.mocked(api.getDocument).mockResolvedValueOnce(one).mockResolvedValueOnce({ ...one, version: 2, title: 'Bản mới' });
   render(<Panel open={{ id: 'D1', version: 1 }} />);
   await screen.findByRole('img');
   expect(api.getDocument).toHaveBeenCalledWith('D1', 1, expect.any(AbortSignal));
   fireEvent.click(screen.getByRole('combobox', { name: 'Phiên bản xem trước' }));
   fireEvent.click(screen.getByRole('option', { name: 'Phiên bản 2' }));
-  expect((await screen.findByRole('article', { name: 'Nội dung tài liệu' })).textContent).toContain('Nội dung đã sửa');
+  expect((await screen.findByRole('img', { name: 'Bản mới — trang 1' })).getAttribute('src')).toContain('version=2');
   fireEvent.click(frame().getByRole('button', { name: 'Tải xuống' }));
-  expect(screen.getByRole('menuitem', { name: 'Tải Bài văn.docx' }).getAttribute('href')).toContain('version=2');
+  expect(screen.getByRole('menuitem', { name: 'Tải Bản mới.pptx' }).getAttribute('href')).toContain('version=2');
 });
 
 it('phản hồi đến muộn của phiên bản trước không đè lên phiên bản đang chọn', async () => {
@@ -125,7 +124,7 @@ it('phản hồi đến muộn của phiên bản trước không đè lên phi�
   const late = { ...one, version: 2, title: 'Đến muộn' };
   // Bản 2 còn đang tải thì tab đã được mở lại ở bản 1.
   fireEvent.click(frame().getByRole('button', { name: 'Thẻ mới' }));
-  fireEvent.click(await frame().findByRole('button', { name: 'Mở Bài văn.docx' }));
+  fireEvent.click(await frame().findByRole('button', { name: 'Mở Bài văn.pptx' }));
   await screen.findByRole('img', { name: 'Bản một — trang 1' });
   await act(async () => resolve(late));
   expect(screen.queryByRole('img', { name: 'Đến muộn — trang 1' })).toBeNull();
@@ -135,12 +134,12 @@ it('tài liệu vừa đổi thì chỉ thẻ đang xem tải lại; thẻ nằm
   render(<Panel open={{ id: 'D1' }} />);
   await screen.findByRole('img');
   fireEvent.click(frame().getByRole('button', { name: 'Thẻ mới' }));
-  fireEvent.click(await frame().findByRole('button', { name: 'Mở Kế hoạch.pdf' }));
+  fireEvent.click(await frame().findByRole('button', { name: 'Mở Kế hoạch.pptx' }));
   await screen.findByRole('img', { name: 'Kế hoạch — trang 1' });
   vi.mocked(api.getDocument).mockClear();
   fireEvent.click(screen.getByRole('button', { name: 'Tài liệu vừa đổi' }));
   await waitFor(() => expect(vi.mocked(api.getDocument).mock.calls.map(call => call[0])).toEqual(['D2']));
-  fireEvent.click(frame().getByRole('tab', { name: 'Bài văn.docx' }));
+  fireEvent.click(frame().getByRole('tab', { name: 'Bài văn.pptx' }));
   await waitFor(() => expect(vi.mocked(api.getDocument).mock.calls.map(call => call[0])).toEqual(['D2', 'D1']));
 });
 
@@ -149,7 +148,7 @@ it('danh sách lỗi có thể thử lại, không làm mất lối đóng khung
   render(<Panel />);
   const error = await screen.findByRole('alert');
   fireEvent.click(within(error).getByRole('button', { name: 'Thử lại' }));
-  expect(await screen.findByRole('button', { name: 'Mở Bài văn.docx' })).toBeTruthy();
+  expect(await screen.findByRole('button', { name: 'Mở Bài văn.pptx' })).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Đóng khung bên phải' })).toBeTruthy();
 });
 

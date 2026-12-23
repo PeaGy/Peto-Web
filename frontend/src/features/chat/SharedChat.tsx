@@ -68,7 +68,7 @@ export default function SharedChat() {
           const files = (source.attachments ?? []).filter(file => file.kind !== 'image' || !file.id).map(file => file.name);
           const documents = (source.documents ?? []).map(item => item.filename || item.title).filter(Boolean);
           return <div key={index} className={`shared-turn ${message.role}`}>
-            <ChatMessage message={message} live={false} writing={false} onPreview={() => {}} onEdit={() => {}}
+            <ChatMessage message={message} live={false} writing={false} onPreview={() => {}}
               onOpenSources={setSourcesIndex} sourceIndex={index} sourcesExpanded={sourcesIndex === index} />
             {files.length > 0 && <p className="shared-files">Tệp đính kèm: {files.join(', ')}</p>}
             {documents.length > 0 && <p className="shared-files">Tài liệu Peto tạo: {documents.join(', ')}</p>}

@@ -43,7 +43,7 @@ import { opensDisclosure } from "../features/chat/disclosure";
 import ChatFileDropZone from '../features/chat/ChatFileDropZone';
 import { useChatDrafts } from '../features/chat/useChatDrafts';
 import { useRightPanel } from '../features/panel/useRightPanel';
-import { STARTERS } from '../features/panel/NewTabView';
+import { OPENINGS } from '../features/panel/NewTabView';
 import { useComposerDock } from '../features/chat/useComposerDock';
 import { useDraftFileActions } from '../features/chat/useDraftFileActions';
 import { editDraftNotice, useEditDraftCheck, type EditDraftNoticeContext } from '../features/chat/useEditDraftCheck';
@@ -52,7 +52,6 @@ import { newChatContext, type NewChatContext } from '../features/chat/chatDrafts
 import { renderConversationDialogs, renderFeatureViews } from './appViews';
 import { useConversationList, useRefreshConversations, useTitlePolling } from './useConversationList';
 import { renderAppSettings, type AppSettingsContext } from './appSettings';
-import DocumentWorkspace from '../features/documents/DocumentWorkspace';
 import RightPanel, { RightPanelIcon } from '../features/panel/RightPanel';
 import { takeConnectorResult } from '../features/connectors/connectorApi';
 import { sendChatTurn, stopChatTurn, type ActiveReply, type ChatRevision, type ChatTurnContext, type StopTicket } from '../features/chat/chatTurn';
@@ -148,8 +147,8 @@ function AppContent() {
   const messageRowsRef = useRef(messages);
   messageRowsRef.current = messages;
   const submitRevisionRef = useRef<((revision: ChatRevision) => Promise<void>) | null>(null);
-  const { panel: rightPanel, panelSession, panelActions, sourcesIndex, closeSources, openSources, documentSelection, documentRefresh,
-    setDocumentRefresh, diagramApi, editDocument, resetPanels } = useRightPanel(view, conversationId);
+  const { panel: rightPanel, panelSession, panelActions, sourcesIndex, closeSources, openSources, documentRefresh,
+    setDocumentRefresh, diagramApi, resetPanels } = useRightPanel(view, conversationId);
   const [webSearch, setWebSearch] = useState<WebSearchMode>("auto");
   // Nhãn Nghiên cứu sâu trên khung nhập (5/12/2026): chỉ cho tin kế tiếp, chỉ với model Peto.
   const [research, setResearch] = useState(false);
@@ -577,7 +576,7 @@ function AppContent() {
   // Ô "Tạo mới" ở khung bên phải: đặt câu mở đầu vào ô nhắn. Chữ đang gõ dở thành phần viết tiếp; bấm ô khác thì chỉ đổi
   // câu mở đầu.
   const startFromPanel = (text: string) => {
-    const old = STARTERS.find(item => draft.startsWith(item.text))?.text ?? '';
+    const old = OPENINGS.find(text => draft.startsWith(text)) ?? '';
     const next = text + draft.slice(old.length);
     setDraft(next);
     requestAnimationFrame(() => {
@@ -715,6 +714,19 @@ function AppContent() {
       return;
     }
     navigate({ pathname: chatRoute(id), search: window.location.search });
+  }
+
+  // Trang trống ở khung bên phải vừa lưu lần đầu khi chưa có hội thoại: máy chủ đã tạo một hội thoại chưa có tên cho nó.
+  // Chuyển sang hội thoại đó tại chỗ, giữ khung đang mở và chữ đang gõ ở ô nhắn; tin nhắn đầu tiên sẽ đặt tên.
+  function adoptConversation(id: string) {
+    void refreshConversations();
+    if (activeProjectId) void refreshProjectChats(activeProjectId);
+    if (conversationIdRef.current !== null || abortRef.current) return;
+    const unsent = snapshotDraft();
+    conversationIdRef.current = id;
+    setConversationId(id);
+    if (viewRef.current === 'chat') navigate({ pathname: chatRoute(id), search: window.location.search }, { replace: true });
+    if (unsent) acceptDraft({ ...unsent, revision: -1, fileIds: [], quote: undefined }, id);
   }
 
   function restoreReply(live: ActiveReply) {
@@ -1167,7 +1179,7 @@ function AppContent() {
               onRetry={(message.stopped || (message.id && message.status === 'incomplete' && message.turn_state !== 'running'))
                 && index === messages.length - 1 && messages[index - 1]?.role === 'user' && messages[index - 1]?.id
                 ? () => void submit({ target: messages[index - 1], text: messages[index - 1].content }) : undefined}
-              onPreview={panelActions.openDocument} onEdit={editDocument} />
+              onPreview={panelActions.openDocument} />
           ))}
           <div ref={bottomRef} />
           <div ref={turnRoomRef} className="turn-room" aria-hidden="true" />
@@ -1252,14 +1264,9 @@ function AppContent() {
       <RightPanel key={panelSession} panel={rightPanel} actions={panelActions} visible={view === 'chat'}
         conversationId={conversationId} refreshKey={documentRefresh} diagrams={diagramCodes} onCloseSources={closeSources}
         sourcesOf={index => messages[index]?.role === 'assistant' ? { sources: messages[index].sources, web: messages[index].work?.web } : null}
-        onStart={readOnly ? undefined : startFromPanel} onEditDocument={editDocument} onUnauthorized={handleUnauthorized} />
+        projectId={activeProjectId} onStart={readOnly ? undefined : startFromPanel} onConversation={adoptConversation} onUnauthorized={handleUnauthorized} />
       </ChatFileDropZone>
       </DiagramContext.Provider>
-      <DocumentWorkspace key={auth.user?.id || 'session'} request={null} selection={documentSelection} onUnauthorized={handleUnauthorized}
-        onDeleted={panelActions.closeDocument} onChanged={item => {
-          setDocumentRefresh(value => value + 1);
-          if (item?.conversation_id === conversationId) panelActions.openDocument(item);
-        }} />
       {accountMenu && (
         <AccountMenu
           place={accountMenu}

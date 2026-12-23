@@ -56,6 +56,7 @@
 .panel-menu-root { position: relative; display: inline-flex; }
 .panel-menu { position: absolute; top: calc(100% + 6px); right: 0; z-index: 20; display: grid; min-width: 240px; transform-origin: top right; animation: panel-menu-in 150ms var(--ease-out); }
 .panel-menu.popup-menu > :is(a, button) { display: grid; gap: 2px; padding: 8px 10px; }
+.panel-menu strong > svg { float: right; margin-top: 2px; }
 .panel-menu strong { font-size: 13px; font-weight: 600; line-height: 1.4; }
 .panel-menu small { color: var(--muted); font-size: 12px; line-height: 1.4; }
 
@@ -151,3 +152,10 @@ html.panel-resizing, html.panel-resizing * { cursor: col-resize !important; user
 :root[data-motion="reduced"] .right-panel.closing { animation-name: panel-fade-out; }
 :root[data-motion="reduced"] :is(.panel-tab, .panel-menu) { animation-name: panel-fade; }
 :root[data-motion="reduced"] .chat-layout.documents-expanded > .chat { transition: none; }
+
+/* Lời báo ngắn trong khung: đang xem bản cũ, tài liệu có bản mới, việc của menu ··· bị lỗi. */
+.page-notice { display: flex; align-items: center; flex-shrink: 0; flex-wrap: wrap; gap: 6px 10px; padding: 9px 16px; border-bottom: 1px solid var(--line); background: var(--panel); font-size: 13px; line-height: 1.5; }
+.page-notice p { flex: 1 1 240px; margin: 0; }
+.page-notice button { min-height: 32px; padding: 0 12px; border: 1px solid var(--line); border-radius: 9px; background: none; color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
+.page-notice button:disabled { opacity: 0.5; cursor: default; }
+@media (hover: hover) and (pointer: fine) { .page-notice button:hover:not(:disabled) { background: var(--panel-2); } }

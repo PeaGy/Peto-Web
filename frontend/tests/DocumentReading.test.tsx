@@ -7,7 +7,7 @@ function draw(document: ChatAttachment['document']) {
   return render(<ChatMessage message={{ id: 1, role: 'user', content: '', attachments: [{
     id: 'scan', name: 'kế-hoạch.pdf', kind: 'file', mime: 'application/pdf', size: 1000,
     url: '/api/attachments/scan', document,
-  }] }} live={false} writing={false} onEdit={() => {}} onPreview={() => {}} />);
+  }] }} live={false} writing={false} onPreview={() => {}} />);
 }
 
 describe('trạng thái đọc tài liệu', () => {

@@ -220,7 +220,7 @@ came second, PowerPoint third and Excel fourth (sections below).
   - **PDF fonts.** Tinos and Cousine are bundled (OFL, metric-compatible with Times New Roman and Courier New), so line
     breaks and page numbers almost match Word. Documents no longer use Noto; the files stay in `assets/fonts`.
   - **Cover data** (`cover.py`). It is a `--- … ---` block of `khóa: giá trị` lines at the very start of the Markdown, so
-    the user can fix a school name or MSSV in "Sửa nội dung" without asking Peto.
+    the user can fix a school name or MSSV without asking Peto (since 2026-12-23 in the cover dialog of the page editor).
     - Keys are matched unaccented, with English aliases. The cover keys are: `trường`, `khoa`, `cơ quan`, `loại`, `môn`,
       `đề tài`, `phụ đề`, `giảng viên` (or `GVHD`), `nhóm`, `lớp`, `nơi`, `ngày` and `logo: anh-N`.
     - `thành viên` is a list of `- Tên | MSSV | ghi chú` lines, 15 at most.
@@ -273,6 +273,41 @@ came second, PowerPoint third and Excel fourth (sections below).
   "Editing uploaded Word files" below.
 - **Tests:** `tests/test_document_features.py`, `test_document_export.py`, `test_document_artifacts.py`,
   `test_document_math.py`.
+
+### Writing on the page (page editor)
+
+A written document (Word or PDF by Peto, or a blank page of the user) opens in the right panel as an editable page
+(`frontend/src/features/documents/page/`, 2026-12-23). Slides, spreadsheets and edited Office uploads are still view-only
+(`isPage` in `documentApi.ts`); Peto changes those.
+- **Markdown stays the stored format.** `pageMarkdown.ts` reads it into a ProseMirror document (MIT, loaded with the first
+  document) and writes it back. Every top-level block remembers its source text, and an untouched block, or one changed
+  back to what it was, is written **word for word**. Only changed blocks are rewritten. `pageMarkdown.test.ts` runs 1500
+  random blocks through both directions. Formulas follow the backend's `extract` rules (`mathText.ts`); if one side
+  changes, change the other.
+- **Title, cover, formulas, pictures, contents** are not text on the page: the title is its own field (the leading `#`
+  heading of the content when it repeats or stands as the title), and the cover block is a card with a dialog
+  (`pageCover.ts`). A picture is `![caption](anh-N)` and is picked from the conversation's images.
+- **Autosave** (`pageSaver.ts`): 1.2s after the last key, at most 8s while typing, one request at a time, again on
+  leaving the page or tab. Network trouble retries by itself. A page over 60,000 characters or refused by the server says
+  so and keeps the text.
+- **Versions** (`storage/documents.autosave`). The user's first change to a version Peto wrote makes a new version
+  (`hand=1`); later saves overwrite it, as long as the last one is under 30 minutes old, and raise `revision`. Peto's versions are never overwritten. At
+  20 versions the oldest one after the first is dropped.
+- **Conflicts.** A save names the version and revision it started from. If a newer one exists the server answers 409 and
+  the page stops saving and asks: keep mine as a new version, or take the new one. When Peto finishes a reply, an open
+  page with nothing unsaved is replaced by Peto's new version; otherwise the same question appears.
+- **Unfinished content is saved.** A broken formula or cover is stored and reported as `problem`; only the download and
+  "Bản Word" fail until it is fixed.
+- **"Bản Word"** renders the pages like the download. Hand-edited versions are rendered on demand and kept only in memory
+  (`jobs.HandPages`, 6 documents or 12 MB); nothing new is written to disk.
+- **Blank page** ("Tài liệu" in "Thẻ mới"): nothing exists on the server until the first text. Without a conversation,
+  `POST /api/documents/pages` makes an untitled one, and `App.adoptConversation` moves there without closing the panel or
+  losing the composer's draft; the first message names it. The placeholder title "Chưa đặt tên" (`export.UNTITLED`) names
+  the file but is not printed.
+- **Peto reads the latest version** of a document it made, so it sees the user's changes in the next turn.
+- **Phones:** the system's selection menu covers a floating bubble, so on touch screens the formatting buttons sit in the
+  bottom bar, which scrolls sideways and stays above the keyboard.
+- Left out by agreement: comments, sharing, suggesting mode, text colour, line spacing, paragraph alignment, emoji.
 
 ### Diagrams in chat (Mermaid)
 
@@ -581,6 +616,19 @@ chat answer into Word, which broke overlines into "xˉ".
 - **Tests:** `backend/tests/test_word_edit.py`, frontend `DocumentArtifactCard.test.tsx` and `RightPanel.test.tsx`.
 
 # Dated log (newest first)
+
+## Writing on the page (2026-12-23, branch `document-editor`)
+
+Second of three packages of the "Như Claude" right panel (`frontend.md`, "One right panel with tabs"). The next one is
+asking Peto about a selected passage. Current behaviour is in "Writing on the page" above.
+- It replaces the dialog with a Markdown text box (`DocumentWorkspace`, removed). "Sửa nội dung" on the card opens the tab.
+  A card of an older version now opens the latest one; older versions are under "Lịch sử phiên bản".
+- New API: `POST /api/documents/pages`, `PUT /{id}/page`, `PATCH /{id}` (rename), `POST /{id}/copy`, `GET /{id}/pages`,
+  `GET /api/documents/images`. New columns on `chat_document_versions`: `hand`, `revision`, `updated_at` (added at startup).
+- Found while trying it in a browser: "/đề mục" closed the slash menu at the space; Esc did not close the picture box
+  because ProseMirror had already taken the key; a new link was typed after the old address instead of replacing it; a
+  list whose extra item was removed again came back with other bullet marks.
+- Tests: `tests/test_document_pages.py`, `pageMarkdown`, `pageSaver`, `PageTab`, and `browser-tests/document-page.spec.ts`.
 
 ## Diagram titles with a colon (2026-11-13, committed on branch `diagram-title-quotes`, not deployed)
 

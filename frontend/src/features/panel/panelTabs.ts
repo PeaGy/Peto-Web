@@ -4,7 +4,8 @@ import type { DocumentSummary } from '../documents/documentApi';
 export type PanelTab =
   | { key: 'new'; kind: 'new' }
   | { key: 'sources'; kind: 'sources'; index: number }
-  | { key: string; kind: 'document'; id: string; version?: number; title?: string; format?: DocumentSummary['format'] }
+  /** ``id`` là null khi trang trống chưa lưu lần nào; ``version`` không có là bản mới nhất. */
+  | { key: string; kind: 'document'; id: string | null; version?: number; title?: string; format?: DocumentSummary['format']; style?: DocumentSummary['style'] }
   | { key: string; kind: 'diagram'; code: string };
 export type DocumentTab = Extract<PanelTab, { kind: 'document' }>;
 
@@ -37,8 +38,13 @@ export function closeTab(state: PanelState, key: string): PanelState {
   return { ...state, tabs, active: state.active === key ? tabs[Math.min(at, tabs.length - 1)].key : state.active };
 }
 
-export function updateDocument(state: PanelState, id: string, change: Partial<Pick<DocumentTab, 'version' | 'title' | 'format'>>): PanelState {
-  const at = state.tabs.findIndex(tab => tab.kind === 'document' && tab.id === id);
+export const documentTab = (state: PanelState, id: string) => state.tabs.find(tab => tab.kind === 'document' && tab.id === id);
+/** Trang trống mới. Khóa không theo mã tài liệu vì mã chỉ có sau lần lưu đầu, và không dùng lại khóa của trang đã đóng. */
+export function newPageTab(state: PanelState, key: string): PanelState {
+  return showTab(state, { key, kind: 'document', id: null, title: 'Chưa đặt tên', format: null });
+}
+export function updateDocument(state: PanelState, key: string, change: Partial<Pick<DocumentTab, 'id' | 'version' | 'title' | 'format' | 'style'>>): PanelState {
+  const at = state.tabs.findIndex(tab => tab.kind === 'document' && tab.key === key);
   if (at < 0) return state;
   const tab = state.tabs[at] as DocumentTab;
   if (Object.entries(change).every(([name, value]) => tab[name as 'title'] === value)) return state;

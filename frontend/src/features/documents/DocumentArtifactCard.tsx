@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { DocumentArtifact } from '../../shared/api/api';
-import { DocumentIcon } from './DocumentWorkspace';
+import { DocumentIcon } from './DocumentIcon';
 import ChangeText from './ChangeText';
 import { SheetIcon, SheetPreview, useSheet } from './SheetPreview';
 import { changeLabel, parseChange } from './workbookChanges';
@@ -94,7 +94,7 @@ function WordEditArtifactCard({ artifact, onOpen }: { artifact: DocumentArtifact
   </section>;
 }
 
-export default function DocumentArtifactCard({ artifact, onEdit, onOpen }: { artifact: DocumentArtifact; onEdit: (artifact: DocumentArtifact) => void; onOpen: (artifact: DocumentArtifact) => void }) {
+export default function DocumentArtifactCard({ artifact, onOpen }: { artifact: DocumentArtifact; onOpen: (artifact: DocumentArtifact) => void }) {
   if (artifact.format === 'xlsx') return artifact.style === 'workbook'
     ? <WorkbookArtifactCard artifact={artifact} onOpen={onOpen} /> : <SheetArtifactCard artifact={artifact} onOpen={onOpen} />;
   if (artifact.style === 'wordedit') return <WordEditArtifactCard artifact={artifact} onOpen={onOpen} />;
@@ -115,6 +115,6 @@ export default function DocumentArtifactCard({ artifact, onEdit, onOpen }: { art
     </div>
     <footer className="artifact-caption">{slides
       ? <><span>PPTX · {artifact.pages} slide · có ghi chú thuyết trình</span><a href={`${base}/export/pdf?version=${artifact.version}`} download={pdfName}>Tải PDF</a></>
-      : <><span>{artifact.format.toUpperCase()} · {artifact.pages} trang xem trước</span><button type="button" onClick={() => onEdit(artifact)}>Sửa nội dung</button></>}</footer>
+      : <><span>{artifact.format.toUpperCase()} · {artifact.pages} trang xem trước</span><button type="button" onClick={() => onOpen(artifact)}>Sửa nội dung</button></>}</footer>
   </section>;
 }

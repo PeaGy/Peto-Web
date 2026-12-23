@@ -9,7 +9,6 @@
 .document-panel-pages { flex: 1; min-height: 0; padding: 20px; overflow: auto; background: var(--panel); }
 .document-panel-pages .artifact-page { max-width: 850px; margin: 0 auto; box-shadow: 0 3px 18px #0002; }
 .document-panel-pages .artifact-page img { display: block; width: 100%; height: auto; }
-.document-panel-pages .document-paper { min-height: 100%; padding: 36px; }
 .document-panel-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100%; text-align: center; padding: 30px 16px; color: var(--muted); font-size: 13px; line-height: 1.7; }
 .document-panel-empty p { max-width: 270px; margin: 8px 0; }
 .document-panel-empty button { border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; color: var(--text); background: var(--bg); cursor: pointer; }
@@ -24,7 +23,6 @@
 @media (max-width: 600px) {
   .chat-tools { padding-inline: 14px; }
   .document-panel-pages { padding: 10px; }
-  .document-panel-pages .document-paper { padding: 24px; }
 }
 
 /* Reading fills the chat pane on every screen; only the controls float above it. */

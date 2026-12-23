@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { ChatMessage } from '../src/features/chat/ChatMessage';
 import { linkParts, splitUserText } from '../src/features/chat/UserPlainText';
 
-const props = { live: false, writing: false, onPreview: () => {}, onEdit: () => {} };
+const props = { live: false, writing: false, onPreview: () => {} };
 
 describe('tin người dùng là chữ thuần (G4.1)', () => {
   it('giữ ký tự Markdown, xuống dòng và khoảng trắng đúng như đã gõ', () => {

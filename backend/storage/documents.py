@@ -10,6 +10,9 @@ from storage import connection as db_connection
 MAX_DOCUMENTS = 100
 MAX_VERSIONS = 20
 MAX_ASSET_BYTES = 32 * 1024 * 1024
+# Các lần tự lưu cách nhau dưới mức này là một đợt sửa, ghi đè lên cùng một phiên bản (23/12/2026).
+SESSION_SECONDS = 30 * 60
+CONFLICT = 'Tài liệu đã có bản mới ở cửa sổ khác. Phần bạn đang viết vẫn được giữ ở đây.'
 
 
 async def init_tables(connection):
@@ -37,6 +40,11 @@ async def init_tables(connection):
     columns = await (await connection.execute('PRAGMA table_info(chat_document_versions)')).fetchall()
     if 'style' not in {column[1] for column in columns}:
         await connection.execute("ALTER TABLE chat_document_versions ADD COLUMN style TEXT NOT NULL DEFAULT 'report'")
+    # hand: phiên bản người dùng tự sửa trên trang, tự lưu ghi đè được; revision tăng mỗi lần ghi đè. Bản Peto tạo thì không.
+    if 'hand' not in {column[1] for column in columns}:
+        await connection.execute('ALTER TABLE chat_document_versions ADD COLUMN hand INTEGER NOT NULL DEFAULT 0')
+        await connection.execute('ALTER TABLE chat_document_versions ADD COLUMN revision INTEGER NOT NULL DEFAULT 0')
+        await connection.execute('ALTER TABLE chat_document_versions ADD COLUMN updated_at REAL')
     # Bài thuyết trình (create_presentation) lưu tệp PPTX ở cột riêng; tài liệu Word/PDF để trống cột này.
     columns = await (await connection.execute('PRAGMA table_info(document_assets)')).fetchall()
     if 'pptx' not in {column[1] for column in columns}:
@@ -55,12 +63,13 @@ async def list_documents(owner, conversation_id):
         if not owns:
             raise HTTPException(404, "Không tìm thấy hội thoại")
         rows = await (await connection.execute("""
-            SELECT d.id, d.conversation_id, v.version, v.title, v.created_at, a.format, a.pages
+            SELECT d.id, d.conversation_id, v.version, v.title, v.created_at, COALESCE(v.updated_at, v.created_at) AS updated_at, v.style,
+                   a.format, a.pages
             FROM chat_documents d JOIN chat_document_versions v ON v.document_id=d.id
             LEFT JOIN document_assets a ON a.document_id=v.document_id AND a.version=v.version
             WHERE d.owner=? AND d.conversation_id=? AND v.version=(
                 SELECT MAX(version) FROM chat_document_versions WHERE document_id=d.id
-            ) ORDER BY v.created_at DESC
+            ) ORDER BY COALESCE(v.updated_at, v.created_at) DESC
         """, (owner, conversation_id))).fetchall()
         return [dict(row) for row in rows]
 
@@ -69,7 +78,8 @@ async def get_document(owner, document_id, version=None):
     async with db_connection.connect() as connection:
         connection.row_factory = aiosqlite.Row
         row = await (await connection.execute("""
-            SELECT d.id, d.conversation_id, v.version, v.title, v.content, v.created_at, v.style, a.format, a.pages
+            SELECT d.id, d.conversation_id, v.version, v.title, v.content, v.created_at, COALESCE(v.updated_at, v.created_at) AS updated_at,
+                   v.style, v.hand, v.revision, a.format, a.pages
             FROM chat_documents d JOIN chat_document_versions v ON v.document_id=d.id
             LEFT JOIN document_assets a ON a.document_id=v.document_id AND a.version=v.version
             WHERE d.id=? AND d.owner=? AND v.version=COALESCE(?, (
@@ -79,13 +89,62 @@ async def get_document(owner, document_id, version=None):
         if not row:
             raise HTTPException(404, "Không tìm thấy tài liệu hoặc phiên bản này")
         versions = await (await connection.execute(
-            "SELECT version, title, created_at FROM chat_document_versions WHERE document_id=? ORDER BY version DESC",
+            "SELECT version, title, created_at, COALESCE(updated_at, created_at) AS updated_at, hand FROM chat_document_versions "
+            "WHERE document_id=? ORDER BY version DESC",
             (document_id,),
         )).fetchall()
         return {**dict(row), "versions": [dict(item) for item in versions]}
 
 
-async def save_document(owner, conversation_id, title, content, document_id=None, base_version=None, *, style='report', assets=None):
+async def _own(connection, owner, document_id):
+    """Phiên bản mới nhất của tài liệu thuộc ``owner``; không phải của họ thì như không có."""
+    connection.row_factory = aiosqlite.Row
+    row = await (await connection.execute("""
+        SELECT v.version, v.revision, v.hand, COALESCE(v.updated_at, v.created_at) AS updated_at
+        FROM chat_documents d JOIN chat_document_versions v ON v.document_id=d.id
+        WHERE d.id=? AND d.owner=? ORDER BY v.version DESC LIMIT 1""", (document_id, owner))).fetchone()
+    if not row:
+        raise HTTPException(404, 'Không tìm thấy tài liệu')
+    return row
+
+
+async def autosave(owner, document_id, title, content, style, base_version, base_revision, *, new_version=False):
+    """Tự lưu bản người dùng đang sửa. Cùng một đợt sửa thì ghi đè lên phiên bản tự sửa mới nhất; bản Peto tạo, đợt sửa cũ
+    hoặc ``new_version`` (khôi phục bản cũ) thì thành phiên bản mới. Đủ 20 phiên bản thì bỏ bản cũ nhất sau bản đầu tiên, để
+    tự lưu không bao giờ bị chặn và bản gốc luôn còn."""
+    now = time.time()
+    async with db_connection.connect() as connection:
+        await connection.execute('BEGIN IMMEDIATE')
+        latest = await _own(connection, owner, document_id)
+        if (latest['version'], latest['revision']) != (base_version, base_revision):
+            raise HTTPException(409, CONFLICT)
+        if latest['hand'] and not new_version and now - latest['updated_at'] < SESSION_SECONDS:
+            await connection.execute('''UPDATE chat_document_versions SET title=?, content=?, style=?, revision=revision+1, updated_at=?
+                WHERE document_id=? AND version=?''', (title, content, style, now, document_id, latest['version']))
+        else:
+            await connection.execute('''INSERT INTO chat_document_versions (document_id, version, title, content, created_at, updated_at,
+                style, hand) VALUES (?, ?, ?, ?, ?, ?, ?, 1)''', (document_id, latest['version'] + 1, title, content, now, now, style))
+            await connection.execute('''DELETE FROM chat_document_versions WHERE document_id=? AND version IN (
+                SELECT version FROM chat_document_versions WHERE document_id=? AND version>(
+                    SELECT MIN(version) FROM chat_document_versions WHERE document_id=?)
+                ORDER BY version LIMIT MAX(0, (SELECT COUNT(*) FROM chat_document_versions WHERE document_id=?)-?))''',
+                (document_id, document_id, document_id, document_id, MAX_VERSIONS))
+        await connection.commit()
+    return await get_document(owner, document_id)
+
+
+async def rename(owner, document_id, title):
+    """Đổi tên phiên bản mới nhất. Không tăng ``revision``: trang đang mở vẫn tự lưu tiếp được."""
+    async with db_connection.connect() as connection:
+        await connection.execute('BEGIN IMMEDIATE')
+        latest = await _own(connection, owner, document_id)
+        await connection.execute('UPDATE chat_document_versions SET title=? WHERE document_id=? AND version=?',
+                                 (title, document_id, latest['version']))
+        await connection.commit()
+    return await get_document(owner, document_id)
+
+
+async def save_document(owner, conversation_id, title, content, document_id=None, base_version=None, *, style='report', assets=None, hand=False):
     async with db_connection.connect() as connection:
         await connection.execute("BEGIN IMMEDIATE")
         if document_id:
@@ -97,7 +156,9 @@ async def save_document(owner, conversation_id, title, content, document_id=None
                 raise HTTPException(404, "Không tìm thấy tài liệu")
             if row[0] != base_version:
                 raise HTTPException(409, "Tài liệu đã có phiên bản mới ở cửa sổ khác. Đóng rồi mở lại để lấy bản mới nhất; bản đang sửa vẫn được giữ ở đây.")
-            if row[0] >= MAX_VERSIONS:
+            count = await (await connection.execute('SELECT COUNT(*) FROM chat_document_versions WHERE document_id=?',
+                                                    (document_id,))).fetchone()
+            if count[0] >= MAX_VERSIONS:
                 raise HTTPException(400, "Tài liệu đã đủ 20 phiên bản. Hãy tạo tài liệu mới từ nội dung cần dùng.")
             version = row[0] + 1
         else:
@@ -114,8 +175,8 @@ async def save_document(owner, conversation_id, title, content, document_id=None
             document_id, version = uuid.uuid4().hex, 1
             await connection.execute("INSERT INTO chat_documents VALUES (?, ?, ?, ?)",
                                      (document_id, owner, conversation_id, time.time()))
-        await connection.execute("INSERT INTO chat_document_versions (document_id, version, title, content, created_at, style) VALUES (?, ?, ?, ?, ?, ?)",
-                                 (document_id, version, title, content, time.time(), style))
+        await connection.execute("INSERT INTO chat_document_versions (document_id, version, title, content, created_at, style, hand) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                                 (document_id, version, title, content, time.time(), style, int(hand)))
         if assets:
             used = await (await connection.execute('''SELECT COALESCE(SUM(length(a.docx)+length(a.pdf)+length(a.preview)
                 +COALESCE(length(a.pptx),0)+COALESCE(length(a.xlsx),0)),0)

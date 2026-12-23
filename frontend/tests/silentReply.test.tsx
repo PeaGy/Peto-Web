@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { ChatMessage } from '../src/features/chat/ChatMessage';
 import type { Message } from '../src/shared/api/api';
 
-const props = { live: false, writing: false, onPreview: () => {}, onEdit: () => {} };
+const props = { live: false, writing: false, onPreview: () => {} };
 const NOTE = 'Peto không viết gì cho lượt này.';
 
 describe('Peto im lặng có chủ đích', () => {

@@ -3,7 +3,7 @@ import { chatMessages, mockPeto, noPageOverflow, openChat } from './fixtures';
 
 // Khung bên phải của Trò chuyện (23/12/2026): thẻ tệp, Thẻ mới với các ô Tạo mới, kéo mép, phóng rộng và chuyển động.
 const versions = [{ version: 1, title: 'Báo cáo thư viện', created_at: 1 }];
-const report = { id: 'D1', conversation_id: 'A', title: 'Báo cáo thư viện', version: 1, created_at: 1, format: 'docx', pages: 3, style: 'report', content: '# Báo cáo', versions };
+const report = { id: 'D1', conversation_id: 'A', title: 'Báo cáo thư viện', version: 1, created_at: 1, format: 'pptx', pages: 3, style: 'clean', content: '{}', versions };
 const notes = { ...report, id: 'D2', title: 'Ghi chú họp nhóm', format: null, pages: null, style: 'classic',
   content: '# Ghi chú họp nhóm\n\nTuần này nhóm chốt phần **thiết kế lớp**.\n\n- Vẽ lại sơ đồ mượn sách\n- Viết phần kiểm thử\n\n| Việc | Ai làm |\n| --- | --- |\n| Sơ đồ | An |\n| Kiểm thử | Bình |' };
 const pageImage = '<svg xmlns="http://www.w3.org/2000/svg" width="794" height="1123"><rect width="794" height="1123" fill="#fff"/><text x="90" y="140" font-size="32">Báo cáo thư viện</text></svg>';
@@ -29,12 +29,12 @@ test('thẻ mới, mở tài liệu và sơ đồ thành thẻ, đóng rồi m�
   await prepare(page);
   await open(page); await settled(page);
   const panel = page.locator('.right-panel');
-  await expect(panel.getByRole('button', { name: 'Mở Báo cáo thư viện.docx' })).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Mở Báo cáo thư viện.pptx' })).toBeVisible();
   await expect(panel.getByRole('button', { name: 'Mở sơ đồ Luồng mượn sách' })).toBeVisible();
   await page.screenshot({ path: info.outputPath('new-tab.png') });
-  await panel.getByRole('button', { name: 'Mở Báo cáo thư viện.docx' }).click();
+  await panel.getByRole('button', { name: 'Mở Báo cáo thư viện.pptx' }).click();
   await expect(panel.getByRole('img', { name: 'Báo cáo thư viện — trang 1' })).toBeVisible();
-  await panel.getByRole('button', { name: 'Trang sau' }).click();
+  await panel.getByRole('button', { name: 'Slide sau' }).click();
   await panel.getByRole('button', { name: 'Tải xuống' }).click();
   await expect(panel.getByRole('menu', { name: 'Tải tài liệu' })).toBeInViewport({ ratio: 1 });
   await page.screenshot({ path: info.outputPath('document.png') });
@@ -47,7 +47,7 @@ test('thẻ mới, mở tài liệu và sơ đồ thành thẻ, đóng rồi m�
   await page.screenshot({ path: info.outputPath('diagram.png') });
   await panel.getByRole('button', { name: 'Thẻ mới' }).click();
   await panel.getByRole('button', { name: 'Mở Ghi chú họp nhóm.docx' }).click();
-  await expect(panel.getByRole('article', { name: 'Nội dung tài liệu' })).toBeVisible();
+  await expect(panel.getByRole('textbox', { name: 'Nội dung tài liệu' })).toBeVisible();
   await page.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
   await page.screenshot({ path: info.outputPath('article-light.png') });
   await noPageOverflow(page);
@@ -55,9 +55,9 @@ test('thẻ mới, mở tài liệu và sơ đồ thành thẻ, đóng rồi m�
   await expect(panel).toBeHidden();
   await open(page);
   const tabs = panel.locator('[data-tab]');
-  await expect(tabs).toHaveText(['Báo cáo thư viện.docx', 'Luồng mượn sách', 'Ghi chú họp nhóm.docx']);
+  await expect(tabs).toHaveText(['Báo cáo thư viện.pptx', 'Luồng mượn sách', 'Ghi chú họp nhóm.docx']);
   await tabs.first().click();
-  await expect(panel.getByText('Trang 2 / 3')).toBeVisible();
+  await expect(panel.getByText('Slide 2 / 3')).toBeVisible();
   if (isMobile) expect(await panel.evaluate(node => node.matches(':modal'))).toBe(true);
 });
 
@@ -72,6 +72,7 @@ test('ô Tạo mới đặt câu mở đầu vào ô nhắn, giữ chữ đang g
   if (isMobile) await expect(page.locator('.right-panel')).toBeHidden();
   else {
     await page.locator('.panel-new-grid').getByRole('button', { name: /Tài liệu/ }).click();
+    await page.getByRole('button', { name: 'Nhờ Peto viết giúp trong chat' }).click();
     await expect(box).toHaveValue('Viết tài liệu về chuyển đổi số');
   }
 });

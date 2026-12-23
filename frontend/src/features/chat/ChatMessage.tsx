@@ -81,7 +81,7 @@ function UserMessageCopy({ text }: { text: string }) {
 }
 
 
-export const ChatMessage = memo(function ChatMessage({ message, live, writing, onPreview, onEdit, onRetry, onRegenerate, variants, onJumpQuote, onOpenSources, sourceIndex = 0, sourcesExpanded, actionsDisabled, editor, researchLabel }: {
+export const ChatMessage = memo(function ChatMessage({ message, live, writing, onPreview, onRetry, onRegenerate, variants, onJumpQuote, onOpenSources, sourceIndex = 0, sourcesExpanded, actionsDisabled, editor, researchLabel }: {
   message: Message; live: boolean; writing: boolean;
   /** Tin của người dùng mở một lượt Nghiên cứu sâu: nhãn xanh trước câu hỏi, như ChatGPT. */
   researchLabel?: boolean;
@@ -90,7 +90,6 @@ export const ChatMessage = memo(function ChatMessage({ message, live, writing, o
   onJumpQuote?: (messageId: number) => void;
   onOpenSources?: (index: number) => void; sourceIndex?: number; sourcesExpanded?: boolean;
   onPreview: (item: { id: string; version: number }) => void;
-  onEdit: (item: { id: string; version: number }) => void;
 }) {
   const hasUserAttachments = message.role === 'user' && Boolean(message.attachments?.length);
   const user = message.role === 'user';
@@ -161,7 +160,7 @@ export const ChatMessage = memo(function ChatMessage({ message, live, writing, o
               {editor || (reportArtifact ? <ResearchReport artifact={reportArtifact} onOpen={onPreview}>{content}</ResearchReport> : content)}
               {message.role === "assistant" && <WebSources sources={message.sources} web={message.work?.web}
                 onOpen={() => onOpenSources?.(sourceIndex)} expanded={sourcesExpanded} />}
-              {message.artifacts?.filter(artifact => artifact !== reportArtifact).map(artifact => <DocumentArtifactCard key={`${artifact.id}-${artifact.version}`} artifact={artifact} onOpen={onPreview} onEdit={onEdit} />)}
+              {message.artifacts?.filter(artifact => artifact !== reportArtifact).map(artifact => <DocumentArtifactCard key={`${artifact.id}-${artifact.version}`} artifact={artifact} onOpen={onPreview} />)}
               {silent && <p className="message-status message-silent">Peto không viết gì cho lượt này.</p>}
               {message.stopped ? <p className="message-stopped">Đã dừng theo yêu cầu của bạn.</p>
                 : message.status === "incomplete" && <p className="message-status">{message.turn_outcome === 'process_restarted'

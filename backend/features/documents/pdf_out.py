@@ -135,7 +135,7 @@ class _Writer:
         story = []
         if cover is not None:
             story.append(_FullPage())
-        else:
+        elif self.shown != base.UNTITLED:
             story.extend(self.title_block())
         entries = base.contents(blocks)
         self.has_contents = any(block.kind == "toc" for block in blocks) and bool(entries)

@@ -752,10 +752,10 @@ it('ô Tạo mới trong cuộc trò chuyện mới: gửi tin đầu xong khung
   await openApp();
   fireEvent.click(screen.getByRole('button', { name: 'Mở khung bên phải' }));
   const panel = screen.getByRole('complementary', { name: 'Khung bên phải' });
-  fireEvent.click(within(panel).getByRole('button', { name: /Tài liệu/ }));
+  fireEvent.click(within(panel).getByRole('button', { name: /Slide/ }));
   const box = screen.getByLabelText('Nhắn cho Peto') as HTMLTextAreaElement;
-  expect(box.value).toBe('Viết tài liệu về ');
-  fireEvent.change(box, { target: { value: 'Viết tài liệu về ong' } });
+  expect(box.value).toBe('Làm slide về ');
+  fireEvent.change(box, { target: { value: 'Làm slide về ong' } });
   fireEvent.click(screen.getByRole('button', { name: 'Gửi', exact: true }));
   expect(await screen.findByText('Xong.')).toBeTruthy();
   expect(screen.getByRole('complementary', { name: 'Khung bên phải' })).toBe(panel);
@@ -764,7 +764,7 @@ it('ô Tạo mới trong cuộc trò chuyện mới: gửi tin đầu xong khung
   await waitFor(() => expect(screen.queryByRole('complementary', { name: 'Khung bên phải' })).toBeNull());
 });
 
-it('yêu cầu file bằng chat thường nhận thẻ xem trước, không mở trình sửa hay bắt bấm tạo lại', async () => {
+it('yêu cầu file bằng chat thường nhận thẻ xem trước, bấm vào thì mở trang soạn ở khung bên phải', async () => {
   const artifact: api.DocumentArtifact = { id: 'D1', title: 'Bài văn', filename: 'Bài văn.docx', format: 'docx', style: 'essay', pages: 2, version: 1 };
   const saved = { ...artifact, conversation_id: 'C', created_at: 1, content: '# Bài văn\nNội dung mẫu', versions: [{ version: 1, title: 'Bài văn', created_at: 1 }] };
   vi.mocked(documentApi.listDocuments).mockResolvedValue({ documents: [saved] });
@@ -786,7 +786,7 @@ it('yêu cầu file bằng chat thường nhận thẻ xem trước, không mở
   expect(document.querySelector('.document-shelf')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Mở rộng Bài văn.docx' }));
   const panel = within(await screen.findByRole('complementary', { name: 'Khung bên phải' }));
-  expect(await panel.findByRole('img', { name: 'Bài văn — trang 1' })).toBeTruthy();
+  expect((await panel.findByRole('textbox', { name: 'Nội dung tài liệu' })).textContent).toBe('Nội dung mẫu');
   expect(screen.getByLabelText('Nhắn cho Peto')).toBeTruthy();
   fireEvent.click(panel.getByRole('button', { name: 'Đóng khung bên phải' }));
   await waitFor(() => expect(screen.queryByRole('complementary', { name: 'Khung bên phải' })).toBeNull());

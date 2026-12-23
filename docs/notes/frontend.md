@@ -343,17 +343,19 @@ One panel with tabs on the right of Chat (`features/panel/`, 2026-12-23) holds d
 - **State** is `useRightPanel` over the pure functions in `panelTabs.ts`. Opening something that has a tab goes to that
   tab. Opening a file from "Thẻ mới" replaces that tab. Closing the panel (Ctrl+Alt+B, Esc, its button) keeps the tabs;
   closing the last tab closes the panel; switching conversations forgets all of them. A new chat that gets its id from
-  its first message keeps the panel open, since only "Thẻ mới" can be there. Diagram tab keys are per opening,
+  its first message or first saved blank page keeps the panel open. Diagram tab keys are per opening,
   not per code, since ‹ › changes the code of a tab.
 - **Contents stay mounted** behind the selected tab, so the page being read and the diagram's zoom survive. A document
   tab reloads after `documentRefresh` only once it is the visible one. Sources are the exception: rendered only while
   shown, so there is never a second `#chat-sources-panel`.
 - **1100px and below** the panel is a modal dialog over the whole screen, and sources stay the 85dvh sheet
   (`SourcesPanel`, also used by the shared-chat page). Closing the sheet returns to the chat, never to another tab.
-- **"Thẻ mới"** has four "Tạo mới" tiles that put an opening phrase in the composer (`STARTERS`, `startFromPanel` in
+- **The "···" button** on the selected document tab: rename, duplicate, version history (written documents), delete.
+- **"Thẻ mới"** has four "Tạo mới" tiles. "Tài liệu" opens a blank page (`documents.md`, "Writing on the page"); the others put an opening phrase in the composer (`STARTERS`, `startFromPanel` in
   `App.tsx`): typed text becomes the rest of the sentence, and another tile swaps only the phrase. On narrow screens this
   runs after the modal dialog has closed, because it makes the composer inert. The tiles are hidden in read-only chats.
   Below them: the conversation's files and diagrams.
+- **Document tab keys** never come from a new page's id, which exists only after its first save (`page:N`, never reused).
 - **Width** (`usePanelResize`): 58% by default, or `min(33.333vw, 480px)` with only sources; each remembers its own width
   (`peto-panel-width`, `peto-sources-width`). The panel keeps 380px and leaves the chat 360px; CSS clamps, so a small
   window does not lose the saved width. Arrow keys 20px (Shift 60), Home/End, double-click resets.
@@ -391,7 +393,7 @@ page, and asking Peto about a selected passage. Left out: Design, 3D, whiteboard
   right-panel.spec.ts` (tabs, starters, dragging, widening, and the slide measured at a tenth of the speed).
 - Measured on an 80-message chat of long replies: opening runs at 12–41 ms a frame, closing 12–24 ms. With the CPU slowed
   four times it drops to a few frames, because the chat text is laid out again as it narrows (as with the sidebar).
-- Not done yet, planned with the editor: the "···" menu on a tab, and a blank page from the "Tài liệu" tile.
+- The "···" menu on a tab and the blank page came with the editor (`documents.md`, "Writing on the page (2026-12-23)").
 
 ## Attachments like Peto Harness, and ↑ recall (2026-12-22, branch `composer-attachments`)
 

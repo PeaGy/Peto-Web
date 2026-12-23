@@ -338,6 +338,10 @@ def fit(image: DocImage, width: float, height: float) -> tuple[float, float]:
     return natural_width * scale, natural_height * scale
 
 
+# Tên tạm của trang người dùng tự viết mà chưa đặt tên: dùng làm tên tệp, không in lên đầu trang.
+UNTITLED = "Chưa đặt tên"
+
+
 def placeholder(block: Block) -> str:
     return f"[Ảnh {block.image}: {block.caption}]" if block.caption else f"[Ảnh {block.image}]"
 

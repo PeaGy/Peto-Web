@@ -1,5 +1,6 @@
 """Bounded document rendering shared by chat tools and download routes."""
 import asyncio
+from collections import OrderedDict
 from contextlib import asynccontextmanager
 from io import BytesIO
 
@@ -59,6 +60,33 @@ class RenderQueue:
 
 
 render_queue = RenderQueue()
+
+
+class HandPages:
+    """Nhớ tạm vài bản PDF của tài liệu người dùng tự sửa, để lật trang ở "Bản Word" không phải dựng lại. Bản tự sửa đổi liên
+    tục nên không ghi vào kho tệp 32 MB của tài khoản."""
+
+    def __init__(self, count: int = 6, size: int = 12 * 1024 * 1024):
+        self.count, self.size = count, size
+        self._items: OrderedDict = OrderedDict()
+
+    def get(self, key):
+        data = self._items.get(key)
+        if data is not None:
+            self._items.move_to_end(key)
+        return data
+
+    def put(self, key, data: bytes) -> None:
+        # Bản cũ hơn của cùng tài liệu không ai xem nữa.
+        for old in [old for old in self._items if old[:3] == key[:3]]:
+            del self._items[old]
+        self._items[key] = data
+        while len(self._items) > 1 and (len(self._items) > self.count or sum(map(len, self._items.values())) > self.size):
+            self._items.popitem(last=False)
+
+
+def page_count(data: bytes) -> int:
+    return len(PdfReader(BytesIO(data)).pages)
 
 
 def render_page(data: bytes, page_number: int = 1) -> bytes:

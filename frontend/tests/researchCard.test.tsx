@@ -104,9 +104,9 @@ describe('tin nhắn Nghiên cứu sâu', () => {
   it('câu hỏi có nhãn Nghiên cứu sâu, câu trả lời có thẻ thay cho nhật ký', () => {
     const { container } = render(<>
       <ChatMessage message={{ role: 'user', content: 'So sánh VF 5' }} live={false} writing={false} researchLabel
-        onPreview={() => {}} onEdit={() => {}} />
+        onPreview={() => {}} />
       <ChatMessage message={{ role: 'assistant', content: '', work: { ms: 0, steps: [], research: base() } }} live writing
-        onPreview={() => {}} onEdit={() => {}} />
+        onPreview={() => {}} />
     </>);
     expect(container.querySelector('.research-label')?.textContent).toBe('Nghiên cứu sâu');
     expect(container.querySelector('.research-card')).not.toBeNull();
@@ -126,7 +126,7 @@ describe('thẻ báo cáo (giai đoạn 3)', () => {
     vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(1200);
     vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(360);
     const onPreview = vi.fn();
-    const { container } = render(<ChatMessage message={reply()} live={false} writing={false} onPreview={onPreview} onEdit={() => {}} />);
+    const { container } = render(<ChatMessage message={reply()} live={false} writing={false} onPreview={onPreview} />);
     const card = container.querySelector('.research-report')!;
     expect(card.querySelector('h1')?.textContent).toBe('So sánh VF 5');
     expect(screen.getByRole('link', { name: 'Tải báo cáo dạng Word' }).getAttribute('href')).toBe('/api/documents/doc1/export/docx?version=2');
@@ -139,15 +139,15 @@ describe('thẻ báo cáo (giai đoạn 3)', () => {
   });
 
   it('báo cáo ngắn vừa khung: không làm mờ, không có nút Xem toàn bộ', () => {
-    const { container } = render(<ChatMessage message={reply()} live={false} writing={false} onPreview={() => {}} onEdit={() => {}} />);
+    const { container } = render(<ChatMessage message={reply()} live={false} writing={false} onPreview={() => {}} />);
     expect(container.querySelector('.research-report-body.expanded')).not.toBeNull();
     expect(screen.queryByRole('button', { name: 'Xem toàn bộ trong chat' })).toBeNull();
   });
 
   it('đang viết, hay chưa có tài liệu: báo cáo là chữ thường như trước', () => {
-    const { container } = render(<ChatMessage message={reply()} live writing onPreview={() => {}} onEdit={() => {}} />);
+    const { container } = render(<ChatMessage message={reply()} live writing onPreview={() => {}} />);
     expect(container.querySelector('.research-report')).toBeNull();
-    const plain = render(<ChatMessage message={reply({ artifacts: [] })} live={false} writing={false} onPreview={() => {}} onEdit={() => {}} />);
+    const plain = render(<ChatMessage message={reply({ artifacts: [] })} live={false} writing={false} onPreview={() => {}} />);
     expect(plain.container.querySelector('.research-report')).toBeNull();
     expect(plain.container.querySelector('[data-message-content] h1')?.textContent).toBe('So sánh VF 5');
   });
