@@ -364,6 +364,15 @@ One panel with tabs on the right of Chat (`features/panel/`, 2026-12-23) holds d
 
 # Dated log (newest first)
 
+## npm security updates (2026-12-23, branch `npm-security`, cut from `document-editor`)
+
+`npm audit` listed 6 packages; `npm audit fix` (no `--force`, no override) brought it to 0: `react-router` 7.18.8 (also the
+new minimum in `package.json`), `dompurify` 3.5.2 and `es-toolkit` 1.54.0 (both ship with Mermaid), `parse5` 8.1.1 through
+`hast-util-from-html` 2.1.0 (rehype-katex) and jsdom, `semver` 6.3.2 (install tooling of pixi-live2d-display). None looked
+reachable on the live site: the router advisories need server rendering and the app is a plain `BrowserRouter`; Mermaid
+calls neither `SAFE_FOR_TEMPLATES` nor `template` from es-toolkit; the browser build of rehype-katex parses with the DOM,
+not parse5; `semver` never enters the bundle.
+
 ## The chat stays at its end when the right panel changes its width (2026-12-23, branch `panel-keep-bottom`)
 
 - Seen on the live site: at the end of a long chat, opening the panel left the reader hundreds of px above the end.
