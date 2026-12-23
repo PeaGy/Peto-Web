@@ -1,4 +1,4 @@
-/* Lưới xem bảng tính trong bảng tài liệu: theo giao diện sáng/tối của app; màu hàng tên cột, hàng xen màu, hàng tổng
+/* Lưới xem bảng tính ở khung bên phải: theo giao diện sáng/tối của app; màu hàng tên cột, hàng xen màu, hàng tổng
    giống tệp Excel (backend sheets/xlsx_out.py) nhưng đổi sang tông tối khi app ở nền tối. */
 .sheet-view {
   --sheet-head: 24px; --sheet-row: 26px; --sheet-rownum: 44px;

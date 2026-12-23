@@ -39,7 +39,7 @@ function SheetArtifactCard({ artifact, onOpen }: { artifact: DocumentArtifact; o
     <header className="artifact-heading">
       <SheetIcon /><button type="button" className="artifact-name" onClick={() => onOpen(artifact)} title={artifact.filename}>{artifact.filename}</button>
       <a className="artifact-icon" href={download} download={artifact.filename} aria-label={`Tải ${artifact.filename}`} data-tip="Tải XLSX"><DownloadIcon /></a>
-      <button type="button" className="artifact-icon" aria-label={`Mở rộng ${artifact.filename}`} data-tip="Mở trong bảng tài liệu" onClick={() => onOpen(artifact)}><ExpandIcon /></button>
+      <button type="button" className="artifact-icon" aria-label={`Mở rộng ${artifact.filename}`} data-tip="Mở ở khung bên phải" onClick={() => onOpen(artifact)}><ExpandIcon /></button>
     </header>
     <div className="artifact-preview-crop">
       {error ? <div className="artifact-page-error" role="alert"><p>Chưa mở được bản xem trước. Tệp có thể đã bị xóa hoặc phiên đăng nhập đã hết hạn.</p><button type="button" onClick={retry}>Thử lại</button></div>
@@ -62,7 +62,7 @@ function WorkbookArtifactCard({ artifact, onOpen }: { artifact: DocumentArtifact
     <header className="artifact-heading">
       <SheetIcon /><button type="button" className="artifact-name" onClick={() => onOpen(artifact)} title={artifact.filename}>{artifact.filename}</button>
       <a className="artifact-icon" href={download} download={artifact.filename} aria-label={`Tải ${artifact.filename}`} data-tip="Tải tệp đã sửa"><DownloadIcon /></a>
-      <button type="button" className="artifact-icon" aria-label={`Mở rộng ${artifact.filename}`} data-tip="Mở trong bảng tài liệu" onClick={() => onOpen(artifact)}><ExpandIcon /></button>
+      <button type="button" className="artifact-icon" aria-label={`Mở rộng ${artifact.filename}`} data-tip="Mở ở khung bên phải" onClick={() => onOpen(artifact)}><ExpandIcon /></button>
     </header>
     {changes.length > 0 ? <ol className="wb-card-log" aria-label="Peto đã sửa">
       {changes.slice(0, SHOWN_CHANGES).map((change, index) => <li key={index}><span className="wb-log-where">{changeLabel(change.where)}</span><ChangeText text={change.text} /></li>)}
@@ -74,7 +74,7 @@ function WorkbookArtifactCard({ artifact, onOpen }: { artifact: DocumentArtifact
 }
 
 /** Tệp Word người dùng Peto đã sửa bằng Theo dõi thay đổi (mẫu "Nhật ký", như bản Excel): danh sách việc Peto đã làm;
- * máy chủ không có Word nên không có ảnh trang, bản xem dựng lại nằm trong bảng tài liệu. */
+ * máy chủ không có Word nên không có ảnh trang, bản xem dựng lại nằm ở khung bên phải. */
 function WordEditArtifactCard({ artifact, onOpen }: { artifact: DocumentArtifact; onOpen: (artifact: DocumentArtifact) => void }) {
   const download = `/api/documents/${encodeURIComponent(artifact.id)}/export/docx?version=${artifact.version}`;
   const changes = (artifact.changes ?? []).map(parseWordChange);
@@ -83,7 +83,7 @@ function WordEditArtifactCard({ artifact, onOpen }: { artifact: DocumentArtifact
     <header className="artifact-heading">
       <DocumentIcon /><button type="button" className="artifact-name" onClick={() => onOpen(artifact)} title={artifact.filename}>{artifact.filename}</button>
       <a className="artifact-icon" href={download} download={artifact.filename} aria-label={`Tải ${artifact.filename}`} data-tip="Tải tệp đã sửa"><DownloadIcon /></a>
-      <button type="button" className="artifact-icon" aria-label={`Mở rộng ${artifact.filename}`} data-tip="Mở trong bảng tài liệu" onClick={() => onOpen(artifact)}><ExpandIcon /></button>
+      <button type="button" className="artifact-icon" aria-label={`Mở rộng ${artifact.filename}`} data-tip="Mở ở khung bên phải" onClick={() => onOpen(artifact)}><ExpandIcon /></button>
     </header>
     {changes.length > 0 ? <ol className="wb-card-log" aria-label="Peto đã sửa">
       {changes.slice(0, SHOWN_CHANGES).map((change, index) => <li key={index}><span className="wb-log-where">{change.where}</span><span>{VERBS[change.kind]} {change.text}</span></li>)}
@@ -108,7 +108,7 @@ export default function DocumentArtifactCard({ artifact, onEdit, onOpen }: { art
     <header className="artifact-heading">
       {slides ? <SlidesIcon /> : <DocumentIcon />}<button type="button" className="artifact-name" onClick={() => onOpen(artifact)} title={artifact.filename}>{artifact.filename}</button>
       <a className="artifact-icon" href={download} download={artifact.filename} aria-label={`Tải ${artifact.filename}`} data-tip="Tải xuống"><DownloadIcon /></a>
-      <button type="button" className="artifact-icon" aria-label={`Mở rộng ${artifact.filename}`} data-tip="Mở trong bảng tài liệu" onClick={() => onOpen(artifact)}><ExpandIcon /></button>
+      <button type="button" className="artifact-icon" aria-label={`Mở rộng ${artifact.filename}`} data-tip="Mở ở khung bên phải" onClick={() => onOpen(artifact)}><ExpandIcon /></button>
     </header>
     <div className="artifact-preview-crop"><PageImage key={preview(1)} src={preview(1)} page={1} title={artifact.title} />
       <button type="button" className="artifact-open-overlay" onClick={() => onOpen(artifact)}>{slides ? 'Xem slide' : 'Xem tài liệu'} <span>· {artifact.pages} {slides ? 'slide' : 'trang'}</span><ExpandIcon /></button>

@@ -69,7 +69,7 @@ export type ChatTurnContext = Pick<Drafts, 'draft' | 'draftFiles' | 'editDrafts'
   setNotice: SetState<string | null>;
   setRetryAvailable: SetState<boolean>;
   setShowJump: SetState<boolean>;
-  setSourcesIndex: SetState<number | null>;
+  closeSources: () => void;
   setStopping: SetState<boolean>;
   setStreaming: SetState<boolean>;
 };
@@ -80,7 +80,7 @@ export async function sendChatTurn(ctx: ChatTurnContext, revision?: ChatRevision
     emptyChat, handleUnauthorized, isSelectedReply, loadFailed, loadingConversation, messages, navigate, nearBottom,
     readOnly, recovery, refreshConversations, replyRef, resolveEdit, retryRevision, saveEdit, setConversationId,
     setDocumentRefresh, setEditTarget, setError, setMessages, setNotice, setRetryAvailable, setShowJump,
-    setSourcesIndex, setStopping, setStreaming, snapshotDraft, stopTicketRef, textareaRef, viewRef, webSearch } = ctx;
+    closeSources, setStopping, setStreaming, snapshotDraft, stopTicketRef, textareaRef, viewRef, webSearch } = ctx;
   // Nghiên cứu sâu chỉ cho câu hỏi mới: sửa lại tin cũ thì gửi như chat thường.
   const research = Boolean(ctx.research) && !revision;
   const text = revision ? revision.text.trim() : messageText(draft);
@@ -106,7 +106,7 @@ export async function sendChatTurn(ctx: ChatTurnContext, revision?: ChatRevision
   if (pendingEdit) saveEdit(pendingEdit);
   const prefix = revision ? messages.slice(0, revisionIndex) : messages;
   // A revised reply replaces the selected message; its source panel must not attach to the new reply by index.
-  if (revision) setSourcesIndex(null);
+  if (revision) closeSources();
   recovery.cancel();
   setRetryAvailable(false);
   retryRevision.current = revision;

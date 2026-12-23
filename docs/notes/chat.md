@@ -1783,7 +1783,8 @@ analyzed three observed public JS bundles with REA (partial scope, no claim abou
 - Web Chat only: backend `shared/source_activity.py`, xai/Claude adapters, WorkLog/service, chat_turns/history;
   frontend `sourceActivity.ts`, `SourceIcon`, `WebSources`, `SourcesPanel`, `sources.css`, App/API/closeWork integration.
   Desktop right panel, narrow-screen 85dvh sheet; query groups collapsed, favicon pill, optional snippet, dark/light,
-  keyboard/focus, exclusive document/diagram panels, close on chat/view change and question revision.
+  keyboard/focus, exclusive document/diagram panels, close on chat/view change and question revision. (Since 2026-12-23
+  sources are a tab of the shared right panel above 1100px: `frontend.md`, "Right panel of Chat".)
 - Related backend runs 108 passed + 43 passed (overlapping), final owned hardening30/pipeline5 passed; frontend
   19 + 148 passed, final UI/API/stage4 rerun31 and trigger13 passed; final browser run24 passed; production build passed.
   No whole-repository rerun claim, new live provider acceptance, physical phone or screen-reader verification.

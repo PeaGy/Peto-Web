@@ -181,6 +181,7 @@ line once it has been tried, and record the result in the area's note file. Paid
 - [ ] Stage 3 recovery: forced production crashes, in-flight memory-deletion races, second owner, project moves/deletes, physical phone/offline network, usage/billing audit — `chat.md`, "Web Chat recovery and data scope — stage 3".
 - [ ] Stage 4 UX on a physical phone and with NVDA/VoiceOver/TalkBack; stage-4 model quality — `chat.md`, "Web Chat UX, evidence and quality — stage 4".
 - [ ] Runtime Device Context on physical devices — `chat.md`, "Web Chat automatic Runtime Device Context".
+- [ ] The tabbed right panel on a physical phone (sliding in, tab strip, sources sheet over it) and with a screen reader — `frontend.md`, "Right panel of Chat".
 - [ ] Sources panel with a live provider, a physical phone and a screen reader — `chat.md`, "Web Chat sources panel from Grok".
 - [ ] Seven Grok UX improvements on a physical phone, a screen reader, Safari and a live provider/VPS — `chat.md`, "Seven Grok-inspired Web Chat UX improvements".
 - [ ] Citation rendering on a physical phone and with real model output — `chat.md`, "Web Chat citation rendering".

@@ -317,9 +317,8 @@ diagram large in a panel on the right (`DiagramPanel.tsx`), where the document p
   - ‹ › and "N / M" walk the conversation's diagrams. `diagramCodes` in `App.tsx` collects them with `diagramBlocks`,
     which reads fences as Markdown does (`~~~`, longer fences, blocks in lists, an unclosed last block) and skips the
     reply still streaming. `normalizeDiagram` makes a card's code (from the hast tree) equal the list's (from raw text).
-  - It reuses the document panel's `<dialog>` and classes: `show()` beside the chat, `showModal()` over the screen at
-    1100px and below. Opening a diagram closes the document panel. Switching conversations, Ctrl+Alt+B and the document
-    panel's button close the diagram.
+  - Since 2026-12-23 a diagram is a tab of the shared right panel (`docs/notes/frontend.md`, "Right panel of Chat"). ‹ ›
+    changes the diagram inside the tab, or moves to the other diagram's own tab when it has one.
 - **Downloads** ("Tải", `diagramExport.ts`) always render the light theme, so a PNG pasted into Word is not a black
   block. PNG at 2×, SVG as rendered, and PDF: a 3× JPEG on one A4 page (portrait or landscape by shape, 36 pt margin),
   written by `pdfFromJpeg` without a library. Canvases stay under 16 M pixels, since iPhone Safari draws a blank image
@@ -402,7 +401,7 @@ slide editor in v1, also the owner's call: changes go through chat and create a 
   - images from Imagine or the web;
   - a check in real PowerPoint: none is installed on this PC, so the custom XML was only checked against the
     schema's element order.
-- **Tests:** `backend/tests/test_presentations.py`, frontend `DocumentArtifactCard.test.tsx` and `DocumentPanel.test.tsx`.
+- **Tests:** `backend/tests/test_presentations.py`, frontend `DocumentArtifactCard.test.tsx` and `RightPanel.test.tsx`.
 
 ### Spreadsheets in chat (`create_spreadsheet`)
 
@@ -466,7 +465,7 @@ with formulas per column). The card shows a light mini grid of the first sheet; 
   - conditional formatting rules, merged title rows, PDF export, manual cell editing;
   - array formulas and newer functions (XLOOKUP, IFS, TEXT…);
   - a check in real Excel or LibreOffice: neither is installed on this PC, so the XML was inspected instead.
-- **Tests:** `backend/tests/test_spreadsheets.py`, frontend `DocumentArtifactCard.test.tsx` and `DocumentPanel.test.tsx`
+- **Tests:** `backend/tests/test_spreadsheets.py`, frontend `DocumentArtifactCard.test.tsx` and `RightPanel.test.tsx`
   (`tests/sheetFixture.ts`).
 
 ### Editing uploaded Excel files (`edit_spreadsheet`)
@@ -579,7 +578,7 @@ chat answer into Word, which broke overlines into "xˉ".
   as tracked insertions, the deletion is struck, and Accept All leaves a clean file. That check also found "F_{\min}"
   drawn as "Fmin□": `omml_out` wrote a function name with no argument as `m:func` with an empty `m:e`, which Word shows
   as an empty slot. A bare function name is now a plain upright run (this also fixes `create_document`).
-- **Tests:** `backend/tests/test_word_edit.py`, frontend `DocumentArtifactCard.test.tsx` and `DocumentPanel.test.tsx`.
+- **Tests:** `backend/tests/test_word_edit.py`, frontend `DocumentArtifactCard.test.tsx` and `RightPanel.test.tsx`.
 
 # Dated log (newest first)
 

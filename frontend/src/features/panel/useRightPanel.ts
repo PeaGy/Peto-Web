@@ -1,0 +1,75 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  CLOSED_PANEL, activeTab, closeTab, pickDiagram, selectTab, showDiagram, showTab, togglePanel, updateDocument, type PanelState,
+} from './panelTabs';
+
+/** Bỏ thẻ Nguồn. Màn hẹp xem nguồn bằng bảng trồi lên, đóng nó là về lại chat chứ không bật thẻ khác ra phủ màn hình. */
+function dropSources(state: PanelState): PanelState {
+  const next = closeTab(state, 'sources');
+  const sheet = activeTab(state)?.kind === 'sources' && window.matchMedia?.('(max-width: 1100px)')?.matches;
+  return sheet && next.open ? { ...next, open: false, expanded: false } : next;
+}
+
+/** Khung bên phải của tab Trò chuyện (23/12/2026): tài liệu, sơ đồ và nguồn là các thẻ trong cùng một khung. Trước đó là ba
+ * bảng riêng, mở bảng này thì mất bảng kia. Đổi hội thoại thì khung đóng và quên các thẻ. */
+export function useRightPanel(view: string, conversationId: string | null) {
+  const [panel, setPanel] = useState<PanelState>(CLOSED_PANEL);
+  const [documentSelection, setDocumentSelection] = useState<{ id: string; version: number; key: number } | null>(null);
+  const [documentRefresh, setDocumentRefresh] = useState(0);
+  const current = panel.open ? activeTab(panel) : null;
+  const sourcesIndex = current?.kind === 'sources' ? current.index : null;
+  const diagram = current?.kind === 'diagram' ? current.code : null;
+
+  const actions = useMemo(() => ({
+    toggle: () => setPanel(togglePanel),
+    close: () => setPanel(state => ({ ...state, open: false, expanded: false })),
+    expand: () => setPanel(state => ({ ...state, expanded: !state.expanded })),
+    newTab: () => setPanel(state => showTab(state, { key: 'new', kind: 'new' })),
+    select: (key: string) => setPanel(state => selectTab(state, key)),
+    closeTab: (key: string) => setPanel(state => closeTab(state, key)),
+    openDocument: (item: { id: string; version?: number; title?: string; format?: 'docx' | 'pdf' | 'pptx' | 'xlsx' | null }) =>
+      setPanel(state => showTab(state, { key: `document:${item.id}`, kind: 'document', id: item.id, version: item.version,
+        ...(item.title ? { title: item.title, format: item.format } : {}) })),
+    updateDocument: (id: string, change: Parameters<typeof updateDocument>[2]) => setPanel(state => updateDocument(state, id, change)),
+    closeDocument: (id: string) => setPanel(state => closeTab(state, `document:${id}`)),
+    openDiagram: (code: string) => setPanel(state => showDiagram(state, code)),
+    pickDiagram: (key: string, code: string) => setPanel(state => pickDiagram(state, key, code)),
+  }), []);
+  const closeSources = useCallback(() => setPanel(dropSources), []);
+  const openSources = useCallback((index: number) => setPanel(state => {
+    const shown = state.open ? activeTab(state) : null;
+    return shown?.kind === 'sources' && shown.index === index ? dropSources(state) : showTab(state, { key: 'sources', kind: 'sources', index });
+  }), []);
+  const diagramApi = useMemo(() => ({ current: diagram, open: actions.openDiagram }), [diagram, actions]);
+  const editDocument = useCallback((item: { id: string; version: number }) => {
+    setDocumentSelection({ id: item.id, version: item.version, key: Date.now() });
+  }, []);
+  // Phiên đăng nhập hết hạn: đóng hết, quên tài liệu đang xem.
+  const [session, setSession] = useState(0);
+  const resetPanels = useCallback(() => { setDocumentSelection(null); setPanel(CLOSED_PANEL); setSession(value => value + 1); }, []);
+
+  useEffect(() => closeSources(), [view, closeSources]);
+  // Cuộc trò chuyện mới vừa có mã vì tin đầu được gửi: khung chỉ có thể đang ở Thẻ mới, để nguyên cho người dùng.
+  const previous = useRef(conversationId);
+  useEffect(() => {
+    if (previous.current !== null && previous.current !== conversationId) resetPanels();
+    previous.current = conversationId;
+  }, [conversationId, resetPanels]);
+  useEffect(() => {
+    if (view !== 'chat') return;
+    const shortcut = (event: KeyboardEvent) => {
+      if (event.ctrlKey && event.altKey && event.code === 'KeyB' && !document.querySelector('.document-workspace[open], .settings-dialog[open]')) {
+        event.preventDefault(); actions.toggle();
+      }
+    };
+    window.addEventListener('keydown', shortcut);
+    return () => window.removeEventListener('keydown', shortcut);
+  }, [view, actions]);
+  return {
+    /** Tăng mỗi lần quên hết thẻ: làm key để khung cũ mất ngay, không trượt ra bằng nội dung của hội thoại trước. */
+    panelSession: session,
+    panel, panelActions: actions, sourcesIndex, closeSources, openSources, documentSelection, documentRefresh, setDocumentRefresh,
+    diagramApi, editDocument, resetPanels,
+  };
+}
+export type RightPanelActions = ReturnType<typeof useRightPanel>['panelActions'];

@@ -1,11 +1,11 @@
 /**
- * Bảng sơ đồ bên phải (phần tải riêng): sơ đồ lớn kéo và phóng được, xem mã, tải PNG/SVG/PDF, mở bằng draw.io để sửa
- * tay. Mở và đóng như bảng tài liệu: màn rộng là bảng cạnh khung chat, dưới 1100px phủ kín màn hình.
+ * Thẻ sơ đồ của khung bên phải (phần tải riêng): sơ đồ lớn kéo và phóng được, xem mã, tải PNG/SVG/PDF, mở bằng draw.io
+ * để sửa tay.
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { DiagramIcon } from "./DiagramCard";
 import { describe, kindNote, sized, svgSize, useDiagram, useDiagramTheme } from "./diagrams";
 import { downloadPdf, downloadPng, downloadSvg, drawioUrl } from "./diagramExport";
+import { PanelMenu } from "../panel/PanelMenu";
 import "./diagramPanel.css";
 
 function Icon({ children }: { children: ReactNode }) {
@@ -14,7 +14,6 @@ function Icon({ children }: { children: ReactNode }) {
       strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{children}</svg>
   );
 }
-const CloseIcon = () => <Icon><path d="M6 6l12 12M18 6 6 18" /></Icon>;
 const DownloadIcon = () => <Icon><path d="M12 4v11m0 0 4.5-4.5M12 15l-4.5-4.5M5 19.5h14" /></Icon>;
 const ExternalIcon = () => <Icon><path d="M14 5h5v5M19 5l-8 8M17 13.5V18a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 5 18V8.5A1.5 1.5 0 0 1 6.5 7H11" /></Icon>;
 const PlusIcon = () => <Icon><path d="M12 5v14M5 12h14" /></Icon>;
@@ -47,7 +46,15 @@ function PanZoom({ svg, label }: { svg: string; label: string }) {
   useLayoutEffect(() => {
     fit();
     if (typeof ResizeObserver === "undefined" || !frame.current) return;
-    const observer = new ResizeObserver(() => fit());
+    // Đổi qua thẻ khác rồi quay lại thì khung về đúng cỡ cũ: giữ chỗ đang xem, chỉ canh lại khi cỡ đổi thật.
+    let last = "";
+    const observer = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect;
+      const size = `${Math.round(width)}x${Math.round(height)}`;
+      if (!width || !height || size === last) return;
+      last = size;
+      fit();
+    });
     observer.observe(frame.current);
     return () => observer.disconnect();
   }, [fit]);
@@ -141,43 +148,25 @@ function PanZoom({ svg, label }: { svg: string; label: string }) {
 
 /** Nút Tải: PNG (nền trắng, dán vào Word), SVG (phóng bao nhiêu cũng nét), PDF (khổ A4, in hay nộp). */
 function DownloadMenu({ code }: { code: string }) {
-  const [open, setOpen] = useState(false);
   const [error, setError] = useState("");
-  const root = useRef<HTMLSpanElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const outside = (event: PointerEvent) => { if (!root.current?.contains(event.target as Node)) setOpen(false); };
-    const key = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      event.stopPropagation(); // chỉ đóng menu, không đóng cả bảng
-      setOpen(false);
-    };
-    document.addEventListener("pointerdown", outside);
-    document.addEventListener("keydown", key, true);
-    return () => {
-      document.removeEventListener("pointerdown", outside);
-      document.removeEventListener("keydown", key, true);
-    };
-  }, [open]);
-  const run = (action: (code: string) => Promise<void>) => {
-    setOpen(false);
+  const run = (close: () => void, action: (code: string) => Promise<void>) => {
+    close();
     setError("");
     action(code).catch(() => setError("Chưa tải được, thử lại nhé."));
   };
   return (
-    <span className="diagram-download" ref={root}>
-      <button type="button" className="diagram-button" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
-        <DownloadIcon />Tải
-      </button>
-      {open && (
-        <span className="diagram-menu popup-menu" role="menu" aria-label="Tải sơ đồ">
-          <button type="button" role="menuitem" onClick={() => run(downloadPng)}><strong>Ảnh PNG</strong><small>Nền trắng, dán vào Word hay slide</small></button>
-          <button type="button" role="menuitem" onClick={() => run(downloadSvg)}><strong>Ảnh SVG</strong><small>Phóng to bao nhiêu cũng nét</small></button>
-          <button type="button" role="menuitem" onClick={() => run(downloadPdf)}><strong>PDF</strong><small>Khổ A4, in hay nộp bài</small></button>
-        </span>
-      )}
+    <>
       {error && <span className="diagram-download-error" role="alert">{error}</span>}
-    </span>
+      <PanelMenu label="Tải xuống" menuLabel="Tải sơ đồ" icon={<DownloadIcon />}>
+        {(close) => (
+          <>
+            <button type="button" role="menuitem" onClick={() => run(close, downloadPng)}><strong>Ảnh PNG</strong><small>Nền trắng, dán vào Word hay slide</small></button>
+            <button type="button" role="menuitem" onClick={() => run(close, downloadSvg)}><strong>Ảnh SVG</strong><small>Phóng to bao nhiêu cũng nét</small></button>
+            <button type="button" role="menuitem" onClick={() => run(close, downloadPdf)}><strong>PDF</strong><small>Khổ A4, in hay nộp bài</small></button>
+          </>
+        )}
+      </PanelMenu>
+    </>
   );
 }
 
@@ -202,15 +191,13 @@ function CodeView({ code }: { code: string }) {
   );
 }
 
-export default function DiagramPanel({ codes, current, onPick, onClose }: {
+/** Nội dung một thẻ sơ đồ. Nút ‹ › đổi sơ đồ ngay trong thẻ. */
+export default function DiagramPanel({ codes, current, onPick }: {
   /** Các sơ đồ của hội thoại theo thứ tự, để chuyển qua lại. */
   codes: string[];
   current: string;
   onPick: (code: string) => void;
-  onClose: () => void;
 }) {
-  const panel = useRef<HTMLDialogElement>(null);
-  const [mobile, setMobile] = useState(() => window.matchMedia?.("(max-width: 1100px)")?.matches ?? false);
   const theme = useDiagramTheme();
   const { svg, error } = useDiagram(current, theme);
   const { kind, title } = useMemo(() => describe(current), [current]);
@@ -219,23 +206,6 @@ export default function DiagramPanel({ codes, current, onPick, onClose }: {
   const index = codes.indexOf(current);
 
   useEffect(() => {
-    const media = window.matchMedia?.("(max-width: 1100px)");
-    if (!media) return;
-    const update = () => setMobile(media.matches);
-    media.addEventListener("change", update);
-    return () => media.removeEventListener("change", update);
-  }, []);
-  useEffect(() => {
-    const element = panel.current;
-    if (!element) return;
-    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    if (mobile) element.showModal(); else element.show();
-    return () => {
-      element.close();
-      if (opener?.isConnected) opener.focus({ preventScroll: true });
-    };
-  }, [mobile]);
-  useEffect(() => {
     let alive = true;
     setLink("");
     void drawioUrl(current).then((url) => { if (alive) setLink(url); });
@@ -243,28 +213,23 @@ export default function DiagramPanel({ codes, current, onPick, onClose }: {
   }, [current]);
 
   return (
-    <dialog ref={panel} className="document-panel diagram-panel" aria-label="Sơ đồ trong hội thoại"
-      aria-modal={mobile ? true : undefined}
-      onCancel={(event) => { event.preventDefault(); onClose(); }}
-      onKeyDown={(event) => { if (!mobile && event.key === "Escape") { event.preventDefault(); onClose(); } }}>
-      <header className="document-panel-head">
-        <DiagramIcon size={18} /><h2>Sơ đồ</h2>
-        <span className="document-panel-count">{index >= 0 ? `${index + 1} / ${codes.length}` : ""}</span>
-        <button type="button" className="artifact-icon diagram-step" aria-label="Sơ đồ trước" data-tip
-          disabled={index <= 0} onClick={() => onPick(codes[index - 1])}>‹</button>
-        <button type="button" className="artifact-icon diagram-step" aria-label="Sơ đồ sau" data-tip
-          disabled={index < 0 || index >= codes.length - 1} onClick={() => onPick(codes[index + 1])}>›</button>
-        <button type="button" className="artifact-icon" aria-label="Đóng bảng sơ đồ" data-tip="Đóng" onClick={onClose}><CloseIcon /></button>
-      </header>
-      <div className="document-panel-toolbar diagram-toolbar">
-        <strong className="diagram-title" title={title}>{title}{kindNote(kind, title) && <small> · {kind}</small>}</strong>
+    <>
+      <div className="panel-toolbar">
+        {codes.length > 1 && index >= 0 && (
+          <span className="panel-pager">
+            <button type="button" aria-label="Sơ đồ trước" data-tip disabled={index === 0} onClick={() => onPick(codes[index - 1])}>‹</button>
+            <span>{`${index + 1} / ${codes.length}`}</span>
+            <button type="button" aria-label="Sơ đồ sau" data-tip disabled={index === codes.length - 1} onClick={() => onPick(codes[index + 1])}>›</button>
+          </span>
+        )}
+        <span className="diagram-title panel-toolbar-space" title={title}>{kindNote(kind, title)}</span>
         <span className="diagram-seg" role="tablist" aria-label="Cách xem sơ đồ">
           <button type="button" role="tab" aria-selected={tab === "diagram"} onClick={() => setTab("diagram")}>Sơ đồ</button>
           <button type="button" role="tab" aria-selected={tab === "code"} onClick={() => setTab("code")}>Mã</button>
         </span>
-        <DownloadMenu code={current} />
-        <a className="diagram-button" href={link || undefined} target="_blank" rel="noopener noreferrer" aria-disabled={!link}
+        <a className="panel-button" href={link || undefined} target="_blank" rel="noopener noreferrer" aria-disabled={!link}
           data-tip="Mở bằng draw.io: sửa tay (thêm làn, kéo lại vị trí) rồi xuất PDF dạng nét vẽ">draw.io<ExternalIcon /></a>
+        <DownloadMenu code={current} />
       </div>
       <div className="diagram-panel-body">
         {error ? (
@@ -280,6 +245,6 @@ export default function DiagramPanel({ codes, current, onPick, onClose }: {
           <p className="diagram-panel-loading" role="status">Đang vẽ sơ đồ…</p>
         )}
       </div>
-    </dialog>
+    </>
   );
 }

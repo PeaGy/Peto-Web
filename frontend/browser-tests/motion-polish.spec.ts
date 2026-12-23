@@ -1,10 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
-import { chatMessages, mockPeto, openSidebar, title } from './fixtures';
+import { chatMessages, closeSources, mockPeto, openSidebar, title } from './fixtures';
 
 // Đợt chỉnh chuyển động 4/12/2026: ngăn kéo thanh bên trên điện thoại, menu ⋯ của hội thoại, hộp Đổi tên, bảng Nguồn,
 // dòng báo lỗi trên ô nhắn; thêm menu +, chọn dự án và menu ⋯ dưới câu trả lời (chủ web báo sót sau lần deploy đầu). Ghi
 // lại mọi chuyển tiếp và hoạt ảnh bắt đầu, rồi so với chế độ Chuyển động: Mượt có trượt hay phóng, Giảm chỉ còn hiện dần.
-const WATCHED = ['sidebar-backdrop', 'sidebar', 'conversation-menu-popup', 'text-edit-dialog', 'sources-panel', 'chat-error',
+const WATCHED = ['sidebar-backdrop', 'sidebar', 'conversation-menu-popup', 'text-edit-dialog', 'sources-panel', 'right-panel', 'chat-error',
   'composer-options', 'composer-sheet', 'response-more-menu'];
 
 async function record(page: Page) {
@@ -94,12 +94,14 @@ for (const motion of ['full', 'reduced'] as const) {
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog', { name: 'Đổi tên hội thoại' })).toBeHidden();
 
-    // Bảng Nguồn: máy tính trượt từ phải, điện thoại trồi lên.
+    // Nguồn: máy tính là thẻ trong khung bên phải trượt từ mép phải, điện thoại là bảng trồi lên.
     await page.getByRole('button', { name: title, exact: true }).click();
     await page.getByRole('button', { name: 'Mở 1 nguồn tham khảo' }).click();
     await expect(page.locator('.sources-panel')).toBeVisible();
-    await seen.saw([`sources-panel @sources-panel-${fade || (isMobile ? 'up' : 'in')}`]);
-    await page.getByRole('button', { name: 'Đóng bảng nguồn' }).click();
+    await seen.saw([isMobile ? `sources-panel @sources-panel-${fade || 'up'}` : `right-panel @${fade ? 'panel-fade' : 'right-panel-in'}`]);
+    await closeSources(page);
+    if (!isMobile) await seen.saw([`right-panel @${fade ? 'panel-fade-out' : 'right-panel-out'}`]);
+    await expect(page.locator('.sources-panel')).toHaveCount(0);
 
     // Menu ⋯ dưới câu trả lời.
     await page.locator('article.bubble.assistant').last().getByRole('button', { name: 'Thêm thao tác' }).click();

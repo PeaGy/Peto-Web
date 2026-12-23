@@ -49,9 +49,30 @@ function SourceGroup({ call, items }: { call: WebCall; items: DisplaySource[] })
   </section>;
 }
 
-export default function SourcesPanel({ sources, web, onClose }: { sources?: WebSource[]; web?: WebActivity; onClose: () => void }) {
+/** Danh sách nguồn của một câu trả lời: nằm trong thẻ Nguồn của khung bên phải, hoặc trong bảng trồi lên ở màn hẹp. */
+export function SourcesList({ sources, web }: { sources?: WebSource[]; web?: WebActivity }) {
   const activity = useMemo(() => normalizeWeb(web), [web]);
   const items = useMemo(() => mergeDisplaySources(sources, activity), [sources, activity]);
+  const byUrl = new Map(items.map(source => [source.url, source]));
+  const assigned = new Set(activity?.calls.flatMap(call => call.source_urls) ?? []);
+  const unassigned = items.filter(source => !assigned.has(source.url));
+  const groups: { title: string; items: DisplaySource[]; access?: DisplaySource['access'] }[] = activity?.calls.length ? [{ title: 'Nguồn tham khảo khác', items: unassigned }] : [
+    { title: 'Nguồn trích dẫn', items: unassigned.filter(source => source.kind === 'citation') },
+    { title: 'Trang đã mở', access: 'page', items: unassigned.filter(source => source.kind !== 'citation' && source.access === 'page') },
+    { title: 'Kết quả công cụ', access: 'tool', items: unassigned.filter(source => source.kind !== 'citation' && source.access === 'tool') },
+    { title: 'Kết quả tìm kiếm', access: 'search', items: unassigned.filter(source => source.kind !== 'citation' && (!source.access || source.access === 'search') && (source.kind === 'result' || source.access === 'search')) },
+    { title: 'Nguồn tham khảo', items: unassigned.filter(source => !source.kind && !source.access) },
+  ];
+  return <div className="sources-panel-scroll" tabIndex={0} role="region" aria-label="Danh sách nguồn">
+    {activity?.calls.map(call => <SourceGroup key={call.id} call={call} items={call.source_urls.flatMap(url => byUrl.has(url) ? [byUrl.get(url)!] : [])} />)}
+    {groups.filter(group => group.items.length).map(group => <section key={group.title} className="source-ungrouped"><h3>{group.title}<span>{group.items.length}</span></h3><SourceCards items={group.items} showEvidence groupAccess={group.access} /></section>)}
+    {activity?.truncated && <p className="source-limit-note">Đang hiển thị phần nguồn đã được lưu trong giới hạn của lượt này.</p>}
+    {!items.length && !activity?.calls.length && <p className="source-query-empty">Chưa có nguồn để hiển thị.</p>}
+  </div>;
+}
+
+/** Nguồn đứng riêng: bảng trồi lên ở điện thoại, và bảng cạnh chat trong trang chia sẻ (trang đó không có khung thẻ). */
+export default function SourcesPanel({ sources, web, onClose }: { sources?: WebSource[]; web?: WebActivity; onClose: () => void }) {
   const panel = useRef<HTMLDialogElement>(null);
   const close = useRef<HTMLButtonElement>(null);
   const opener = useRef<HTMLElement | null>(null);
@@ -75,16 +96,6 @@ export default function SourcesPanel({ sources, web, onClose }: { sources?: WebS
     close.current?.focus({ preventScroll: true });
     return () => element.close();
   }, [sheet]);
-  const byUrl = new Map(items.map(source => [source.url, source]));
-  const assigned = new Set(activity?.calls.flatMap(call => call.source_urls) ?? []);
-  const unassigned = items.filter(source => !assigned.has(source.url));
-  const groups: { title: string; items: DisplaySource[]; access?: DisplaySource['access'] }[] = activity?.calls.length ? [{ title: 'Nguồn tham khảo khác', items: unassigned }] : [
-    { title: 'Nguồn trích dẫn', items: unassigned.filter(source => source.kind === 'citation') },
-    { title: 'Trang đã mở', access: 'page', items: unassigned.filter(source => source.kind !== 'citation' && source.access === 'page') },
-    { title: 'Kết quả công cụ', access: 'tool', items: unassigned.filter(source => source.kind !== 'citation' && source.access === 'tool') },
-    { title: 'Kết quả tìm kiếm', access: 'search', items: unassigned.filter(source => source.kind !== 'citation' && (!source.access || source.access === 'search') && (source.kind === 'result' || source.access === 'search')) },
-    { title: 'Nguồn tham khảo', items: unassigned.filter(source => !source.kind && !source.access) },
-  ];
   return <dialog ref={panel} id="chat-sources-panel" className="sources-panel" role={sheet ? 'dialog' : 'complementary'} aria-modal={sheet ? true : undefined}
     aria-label="Nguồn tham khảo" onCancel={event => { event.preventDefault(); onClose(); }}
     onClick={event => { if (sheet && event.target === event.currentTarget && event.clientY < event.currentTarget.getBoundingClientRect().top) onClose(); }}
@@ -100,11 +111,6 @@ export default function SourcesPanel({ sources, web, onClose }: { sources?: WebS
     <header className="sources-panel-head"><h2>Nguồn</h2><button ref={close} type="button" className="sources-panel-close" aria-label="Đóng bảng nguồn" onClick={onClose}>
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
     </button></header>
-    <div className="sources-panel-scroll" tabIndex={0} role="region" aria-label="Danh sách nguồn">
-      {activity?.calls.map(call => <SourceGroup key={call.id} call={call} items={call.source_urls.flatMap(url => byUrl.has(url) ? [byUrl.get(url)!] : [])} />)}
-      {groups.filter(group => group.items.length).map(group => <section key={group.title} className="source-ungrouped"><h3>{group.title}<span>{group.items.length}</span></h3><SourceCards items={group.items} showEvidence groupAccess={group.access} /></section>)}
-      {activity?.truncated && <p className="source-limit-note">Đang hiển thị phần nguồn đã được lưu trong giới hạn của lượt này.</p>}
-      {!items.length && !activity?.calls.length && <p className="source-query-empty">Chưa có nguồn để hiển thị.</p>}
-    </div>
+    <SourcesList sources={sources} web={web} />
   </dialog>;
 }
