@@ -57,7 +57,7 @@ function useNarrow() {
 
 /** Khung bên phải của Trò chuyện, theo khung của Claude: các thẻ ở trên, nội dung một thẻ ở dưới, kéo mép trái để đổi độ
  * rộng. Màn từ 1100px trở xuống thì khung phủ kín, riêng Nguồn vẫn là bảng trồi lên từ đáy như trước. */
-export default function RightPanel({ panel: live, actions, visible, conversationId, projectId = null, refreshKey, diagrams, sourcesOf, onCloseSources, onStart, onConversation, onUnauthorized }: {
+export default function RightPanel({ panel: live, actions, visible, conversationId, projectId = null, refreshKey, diagrams, sourcesOf, onCloseSources, onStart, onConversation, onDocumentsChanged, onUnauthorized }: {
   panel: PanelState; actions: RightPanelActions;
   /** Tab Trò chuyện đang hiện. */
   visible: boolean; conversationId: string | null; projectId?: string | null; refreshKey: number; diagrams: string[];
@@ -65,7 +65,9 @@ export default function RightPanel({ panel: live, actions, visible, conversation
   onCloseSources: () => void;
   onStart?: (text: string) => void;
   /** Trang trống vừa lưu lần đầu khi chưa có hội thoại: máy chủ đã tạo hội thoại này. */
-  onConversation?: (id: string) => void; onUnauthorized: () => void;
+  onConversation?: (id: string) => void;
+  /** Tên hay danh sách tài liệu vừa đổi: cuộc trò chuyện chưa có tin nhắn được gọi bằng tên tài liệu. */
+  onDocumentsChanged?: () => void; onUnauthorized: () => void;
 }) {
   const element = useRef<HTMLDialogElement>(null);
   const strip = useRef<HTMLDivElement>(null);
@@ -103,6 +105,8 @@ export default function RightPanel({ panel: live, actions, visible, conversation
     if (!dialog || !mounted) return;
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     if (narrow) dialog.showModal(); else dialog.show();
+    // Khung tự mở khi tải trang: trình duyệt đưa focus vào thẻ đầu và tô viền như đang dùng bàn phím. Để focus ở chính khung.
+    if (!opener || opener === document.body) dialog.focus({ preventScroll: true });
     return () => {
       // Người dùng đã bấm sang chỗ khác trong lúc khung trượt ra thì đừng giật focus về nút cũ.
       const mine = dialog.contains(document.activeElement) || document.activeElement === document.body;
@@ -164,12 +168,12 @@ export default function RightPanel({ panel: live, actions, visible, conversation
       onVersion={version => actions.updateDocument(tab.key, { version })}
       onInfo={item => actions.updateDocument(tab.key, { title: item.title, format: item.format, style: item.style })}
       onCreated={item => { actions.updateDocument(tab.key, { id: item.id }); if (!conversationId) onConversation?.(item.conversation_id); }}
-      onAskPeto={onStart && (() => { actions.closeTab(tab.key); start(WRITE_FOR_ME); })} onUnauthorized={onUnauthorized} />;
+      onTitled={onDocumentsChanged} onAskPeto={onStart && (() => { actions.closeTab(tab.key); start(WRITE_FOR_ME); })} onUnauthorized={onUnauthorized} />;
   }
 
   return <>
     {sheet && <SourcesPanel key={sheet.index} {...sourcesOf(sheet.index)} onClose={onCloseSources} />}
-    <dialog ref={element} id="right-panel" role={narrow ? 'dialog' : 'complementary'} aria-label="Khung bên phải" aria-modal={narrow && open ? true : undefined}
+    <dialog ref={element} id="right-panel" tabIndex={-1} role={narrow ? 'dialog' : 'complementary'} aria-label="Khung bên phải" aria-modal={narrow && open ? true : undefined}
       className={`right-panel${closing ? ' closing' : ''}${sourcesOnly ? ' sources-only' : ''}`}
       style={width ? { ['--panel-width' as string]: `${width}px` } : undefined}
       onCancel={event => { event.preventDefault(); actions.close(); }}
@@ -203,7 +207,7 @@ export default function RightPanel({ panel: live, actions, visible, conversation
       {asking?.kind === 'rename' && <TextEditDialog title="Đổi tên tài liệu" value={newName} busy={working} onChange={setNewName} onClose={() => setAsking(null)}
         onSave={() => void act(async () => { if (newName.trim()) await handles.current.get(asking.tab.key)?.rename(newName.trim()); })} />}
       {asking?.kind === 'delete' && <ProjectConfirm title={`Xóa ${tabName(asking.tab)}?`} busy={working} onClose={() => setAsking(null)}
-        onConfirm={() => void act(async () => { await handles.current.get(asking.tab.key)?.flush(); await deleteDocument(asking.tab.id!); actions.closeTab(asking.tab.key); })}>
+        onConfirm={() => void act(async () => { await handles.current.get(asking.tab.key)?.flush(); await deleteDocument(asking.tab.id!); onDocumentsChanged?.(); actions.closeTab(asking.tab.key); })}>
         <p>Tài liệu và mọi phiên bản sẽ mất hẳn, không khôi phục được.</p></ProjectConfirm>}
       {problem && <div className="page-notice" role="alert"><p>{problem}</p><button type="button" onClick={() => setProblem('')}>Đóng</button></div>}
       <div id="right-panel-content" className="panel-content">

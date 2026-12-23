@@ -301,7 +301,7 @@ A written document (Word or PDF by Peto, or a blank page of the user) opens in t
 - **"Bản Word"** renders the pages like the download. Hand-edited versions are rendered on demand and kept only in memory
   (`jobs.HandPages`, 6 documents or 12 MB); nothing new is written to disk.
 - **Blank page** ("Tài liệu" in "Thẻ mới"): nothing exists on the server until the first text. Without a conversation,
-  `POST /api/documents/pages` makes an untitled one, and `App.adoptConversation` moves there without closing the panel or
+  `POST /api/documents/pages` makes an untitled one (shown under the page's title, see `frontend.md`, "Right panel of Chat"), and `App.adoptConversation` moves there without closing the panel or
   losing the composer's draft; the first message names it. The placeholder title "Chưa đặt tên" (`export.UNTITLED`) names
   the file but is not printed.
 - **Peto reads the latest version** of a document it made, so it sees the user's changes in the next turn.
@@ -616,6 +616,17 @@ chat answer into Word, which broke overlines into "xˉ".
 - **Tests:** `backend/tests/test_word_edit.py`, frontend `DocumentArtifactCard.test.tsx` and `RightPanel.test.tsx`.
 
 # Dated log (newest first)
+
+## Chats that hold only a page can be found again (2026-12-23, branch `page-chat-title`)
+
+Seen on the live site: a chat made by a blank page was called "Chưa có tiêu đề", and after F5 it looked empty because the
+panel stays closed.
+- `list_conversations` shows the title of the chat's first titled document while the chat has no title of its own
+  (`SHOWN_TITLE`, also used by search). Nothing is stored: renaming the document renames the chat, chats made earlier get a
+  name too, and the first message still names it. A page never given a title leaves the chat untitled.
+- Opening a chat with no messages opens its newest document (`reopenDocument` in `App.tsx`); chats with messages still open
+  with the panel closed. A panel that opens by itself keeps focus on the panel, so no tab gets a focus ring.
+- Tests: `test_document_pages.py`, `PageTab.test.tsx`, `browser-tests/document-page.spec.ts`.
 
 ## Writing on the page (2026-12-23, branch `document-editor`)
 

@@ -34,6 +34,9 @@ export function useRightPanel(view: string, conversationId: string | null) {
       setPanel(state => showTab(state, { key: documentTab(state, item.id)?.key ?? `document:${item.id}`, kind: 'document', id: item.id,
         version: item.format !== undefined && isPage(item) ? undefined : item.version,
         ...(item.title ? { title: item.title, format: item.format, style: item.style } : {}) })),
+    /** Mở lại tài liệu của một cuộc trò chuyện chưa có tin nhắn, trừ khi người dùng đã kịp mở thứ khác. */
+    reopenDocument: (item: DocumentSummary) => setPanel(state => state.tabs.length ? state
+      : showTab(state, { key: `document:${item.id}`, kind: 'document', id: item.id, title: item.title, format: item.format, style: item.style })),
     newPage: () => { const key = `page:${++pageCount}`; setPanel(state => newPageTab(state, key)); },
     updateDocument: (key: string, change: Parameters<typeof updateDocument>[2]) => setPanel(state => updateDocument(state, key, change)),
     openDiagram: (code: string) => setPanel(state => showDiagram(state, code)),

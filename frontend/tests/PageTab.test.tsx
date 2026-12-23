@@ -20,7 +20,7 @@ let store: Record<number, string>, title: string, revision: number;
 const latest = () => Math.max(...Object.keys(store).map(Number));
 const item = (version = latest(), extra: Partial<api.SavedDocument> = {}): api.SavedDocument => ({ id: 'D1', conversation_id: 'C1', title, version, created_at: 1, content: store[version], format: 'docx', pages: null, style: 'report', revision,
   versions: Object.keys(store).map(Number).reverse().map(number => ({ version: number, title, created_at: number, hand: number > 1 ? 1 : 0 })), ...extra });
-const spies = { onStart: vi.fn(), onConversation: vi.fn(), onUnauthorized: vi.fn() };
+const spies = { onStart: vi.fn(), onConversation: vi.fn(), onDocumentsChanged: vi.fn(), onUnauthorized: vi.fn() };
 function Panel({ blank, conversationId = 'C1', readOnly }: { blank?: boolean; conversationId?: string | null; readOnly?: boolean }) {
   const { panel, panelActions, closeSources, documentRefresh, setDocumentRefresh } = useRightPanel('chat', conversationId);
   useEffect(() => { if (blank) panelActions.newTab(); else panelActions.openDocument({ id: 'D1', version: 1, title: 'Bài văn', format: 'docx', style: 'report' }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -54,6 +54,7 @@ it('mở thẻ cũ ra bản mới nhất để gõ thẳng; sửa tên thì tự
   expect(screen.getByRole('tab', { name: 'Bài văn mới.docx' })).toBeTruthy();
   await status('Đã lưu');
   expect(api.savePage).toHaveBeenCalledTimes(1);
+  expect(spies.onDocumentsChanged).toHaveBeenCalledTimes(1); // danh sách hội thoại có thể đang gọi chat bằng tên này
   expect(vi.mocked(api.savePage).mock.calls[0].slice(0, 3)).toEqual(['D1', { title: 'Bài văn mới', content: '# Bài văn mới\n\nĐoạn *một*.\n\n+ gạch', style: 'report' }, { id: 'D1', version: 1, revision: 0 }]);
 });
 

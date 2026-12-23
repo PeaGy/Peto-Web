@@ -27,6 +27,28 @@ async def test_blank_page_without_a_chat_makes_an_untitled_one(client):
     assert [chat['title'] for chat in chats if chat['id'] == page['conversation_id']] == ['Tên từ tin đầu']
 
 
+async def shown_title(client, chat, query=''):
+    rows = (await client.get('/api/conversations', params={'query': query} if query else None)).json()['conversations']
+    return next((row['title'] for row in rows if row['id'] == chat), None)
+
+
+async def test_chat_with_only_a_page_is_called_by_the_page_until_a_message_names_it(client):
+    page = await blank(client, content='x')
+    chat = page['conversation_id']
+    assert await shown_title(client, chat) == ''
+    page = (await save(client, {**page, 'title': 'Kế hoạch Tết'}, 'x')).json()
+    assert await shown_title(client, chat) == 'Kế hoạch Tết'
+    assert await shown_title(client, chat, 'ke hoach') == 'Kế hoạch Tết'
+    await blank(client, title='Trang thứ hai', conversation_id=chat)
+    assert await shown_title(client, chat) == 'Kế hoạch Tết'
+    await client.patch(f"/api/documents/{page['id']}", json={'title': 'Kế hoạch Tết 2027'})
+    assert await shown_title(client, chat) == 'Kế hoạch Tết 2027'
+    await client.delete(f"/api/documents/{page['id']}")
+    assert await shown_title(client, chat) == 'Trang thứ hai'
+    await db.set_title_if_empty(chat, 'Tên từ tin đầu')
+    assert await shown_title(client, chat) == 'Tên từ tin đầu'
+
+
 async def test_refused_page_leaves_no_empty_chat(client, monkeypatch):
     before = (await client.get('/api/conversations')).json()['conversations']
     monkeypatch.setattr(store, 'MAX_DOCUMENTS', 0)

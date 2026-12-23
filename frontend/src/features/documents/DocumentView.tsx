@@ -28,13 +28,13 @@ function note(current: SavedDocument) {
 
 /** Nội dung một thẻ tài liệu của khung bên phải. Tài liệu bằng chữ là trang soạn (PageTab); slide, bảng tính và tệp Word đã
  * sửa thì xem, chọn phiên bản và tải xuống ở đây. ``id`` là null khi đây là trang trống chưa lưu lần nào. */
-export default function DocumentView({ id, version, conversationId, projectId, visible, refreshKey, editable, onVersion, onInfo, onCreated, onAskPeto, onUnauthorized, ref }: {
+export default function DocumentView({ id, version, conversationId, projectId, visible, refreshKey, editable, onVersion, onInfo, onCreated, onTitled, onAskPeto, onUnauthorized, ref }: {
   id: string | null; version?: number; conversationId: string | null; projectId: string | null;
   /** Thẻ đang được xem. Thẻ nằm sau không tải lại; quay lại mới tải nếu tài liệu vừa đổi. */
   visible: boolean; refreshKey: number;
   editable: boolean;
   onVersion: (version: number | undefined) => void; onInfo: (item: Pick<SavedDocument, 'title' | 'format' | 'style'>) => void;
-  onCreated: (item: SavedDocument) => void; onAskPeto?: () => void; onUnauthorized: () => void; ref?: Ref<DocumentHandle>;
+  onCreated: (item: SavedDocument) => void; onTitled?: () => void; onAskPeto?: () => void; onUnauthorized: () => void; ref?: Ref<DocumentHandle>;
 }) {
   const scroll = useRef<HTMLDivElement>(null);
   const versionId = useId();
@@ -83,7 +83,7 @@ export default function DocumentView({ id, version, conversationId, projectId, v
   const pages = useRef<DocumentHandle>(null);
   if (written) return <LazyBoundary><Suspense fallback={<div className="document-panel-empty" role="status">Đang mở trang soạn…</div>}>
     <pageTab.View ref={pages} initial={current} version={version} conversationId={conversationId} projectId={projectId} visible={visible} refreshKey={refreshKey} editable={editable}
-      onVersion={onVersion} onInfo={onInfo} onCreated={item => { setPageId(item.id); onCreated(item); }} onAskPeto={onAskPeto} onUnauthorized={onUnauthorized} />
+      onVersion={onVersion} onInfo={onInfo} onCreated={item => { setPageId(item.id); onCreated(item); }} onTitled={onTitled} onAskPeto={onAskPeto} onUnauthorized={onUnauthorized} />
   </Suspense></LazyBoundary>;
 
   const slides = current?.format === 'pptx', sheet = current?.format === 'xlsx';
