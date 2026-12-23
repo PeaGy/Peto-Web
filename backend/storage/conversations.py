@@ -11,6 +11,15 @@ from storage import connection as db_connection
 from shared.web_search import normalize_sources
 from storage.attachments import _attach_files, list_attachment_paths
 from storage import chat_quotes
+from storage.documents import UNTITLED
+
+# Cuộc trò chuyện chưa có tin nhắn nào thì chưa có tên: gọi nó bằng tên tài liệu đầu tiên người dùng viết trong đó. Tính lúc
+# đọc, không lưu lại, nên đổi tên tài liệu là đổi theo và tin nhắn đầu tiên vẫn đặt được tên (23/12/2026).
+SHOWN_TITLE = f"""COALESCE(NULLIF(c.title, ''), (
+    SELECT v.title FROM chat_documents d JOIN chat_document_versions v ON v.document_id = d.id
+     WHERE d.owner = c.owner AND d.conversation_id = c.id AND v.title <> '{UNTITLED}'
+       AND v.version = (SELECT MAX(version) FROM chat_document_versions WHERE document_id = d.id)
+     ORDER BY d.created_at LIMIT 1), '')"""
 
 async def create_conversation(owner: str, title: str = "", mode: str = "chat", persona: str = "assistant", project_id: str | None = None,
                               card_id: str | None = None) -> str:
@@ -111,8 +120,8 @@ async def list_conversations(owner: str, limit: int = 50, offset: int = 0, query
             return ''.join(c for c in unicodedata.normalize('NFD', value.casefold().replace('đ', 'd')) if unicodedata.category(c) != 'Mn')
         await db.create_function('search_fold', 1, fold, deterministic=True)
         cursor = await db.execute(
-            """
-            SELECT c.id, c.title, c.created_at, c.updated_at, c.persona, c.title_state, c.title_attempts, c.pinned, c.project_id, c.archived,
+            f"""
+            SELECT c.id, {SHOWN_TITLE} AS title, c.created_at, c.updated_at, c.persona, c.title_state, c.title_attempts, c.pinned, c.project_id, c.archived,
                    (SELECT COUNT(*) FROM messages m
                      WHERE m.conversation_id = c.id) AS message_count,
                    CASE WHEN c.branch_group = '' THEN c.id ELSE (
@@ -127,7 +136,7 @@ async def list_conversations(owner: str, limit: int = 50, offset: int = 0, query
                   WHERE n.owner = c.owner AND n.mode = 'chat' AND n.archived = c.archived
                     AND n.branch_group = c.branch_group
                     AND (n.updated_at > c.updated_at OR (n.updated_at = c.updated_at AND n.id > c.id))))
-               AND (? = '' OR instr(search_fold(c.title), search_fold(?)) > 0 OR EXISTS (
+               AND (? = '' OR instr(search_fold({SHOWN_TITLE}), search_fold(?)) > 0 OR EXISTS (
                  SELECT 1 FROM messages s WHERE s.conversation_id=c.id AND instr(search_fold(s.content), search_fold(?)) > 0))
              ORDER BY c.pinned DESC, c.updated_at DESC, c.id DESC
              LIMIT ? OFFSET ?

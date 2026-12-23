@@ -12,6 +12,8 @@ MAX_VERSIONS = 20
 MAX_ASSET_BYTES = 32 * 1024 * 1024
 # Các lần tự lưu cách nhau dưới mức này là một đợt sửa, ghi đè lên cùng một phiên bản (23/12/2026).
 SESSION_SECONDS = 30 * 60
+# Tên của trang chưa được đặt tên: không in ra tệp và không dùng để gọi cuộc trò chuyện.
+UNTITLED = 'Chưa đặt tên'
 CONFLICT = 'Tài liệu đã có bản mới ở cửa sổ khác. Phần bạn đang viết vẫn được giữ ở đây.'
 
 

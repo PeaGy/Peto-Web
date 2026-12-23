@@ -24,13 +24,15 @@ export function when(seconds: number, now = new Date()) {
 
 /** Thẻ của một tài liệu viết bằng chữ (Peto viết hoặc người dùng tự viết): gõ thẳng lên trang, tự lưu, xem bản Word, lịch sử
  * phiên bản. ``initial`` là null khi đây là trang trống chưa có trên máy chủ; trang chỉ được tạo khi có chữ đầu tiên. */
-export default function PageTab({ initial, version, conversationId, projectId, visible, refreshKey, editable, onVersion, onInfo, onCreated, onAskPeto, onUnauthorized, ref }: {
+export default function PageTab({ initial, version, conversationId, projectId, visible, refreshKey, editable, onVersion, onInfo, onCreated, onTitled, onAskPeto, onUnauthorized, ref }: {
   initial: SavedDocument | null; version?: number; conversationId: string | null; projectId: string | null;
   visible: boolean; refreshKey: number;
   /** false: hội thoại chỉ còn để xem. */
   editable: boolean;
   onVersion: (version: number | undefined) => void; onInfo: (item: Pick<SavedDocument, 'title' | 'format' | 'style'>) => void;
-  onCreated: (item: SavedDocument) => void; onAskPeto?: () => void; onUnauthorized: () => void; ref?: Ref<DocumentHandle>;
+  onCreated: (item: SavedDocument) => void;
+  /** Tên mới đã lưu xong trên máy chủ. */
+  onTitled?: () => void; onAskPeto?: () => void; onUnauthorized: () => void; ref?: Ref<DocumentHandle>;
 }) {
   const [live, setLive] = useState(initial);
   /** Nội dung đưa vào trang soạn. Chỉ đổi khi phải thay cả trang (Peto vừa viết bản mới, khôi phục bản cũ), không đổi khi tự lưu. */
@@ -43,8 +45,8 @@ export default function PageTab({ initial, version, conversationId, projectId, v
   const [images] = useState(() => new ChatImages());
   const editor = useRef<PageEditorHandle>(null);
   const saver = useRef<PageSaver | null>(null);
-  const now = useRef({ conversationId, projectId, live, onInfo, onCreated, onUnauthorized });
-  now.current = { conversationId, projectId, live, onInfo, onCreated, onUnauthorized };
+  const now = useRef({ conversationId, projectId, live, onInfo, onCreated, onTitled, onUnauthorized });
+  now.current = { conversationId, projectId, live, onInfo, onCreated, onTitled, onUnauthorized };
 
   const fail = useCallback((problem: unknown, fallback: string) => {
     if (problem instanceof UnauthorizedError) now.current.onUnauthorized(); else setError(reason(problem, fallback));
@@ -66,10 +68,11 @@ export default function PageTab({ initial, version, conversationId, projectId, v
       latest: id => getDocument(id),
       onState: (state, message) => setSave({ state, message }),
       onSaved: document => {
-        const created = !now.current.live;
+        const created = !now.current.live, titled = now.current.live?.title !== document.title;
         now.current.live = document;
         setLive(document);
         if (created) now.current.onCreated(document);
+        if (titled) now.current.onTitled?.();
         now.current.onInfo(document);
       },
     });

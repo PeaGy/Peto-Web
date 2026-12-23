@@ -42,6 +42,7 @@ import { printConversation, saveConversationMarkdown } from "../features/chat/re
 import { opensDisclosure } from "../features/chat/disclosure";
 import ChatFileDropZone from '../features/chat/ChatFileDropZone';
 import { useChatDrafts } from '../features/chat/useChatDrafts';
+import { listDocuments } from '../features/documents/documentApi';
 import { useRightPanel } from '../features/panel/useRightPanel';
 import { OPENINGS } from '../features/panel/NewTabView';
 import { useComposerDock } from '../features/chat/useComposerDock';
@@ -717,7 +718,8 @@ function AppContent() {
   }
 
   // Trang trống ở khung bên phải vừa lưu lần đầu khi chưa có hội thoại: máy chủ đã tạo một hội thoại chưa có tên cho nó.
-  // Chuyển sang hội thoại đó tại chỗ, giữ khung đang mở và chữ đang gõ ở ô nhắn; tin nhắn đầu tiên sẽ đặt tên.
+  // Chuyển sang hội thoại đó tại chỗ, giữ khung đang mở và chữ đang gõ ở ô nhắn. Tin nhắn đầu tiên sẽ đặt tên; trước đó danh
+  // sách gọi nó bằng tên tài liệu.
   function adoptConversation(id: string) {
     void refreshConversations();
     if (activeProjectId) void refreshProjectChats(activeProjectId);
@@ -727,6 +729,20 @@ function AppContent() {
     setConversationId(id);
     if (viewRef.current === 'chat') navigate({ pathname: chatRoute(id), search: window.location.search }, { replace: true });
     if (unsent) acceptDraft({ ...unsent, revision: -1, fileIds: [], quote: undefined }, id);
+  }
+
+  function documentsChanged() {
+    if (messages.length) return;
+    void refreshConversations();
+    if (activeProjectId) void refreshProjectChats(activeProjectId);
+  }
+
+  // Cuộc trò chuyện chỉ có trang tự viết mà không có tin nhắn: mở luôn trang đó, không thì trông như đã mất bài (23/12/2026).
+  async function reopenDocument(id: string, version: number, signal: AbortSignal) {
+    try {
+      const [latest] = (await listDocuments(id, signal)).documents;
+      if (latest && version === loadVersion.current && conversationIdRef.current === id && !abortRef.current) panelActions.reopenDocument(latest);
+    } catch { /* Không mở lại được thì khung vẫn đóng như thường; nút mở khung vẫn liệt kê tài liệu. */ }
   }
 
   function restoreReply(live: ActiveReply) {
@@ -797,6 +813,7 @@ function AppContent() {
         setConversationId(id);
       }
       setMessages(loaded);
+      if (!loaded.length) void reopenDocument(id, version, controller.signal);
     } catch (err) {
       if (version !== loadVersion.current || controller.signal.aborted) return;
       if (swap) {
@@ -1264,7 +1281,7 @@ function AppContent() {
       <RightPanel key={panelSession} panel={rightPanel} actions={panelActions} visible={view === 'chat'}
         conversationId={conversationId} refreshKey={documentRefresh} diagrams={diagramCodes} onCloseSources={closeSources}
         sourcesOf={index => messages[index]?.role === 'assistant' ? { sources: messages[index].sources, web: messages[index].work?.web } : null}
-        projectId={activeProjectId} onStart={readOnly ? undefined : startFromPanel} onConversation={adoptConversation} onUnauthorized={handleUnauthorized} />
+        projectId={activeProjectId} onStart={readOnly ? undefined : startFromPanel} onConversation={adoptConversation} onDocumentsChanged={documentsChanged} onUnauthorized={handleUnauthorized} />
       </ChatFileDropZone>
       </DiagramContext.Provider>
       {accountMenu && (

@@ -345,6 +345,8 @@ One panel with tabs on the right of Chat (`features/panel/`, 2026-12-23) holds d
   closing the last tab closes the panel; switching conversations forgets all of them. A new chat that gets its id from
   its first message or first saved blank page keeps the panel open. Diagram tab keys are per opening,
   not per code, since ‹ › changes the code of a tab.
+- **A chat with no messages but a document** opens with that document in the panel, and the list calls it by the document's
+  title until the first message names it (`reopenDocument`, `SHOWN_TITLE` in `storage/conversations.py`).
 - **Contents stay mounted** behind the selected tab, so the page being read and the diagram's zoom survive. A document
   tab reloads after `documentRefresh` only once it is the visible one. Sources are the exception: rendered only while
   shown, so there is never a second `#chat-sources-panel`.

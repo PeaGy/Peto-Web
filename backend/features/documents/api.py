@@ -91,7 +91,8 @@ def require_editable(document):
 
 @router.post('/pages')
 async def new_page(page: NewPage, owner: str = Depends(current_owner)):
-    """Trang trống người dùng tự viết. Chưa có cuộc trò chuyện thì tạo một cuộc chưa có tên; tin nhắn đầu tiên sẽ đặt tên cho nó."""
+    """Trang trống người dùng tự viết. Chưa có cuộc trò chuyện thì tạo một cuộc: danh sách gọi nó bằng tên tài liệu
+    cho tới khi tin nhắn đầu tiên đặt tên."""
     title, content, problem = page_text(page)
     created = None if page.conversation_id else await db.create_conversation(owner, project_id=page.project_id)
     try:

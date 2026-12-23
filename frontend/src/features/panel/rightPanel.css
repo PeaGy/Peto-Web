@@ -1,4 +1,5 @@
 /* Khung bên phải của Trò chuyện (RightPanel): phẳng, chỉ một vạch dọc ngăn với chat. Hàng thẻ 46px, hàng công cụ 44px. */
+.right-panel:focus { outline: none; }
 .right-panel {
   --panel-default: 58%;
   /* Chừa cho chat ít nhất 360px; các số khớp với usePanelResize.ts. */

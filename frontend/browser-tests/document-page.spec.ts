@@ -138,6 +138,20 @@ test('trang trống khi chưa có hội thoại: lưu xong thì chuyển sang h�
   await expect(box).toHaveValue('câu đang gõ dở');
 });
 
+test('hội thoại chỉ có trang tự viết: mở lại là thấy trang; hội thoại có tin nhắn thì khung vẫn đóng', async ({ page }) => {
+  await prepare(page);
+  await page.route('**/api/conversations/B/messages', route => route.fulfill({ json: { messages: [] } }));
+  await page.goto('/chat/B');
+  await expect(panel(page).getByRole('tab', { name: 'Báo cáo thư viện.docx' })).toBeVisible();
+  await expect(panel(page)).toBeFocused(); // khung tự mở thì không tô viền thẻ nào
+  await panel(page).getByRole('button', { name: 'Đóng khung bên phải' }).click();
+  await expect(panel(page)).toBeHidden();
+  await page.goto('/chat/A');
+  await expect(page.locator('.katex').first()).toBeVisible();
+  await page.waitForTimeout(500);
+  await expect(panel(page)).toBeHidden();
+});
+
 test('bản mới ở nơi khác: dừng lưu và hỏi; menu của thẻ và hộp trang bìa vừa màn hình', async ({ page }, info) => {
   const { versions } = await openDocument(page);
   versions.push({ title: 'Báo cáo thư viện', content: '# Báo cáo thư viện\n\nBản ở máy khác.\n', hand: 0 });

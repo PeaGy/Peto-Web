@@ -15,6 +15,7 @@ from core.config import BASE_DIR
 from features.documents.cover import Cover, split_cover
 from features.documents.math import latex as math_latex
 from features.documents.math import markdown as math_markdown
+from storage.documents import UNTITLED  # noqa: F401 - docx_out và pdf_out dùng qua module này
 
 MAX_CONTENT = 60000
 # Công thức trong một tài liệu ($…$, $$…$$); mỗi công thức dựng thành công thức Word thật và hình vẽ trong PDF.
@@ -337,9 +338,6 @@ def fit(image: DocImage, width: float, height: float) -> tuple[float, float]:
     scale = min(1, width / natural_width, height / natural_height)
     return natural_width * scale, natural_height * scale
 
-
-# Tên tạm của trang người dùng tự viết mà chưa đặt tên: dùng làm tên tệp, không in lên đầu trang.
-UNTITLED = "Chưa đặt tên"
 
 
 def placeholder(block: Block) -> str:
