@@ -1131,6 +1131,8 @@ for (const shape of ['portrait', 'landscape', 'square'] as const) {
     const percent = viewer.getByRole('button', { name: 'Vừa khung', exact: true });
     const stage = viewer.locator('.workspace-canvas');
     await expect(viewer.getByLabel('Kích thước ảnh thực tế')).toBeVisible();
+    // Dòng "Đang tải lịch sử…" chiếm chỗ dưới ảnh; nó biến mất thì ảnh lớn lên, nên đợi xong mới đo.
+    await expect(viewer.getByText('Đang tải lịch sử…')).toHaveCount(0);
     const initial = (await picture.boundingBox())!;
     const point = { x: initial.x + initial.width * .65, y: initial.y + initial.height * .65 };
     await page.mouse.move(point.x, point.y);
