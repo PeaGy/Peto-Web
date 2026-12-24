@@ -7,7 +7,8 @@
 - gọi Grok, GPT hoặc Claude bằng khóa của máy chủ qua ``ai.agent.agent_step``, rồi phát lại đúng dạng sự kiện stream
   của OpenAI Responses để bộ nối ``openai-responses`` của pi-ai (``dsh-llm-pi-ai``) đọc như một cổng tương thích.
 
-Không lưu hội thoại, không chèn prompt Peto, không bật tìm web phía máy chủ (ứng dụng có công cụ web riêng).
+Không lưu hội thoại, không chèn prompt Peto (chỉ điền tên model thật, xem ``_name_model``), không bật tìm web
+phía máy chủ (ứng dụng có công cụ web riêng).
 
 Thứ tự item: chữ và suy nghĩ được phát ngay khi tới, nên một item suy luận chỉ có ở kết quả cuối (GPT không gửi tóm
 tắt suy nghĩ) có thể đứng sau item chữ trong lịch sử ứng dụng gửi lại. Mọi dịch vụ đều đặt suy luận trước các item
@@ -70,6 +71,8 @@ FIRST_EVENT_SECONDS = 15.0
 PING_SECONDS = 15.0
 # pi-ai trong ứng dụng tự cắt luồng sau 300 giây không có nội dung; gửi một đoạn chữ rỗng trước mốc đó.
 KEEPALIVE_SECONDS = 60.0
+# Tên hãng đưa vào chỉ dẫn của ứng dụng để Peto trả lời đúng khi được hỏi đang chạy model nào.
+VENDORS = {"xai": "xAI", "openai": "OpenAI", "anthropic": "Anthropic"}
 SYSTEM_UPDATE = "System update:\n"
 # Ô suy nghĩ cổng tự mở khi model gửi tóm tắt suy nghĩ; nếu kết quả cuối không có item suy luận, ô được đóng bằng
 # item rỗng mang mã này. pi-ai gửi lại nguyên item đó ở lần sau, nên cổng bỏ nó (và tin assistant rỗng) khi nhận vào.
@@ -272,6 +275,17 @@ def _parse(raw: bytes) -> Parsed:
         raise GatewayError(400, "max_output_tokens phải là số nguyên dương.")
     return Parsed(model, _reasoning_first(items), "\n\n".join(part for part in parts if part), clean_tools,
                   tool_choice, effort, max_output)
+
+
+def _name_model(instructions: str, model: ai_models.Model) -> str:
+    """Điền tên model thật vào câu giới thiệu của ứng dụng.
+
+    Ứng dụng chỉ biết khóa trong danh mục ("peto", "luna"), nên câu "powered by the peto model" khiến Peto không biết
+    mình chạy Grok và phải đi tìm trên web. Chỉ dẫn không có câu đó thì giữ nguyên.
+    """
+    real = (f'powered by {VENDORS[model.service]}\'s {model.slug or AGENT_MODEL} model '
+            f'(listed as "{model.label}" in the app)')
+    return instructions.replace(f"powered by the {model.key} model", real, 1)
 
 
 def _tool_images(output) -> int:
@@ -580,7 +594,7 @@ async def create_response(request: Request):
             raise GatewayError(err.status if err.status != 400 else 404, err.message, code="model_not_found") from None
         effort = _effort(parsed.effort, model.key)
         items = await anyio.to_thread.run_sync(gateway_images.prepare, parsed.items, model.service)
-        parsed = replace(parsed, items=items)
+        parsed = replace(parsed, items=items, instructions=_name_model(parsed.instructions, model))
         await _usage_guard(owner)
         day = _today()
     except GatewayError as err:

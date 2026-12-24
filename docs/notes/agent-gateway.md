@@ -6,6 +6,15 @@ Moved out of `CLAUDE.md` on 2026-11-12 (G0.2). Write new notes for this area her
 
 # Dated log (newest first)
 
+## The app's persona names the real model (2026-12-24, not deployed)
+
+ph's persona says "powered by the {{model}} model", and `{{model}}` is the catalog key, so the agent only knew it ran
+"peto". Asked which model it is, it searched the guides and the web and answered without naming Grok. `_name_model` in
+`features/agent/gateway.py` now replaces that phrase with the real vendor and model, for example `powered by xAI's
+grok-4.7 model (listed as "Peto" in the app)`. Instructions without the phrase stay unchanged, and nothing else is
+added to the app's prompt. It covers the app and the Rust `peto`; own-key models do not use this gateway. If ph changes
+the wording of its persona, change the phrase here too. Deploy: restart the backend. Not tried with the real Grok.
+
 ## Screenshots upload as compressed images (2026-12-14, not deployed)
 
 On 2026-12-14 a Computer Use turn took 135 s: the tools needed 8.5 s and the model about 18 s; the rest was uploading the
