@@ -67,9 +67,11 @@ line once it has been tried, and record the result in the area's note file. Paid
 
 ## Web Chat (`chat.md`)
 
-- [ ] After `thinking-like-claude` is deployed: a real question to Luna and to Haiku shows thinking lines (which language?),
-  and the server log has no "từ chối tóm tắt suy nghĩ" or "từ chối dòng suy nghĩ" — `chat.md`, "Thinking block like
-  Claude, and thinking text from Luna and Haiku".
+- [x] Haiku shows thinking titles (checked 2026-12-24 on `dbc3e96`, in English) — `chat.md`, "Thinking block like Claude,
+  and thinking text from Luna and Haiku".
+- [ ] Luna shows thinking lines on a question it does think about (medium effort or higher; at low it used 0 reasoning
+  tokens on 2026-12-24) — `chat.md`, same section.
+- [ ] After `haiku-chat-title` is deployed: a new chat on Haiku is named by topic — `chat.md`, "Chats on Haiku get a title".
 - [x] Deep research with real Grok (checked 2026-12-06 on `3cfce71`): plan in 9 s, run 2 min 18 s, report about 1,000
   words under the output cap, citations drawn, about 0.43 USD per run; the report did not compute the answer, traced to
   source numbering — `chat.md`, "Deep research tried live; cited sources numbered first".
