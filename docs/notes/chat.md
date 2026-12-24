@@ -714,6 +714,9 @@ Two messages on the live site at `91ee2bf` (the owner allowed them), recorded in
   saved before the fix keep the short time.
 - **Bug 2:** the "Đang đọc …" row flashed between searches. Fixed in `WorkTimeline.tsx`.
 - Tests: `test_work_log.py` (silent thinking, short pause), `WorkTimeline.test.tsx` (no flash).
+- **Confirmed live** at `6e4e6c1` with one more Grok search (78 s, five searches in two rows): the last silent thinking step ended at
+  46.3 s, the answer started at 46.4 s, and the header said "Đã suy nghĩ 46 giây". The "Đang đọc …" row came once after each
+  group of searches and stayed until the next note or the answer.
 
 ## Sources without a title are named from their address (2026-12-24, branch `source-names`)
 
