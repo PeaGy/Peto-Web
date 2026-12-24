@@ -655,7 +655,12 @@ chat answer into Word, which broke overlines into "xˉ".
 The forced call below ran against real Grok once and was worse than the bug: the first reply claimed "Gợi ý nằm trên trang rồi
 đó", then the call with only `suggest_page_edit` and `tool_choice: required` produced nothing for 66 s, hit the output limit and
 ended the turn with an error. So of four live rewrite requests, one worked. The second call no longer depends on a tool call:
-Grok writes the text, the server makes the suggestion. Not yet run against real Grok.
+Grok writes the text, the server makes the suggestion.
+
+Checked on the live site the same day, two messages. The request that had failed three times: Grok again claimed "Gợi ý nằm
+trên trang rồi đó" without the tool, the second call took 3 s and the suggestion was on the page (whole turn 5.4 s). A question
+("Đoạn này có cần sửa gì không?"): the second call answered "XONG", the answer stayed as it was and the page got nothing; it
+cost 2 s.
 
 ## "Hỏi Peto": the second call is forced (2026-12-24, branch `page-ask-force`)
 
