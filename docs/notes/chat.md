@@ -104,7 +104,7 @@ and the access rules; the server checks them on every chat turn and agent step, 
 - `get_provider(model)` caches one provider per model. `ai/xai.py` holds `ResponsesProvider`, the tool loop, web search
   and sources shared by `XAIProvider` and `ai/gpt.py`'s `GPTProvider`; subclasses only set the client, model, output
   budget (`PETO_OPENAI_MAX_OUTPUT_TOKENS`, 16000, since reasoning tokens count) and Vietnamese error messages. OpenAI
-  reasoning summaries are not requested, because they can require organization verification.
+  reasoning summaries are requested for Chat turns since 2026-12-24; see "Thinking text from Luna and Haiku".
 - `POST /api/chat` takes `model` per message, so switching mid-conversation works (history is plain text). Companion must
   stay on `peto` (400). Old roleplay conversations cannot be continued at all (409, see "Roleplay mode (removed)"). Since 2026-10-13 Companion can instead use the user's own API key (`provider` field; see "Companion
   providers"), which never touches the owner's accounts. The title call uses the same model as the first message. `/api/auth/me` returns the account's web
@@ -347,7 +347,7 @@ server send `: ping` comments.
 On 2026-10-05 the owner asked for a timer beside "thinking" and a more useful thinking block, pointing at Claude.ai's
 "Worked for 5m 12s". They picked "Dòng thời gian" from three live variants; the others were one status line with a
 summary ticker, and a phase bar sized by time spent.
-- **Live indicator** (2026-11-27). While a turn runs, a small animated canvas replaces the head's chevron, including the
+- **Live indicator** (2026-11-27). While a turn runs, a small animated canvas stands at the start of the head line, including the
   static head shown before the first step. The chevron returns when the turn ends. The user picks it under Cài đặt →
   Giao diện (`frontend.md`, "Live work indicator setting"). Code: `features/chat/indicator/`.
   - **Machine Love - 1 / 2** (`petoMark.ts`, sprite in `petoSprite.ts`): the owner's Peto pixel art (two poses, 30×31
@@ -451,20 +451,23 @@ summary ticker, and a phase bar sized by time spent.
   - Tests: `tests/test_search_promise.py` (detector, prompt, forced search, no search after the nudge, no nudge for
     long or plain answers, search off, after a real search, end-to-end chat with the stored answer and source).
 - **UI** (`WorkTimeline.tsx`; never a `workLog.ts` beside a `WorkLog.tsx`: the `LocalVoice` problem below).
-  - **While running:** the header reads "Đang làm m:ss" on the client clock (`workStartedAt`), and every step has its own
-    time.
-  - **Think steps are one line** (the owner's call after the first real run on 2026-10-05: Grok's summary came as dozens
-    of Vietnamese paragraphs, "Đang kiểm tra từng dòng nhân viên…", and the open step filled the screen). While running,
-    the line is the latest thought (`latestThought`: the last `**heading**`, else the last paragraph), cut with an
-    ellipsis by CSS. Once done it reads "Đã suy nghĩ". A click opens the whole summary in a 240 px scroll box, and a step
-    closes again when it finishes. `ThinkStep` toggles from its own state on the summary click, because jsdom does not
-    open `<details>` on a click.
+  - **One line, like Claude** (the owner picked "Như Claude" on 2026-12-24, over the opened timeline of 2026-10-05 and
+    over Peto Harness's tool-category titles). The block is one line with a chevron. A click opens a bordered box.
+  - **While running** the line says what Peto is thinking or doing, with the live indicator and the clock (`liveTitle`):
+    the latest thought whose first sentence is complete, else "Đang suy nghĩ"; a step's own label; a search with its
+    query ("Đang tìm trên web: …"); "Đang đọc 8 nguồn" while thinking right after a search; "Đang trả lời" once there is
+    text and nothing else to name. The box stays closed until the user opens it.
+  - **Finished:** the line keeps the last thought without its "Đang" (`headline`: "Đang so bảng." → "So bảng"), else the
+    last step that did not fail, else "Đã làm trong 5 giây". The box starts with "Đã suy nghĩ 5 giây, làm trong 8 giây".
+  - **Nothing to show** (only think or wait steps without text): plain text, not a button.
+  - **Thoughts** (`thoughts`). One line each, whatever the provider sends: Claude's titles are lines already, GPT sends
+    `**heading**` plus a paragraph, Grok sends paragraphs whose first sentence says what it is doing (30 days of real
+    turns: median 59 characters, 2 paragraphs per step). The rest of the paragraph opens by clicking that line.
+  - **Steps** keep their icon, detail, problems, code and found chats. Only a step of 5 s or more shows its own time.
   - **Notes and refusals:** notes are plain text; refusals are listed in red. The tool's hint line to the model ("Sửa
     công thức, hoặc bọc IFERROR…") is not shown as a refusal.
-  - **Open or closed:** the block collapses when answer text appears, and again when the turn ends, even if the user
-    opened it meanwhile. A turn that stopped before any text stays open.
-  - **Finished:** "Đã làm trong 3 phút 18 giây". A stopped turn reads "Đã dừng sau …", with "Đã dừng khi …" on the
-    unfinished step.
+  - **Open or closed:** the box closes when the turn ends, even if the user opened it meanwhile. A turn that stopped
+    before any text is open, and its line reads "Đã dừng sau …", with "Đã dừng khi …" on the unfinished step.
   - **No final `work` event** (Stop, lost connection): `closeWork` closes the steps on the client clock.
   - **Stopped turns** (2026-10-08, the owner asked for Grok's look). After Stop, once the server has accepted the
     message, the bubble always stays, even when empty. Explicit Stop now persists `stopped` through backend turn state,
@@ -683,6 +686,29 @@ with `--rates`, USD) ceiling before running, and adds per-model time-to-first-te
 `backend/evals/README.md`, "Bộ `chat-core`".
 
 # Dated log (newest first)
+
+## Thinking block like Claude, and thinking text from Luna and Haiku (2026-12-24, branch `thinking-like-claude`)
+
+The owner showed claude.ai's thinking block, asked how Peto Harness does it, and noted that only Peto (Grok) had
+thinking lines. They picked "Như Claude" from three live mockups. The UI is described under "Work log".
+
+**Why Luna and Haiku had none.** Both think; neither sends text unless asked. `ResponsesProvider.thinking_summary` is the
+switch, sent as `reasoning.summary` only when tools are enabled (a real Chat turn, not titles or summaries) and the
+effort is not `none`:
+- **Haiku** (`"titles"`). Haiku 5.5's default `thinking.display` is `omitted`: thinking blocks with a signature and no
+  text. `ClaudeClient` turns the value into `display: "titles"` plus the `thinking-display-titles-2026-12-01` beta
+  header. Titles are short status lines, one per delta, ending in a newline. They change neither the thinking, the
+  signature nor the bill, so replay and `prefix_digest` are unaffected. `summarized` would give longer text; titles are
+  what the owner's screenshot looks like. The language is Anthropic's choice.
+- **Luna** (`"auto"`). OpenAI's guide says organization verification may be needed for summaries. Each summary part is
+  separated by a blank line (`response.reasoning_summary_part.added`), because the parts' text has no separator.
+- **Refusals never break a turn.** A 400 that names the summary (OpenAI) or the display/beta (Anthropic) is sent again
+  without it and not asked for again until the server restarts; one warning is logged. Other 400s are not resent. A
+  400 is rejected before any billing, so this is not a retry of a paid turn.
+- Companion's own-key Claude does not ask. Peto Agent (`ai/agent.py`, also used by Peto Harness) does not ask either, so
+  Luna and Haiku still show no thinking there.
+- Tests: `test_claude.py` and `test_models.py` (request shape, fallback, separate parts), `WorkTimeline.test.tsx`,
+  `browser-tests/work-block.spec.ts` (PC and mobile). No real model was called.
 
 ## Tetris indicator: no white edges, game over fades (2026-12-11, branch `tetris-edges`)
 

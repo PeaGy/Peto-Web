@@ -8,7 +8,7 @@ import {
 import type { WorkLog } from '../src/shared/api/api';
 
 // Chỉ báo đang làm (27/11/2026): Cài đặt → Giao diện chọn Machine Love - 1 (mặc định), Machine Love - 2 hoặc Tetris và cỡ;
-// dòng "Đang làm" vẽ nó thay mũi tên khi lượt còn chạy.
+// dòng đầu của khối suy nghĩ vẽ nó ở đầu dòng khi lượt còn chạy.
 
 const work: WorkLog = { ms: 0, steps: [{ id: 's1', kind: 'search', label: 'Đang tìm trên web…', state: 'live', start: 0 }] };
 
@@ -45,13 +45,13 @@ describe('cài đặt chỉ báo', () => {
 });
 
 describe('dòng Đang làm', () => {
-  it('lượt đang chạy: chỉ báo thay mũi tên và đổi ngay khi Cài đặt đổi; xong lượt thì mũi tên quay lại', () => {
+  it('lượt đang chạy: chỉ báo đứng đầu dòng và đổi ngay khi Cài đặt đổi; xong lượt thì chỉ còn chữ và mũi tên', () => {
     const { container, rerender } = render(<WorkTimeline work={work} live startedAt={performance.now()} answering={false} />);
     const head = container.querySelector('.work-head')!;
     let indicator = head.querySelector<HTMLCanvasElement>('.work-indicator')!;
     expect(indicator.dataset.indicator).toBe('machine-love-1');
     expect(indicator.style.width).toBe('20px');
-    expect(head.querySelector('.work-chevron')).toBeNull();
+    expect(head.firstElementChild).toBe(indicator);
 
     act(() => { setIndicator('tetris'); setIndicatorSize(24); });
     indicator = head.querySelector<HTMLCanvasElement>('.work-indicator')!;

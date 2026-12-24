@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
-import WorkTimeline, { clock, closeWork, duration } from '../src/features/chat/WorkTimeline';
+import WorkTimeline, { clock, closeWork, duration, headline, thoughts } from '../src/features/chat/WorkTimeline';
 import type { WorkLog, WorkStep } from '../src/shared/api/api';
 
 afterEach(() => vi.useRealTimers());
@@ -25,33 +25,35 @@ it('định dạng thời gian như mẫu đã chọn', () => {
 
 it('đã xong: thu lại, mở ra thấy từng bước với thời gian, tóm tắt, câu dẫn và lỗi', () => {
   render(<WorkTimeline work={{ ms: 198_000, steps, complete: true }} live={false} answering />);
-  const head = screen.getByRole('button', { name: 'Đã làm trong 3 phút 18 giây' });
+  const head = screen.getByRole('button', { name: 'Planning the grade sheet' });
   expect(head.getAttribute('aria-expanded')).toBe('false');
   fireEvent.click(head);
   expect(screen.getByText('5 trang tính · 152 công thức')).toBeTruthy();
-  // Bước suy nghĩ đã xong chỉ một dòng "Đã suy nghĩ"; bấm mới thấy cả tóm tắt của Grok.
+  expect(screen.getByText('Đã suy nghĩ 1 phút 9 giây, làm trong 3 phút 18 giây')).toBeTruthy();
   expect(screen.queryByText('Quy_dinh lists L1–L9.')).toBeNull();
-  fireEvent.click(screen.getByText('Đã suy nghĩ'));
-  expect(screen.getByText('Planning the grade sheet')).toBeTruthy();
+  fireEvent.click(screen.getByText('Reading the rules sheet'));
+  expect(screen.getAllByText('Planning the grade sheet')).toHaveLength(2);
   expect(screen.getByText('Quy_dinh lists L1–L9.')).toBeTruthy();
-  expect(screen.getByText('1 phút 9 giây')).toBeTruthy();
+  // Bước lâu có thời gian riêng, bước ngắn thì không.
+  expect(screen.getByText('21 giây')).toBeTruthy();
+  expect(screen.queryByText('2 giây')).toBeNull();
   expect(screen.getByText('Mình sửa Bang_luong và Bang_diem trước.').className).toBe('work-note');
   expect(screen.getByText('Thay đổi 9: ô F10 nằm trong vùng gộp E10:F10').closest('.work-problems')).toBeTruthy();
   expect(screen.getByText('40 thay đổi · tính lại 64 công thức')).toBeTruthy();
 });
 
-it('đang chạy: đồng hồ chạy cạnh chữ, bước dở có đồng hồ riêng, thu lại khi đã có chữ trả lời', () => {
+it('đang chạy: đồng hồ chạy cạnh chữ, khung đóng cho tới khi bấm, bước dở lâu có đồng hồ riêng', () => {
   vi.useFakeTimers();
   const startedAt = performance.now() - 65_000;
   const live: WorkLog = { ms: 0, steps: [{ id: 'compose-1', kind: 'compose', label: 'Đang soạn lệnh sửa tệp Excel…', state: 'live', start: 60_000 }] };
-  const { rerender } = render(<WorkTimeline work={live} live startedAt={startedAt} answering={false} />);
+  render(<WorkTimeline work={live} live startedAt={startedAt} answering={false} />);
   expect(document.querySelector('.work-clock')?.textContent).toBe('1:05');
+  expect(document.querySelector('.work-timeline')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Đang soạn lệnh sửa tệp Excel' }));
   expect(screen.getByText('Đang soạn lệnh sửa tệp Excel…').className).toContain('work-shimmer');
   expect(screen.getByText('0:05')).toBeTruthy();
   act(() => { vi.advanceTimersByTime(2000); });
   expect(document.querySelector('.work-clock')?.textContent).toBe('1:07');
-  rerender(<WorkTimeline work={live} live startedAt={startedAt} answering />);
-  expect(document.querySelector('.work-timeline')).toBeNull();
 });
 
 it('lượt dừng giữa chừng: mở sẵn, bước dở ghi "Đã dừng khi…"', () => {
@@ -74,34 +76,72 @@ it('tự đóng khi xong mà thiếu bản chốt: "Đang …" thành "Đã …"
   expect(screen.getByText('Đã làm trong 3 giây')).toBeTruthy();
 });
 
-it('đang suy nghĩ: chỉ một dòng là ý mới nhất; bấm mới mở, bước xong thì tự đóng', () => {
-  const summary = 'Đang phân tích tệp Excel để xác định lỗi.\n\nĐang kiểm tra từng dòng nhân viên trên trang tính Bang_luong.\n\n'
-    + 'Đã quyết định sửa mã nhân viên ở dòng 7 NV003';
+it('đang suy nghĩ: dòng đầu là ý mới nhất đã viết trọn câu; bấm mới thấy các ý; xong thì dòng đầu giữ ý cuối', () => {
+  const summary = 'Đang phân tích tệp Excel để xác định lỗi. Sẽ sửa và trả lại tệp.\n\nĐang kiểm tra từng dòng nhân viên.\n\nĐã quyết định sửa mã nh';
   const live: WorkStep = { id: 'think-1', kind: 'think', label: 'Đang suy nghĩ…', state: 'live', start: 0, summary };
   const startedAt = performance.now();
   const { rerender } = render(<WorkTimeline work={{ ms: 0, steps: [live] }} live startedAt={startedAt} answering={false} />);
-  const line = screen.getByText('Đã quyết định sửa mã nhân viên ở dòng 7 NV003');
-  expect(line.className).toContain('work-shimmer');
-  expect(screen.queryByText('Đang phân tích tệp Excel để xác định lỗi.')).toBeNull();
+  const head = screen.getByRole('button', { name: 'Đang kiểm tra từng dòng nhân viên' });
+  expect(head.getAttribute('aria-expanded')).toBe('false');
+  expect(head.querySelector('.work-title')!.className).toContain('work-shimmer');
+  expect(screen.queryByText(/Đang phân tích/)).toBeNull();
+  fireEvent.click(head);
+  // Câu đầu là một ý; phần giải thích chỉ hiện khi bấm vào ý đó.
+  const line = screen.getByRole('button', { name: 'Đang phân tích tệp Excel để xác định lỗi.' });
+  expect(screen.queryByText('Sẽ sửa và trả lại tệp.')).toBeNull();
   fireEvent.click(line);
-  expect(screen.getByText('Đang phân tích tệp Excel để xác định lỗi.')).toBeTruthy();
-  const done = { ...live, state: 'done' as const, label: 'Đã suy nghĩ', end: 9000 };
-  rerender(<WorkTimeline work={{ ms: 0, steps: [done] }} live startedAt={startedAt} answering={false} />);
-  expect(screen.queryByText('Đang phân tích tệp Excel để xác định lỗi.')).toBeNull();
-  expect(screen.getByText('Đã suy nghĩ')).toBeTruthy();
+  expect(screen.getByText('Sẽ sửa và trả lại tệp.')).toBeTruthy();
+  const done = { ...live, state: 'done' as const, label: 'Đã suy nghĩ', end: 9000, summary: summary + 'ân viên.' };
+  rerender(<WorkTimeline work={{ ms: 9500, steps: [done], complete: true }} live={false} answering />);
+  expect(screen.getByRole('button', { name: 'Đã quyết định sửa mã nhân viên' }).getAttribute('aria-expanded')).toBe('false');
+  expect(document.querySelector('.work-box')).toBeNull();
+});
+
+it('tách ý theo từng dịch vụ: dòng ngắn của Claude, đề mục của GPT, đoạn văn của Grok', () => {
+  expect(thoughts('Checking the latest release.\nComparing Grok 4.7 vs. GPT rankings.\n')).toEqual([
+    { title: 'Checking the latest release.', detail: '' }, { title: 'Comparing Grok 4.7 vs. GPT rankings.', detail: '' }]);
+  expect(thoughts('**Checking dates**\n\nThe user asks. It is late.\n\nMore.\n\n**Comparing**\n\nTwo tables.')).toEqual([
+    { title: 'Checking dates', detail: 'The user asks. It is late.\nMore.' }, { title: 'Comparing', detail: 'Two tables.' }]);
+  expect(thoughts('Đang so bảng. Bảng A mới hơn.\n\nĐang vi')).toHaveLength(2);
+  expect(thoughts('Đang so bảng. Bảng A mới hơn.\n\nĐang vi', true)).toEqual([{ title: 'Đang so bảng.', detail: 'Bảng A mới hơn.' }]);
+  expect(thoughts(undefined)).toEqual([]);
+  expect(headline('Đang so bảng.', true)).toBe('Đang so bảng');
+  expect(headline('Đang ước tính chi phí…', false)).toBe('Ước tính chi phí');
+  expect(headline('Đang', false)).toBe('Đang');
+});
+
+it('dòng đầu theo việc đang làm: từ khóa đang tìm, đang đọc nguồn, đang trả lời', () => {
+  const search: WorkStep = { id: 'search-1', kind: 'search', label: 'Đang tìm trên web…', state: 'live', start: 0 };
+  const web: WorkLog['web'] = { version: 1, sources: [], calls: [{ id: 'c1', kind: 'search', queries: ['grok bản mới nhất'], state: 'live', source_urls: [] }] };
+  const show = (steps: WorkStep[], answering = false, activity?: WorkLog['web']) =>
+    <WorkTimeline work={{ ms: 0, steps, web: activity }} live startedAt={performance.now()} answering={answering} />;
+  const { rerender } = render(show([search], false, web));
+  const title = () => document.querySelector('.work-title')!.textContent;
+  expect(title()).toBe('Đang tìm trên web: grok bản mới nhất');
+  const found: WorkStep = { ...search, state: 'done', label: 'Đã tìm trên web', end: 900, detail: '8 nguồn' };
+  const think: WorkStep = { id: 'think-2', kind: 'think', label: 'Đang suy nghĩ…', state: 'live', start: 900 };
+  rerender(show([found, think]));
+  expect(title()).toBe('Đang đọc 8 nguồn');
+  rerender(show([found, { ...think, state: 'done', end: 1200 }], true));
+  expect(title()).toBe('Đã tìm trên web');
+  expect(document.querySelector('.work-title')!.className).not.toContain('work-shimmer');
+  rerender(show([{ ...think, state: 'done', end: 1200 }], true));
+  expect(title()).toBe('Đang trả lời');
+  // Không có gì để mở: dòng chữ thường.
+  expect(screen.queryByRole('button')).toBeNull();
 });
 
 it('xong lượt thì cả khối tự thu lại, kể cả khi đã mở lúc đang chạy', () => {
   const step: WorkStep = { id: 'search-1', kind: 'search', label: 'Đang tìm trên web…', state: 'live', start: 0 };
   const startedAt = performance.now();
   const { rerender } = render(<WorkTimeline work={{ ms: 0, steps: [step] }} live startedAt={startedAt} answering />);
-  const head = screen.getByRole('button', { name: /Đang làm/ });
+  const head = screen.getByRole('button', { name: 'Đang tìm trên web' });
   expect(head.getAttribute('aria-expanded')).toBe('false');
   fireEvent.click(head);
   expect(screen.getByText('Đang tìm trên web…')).toBeTruthy();
   rerender(<WorkTimeline work={{ ms: 5000, complete: true, steps: [{ ...step, state: 'done', label: 'Đã tìm trên web', end: 4000 }] }}
     live={false} answering />);
-  expect(screen.getByRole('button', { name: 'Đã làm trong 5 giây' }).getAttribute('aria-expanded')).toBe('false');
+  expect(screen.getByRole('button', { name: 'Đã tìm trên web' }).getAttribute('aria-expanded')).toBe('false');
   expect(document.querySelector('.work-timeline')).toBeNull();
 });
 
@@ -114,7 +154,7 @@ it('chạy mã (Peto/xAI): bước có biểu tượng riêng, mở "Xem mã và
     { id: 'code-3', kind: 'code', label: 'Đã chạy mã', state: 'done', start: 4000, end: 4500, code: 'x = 1' },
   ];
   const { container } = render(<WorkTimeline work={{ ms: 5000, steps: code, complete: true }} live={false} answering />);
-  fireEvent.click(screen.getByRole('button', { name: 'Đã làm trong 5 giây' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Đã chạy mã' }));
   expect(screen.getByText('Python · 2 dòng')).toBeTruthy();
   expect(container.querySelector('.work-item.failed')?.textContent).toContain('Mã chạy lỗi');
   const toggles = screen.getAllByText('Xem mã và kết quả');
@@ -138,8 +178,8 @@ it('bước tìm cuộc trò chuyện cũ hiện từ khóa và từng cuộc m�
     state: 'done', start: 0, end: 900, detail: '“excel”, “công thức”',
     chats: [{ id: 'abc123', title: 'Sửa bảng lương bị lỗi #VALUE!', at }, { id: 'def456', title: 'Gộp ô', at: null }] }] };
   render(<MemoryRouter><WorkTimeline work={work} live={false} answering /></MemoryRouter>);
-  fireEvent.click(screen.getByRole('button', { name: /Đã làm trong/ }));
-  expect(screen.getByText('Đã tìm trong cuộc trò chuyện cũ')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Đã tìm trong cuộc trò chuyện cũ' }));
+  expect(screen.getAllByText('Đã tìm trong cuộc trò chuyện cũ')).toHaveLength(2);
   expect(screen.getByText('“excel”, “công thức”')).toBeTruthy();
   const links = screen.getByRole('list', { name: 'Cuộc trò chuyện cũ đã tìm thấy' }).querySelectorAll('a');
   expect([...links].map(link => link.getAttribute('href'))).toEqual(['/chat/abc123', '/chat/def456']);

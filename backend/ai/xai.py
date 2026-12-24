@@ -304,11 +304,18 @@ class ResponsesProvider(ChatProvider):
     # một item system/developer ở cuối được hỗ trợ (xAI), nên khối đầu lượt là một phần nội dung riêng, có hàng rào,
     # gắn vào tin người dùng hiện tại; khối nối thêm ở vòng sau là một tin vai user riêng.
     runtime_role: str | None = None
+    # Phần chữ suy nghĩ xin cho khối "Đang làm" của lượt Chat (``reasoning.summary``). None: không xin (xAI tự gửi tóm tắt).
+    # OpenAI và Claude chỉ gửi khi được hỏi, nên trước 24/12/2026 Luna và Haiku không có dòng suy nghĩ nào.
+    thinking_summary: str | None = None
     # Gửi ``prompt_cache_key`` (băm từ mã hội thoại) cho lượt Chat: chỉ dịch vụ có tài liệu xác nhận khóa giúp cache.
     prompt_cache_key = False
 
     async def _prepare(self) -> None:
         """Lấy khóa trước mỗi lượt gọi."""
+
+    async def _open(self, kwargs: dict):
+        """Mở stream của một lần gọi. GPT ghi đè để bỏ phần xin tóm tắt suy nghĩ khi OpenAI từ chối riêng phần đó."""
+        return await self._client.responses.create(**kwargs)
 
     def _place_runtime(self, payload: list[dict], text: str, *, first: bool = False) -> None:
         """Nối một khối runtime của máy chủ vào đuôi ``payload``; chỉ nối thêm, không sửa item nào phía trước."""
@@ -569,6 +576,9 @@ class _ResponsesRun:
             # Tự giữ các item trong lượt này, không cần lưu hội thoại ở dịch vụ AI.
             "store": False,
         }
+        # Chỉ lượt chat hiện chữ suy nghĩ; lần gọi phụ (đặt tên, tóm tắt) và mức "không suy nghĩ" thì không xin.
+        if p.thinking_summary and self.tools_enabled and create_kwargs["reasoning"]["effort"] != "none":
+            create_kwargs["reasoning"]["summary"] = p.thinking_summary
         if not getattr(p, "send_reasoning", True):
             # Khóa riêng của người dùng với model không chỉnh được mức suy nghĩ (ai/byok.py): gửi tham số này thì cả
             # lượt bị từ chối.
@@ -624,7 +634,7 @@ class _ResponsesRun:
         self.reasoning: list[str] = []   # phần suy nghĩ của lần gọi này, chỉ để biết Grok có định chạy mã không
         stream = None
         try:
-            stream = await p._client.responses.create(**self.create_kwargs)
+            stream = await p._open(self.create_kwargs)
             pulse_at = perf_counter() + PULSE_SECONDS
             async for event in stream:
                 if perf_counter() >= pulse_at:
@@ -716,6 +726,11 @@ class _ResponsesRun:
         elif event_type == 'peto.source_activity':
             if self.activity_enabled and (activity := _source_activity(_dump(event.item), self.p.name, self.round_index)):
                 yield StreamChunk('source_activity', info=activity)
+        elif event_type == "response.reasoning_summary_part.added":
+            # Mỗi phần tóm tắt là một ý riêng nhưng chữ của chúng không có dấu ngăn: thêm đoạn mới để ý sau không dính ý trước.
+            if self.reasoning and not self.reasoning[-1].endswith("\n"):
+                self.reasoning.append("\n\n")
+                yield StreamChunk("thinking", "\n\n")
         elif event_type in _REASONING_DELTA_TYPES:
             delta = getattr(event, "delta", "")
             if delta:

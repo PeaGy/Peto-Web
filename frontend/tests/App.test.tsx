@@ -816,12 +816,12 @@ it('gửi Word qua dấu cộng, giữ bản nháp khi đọc và chỉ hiện t
   await userEvent.upload(input, new File(['tai lieu gia'], 'ke-hoach.docx', { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }));
   fireEvent.change(screen.getByLabelText('Nhắn cho Peto'), { target: { value: 'Tóm tắt' } });
   fireEvent.click(screen.getByRole('button', { name: 'Gửi', exact: true }));
-  await screen.findByText('Đang đọc ke-hoach.docx…');
+  await screen.findByText('Đang đọc ke-hoach.docx');
   expect((screen.getByLabelText('Nhắn cho Peto') as HTMLTextAreaElement).value).toBe('Tóm tắt');
   await act(async () => result.resolve());
   await screen.findByText('Đây là tóm tắt giả để kiểm tra giao diện.');
   expect(screen.queryByText('Đã đọc chữ')).toBeNull();
-  expect(screen.queryByText('Đang đọc ke-hoach.docx…')).toBeNull();
+  expect(screen.queryByText('Đang đọc ke-hoach.docx')).toBeNull();
   expect((screen.getByLabelText('Nhắn cho Peto') as HTMLTextAreaElement).value).toBe('');
   expect(screen.getByRole('link', { name: /ke-hoach.docx/ }).getAttribute('href')).toBe('/api/attachments/word-1');
 });
@@ -871,11 +871,11 @@ it('dừng khi đang đọc tệp giữ bản nháp và bỏ trạng thái đang
   await openApp();
   fireEvent.change(screen.getByLabelText('Nhắn cho Peto'), { target: { value: 'Đọc tài liệu' } });
   fireEvent.click(screen.getByRole('button', { name: 'Gửi', exact: true }));
-  await screen.findByText('Đang đọc 1 tệp…');
+  await screen.findByText('Đang đọc 1 tệp');
   fireEvent.click(screen.getByRole('button', { name: 'Dừng', exact: true }));
   await screen.findByText('Đã dừng gửi. Bản nháp vẫn được giữ lại.');
   expect((screen.getByLabelText('Nhắn cho Peto') as HTMLTextAreaElement).value).toBe('Đọc tài liệu');
-  expect(screen.queryByText('Đang đọc 1 tệp…')).toBeNull();
+  expect(screen.queryByText('Đang đọc 1 tệp')).toBeNull();
   expect(screen.queryByText('Trạng thái đến muộn')).toBeNull();
 });
 
@@ -910,11 +910,11 @@ it('tự động tìm web, hiển thị tiến trình và nguồn cùng câu tr�
   expect(screen.queryByLabelText('Tìm kiếm web')).toBeNull();
   fireEvent.change(screen.getByLabelText('Nhắn cho Peto'), { target: { value: 'Tìm Python' } });
   fireEvent.click(screen.getByRole('button', { name: 'Gửi', exact: true }));
-  await screen.findByText('Đang tìm trên web…');
+  await screen.findByText('Đang tìm trên web');
   expect((screen.getByRole('button', { name: 'Thêm ảnh và tùy chọn' }) as HTMLButtonElement).disabled).toBe(true);
   await act(async () => result.resolve());
   await screen.findByText('Có tài liệu chính thức.');
-  expect(screen.queryByText('Đang tìm trên web…')).toBeNull();
+  expect(screen.queryByText('Đang tìm trên web')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Mở 1 nguồn tham khảo' }));
   expect(screen.getByRole('link', { name: /Tài liệu Python/ }).getAttribute('href')).toBe('https://docs.python.org/3/');
 });
@@ -945,10 +945,10 @@ it('dừng lúc đang tìm web không để tiến trình treo hoặc nhận ngu
   await openApp();
   fireEvent.change(screen.getByLabelText('Nhắn cho Peto'), { target: { value: 'Tìm Python' } });
   fireEvent.click(screen.getByRole('button', { name: 'Gửi', exact: true }));
-  await screen.findByText('Đang tìm trên web…');
+  await screen.findByText('Đang tìm trên web');
   fireEvent.click(screen.getByRole('button', { name: 'Dừng', exact: true }));
   await screen.findByText('Đã dừng theo yêu cầu của bạn.');
-  expect(screen.queryByText('Đang tìm trên web…')).toBeNull();
+  expect(screen.queryByText('Đang tìm trên web')).toBeNull();
   expect(screen.getByText('Đã dừng khi đang tìm trên web')).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Mở 1 nguồn tham khảo' })).toBeNull();
 });
@@ -1262,23 +1262,20 @@ describe('Sending and stopping', () => {
     await openApp();
     fireEvent.change(screen.getByPlaceholderText('Nhắn cho Peto…'), {target: {value: 'Giải giúp'}});
     fireEvent.click(screen.getByRole('button', {name:'Gửi', exact:true}));
-    // Đang chạy: khối mở, đồng hồ chạy cạnh chữ, ý mới nhất của tóm tắt làm tiêu đề bước (một dòng).
-    await screen.findByText('Checking the math');
-    expect(screen.getByRole('button', {name: /Đang làm/}).getAttribute('aria-expanded')).toBe('true');
+    // Đang chạy: một dòng là ý mới nhất, đồng hồ chạy cạnh chữ, khung còn đóng.
+    expect((await screen.findByRole('button', {name: 'Checking the math'})).getAttribute('aria-expanded')).toBe('false');
     expect(document.querySelector('.work-clock')?.textContent).toMatch(/^\d+:\d\d$/);
     await act(async () => reply.resolve());
     await screen.findByText('Kết quả là 4.');
     expect(document.querySelector('.work-timeline')).toBeNull();
     // Lượt vừa xong thì nhật ký tự thu lại trong useEffect; bấm trước lúc đó thì lần bấm bị xóa mất.
     await act(async () => {});
-    fireEvent.click(screen.getByRole('button', {name: 'Đã làm trong 8 giây'}));
+    fireEvent.click(screen.getByRole('button', {name: 'Checking the math'}));
+    expect(screen.getByText('Đã suy nghĩ 4 giây, làm trong 8 giây')).toBeTruthy();
     expect(screen.queryByText('The user wants 2 + 2.')).toBeNull();
-    fireEvent.click(screen.getByText('Đã suy nghĩ'));
-    expect(screen.getByText('Checking the math')).toBeTruthy();
+    fireEvent.click(document.querySelector('.work-line-toggle')!);
     expect(screen.getByText('The user wants 2 + 2.')).toBeTruthy();
-    expect(screen.getByText('Đã tìm trên web')).toBeTruthy();
-    expect(screen.getByText('3 nguồn')).toBeTruthy();
-    expect(screen.getByText('4 giây')).toBeTruthy();
+    expect(screen.getByText('Đã tìm trên web · 3 nguồn')).toBeTruthy();
   });
 
   it('mỗi lần tìm/đọc trong tệp là một bước riêng; không có bản chốt thì trình duyệt tự đóng nhật ký', async () => {
@@ -1295,11 +1292,11 @@ describe('Sending and stopping', () => {
     fireEvent.click(screen.getByRole('button', {name:'Gửi', exact:true}));
     await screen.findByText('Lỗi ở dòng 19.996.');
     await act(async () => {});
-    fireEvent.click(screen.getByRole('button', {name: /Đã làm trong \d+ giây/}));
+    fireEvent.click(screen.getByRole('button', {name: 'Đã đọc app.log, dòng 19.990–20.000'}));
     expect(screen.getByText('Đã tìm “ERROR” trong app.log: 2 dòng khớp')).toBeTruthy();
-    expect(screen.getByText('Đã đọc app.log, dòng 19.990–20.000')).toBeTruthy();
+    expect(screen.getAllByText('Đã đọc app.log, dòng 19.990–20.000')).toHaveLength(2);
     expect(screen.queryByText('Đang tìm “ERROR” trong app.log…')).toBeNull();
-    expect(screen.queryByText('Đang gửi và chờ máy chủ…')).toBeNull();
+    expect(screen.queryByText('Đang gửi và chờ máy chủ')).toBeNull();
   });
 
   it('máy chủ đang đủ lượt chạy: dòng chờ báo thứ tự trong hàng, tới lượt thì đổi lại', async () => {
@@ -1309,14 +1306,14 @@ describe('Sending and stopping', () => {
     render(<App />);
     fireEvent.change(await screen.findByPlaceholderText('Nhắn cho Peto…'), { target: { value: 'Chào Peto' } });
     fireEvent.click(screen.getByRole('button', { name: 'Gửi', exact: true }));
-    expect(await screen.findByText('Đang gửi và chờ máy chủ…')).toBeTruthy();
+    expect(await screen.findByText('Đang gửi và chờ máy chủ')).toBeTruthy();
     await waitFor(() => expect(sent).toBeTruthy());
     act(() => sent!.onQueue?.(2));
-    expect(screen.getByText('Peto đang bận, bạn đứng thứ 2…')).toBeTruthy();
+    expect(screen.getByText('Peto đang bận, bạn đứng thứ 2')).toBeTruthy();
     act(() => sent!.onQueue?.(1));
-    expect(screen.getByText('Peto đang bận, sắp tới lượt bạn…')).toBeTruthy();
+    expect(screen.getByText('Peto đang bận, sắp tới lượt bạn')).toBeTruthy();
     await act(async () => sent!.onMeta?.('C', 'medium', row('Chào Peto')));
-    expect(screen.getByText('Đang chuẩn bị câu trả lời…')).toBeTruthy();
+    expect(screen.getByText('Đang chuẩn bị câu trả lời')).toBeTruthy();
     expect(screen.queryByText(/Peto đang bận/)).toBeNull();
     await act(async () => { sent!.onDelta?.('Chào bạn'); sent!.onDone?.(); reply.resolve(); });
   });
@@ -1335,15 +1332,14 @@ describe('Sending and stopping', () => {
     await openApp();
     fireEvent.change(screen.getByLabelText('Nhắn cho Peto'), {target: {value: 'Đọc repo'}});
     fireEvent.click(screen.getByRole('button', {name: 'Gửi', exact: true}));
-    await screen.findByText('Đang đọc GitHub · 10 mục đã đọc · 2 mục chưa đọc được');
+    fireEvent.click(await screen.findByRole('button', {name: 'Đang đọc GitHub · 10 mục đã đọc · 2 mục chưa đọc được'}));
     expect(document.querySelectorAll('.work-more').length).toBe(1);
     expect(document.querySelector('.work-more')?.hasAttribute('open')).toBe(false);
     expect(document.querySelectorAll('.work-more li').length).toBe(1);
     await act(async () => reply.resolve());
     await screen.findByText('Đã khảo sát các tệp đọc được.');
     await act(async () => {});
-    fireEvent.click(screen.getByRole('button', {name: /Đã làm trong \d+ giây/}));
-    expect(screen.getByText('Đọc GitHub · 11 mục đã đọc · 2 mục chưa đọc được')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', {name: 'Đọc GitHub · 11 mục đã đọc · 2 mục chưa đọc được'}));
     expect(screen.getByText(issue)).toBeTruthy();
   });
 

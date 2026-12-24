@@ -572,6 +572,9 @@ def _keyed_claude(choice: Choice) -> ChatProvider:
     class KeyedClaudeProvider(claude.ClaudeProvider):
         usage_service = "byok"
 
+        # Companion không hiện suy nghĩ của model.
+        thinking_summary = None
+
         def __init__(self) -> None:
             self.name = "byok-anthropic"
             self.service = "Anthropic"
