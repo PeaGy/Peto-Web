@@ -7,7 +7,8 @@
 - gọi Grok, GPT hoặc Claude bằng khóa của máy chủ qua ``ai.agent.agent_step``, rồi phát lại đúng dạng sự kiện stream
   của OpenAI Responses để bộ nối ``openai-responses`` của pi-ai (``dsh-llm-pi-ai``) đọc như một cổng tương thích.
 
-Không lưu hội thoại, không chèn prompt Peto (chỉ điền tên model thật, xem ``_name_model``), không bật tìm web
+Không lưu hội thoại, không chèn prompt Peto (chỉ điền tên model thật, xem ``_name_model``, và nhắc khi mức dùng sắp hết,
+xem ``usage_notice.py``), không bật tìm web
 phía máy chủ (ứng dụng có công cụ web riêng).
 
 Thứ tự item: chữ và suy nghĩ được phát ngay khi tới, nên một item suy luận chỉ có ở kết quả cuối (GPT không gửi tóm
@@ -39,7 +40,7 @@ from core import usage_events
 from core.config import AGENT_MODEL, AGENT_REASONING, AGENT_WEB_SEARCH
 from core.rate_limit import AdmissionDenied
 from features.usage import limits as usage_limits
-from features.agent import budget, gateway_images
+from features.agent import budget, gateway_images, usage_notice
 from features.agent.step_limits import StepLimits
 from features.agent.api import (
     _check_image, _count_images, _read_body, _today, admission, device_auth,
@@ -109,13 +110,15 @@ def _error_response(err: GatewayError) -> JSONResponse:
     return JSONResponse({"error": body}, status_code=err.status, headers=headers)
 
 
-async def _usage_guard(owner: str) -> None:
+async def _usage_guard(owner: str, *, xai: bool = True) -> usage_limits.Near | None:
     """Hết mức dùng (features/usage/limits.py): 429 ``insufficient_quota``, không tự gửi lại.
-    ``code`` cho biết mức nào (usage_session, usage_week, usage_global) để app hiện đúng lời và giờ đặt lại."""
-    block = await usage_limits.check(owner)
+    ``code`` cho biết mức nào (usage_session, usage_week, usage_global) để app hiện đúng lời và giờ đặt lại.
+    Chưa hết thì trả mức sắp hết, nếu có."""
+    block, near = await usage_limits.gate(owner, xai=xai)
     if block:
         raise GatewayError(429, block.message, code=f"usage_{block.scope}", kind="insufficient_quota", retry=False,
                            resets_at=block.resets_at)
+    return near
 
 
 def _from_http(err: HTTPException, kind: str = "invalid_request_error") -> GatewayError:
@@ -593,9 +596,10 @@ async def create_response(request: Request):
         except ai_models.ModelUnavailable as err:
             raise GatewayError(err.status if err.status != 400 else 404, err.message, code="model_not_found") from None
         effort = _effort(parsed.effort, model.key)
-        items = await anyio.to_thread.run_sync(gateway_images.prepare, parsed.items, model.service)
+        near = await _usage_guard(owner, xai=model.service == "xai")
+        items = usage_notice.place(owner, parsed.items, near)
+        items = await anyio.to_thread.run_sync(gateway_images.prepare, items, model.service)
         parsed = replace(parsed, items=items, instructions=_name_model(parsed.instructions, model))
-        await _usage_guard(owner)
         day = _today()
     except GatewayError as err:
         return _error_response(err)
