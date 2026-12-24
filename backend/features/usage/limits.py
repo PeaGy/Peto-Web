@@ -13,6 +13,8 @@ cứu sâu, Companion, Peto Agent, cổng của ph, cổng AIRI, Tạo ảnh) m�
 Chi phí lấy như trang Quản trị: Grok dùng số tiền xAI tự báo, model khác dùng tệp đơn giá, ảnh dùng PETO_USAGE_IMAGE_USD;
 dòng chưa có giá không tính. Lượt đang chạy không bị cắt ngang: chỉ lượt sau bị chặn, như Claude. Tài khoản chủ web
 không bị giới hạn. Lượt đặt lại do chủ web tặng mở cửa sổ tuần mới ngay lúc người dùng bấm dùng, nhưng không gỡ chặn theo hạn mức Grok.
+
+Riêng Peto Agent được nhắc trước khi hết mức (``gate``, ``Near``), để kịp thu xếp việc đang làm.
 """
 from __future__ import annotations
 
@@ -36,6 +38,14 @@ TIERS = {'basic': 'Free', 'plus': 'Plus'}
 OWNER_PLAN = 'Owner'
 ROW_COLUMNS = ('at', 'surface', 'service', 'slug', 'input_tokens', 'cached_tokens', 'output_tokens',
                'cache_write_tokens', 'search_calls', 'cost_ticks', 'images')
+# Sắp hết mức: phần còn lại không đủ cho chừng này bước, tính theo giá trung bình của RECENT_STEPS bước Agent gần nhất.
+# Phần trăm chỉ dùng khi chưa biết giá bước nào: bước của phiên dài có thể tốn bằng cả 10% cuối, còn 10% của mức tuần có
+# thể vẫn đủ cho cả một việc.
+NEAR_STEPS = 8
+RECENT_STEPS = 5
+NEAR_PERCENT = 90.0
+# Hạn mức Grok thật chỉ có phần trăm: nhắc khi còn cách mốc dừng chừng này điểm.
+NEAR_POOL_POINTS = 1.0
 
 
 def tier_pool(tier: str) -> float:
@@ -171,6 +181,15 @@ class Block:
     message: str
 
 
+@dataclass
+class Near:
+    """Mức sắp hết: ``steps`` là số bước Agent còn làm được theo giá các bước gần nhất, None khi không ước được."""
+    scope: str  # như Block.scope
+    resets_at: float | None
+    percent: float
+    steps: int | None = None
+
+
 async def unused_resets(owner: str, now: float) -> int:
     async with connect() as db:
         row = await (await db.execute(
@@ -184,7 +203,11 @@ async def check(owner: str, now: float | None = None) -> Block | None:
     now = time.time() if now is None else now
     if not config.USAGE_ENFORCE or owner in config.OWNER_ACCOUNTS:
         return None
-    state = await account(owner, now)
+    return await _blocked(await account(owner, now), now)
+
+
+async def _blocked(state: Account, now: float) -> Block | None:
+    owner = state.owner
     if state.week_started_at is not None and state.week_pool > 0 and state.spent(state.week_rows) >= state.week_pool:
         message = f'Bạn đã dùng hết mức dùng tuần này. Mức dùng đặt lại lúc {when(state.week_resets_at, now)}.'
         if await unused_resets(owner, now):
@@ -207,6 +230,53 @@ async def check(owner: str, now: float | None = None) -> Block | None:
                          'Peto tạm dừng vì hạn mức Grok của cả web sắp hết. Bạn thử lại sau '
                          f'{when(resets_at, now)} nhé.')
     return None
+
+
+async def gate(owner: str, *, xai: bool, now: float | None = None) -> tuple[Block | None, Near | None]:
+    """``check`` cho Peto Agent, kèm mức sắp hết nếu có. ``xai``: lần gọi này dùng Grok, nên hạn mức Grok cạn hẳn là
+    dừng, kể cả với tài khoản chủ web."""
+    now = time.time() if now is None else now
+    if not config.USAGE_ENFORCE or owner in config.OWNER_ACCOUNTS:
+        return None, await _near_pool(100.0, now) if xai else None
+    state = await account(owner, now)
+    block = await _blocked(state, now)
+    if block:
+        return block, None
+    near = _near_account(state)
+    if near is None:
+        guard = config.GROK_POOL_GUARD_PERCENT
+        if guard > 0:
+            near = await _near_pool(guard, now)
+        elif xai:
+            near = await _near_pool(100.0, now)
+    return None, near
+
+
+def _near_account(state: Account) -> Near | None:
+    """Mức phiên hoặc tuần sắp hết; cả hai cùng sắp hết thì lấy mức còn ít tiền hơn."""
+    costs = [cost for row in sorted(state.week_rows, key=lambda item: item['at'])
+             if row['surface'] == 'agent' and (cost := row_cost(row, state.rates))][-RECENT_STEPS:]
+    step = sum(costs) / len(costs) if costs else None
+    found: list[tuple[float, Near]] = []
+    for scope, pool, rows, resets_at in (
+            ('session', state.session_pool, state.session_rows, state.session_resets_at),
+            ('week', state.week_pool, state.week_rows, state.week_resets_at)):
+        if pool <= 0 or resets_at is None:
+            continue
+        spent = state.spent(rows)
+        left = pool - spent
+        steps = int(left / step) if step else None
+        percent = spent / pool * 100
+        if steps < NEAR_STEPS if steps is not None else percent >= NEAR_PERCENT:
+            found.append((left, Near(scope, resets_at, percent, steps)))
+    return min(found, key=lambda item: item[0])[1] if found else None
+
+
+async def _near_pool(stop: float, now: float) -> Near | None:
+    pool = await grok_pool.state(now, wait=False)
+    if pool is None or pool.percent is None or pool.percent < stop - NEAR_POOL_POINTS:
+        return None
+    return Near('global', pool.resets_at, pool.percent)
 
 
 def retry_after(block: Block, now: float | None = None) -> int:

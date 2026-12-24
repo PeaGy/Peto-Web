@@ -6,6 +6,27 @@ Moved out of `CLAUDE.md` on 2026-11-12 (G0.2). Write new notes for this area her
 
 # Dated log (newest first)
 
+## The agent is told when a usage limit is nearly used up (2026-12-24, not deployed)
+
+The gateway checks the limits before every step, so a long job could stop halfway through an edit, and the model never
+knew. Now it gets one notice: finish the piece in progress, leave the files working, and end by saying what is done and
+what remains. Text: `prompts/usage.py`, kept out of `prompts/agent.py` because `peto-cu` bundles a copy of that file. It
+covers ph and the Rust `peto`; `/api/agent/step` is unchanged.
+
+- **When** (`features/usage/limits.gate`): what is left of the session or week covers fewer than `NEAR_STEPS` (8) steps,
+  at the average price of the account's last 5 Agent calls. Percent (90%) decides only when no recent call has a price. A
+  fixed 90% would stop work too early on the weekly pool and too late in a long session. For the shared Grok pool: 1
+  point before the guard. The owner's accounts are told only at 99% of the real Grok pool, and only on Grok.
+- **Where** (`features/agent/usage_notice.py`): a user-role item right after the last tool result. Only a request that ends
+  with a tool result gets a new one, so compaction, titles and a user's first message do not.
+- **Do not move it between steps.** The app does not store the notice, so the server remembers it by the `call_id` before
+  it and puts it back at the same place in later steps. Otherwise the history changes in the middle on each step: the
+  prompt cache misses just when the limit is nearly gone, and Claude's signed thinking blocks are dropped. Each limit is
+  announced once per conversation. The memory is process-local (1,000 entries); a restart costs one cache miss.
+
+A single large step can still use up what is left before or right after the notice. Deploy: restart the backend; no
+migration, no frontend build, no new app version. Tests: `tests/test_usage_notice.py`. Not tried with a real model.
+
 ## The app's persona names the real model (2026-12-24, not deployed)
 
 ph's persona says "powered by the {{model}} model", and `{{model}}` is the catalog key, so the agent only knew it ran
