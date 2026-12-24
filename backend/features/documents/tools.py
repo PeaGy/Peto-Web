@@ -356,7 +356,7 @@ class DocumentSession:
                     outcome['error']]
                 return {'error': outcome['error'] + '\nChưa ghi gì vào tệp, kể cả các thay đổi không lỗi. Sửa hết các lỗi '
                         'trên rồi gọi lại edit_document với đủ danh sách thay đổi.',
-                        '_ui': {'label': 'Sửa tệp Word bị từ chối, chưa ghi gì', 'problems': problems}}
+                        '_ui': {'label': 'Sửa tệp Word bị từ chối, chưa ghi gì', 'detail': source['filename'], 'problems': problems}}
             filename = source['filename']
             title = filename.rsplit('.', 1)[0].strip() or 'Tài liệu Word'
             earlier = self._turn_edits.get(source['document_id']) if source['document_id'] else None
@@ -464,7 +464,7 @@ class DocumentSession:
                             if line.startswith(('Thay đổi ', 'Công thức mới ', '(và '))] or [outcome['error']]
                 return {'error': outcome['error'] + '\nChưa ghi gì vào tệp, kể cả các thay đổi không lỗi. Sửa hết các lỗi '
                         'trên rồi gọi lại edit_spreadsheet với đủ danh sách thay đổi.',
-                        '_ui': {'label': 'Sửa tệp bị từ chối, chưa ghi gì', 'problems': problems}}
+                        '_ui': {'label': 'Sửa tệp bị từ chối, chưa ghi gì', 'detail': source['filename'], 'problems': problems}}
             filename = source['filename']
             title = filename.rsplit('.', 1)[0].strip() or 'Bảng tính'
             content = workbook_content(filename, outcome)

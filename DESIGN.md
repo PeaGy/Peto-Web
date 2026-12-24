@@ -486,8 +486,8 @@ below their label while switches stay on the right.
   - stroke width 1.7 (the sidebar and Settings set; older icons use 1.6–2);
   - round `strokeLinecap` and `strokeLinejoin`;
   - `aria-hidden="true"`.
-- Sizes: 20 for sidebar navigation, 18 for menu items and Settings, 14–16 for checks, chevrons and chips, 14 in the
-  work log.
+- Sizes: 20 for sidebar navigation, 18 for menu items and Settings, 14–16 for checks, chevrons and chips. Work log rows
+  have no icons, only a 12px chevron when they open.
 - Add new icons beside their family: `ICONS` in `settingsUi.tsx`, or `app/navigationIcons.tsx` for anything the
   sidebar needs. The sidebar must not import icons from a lazily loaded module.
 - Brand marks live in `shared/ui` with their licence notice (`GitHubIcon.NOTICE.txt`).

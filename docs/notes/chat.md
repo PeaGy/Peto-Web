@@ -450,22 +450,34 @@ summary ticker, and a phase bar sized by time spent.
     "Nhắc tìm web: lần gọi nhắc vẫn không tra" is logged. Both cases log "Nhắc tìm web: …" at INFO.
   - Tests: `tests/test_search_promise.py` (detector, prompt, forced search, no search after the nudge, no nudge for
     long or plain answers, search off, after a real search, end-to-end chat with the stored answer and source).
-- **UI** (`WorkTimeline.tsx`; never a `workLog.ts` beside a `WorkLog.tsx`: the `LocalVoice` problem below).
+- **UI** (`WorkTimeline.tsx` for the line and the box, `WorkRows.tsx` for the rows, `workText.ts` for their text; never a `workLog.ts` beside a `WorkLog.tsx`: the `LocalVoice` problem below).
   - **One line, like Claude** (the owner picked "Như Claude" on 2026-12-24, over the opened timeline of 2026-10-05 and
     over Peto Harness's tool-category titles). The block is one line with a chevron. A click opens a bordered box.
   - **While running** the line says what Peto is thinking or doing, with the live indicator and the clock (`liveTitle`):
     the latest thought whose first sentence is complete, else "Đang suy nghĩ"; a step's own label; a search with its
     query ("Đang tìm trên web: …"); "Đang đọc 8 nguồn" while thinking right after a search; "Đang trả lời" once there is
     text and nothing else to name. The box stays closed until the user opens it.
-  - **Finished:** the line keeps the last thought without its "Đang" (`headline`: "Đang so bảng." → "So bảng"), else the
-    last step that did not fail, else "Đã làm trong 5 giây". The box starts with "Đã suy nghĩ 5 giây, làm trong 8 giây".
+  - **Finished:** a turn that used tools says what was done, once each ("Đã tìm trên web, chạy mã, sửa tệp",
+    `toolSummary`; uploads and failed steps do not count). Without tools the line keeps the last thought without its
+    "Đang" (`headline`: "Đang so bảng." → "So bảng"). If every tool failed it is the failure's own label; with nothing
+    else, "Đã làm trong 5 giây". The box ends with "Đã suy nghĩ 5 giây, làm trong 8 giây".
   - **Nothing to show** (only think or wait steps without text): plain text, not a button.
-  - **Thoughts** (`thoughts`). One line each, whatever the provider sends: Claude's titles are lines already, GPT sends
+  - **Rows** (since 2026-12-24, from two claude.ai screenshots of the owner). One row per step, hairlines between them, no
+    icons: the action in muted text, its object in `--text`, extras in muted text (they wrap below on narrow screens),
+    then a chevron when there is something to open. All rows start closed. `rowText` splits the server's label, so old
+    replies get the same look. Only a step of 5 s or more shows its own time.
+  - **Search row:** its first query ("và 1 từ khóa khác" for more). It opens to the results per query: favicon, title,
+    domain; ten first, then "Xem thêm N nguồn". `step.calls` (server, `WorkLog._link_call`) says which entries of
+    `work.web.calls` belong to the step; without it (replies saved before 2026-12-24) they go to the last search step.
+    Sources of no call are listed under "Nguồn khác"; sources from GitHub and other tools are left out.
+  - **Thinking row:** the thoughts of one think step share a row named after the latest one. It opens to all of them with
+    their explanations. `thoughts` splits the text per provider: Claude's titles are lines already, GPT sends
     `**heading**` plus a paragraph, Grok sends paragraphs whose first sentence says what it is doing (30 days of real
-    turns: median 59 characters, 2 paragraphs per step). The rest of the paragraph opens by clicking that line.
-  - **Steps** keep their icon, detail, problems, code and found chats. Only a step of 5 s or more shows its own time.
-  - **Notes and refusals:** notes are plain text; refusals are listed in red. The tool's hint line to the model ("Sửa
-    công thức, hoặc bọc IFERROR…") is not shown as a refusal.
+    turns: median 59 characters, 2 paragraphs per step).
+  - **Failures:** a short red tag ("Bị từ chối", "Chưa được", "Lỗi") on the row; the reasons open on click. Unlike
+    Claude, they are already open when the turn stopped without an answer. The tool's hint line to the model ("Sửa công
+    thức, hoặc bọc IFERROR…") is not shown as a refusal. A refused edit names its file (`_ui.detail`).
+  - **Notes** are rows of plain text in `--text`.
   - **Open or closed:** the box closes when the turn ends, even if the user opened it meanwhile. A turn that stopped
     before any text is open, and its line reads "Đã dừng sau …", with "Đã dừng khi …" on the unfinished step.
   - **No final `work` event** (Stop, lost connection): `closeWork` closes the steps on the client clock.
@@ -686,6 +698,19 @@ with `--rates`, USD) ceiling before running, and adds per-model time-to-first-te
 `backend/evals/README.md`, "Bộ `chat-core`".
 
 # Dated log (newest first)
+
+## Tool steps as rows, like Claude (2026-12-24, branch `work-steps-like-claude`)
+
+After the one-line block shipped, the owner sent two claude.ai screenshots: one with tool rows, one with an opened web
+search. The inside of our box still had the 2026-10-05 look: an icon per step, one text colour, a different disclosure per
+kind, red failure lists always open, and "8 nguồn" as the only trace of a search. The rows are described under "Work log".
+
+- Server: steps carry `calls`, ids into `work.web.calls`. Claude reports a call just before the step opens, so its id
+  waits for that step; Grok and GPT report it when done, sometimes after the step closed. Grok opens pages inside a
+  search step, so those calls stay with it. A refused Excel or Word edit now sends its file name.
+- The list of past chats that a search found is now behind its row like everything else.
+- Tests: `test_work_log.py` (linking, refused file name), `WorkTimeline.test.tsx`, `App.test.tsx`, browser specs
+  `work-block` (PC and mobile, both themes), `connectors`, `past-chats`. No real model was called.
 
 ## Chats on Haiku get a title (2026-12-24, branch `haiku-chat-title`)
 
@@ -1985,7 +2010,7 @@ Peto/xAI code execution pilot (owner approved, Haiku explicitly not enabled; imp
 - `work_log.py` step `code` ("Đã chạy mã" / "Mã chạy lỗi" / "Mã chạy quá thời gian", detail "Python · N dòng · mã thoát
   X") keeps code and output with newlines, 4,000 characters each, 24,000 per turn, persisted in `messages.work`. Each run
   records a `chat_event` purpose `code`; the admin Chat metrics show runs and errors. `WorkTimeline.tsx` adds a prompt
-  icon and a "Xem mã và kết quả" disclosure with focusable scrolling `pre` blocks. Mock words `__chayma__`,
+  icon and a "Xem mã và kết quả" disclosure (a plain row since 2026-12-24) with focusable scrolling `pre` blocks. Mock words `__chayma__`,
   `__chayma__:loi`.
 - Tests: `tests/test_code_interpreter.py` (7, fake streams from the real event/item shapes), frontend WorkTimeline case;
   frontend 797/797 (one earlier full run had one uncaptured failure that did not reproduce in two reruns); build passed.
