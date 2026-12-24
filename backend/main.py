@@ -71,7 +71,7 @@ app.include_router(desktop_update.router)
 app.add_middleware(canonical_host.CanonicalHost, origin=CANONICAL_ORIGIN)
 app.add_middleware(security_headers.SecurityHeaders, static_dir=STATIC_DIR, airi_dir=AIRI_DIR, enforce=CSP_ENFORCE)
 app.include_router(security_headers.router)
-# /install.ps1 và /install-moi.ps1 nằm ngoài /api: phải đăng ký trước static_files.mount ở cuối tệp.
+# /install.ps1, /install-moi.ps1 và /install-cu.ps1 nằm ngoài /api: phải đăng ký trước static_files.mount ở cuối tệp.
 app.include_router(agent_install.router)
 app.include_router(cli_release.router)
 app.include_router(docs_api.router)

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import subprocess
 import sys
@@ -38,7 +39,7 @@ def release(version: str, **extra) -> dict:
 
 @pytest.fixture
 def github(monkeypatch):
-    state: dict = {"calls": [], "releases": [release("1.0.0-dev.2")], "files": {}}
+    state: dict = {"calls": [], "releases": [release("1.0.0")], "files": {}}
 
     def handler(request: httpx.Request) -> httpx.Response:
         state["calls"].append(request)
@@ -61,10 +62,10 @@ def github(monkeypatch):
 async def test_release_points_at_github(anon_client, github):
     response = await anon_client.get("/api/agent/cli/release")
     assert response.status_code == 200
-    base = f"https://github.com/{REPO}/releases/download/cli-v1.0.0-dev.2"
+    base = f"https://github.com/{REPO}/releases/download/cli-v1.0.0"
     assert response.json() == {
-        "available": True, "version": "1.0.0-dev.2",
-        "peto": {"url": f"{base}/peto-1.0.0-dev.2-win-x64.exe", "size": PROGRAM_SIZE, "sha256": SHA},
+        "available": True, "version": "1.0.0",
+        "peto": {"url": f"{base}/peto-1.0.0-win-x64.exe", "size": PROGRAM_SIZE, "sha256": SHA},
         "engine": {"id": ENGINE, "url": f"{base}/peto-engine-{ENGINE}-win-x64.tar.zst", "size": ENGINE_SIZE,
                    "sha256": SHA}}
     await anon_client.get("/api/agent/cli/release")
@@ -74,8 +75,25 @@ async def test_release_points_at_github(anon_client, github):
 async def test_nothing_released_yet(anon_client, github):
     github["releases"] = [release("1.0.0-dev.2", draft=True), {"tag_name": "v0.2.2", "draft": False, "assets": []}]
     assert (await anon_client.get("/api/agent/cli/release")).json() == {"available": False}
-    script = (await anon_client.get(f"{ORIGIN}/install-moi.ps1")).text
-    assert "chưa được phát hành" in script and "Invoke-WebRequest" not in script
+    script = (await anon_client.get(f"{ORIGIN}/install.ps1")).text
+    assert "Chưa lấy được bản phát hành" in script and "Invoke-WebRequest" not in script
+
+
+async def test_a_trial_version_is_not_installed_as_peto(anon_client, github):
+    """Bản 1.0.0-dev tự cài ra peto-moi.exe, nên script bảo gõ peto thì sai: thà báo chưa có."""
+    github["releases"] = [release("1.0.0-dev.9")]
+    script = (await anon_client.get(f"{ORIGIN}/install.ps1")).text
+    assert "Chưa lấy được bản phát hành" in script and "Invoke-WebRequest" not in script
+
+
+async def test_the_old_cli_is_offered_the_new_one(github, monkeypatch):
+    assert await cli_release.old_cli_version() == "1.0.0"
+
+    async def slow():
+        await asyncio.sleep(5)
+    monkeypatch.setattr(cli_release, "latest", slow)
+    monkeypatch.setattr(cli_release, "GITHUB_PATIENCE_SECONDS", 0.01)
+    assert await cli_release.old_cli_version() == agent_install.cli_version()
 
 
 @pytest.mark.parametrize("broken", [
@@ -98,12 +116,13 @@ async def test_the_desktop_app_never_sees_a_cli_release(anon_client, github):
 
 
 async def test_script_is_filled_and_needs_https(anon_client, github):
-    response = await anon_client.get(f"{ORIGIN}/install-moi.ps1")
+    response = await anon_client.get(f"{ORIGIN}/install.ps1")
+    assert (await anon_client.get(f"{ORIGIN}/install-moi.ps1")).text == response.text, "địa chỉ thời chạy thử vẫn dùng được"
     assert response.headers["content-type"] == "text/plain; charset=utf-8"
     script = response.text
     assert "__PETO_" not in script and f"$PetoServer = '{ORIGIN}'" in script and f"$PetoSha256 = '{SHA}'" in script
-    assert "cli-v1.0.0-dev.2/peto-1.0.0-dev.2-win-x64.exe'" in script
-    plain = (await anon_client.get("http://peto.example/install-moi.ps1")).text
+    assert "cli-v1.0.0/peto-1.0.0-win-x64.exe'" in script
+    plain = (await anon_client.get("http://peto.example/install.ps1")).text
     assert plain == agent_install._error_script(agent_install.NOT_HTTPS)
 
 

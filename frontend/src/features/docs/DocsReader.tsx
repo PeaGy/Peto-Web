@@ -63,7 +63,7 @@ function useReading(ids: string[]) {
   return active;
 }
 
-function Article({ page, version, previous, next }: { page: Page; version: string; previous?: Page; next?: Page }) {
+function Article({ page, previous, next }: { page: Page; previous?: Page; next?: Page }) {
   const [copied, copy] = useCopied();
   return <article className="docs-article">
     <p className="docs-eyebrow">{page.group}</p>
@@ -71,7 +71,6 @@ function Article({ page, version, previous, next }: { page: Page; version: strin
     <p className="docs-lead">{page.description}</p>
     <div className="docs-meta">
       <span>{minutes(page.body)} phút đọc</span>
-      {page.group === 'Agent CLI' && !page.trial && <span className="docs-badge">CLI {version}</span>}
       <span className="docs-meta-actions">
         <button type="button" onClick={() => copy(`# ${page.title}\n\n${page.body}\n`)}>
           <Icon name={copied === 'done' ? 'check' : 'copy'} size={15} />
@@ -84,7 +83,7 @@ function Article({ page, version, previous, next }: { page: Page; version: strin
     <div className="docs-help">
       <Icon name="help" size={18} />
       <p>Vẫn vướng ở một bước? Gửi ảnh chụp lỗi lên <a href={DISCORD} target="_blank" rel="noreferrer">Discord</a>
-        {page.group === 'Agent CLI' ? ', kèm phiên bản CLI.' : '.'}</p>
+        {page.group === 'Agent CLI' ? ', kèm phiên bản (`peto --version`).' : '.'}</p>
     </div>
     <nav className="docs-pager" aria-label="Bài trước và bài tiếp theo">
       {previous ? <a href={pageHref(previous)} className="docs-pager-previous"><small>← Bài trước</small><span>{previous.title}</span></a> : <span />}
@@ -155,7 +154,7 @@ export default function DocsReader({ data, page, error, glass }: { data?: DocsDa
 
       <main id="docs-main" className="docs-main">
         {!data && !error ? <p className="docs-status" role="status">Đang tải hướng dẫn…</p>
-          : page ? <Article key={page.slug} page={page} version={data?.version ?? ''} previous={pages[index - 1]} next={pages[index + 1]} />
+          : page ? <Article key={page.slug} page={page} previous={pages[index - 1]} next={pages[index + 1]} />
             : !error && <div className="docs-missing">
               <h1>Không tìm thấy bài viết</h1>
               <p>Bài có thể đã được chuyển hoặc đường dẫn chưa đúng.</p>

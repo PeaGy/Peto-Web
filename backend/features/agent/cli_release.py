@@ -1,4 +1,4 @@
-"""Bản phát hành của ``peto`` mới (viết bằng Rust, dùng chung engine với app Peto Agent), từ 13/12/2026.
+"""Bản phát hành và bộ cài của lệnh ``peto`` (viết bằng Rust, dùng chung engine với app Peto Agent).
 
 Mã nguồn ở peto-harness, thư mục ``peto-cli``. Mỗi bản là một GitHub Release gắn thẻ ``cli-v<phiên bản>`` trong repo
 ``DESKTOP_RELEASES_REPO``, gồm ba tệp do ``peto-cli/scripts/build-release.mjs`` làm ra: chương trình
@@ -8,8 +8,11 @@ hai tệp kia. Thẻ bắt đầu bằng ``cli-`` nên trang /download/ và ngu�
 - ``GET /api/agent/cli/release``: bản mới nhất. Máy chủ đọc ``peto-cli.json``, đối chiếu với danh sách tệp thật của bản
   phát hành rồi trả link tải trên github.com. ``peto`` hỏi ở đây khi cài, khi gõ ``/update``, và vài lần mỗi ngày để báo
   có bản mới. Tệp không đi qua máy chủ.
-- ``GET /install-moi.ps1``: cài bản thử một dòng, ``irm https://<địa chỉ Peto>/install-moi.ps1 | iex``. Lệnh cài ra tên
-  ``peto-moi`` và không đụng tới ``peto`` đang dùng; ``/install.ps1`` vẫn cài bản Python cho tới khi bản mới thay nó.
+- ``GET /install.ps1``: cài một dòng, ``irm https://<địa chỉ Peto>/install.ps1 | iex``. Máy có ``peto`` cũ viết bằng Python thì
+  bản đó đổi tên thành ``peto-cu``. ``/install-moi.ps1`` là địa chỉ thời chạy thử, nay cho cùng script. Các bản 1.0.0-dev
+  còn mang tên ``peto-moi`` nên không cài qua đây được: phát hành 1.0.0 trước, rồi mới deploy máy chủ này.
+
+``/update`` của peto cũ cũng chạy ``/install.ps1``, và ``old_cli_version`` làm nó thấy có bản mới, nên máy cũ tự lên được.
 
 Muốn ngừng phát một bản hỏng thì chuyển bản đó về nháp trên GitHub: tối đa 10 phút sau máy chủ quay về bản trước. Máy đã
 lên bản hỏng thì ở lại đó tới bản sau, vì ``peto`` không hạ phiên bản.
@@ -42,7 +45,9 @@ SHA256 = re.compile(r"[0-9a-f]{64}\Z")
 MANIFEST_NAME = "peto-cli.json"
 MAX_CANDIDATES = 3
 TEMPLATE = Path(__file__).with_name("cli_install.ps1")
-NOT_RELEASED = "Bản thử peto chưa được phát hành. Trong lúc chờ, bạn cài peto hiện có bằng lệnh ở trang tải nhé."
+TRIAL = "1.0.0-"
+GITHUB_PATIENCE_SECONDS = 2.0
+NOT_RELEASED = "Chưa lấy được bản phát hành của peto. Đợi vài phút rồi chạy lại lệnh cài nhé."
 
 _cache: dict[str, tuple[float, dict | None]] = {}
 _lock = asyncio.Lock()
@@ -114,19 +119,30 @@ async def latest() -> dict | None:
         return found
 
 
+async def old_cli_version() -> str:
+    """Phiên bản báo cho peto cũ (Python). Bản ấy chỉ so được số thuần như 1.0.0, chuỗi khác thì nó không nhắc gì.
+    GitHub chậm thì coi như chưa có bản mới: peto cũ chờ câu trả lời này mỗi lần mở."""
+    try:
+        found = await asyncio.wait_for(latest(), GITHUB_PATIENCE_SECONDS)
+    except TimeoutError:
+        found = None
+    return found["version"] if found else agent_install.cli_version()
+
+
 @router.get("/api/agent/cli/release")
 async def release() -> JSONResponse:
     """Công khai, không cần đăng nhập."""
     return JSONResponse(await latest() or {"available": False}, headers={"Cache-Control": "public, max-age=60"})
 
 
+@router.get("/install.ps1", include_in_schema=False)
 @router.get("/install-moi.ps1", include_in_schema=False)
 async def install_script(request: Request) -> Response:
     server = agent_install.install_origin(request)
     if server is None:
         return agent_install._script(agent_install._error_script(agent_install.NOT_HTTPS))
     found = await latest()
-    if found is None:
+    if found is None or found["version"].startswith(TRIAL):
         return agent_install._script(agent_install._error_script(NOT_RELEASED))
     script = TEMPLATE.read_text(encoding="utf-8")
     values = {"__PETO_SERVER__": server, "__PETO_VERSION__": found["version"], "__PETO_URL__": found["peto"]["url"],

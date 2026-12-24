@@ -1,6 +1,9 @@
-"""Bộ cài một dòng cho lệnh peto: ``irm https://<địa chỉ Peto>/install.ps1 | iex``.
+"""Bộ cài một dòng cho peto cũ, viết bằng Python: ``irm https://<địa chỉ Peto>/install-cu.ps1 | iex``.
 
-- ``GET /install.ps1`` trả script PowerShell ``agent-cli/install.ps1`` đã điền địa chỉ Peto, đường dẫn tải gói và mã
+Từ 1.0.0 lệnh ``peto`` là chương trình Rust, cài bằng ``/install.ps1`` (``cli_release.py``). Bản Python còn lại dưới tên
+``peto-cu`` cho máy bản mới chưa chạy được, và cho hai thứ bản mới chưa có: gói ChatGPT và trình duyệt của Peto.
+
+- ``GET /install-cu.ps1`` trả script PowerShell ``agent-cli/install.ps1`` đã điền địa chỉ Peto, đường dẫn tải gói và mã
   băm SHA-256 của gói. Đường dẫn này nằm ngoài ``/api`` nên phải đăng ký trước route bắt mọi đường dẫn của frontend.
 - ``GET /api/agent/download/<tên gói>`` trả gói wheel của ``agent-cli``. Máy chủ tự đóng gói bằng ``zipfile`` từ
   ``pyproject.toml`` và mã nguồn, không cần setuptools, rồi kèm ``peto_agent/default_server.txt`` chứa địa chỉ Peto để
@@ -74,7 +77,7 @@ def public_origin(request: Request) -> str | None:
 
 
 def install_origin(request: Request) -> str | None:
-    """Địa chỉ ghi vào bộ cài và lệnh cài: tên miền chính khi có ``PETO_CANONICAL_ORIGIN`` (17/11/2026), để lệnh cài cũ
+    """Địa chỉ ghi vào mọi bộ cài và lệnh cài: tên miền chính khi có ``PETO_CANONICAL_ORIGIN`` (17/11/2026), để lệnh cài cũ
     ``irm https://peto.pearto.shop/install.ps1`` cũng cho ``peto`` trỏ về tên miền chính. Máy chủ trên chính máy này giữ
     địa chỉ đang gọi."""
     server = public_origin(request)
@@ -85,7 +88,7 @@ def install_origin(request: Request) -> str | None:
 
 
 def cli_version() -> str:
-    """Phiên bản ``peto`` máy chủ đang phát, để CLI cũ biết mà nhắc cập nhật; chuỗi rỗng khi không đọc được."""
+    """Phiên bản peto cũ (Python) máy chủ đang phát; chuỗi rỗng khi không đọc được."""
     try:
         project = tomllib.loads((CLI_DIR / "pyproject.toml").read_text(encoding="utf-8"))
         return str(project["project"]["version"])
@@ -174,7 +177,7 @@ def _error_script(message: str) -> str:
 
 
 # Route đồng bộ: FastAPI chạy trong threadpool, nên đọc tệp và nén zip không chặn vòng sự kiện.
-@router.get("/install.ps1", include_in_schema=False)
+@router.get("/install-cu.ps1", include_in_schema=False)
 def install_script(request: Request) -> Response:
     server = install_origin(request)
     if server is None:

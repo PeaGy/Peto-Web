@@ -1,4 +1,4 @@
-"""Bộ cài một dòng của lệnh peto: script PowerShell và gói wheel máy chủ tự đóng."""
+"""Bộ cài một dòng của peto cũ (Python): script PowerShell và gói wheel máy chủ tự đóng."""
 
 from __future__ import annotations
 
@@ -26,12 +26,14 @@ def script_value(script: str, name: str) -> str:
 
 
 async def test_script_is_filled_for_the_address_the_user_called(anon_client):
-    response = await anon_client.get(f"{ORIGIN}/install.ps1")
+    response = await anon_client.get(f"{ORIGIN}/install-cu.ps1")
     assert response.status_code == 200
     assert response.headers["content-type"] == "text/plain; charset=utf-8"
     assert response.headers["cache-control"] == "no-store"
     script = response.text
-    assert "__PETO_" not in script and "Cài peto từ" in script
+    assert "__PETO_" not in script and "Cài peto cũ từ" in script
+    # Chỉ được cài ra peto-cu.exe: ghi đè peto.exe là xóa mất peto mới của máy đó.
+    assert "'peto-cu.exe'" in script and "$bin 'peto.exe'" not in script and "$Bin 'peto.exe'" not in script
     assert script_value(script, "PetoServer") == ORIGIN
     name = script_value(script, "WheelName")
     assert script_value(script, "WheelUrl") == f"{ORIGIN}/api/agent/download/{name}"
@@ -43,14 +45,14 @@ async def test_script_is_filled_for_the_address_the_user_called(anon_client):
 
 
 async def test_plain_http_is_refused_unless_the_server_runs_on_this_machine(anon_client):
-    remote = await anon_client.get("http://peto.example/install.ps1")
+    remote = await anon_client.get("http://peto.example/install-cu.ps1")
     assert remote.status_code == 200 and "HTTPS" in remote.text and "WheelUrl" not in remote.text
     wheel = agent_install.build_wheel("http://peto.example")
     assert (await anon_client.get(f"http://peto.example/api/agent/download/{wheel.filename}")).status_code == 404
 
-    local = (await anon_client.get("http://127.0.0.1:8000/install.ps1")).text
+    local = (await anon_client.get("http://127.0.0.1:8000/install-cu.ps1")).text
     assert script_value(local, "PetoServer") == "http://127.0.0.1:8000"
-    forged = await anon_client.get(f"{ORIGIN}/install.ps1", headers={"Host": "peto.example'; Remove-Item x"})
+    forged = await anon_client.get(f"{ORIGIN}/install-cu.ps1", headers={"Host": "peto.example'; Remove-Item x"})
     assert "WheelUrl" not in forged.text
 
 
@@ -143,7 +145,7 @@ async def test_old_domain_install_points_peto_at_the_main_domain(anon_client, mo
     """17/11/2026: lệnh cài cũ ở tên miền phụ vẫn chạy, nhưng peto cài ra trỏ về tên miền chính."""
     from core import config
     monkeypatch.setattr(config, "CANONICAL_ORIGIN", "https://peto.peagy.com")
-    script = (await anon_client.get("https://peto.pearto.shop/install.ps1")).text
+    script = (await anon_client.get("https://peto.pearto.shop/install-cu.ps1")).text
     assert script_value(script, "PetoServer") == "https://peto.peagy.com"
     name = script_value(script, "WheelName")
     assert script_value(script, "WheelUrl") == f"https://peto.peagy.com/api/agent/download/{name}"
@@ -152,5 +154,5 @@ async def test_old_domain_install_points_peto_at_the_main_domain(anon_client, mo
     files = zipfile.ZipFile(io.BytesIO(wheel.content))
     assert files.read("peto_agent/default_server.txt").decode() == "https://peto.peagy.com\n"
     # Máy chủ chạy trên chính máy này vẫn ghi địa chỉ đang gọi.
-    local = (await anon_client.get("http://127.0.0.1:8000/install.ps1")).text
+    local = (await anon_client.get("http://127.0.0.1:8000/install-cu.ps1")).text
     assert script_value(local, "PetoServer") == "http://127.0.0.1:8000"

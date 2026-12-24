@@ -5,18 +5,16 @@ import pytest
 from features.docs import api as docs_api
 
 
-async def test_docs_are_public_and_commands_match_catalog(anon_client):
+async def test_docs_are_public_and_links_lead_somewhere(anon_client):
     response = await anon_client.get('/api/docs')
     assert response.status_code == 200
     pages = response.json()['pages']
-    assert len({p['slug'] for p in pages}) == len(pages)
-    commands = next(p for p in pages if p['slug'] == 'lenh-agent')
-    for command in docs_api.catalog()[1]:
-        assert command['usage'] in commands['body']
     slugs = {p['slug'] for p in pages}
+    assert len(slugs) == len(pages)
     for page in pages:
         for slug in re.findall(r'/docs/([a-z-]+)/', page['body']):
             assert slug in slugs
+    assert set(docs_api.MOVED.values()) <= slugs and not slugs & set(docs_api.MOVED)
 
 
 async def test_search_and_markdown(anon_client):
@@ -26,16 +24,14 @@ async def test_search_and_markdown(anon_client):
     markdown = await anon_client.get('/api/docs/mcp.md')
     assert markdown.status_code == 200
     assert '/mcp add' in markdown.text
+    assert (await anon_client.get('/api/docs/skills.md')).text == markdown.text
     assert (await anon_client.get('/api/docs/missing.md')).status_code == 404
 
 
-def test_trial_guide_follows_the_current_cli_pages_and_fits_the_context():
-    pages = docs_api.pages()[1]
-    agent = [p['slug'] for p in pages if p['group'] == 'Agent CLI']
-    trial = [p for p in pages if p.get('trial')]
-    assert agent[-len(trial):] == [p['slug'] for p in trial]
-    assert trial[0]['slug'] == 'peto-moi'
-    for page in trial:
+def test_agent_articles_fit_the_context():
+    pages = [p for p in docs_api.pages() if p['group'] == 'Agent CLI']
+    assert [p['slug'] for p in pages] == ['cai-agent', 'dung-peto', 'lenh-agent', 'quyen', 'mcp', 'peto-cu']
+    for page in pages:
         assert len(page['body']) <= 4500      # context() chỉ gửi chừng đó cho Peto
         assert '|--' not in page['body']      # trang docs không vẽ bảng Markdown
 
@@ -83,10 +79,12 @@ def _attached(question):
     ('dùng lệnh /mcp sao vậy', 'mcp'),
     ('Peto không trả lời', 'khac-phuc'),
     ('tạo dự án Peto như thế nào?', 'du-an'),
-    ('cài peto-moi thế nào', 'peto-moi'),
-    ('bản thử peto có gì mới', 'peto-moi'),
-    ('phím tắt peto-moi', 'lenh-peto-moi'),
-    ('Peto sửa nhầm tệp thì lùi tệp thế nào', 'quyen-peto-moi'),
+    ('cài peto-moi thế nào', 'cai-agent'),
+    ('hội thoại peto cũ đâu rồi', 'peto-cu'),
+    ('peto login báo lỗi', 'peto-cu'),
+    ('viết skill cho Agent thế nào', 'mcp'),
+    ('phím tắt peto-moi', 'lenh-agent'),
+    ('Peto sửa nhầm tệp thì lùi tệp thế nào', 'quyen'),
 ])
 def test_context_finds_the_article_by_title_or_keyword(question, slug):
     assert _attached(question)[0] == slug
@@ -117,7 +115,7 @@ def test_context_finds_the_article_by_title_or_keyword(question, slug):
     'vẽ use case đăng nhập và đăng ký',
     'viết API đăng nhập bằng FastAPI',
     'thêm chức năng đăng xuất cho web của mình',
-    # Chữ "mới" và "mỗi" bỏ dấu đều là "moi", nên chỉ tên lệnh viết liền "peto-moi" mới kéo bài về bản thử.
+    # Chữ "mới" và "mỗi" bỏ dấu đều là "moi", nên "peto moi" không làm từ khóa được.
     'sao peto mỗi lần trả lời một kiểu',
     'viết Dockerfile có WORKDIR /app và route /review',
 ])

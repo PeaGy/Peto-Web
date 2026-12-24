@@ -28,7 +28,7 @@ from pathlib import Path
 
 import anyio
 from fastapi import FastAPI, HTTPException, Request, Response
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 
 from features.agent.install import public_origin
 from core import airi_static
@@ -221,7 +221,9 @@ def mount(app: FastAPI, static_dir: Path) -> bool:
             import html
             from features.docs import api as docs_api
             slug = full_path.removeprefix('docs').strip('/')
-            article = next((p for p in docs_api.pages()[1] if p['slug'] == slug), None)
+            if slug in docs_api.MOVED:
+                return RedirectResponse(f'/docs/{docs_api.MOVED[slug]}/', 301)
+            article = next((p for p in docs_api.pages() if p['slug'] == slug), None)
             if slug and article is None:
                 raise HTTPException(404, 'Không tìm thấy bài hướng dẫn.')
             title = article['title'] + ' · Peto Docs' if article else 'Peto Docs · Cùng Peto, bắt đầu điều mới'
@@ -229,7 +231,7 @@ def mount(app: FastAPI, static_dir: Path) -> bool:
             page = _public_page(await anyio.Path(index).read_text(encoding='utf-8'), title, description)
             # Máy đọc không chạy JavaScript (tra web, Google) thấy chữ của bài; trình duyệt ẩn nó khi React vẽ xong.
             from features.docs import snapshot
-            page = page.replace('</body>', snapshot.docs_text(article, docs_api.pages()[1]) + '</body>', 1)
+            page = page.replace('</body>', snapshot.docs_text(article, docs_api.pages()) + '</body>', 1)
             if article:
                 page = page.replace('</head>', f'<link rel="alternate" type="text/markdown" '
                                     f'href="/api/docs/{html.escape(article["slug"], quote=True)}.md" />\n</head>', 1)
