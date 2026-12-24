@@ -722,7 +722,7 @@ class _ChatTurn:
             self.document_session.edit_request = asks_edit(s.text)
             page = self.document_session.page = await page_ask.open_page(s.owner, self.conversation_id, self.rows)
             if page and page.fresh:
-                page.change_request = page_ask.asks_change(s.text)
+                page.change_request, page.must_change = page_ask.asks_change(s.text), page_ask.orders_change(s.text)
                 # Chữ của trang chỉ đi theo tin mới nhất, như tài liệu dự án: lịch sử cũ không phình theo mỗi lần hỏi.
                 asked = next((row for row in self.rows if row['id'] == self.message_id), None)
                 if asked is not None:

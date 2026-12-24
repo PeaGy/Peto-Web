@@ -310,7 +310,7 @@ line once it has been tried, and record the result in the area's note file. Paid
 - [ ] Page editor on a real phone: typing Vietnamese with the phone's keyboard (Telex, suggestions), the bottom bar above
   the keyboard, and selecting text. Only Chromium at phone size was used — `documents.md`, "Writing on the page".
 - [ ] Typing Vietnamese on Windows with UniKey in the page editor, especially right after `/`, `**` and in the title.
-- [ ] `suggest_page_edit` with real models. Grok: one of two live messages (2026-12-24) called it correctly, the other only
-  promised; the reminder added for that has not run against real Grok. Not tried: a list or formula selection, a question
-  that needs no edit, Luna and Haiku (no reminder there). Also the "Hỏi Peto" box above a real phone keyboard —
-  `documents.md`, "Asking Peto about the page".
+- [ ] `suggest_page_edit` with real models. Grok called it in one of three live rewrite requests (2026-12-24), and a worded
+  reminder did not help; the forced second call added after that has not run against real Grok. Not tried: a list or formula
+  selection, a question that needs no edit, Luna and Haiku (no second call there). Also the "Hỏi Peto" box above a real phone
+  keyboard — `documents.md`, "Asking Peto about the page".

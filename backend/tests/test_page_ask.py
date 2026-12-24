@@ -193,7 +193,11 @@ async def test_a_promise_without_the_tool_gets_one_reminder_and_the_suggestion_l
     requests = grok(monkeypatch, [said(PROMISE), FakeStream([started(edit), done(edit)]), said('Bạn xem trên trang nhé.')])
     events = await ask(client, item, 'Viết lại đoạn này cho tự nhiên hơn', quote(item))
     assert len(requests) == 3
-    assert requests[1]['input'][-1] == {'role': 'user', 'content': [{'type': 'input_text', 'text': xai.PAGE_FOLLOW_UP}]}
+    reminder = {'role': 'user', 'content': [{'type': 'input_text', 'text': xai.PAGE_FORCE}]}
+    assert reminder in requests[1]['input'] and reminder not in requests[0]['input']
+    # Nhắc bằng lời thì Grok vẫn bỏ qua (thử trên bản thật): lần gọi lại chỉ có đúng công cụ này và phải gọi.
+    assert requests[1]['tool_choice'] == 'required' and [tool['name'] for tool in requests[1]['tools']] == ['suggest_page_edit']
+    assert all('tool_choice' not in request and len(request['tools']) > 1 for request in (requests[0], requests[2]))
     assert any(event['type'] == 'page_suggestion' for event in events)
     suggestion, = await waiting(client, item)
     assert suggestion['replacement'] == 'Đoạn này đã mượt hơn.'
@@ -207,6 +211,20 @@ async def test_a_reminder_that_was_not_needed_leaves_the_answer_alone(client, mo
     await ask(client, item, 'Đoạn này có cần sửa gì không?', quote(item))
     stored = (await client.get(f"/api/conversations/{item['conversation_id']}/messages")).json()['messages'][-1]
     assert len(requests) == 2 and stored['content'] == 'Đoạn này không cần sửa gì.' and await waiting(client, item) == []
+    assert 'tool_choice' not in requests[1]
+    assert requests[1]['input'][-1] == {'role': 'user', 'content': [{'type': 'input_text', 'text': xai.PAGE_FOLLOW_UP}]}
+
+
+async def test_a_false_done_never_stands_alone(client, monkeypatch):
+    """24/12/2026, bản thật: "sửa cho nghe người hơn rồi đó, bấm Nhận đi" mà trang không có gì. Bắt buộc rồi vẫn không gọi: nói thật."""
+    item = await page(client)
+    false_done = 'Peto sửa cho nghe người hơn rồi đó~ ♡ Bấm Nhận đi.'
+    requests = grok(monkeypatch, [said(false_done), said('Xong rồi mà.')])
+    # Lời nhờ là câu hỏi, nhưng câu trả lời nói đã sửa nên vẫn bị bắt buộc.
+    await ask(client, item, 'Nghe tự nhiên hơn được không?', quote(item))
+    stored = (await client.get(f"/api/conversations/{item['conversation_id']}/messages")).json()['messages'][-1]
+    assert len(requests) == 2 and requests[1]['tool_choice'] == 'required'
+    assert stored['content'] == f'{false_done}\n\n{page_ask.NOTHING_ON_PAGE}' and await waiting(client, item) == []
 
 
 async def test_no_reminder_for_a_question_or_away_from_the_page(client, monkeypatch):
@@ -235,3 +253,15 @@ def test_change_requests_are_recognised():
         assert page_ask.asks_change(text), text
     for text in ('Đoạn này nói gì?', 'Bài này đủ ý chưa?', 'Giải thích giúp mình'):
         assert not page_ask.asks_change(text), text
+
+
+def test_orders_questions_and_claims_are_told_apart():
+    for text in ('Viết lại đoạn này cho tự nhiên hơn, khoảng hai câu ngắn', 'viết gọn đoạn này', 'dịch sang tiếng Anh nha', 'Viết lại, đừng đổi ý'):
+        assert page_ask.orders_change(text), text
+    for text in ('Đoạn này có cần sửa gì không?', 'nên viết lại sao', 'ngắn hơn nữa được không', 'Dịch đoạn này, trả lời trong chat thôi',
+                 'Góp ý đoạn này, đừng sửa', 'Đoạn này nói gì?'):
+        assert not page_ask.orders_change(text), text
+    for reply in (PROMISE, 'Peto sửa cho nghe người hơn rồi đó~ ♡ Bấm Nhận đi, đồ ngốc.', 'Mình đã rút gọn đoạn này.', 'Xong rồi nha.'):
+        assert page_ask.claims_change(reply), reply
+    for reply in ('Đoạn này viết ổn rồi.', 'Tác giả đã viết về lợi ích của học nhóm.', 'Đoạn này không cần sửa gì.', 'Bạn nên thêm một ví dụ.'):
+        assert not page_ask.claims_change(reply), reply

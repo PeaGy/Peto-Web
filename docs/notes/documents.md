@@ -323,9 +323,11 @@ nothing is selected, into the composer as a quote (2026-12-24).
 - **`suggest_page_edit` never edits the document.** Each edit replaces the selection, whole blocks quoted word for word, a
   pending suggestion ("G1") or adds at the end; an empty replacement removes the part. Rows live in `page_suggestions`
   (at most 40 pending per page), so they survive a reload and show on other devices.
-- **Reminder** (`ai/xai.py`, `PAGE_FOLLOW_UP`). Grok sometimes announces the rewrite and ends the turn without calling the tool.
-  When a message about the page asks for a change (`asks_change`), or its reasoning names the tool, and the reply is 300
-  characters or shorter with no document tool called, Grok is reminded once in the same turn. "XONG" means nothing was needed.
+- **Second call** (`ai/xai.py`). Grok sometimes ends the turn without calling the tool, after announcing the rewrite or even
+  claiming it is done. When the reply is 300 characters or shorter and no document tool was called, there is one more call in
+  the same turn. A clear order (`orders_change`) or a reply that claims a change (`claims_change`) **forces** it: only
+  `suggest_page_edit` is offered, with `tool_choice: required`. A question that mentions editing gets a plain reminder, and
+  "XONG" means nothing was needed. If the forced call still brings nothing, the reply says so (`NOTHING_ON_PAGE`). Grok only.
 - **On the page** (`pageSuggest.ts`, a ProseMirror plugin) the old text is struck through and the new text follows with "Nhận"
   and "Bỏ". These are decorations: a suggestion is never part of the saved content. Its place follows edits; if the passage is
   gone, a notice offers to copy or drop the new version. "Nhận" is one undo step and goes through the normal autosave, then
@@ -644,6 +646,13 @@ chat answer into Word, which broke overlines into "xˉ".
 - **Tests:** `backend/tests/test_word_edit.py`, frontend `DocumentArtifactCard.test.tsx` and `RightPanel.test.tsx`.
 
 # Dated log (newest first)
+
+## "Hỏi Peto": the second call is forced (2026-12-24, branch `page-ask-force`)
+
+The reminder below ran against real Grok once and failed. To "Viết lại đoạn này cho tự nhiên hơn…" Grok replied "sửa cho nghe
+người hơn rồi đó~ Bấm Nhận đi" with no tool call; the reminder was sent (server log) and got 72 more characters, still no call.
+So of three live rewrite requests, one worked. The second call now offers only the page tool and requires it, as always-search
+does with web search. Not yet run against real Grok.
 
 ## "Hỏi Peto": a promise without the edit (2026-12-24, branch `page-ask-follow-up`)
 

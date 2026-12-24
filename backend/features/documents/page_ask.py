@@ -35,8 +35,26 @@ _CHANGE_WORDS = re.compile(r'(?<!\w)(viết|sửa|chỉnh|thêm|bớt|xóa|xoá|
                            r'change|make)(?!\w)', re.IGNORECASE)
 
 
+# Câu hỏi ("có cần sửa gì không?", "nên viết sao?") hay lời dặn chỉ trả lời trong chat: không ép để gợi ý lên trang.
+_QUESTION = re.compile(r'(\?|(?<!\w)(không|chưa|gì|sao|nào|à|hả|nhỉ))[\s?.!~]*$|(đừng|không|chưa) sửa|trong chat|ở đây thôi', re.IGNORECASE)
+# Câu trả lời nói đã sửa hay sắp sửa. Không có lệnh gọi công cụ thì câu đó sai, vì trên trang chưa có gì.
+# "Viết ổn rồi", "tác giả đã viết" là lời nhận xét, nên động từ "viết" chỉ tính khi là "viết lại".
+_ACT = r'(?:sửa|viết lại|chỉnh|rút|dịch|thêm|gọt)'
+_CLAIM = re.compile(rf'bấm\W{{0,3}}(?:nhận|bỏ)(?!\w)|(?<!\w)đã {_ACT}(?!\w)|(?<!\w){_ACT}(?!\w)[^.!?\n]{{0,60}}(?<!\w)rồi(?!\w)'
+                    rf'|(?<!\w)để (?:mình|tớ|tôi|peto|em|anh|chị)(?: \w+)? {_ACT}(?!\w)|xong rồi', re.IGNORECASE)
+
+
 def asks_change(text: str) -> bool:
     return bool(_CHANGE_WORDS.search(unicodedata.normalize('NFC', text or '')))
+
+
+def orders_change(text: str) -> bool:
+    """Lời nhờ sửa rõ ràng, không phải câu hỏi: trang phải có gợi ý."""
+    return asks_change(text) and not _QUESTION.search(unicodedata.normalize('NFC', text).strip())
+
+
+def claims_change(reply: str) -> bool:
+    return bool(_CLAIM.search(unicodedata.normalize('NFC', reply)))
 
 
 SCHEMA = {
@@ -96,6 +114,8 @@ class PageAsk:
     fresh: bool = False
     # Tin này nhờ đổi chữ (asks_change); phía chat đặt.
     change_request: bool = False
+    # Lời nhờ rõ ràng (orders_change): Grok không gọi công cụ thì lần gọi sau bị bắt buộc gọi.
+    must_change: bool = False
     pending: list[dict] = field(default_factory=list)
     changed: bool = False
 
@@ -214,6 +234,10 @@ def find_blocks(body: str, find: str) -> tuple[int, int]:
                 return start, end
     raise ValueError('find không khớp khối trọn vẹn nào của trang. Chép lại nguyên văn từ trang đính kèm, đủ cả đoạn hay cả mục; '
                      'muốn sửa một phần câu thì chép cả đoạn chứa nó.')
+
+
+# Bắt buộc rồi mà vẫn không có gợi ý: không để câu "sửa rồi đó" đứng một mình.
+NOTHING_ON_PAGE = 'Mình chưa để được gợi ý nào lên trang, nên tài liệu vẫn như cũ. Bạn nhờ lại giúp mình nhé.'
 
 
 async def open_page(owner: str, conversation_id: str, rows: list[dict]) -> PageAsk | None:
