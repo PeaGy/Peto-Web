@@ -269,7 +269,7 @@ export interface AccountUser {
   username: string;
   display_name: string;
   avatar_url: string;
-  /** Tên tự đặt trong Cài đặt → Hồ sơ; rỗng nếu chưa đặt. */
+  /** Tên tự đặt trong Cài đặt → Cá nhân hóa; rỗng nếu chưa đặt. */
   nickname?: string;
   /** Model tài khoản này chọn được ở nút cạnh nút Gửi; chỉ một model thì ẩn nút. */
   models?: ModelOption[];

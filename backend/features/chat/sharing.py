@@ -96,7 +96,7 @@ async def create_share(conversation_id: str, body: ShareRequest, owner: str = De
         raise HTTPException(404, "Không tìm thấy hội thoại")
     existing = await shared_chats.for_conversation(owner, conversation_id)
     if existing is None and await shared_chats.count_for_owner(owner) >= MAX_LINKS:
-        raise HTTPException(429, f"Bạn đã có {MAX_LINKS} link chia sẻ. Xóa bớt ở Cài đặt → Link chia sẻ rồi thử lại nhé.")
+        raise HTTPException(429, f"Bạn đã có {MAX_LINKS} link chia sẻ. Xóa bớt ở Cài đặt → Dữ liệu và kết nối rồi thử lại nhé.")
     messages = snapshot(await db.get_messages(owner, conversation_id), body.include_images)
     if not messages:
         raise HTTPException(400, "Cuộc trò chuyện chưa có tin nhắn để chia sẻ.")

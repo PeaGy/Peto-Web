@@ -1072,7 +1072,8 @@ function AppContent() {
   }
 
   const settingsContext: AppSettingsContext = {
-    auth, connectorResult, handleUnauthorized, streaming, deleting, metadataBusy, closeSettings, openConversation,
+    auth, connectorResult, handleUnauthorized, streaming, deleting, metadataBusy, closeSettings,
+    openSettingsPage: section => setSettings({ open: true, section, page: true }), openConversation,
     removeConversationDraft, conversationIdRef, newConversation, setArchived, refreshConversations, activeProjectRef,
     refreshProjectChats, theme, setTheme, motion, setMotion, setAuth, signOut, accountDeleted,
   };

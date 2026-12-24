@@ -134,7 +134,7 @@ art on the right (sad; head down once "XÓA" is typed; happy while the pointer o
 - The Privacy Policy and Terms (`/docs/quyen-rieng-tu/`, `/docs/dieu-khoan/`) now point to the button instead of
   "email the operator", dated 20/11/2026.
 
-### User profile (Settings → Hồ sơ)
+### User profile (Settings → Cá nhân hóa)
 
 `features/accounts/profile.py` stores a self-written profile per owner in `user_profiles` — kept apart
 from `users`, which is overwritten from Discord/Google/GitHub on every login: full name, what
@@ -200,7 +200,7 @@ it too rigid the same day (they wrote "peto không nhớ ad hả" and Peto still
 adapt the way Claude's memory does, and to follow changes asked for in chat or in Settings. Now:
 - **No rule for forms of address** (the owner's choice, 2026-12-20, branch `no-address-rule`), like the published Grok and
   Claude prompts. Peto says "mình" and "bạn", or the preferred name, from the tone examples alone. Anyone who wants
-  something else writes it in Settings → Hồ sơ, says it in the chat, or has it in saved memories. The owner also turned
+  something else writes it in Settings → Cá nhân hóa, says it in the chat, or has it in saved memories. The owner also turned
   down a "Cách xưng hô" picker in Settings. Do not add a rule back without trying it on real Grok.
   - **Why.** The nine-line rule of 2026-11-29 (speaker and listener, peer and kinship pairs, a five-step order) fixed
     swapped roles, but Grok kept weighing it: in the owner's saved thinking from 11-30 to 12-20, 9 of 27 first replies
@@ -217,7 +217,7 @@ adapt the way Claude's memory does, and to follow changes asked for in chat or i
   never yours)".
 - Lasting changes come from the web's own memory, now shared by Chat and Companion (see "Memory (Brain)"): its
   extraction records how the user wants to be addressed, so a change said in chat carries over to later conversations,
-  for every account type. Settings → Hồ sơ still works and the latest request wins.
+  for every account type. Settings → Cá nhân hóa still works and the latest request wins.
 
 ### Memory (Brain)
 
@@ -312,19 +312,22 @@ sections come from the owner's screenshots. Before this, memory was up to 50 one
   - `PETO_COMPANION_MEMORY=false` turns the feature off for everyone (`PUT` and `tell` then return 503).
 - **UI** (`MemorySettings.tsx`, `memory.css`; also the Trí nhớ page of the Companion settings page, where each group is a
   card).
-  - List: the switch, then SettingsGroups "Bạn", "Chủ đề", "Lĩnh vực" (and "Chưa xếp mục" for the legacy entry), rows
+  - Since 2026-12-24 two groups: "Nguồn trí nhớ" (switches "Ghi nhớ từ trò chuyện", "Tìm trong cuộc trò chuyện cũ" and, in
+    the Settings dialog of Discord accounts, "Trí nhớ từ bot Discord" through `moreSources`) and "Peto đang nhớ", which
+    starts with the box "Thêm một điều, ví dụ: Con mèo của mình tên Mơ".
+  - List: parts "Bạn", "Chủ đề", "Lĩnh vực" (and "Chưa xếp mục" for the legacy entry), rows
     sorted by title (`localeCompare` vi) with title, summary and "Cập nhật hôm nay/hôm qua/14 thg 10"; Sửa and Xóa
     appear on hover or focus (space reserved, so nothing shifts). Phones show title and summary with a chevron only.
-    Footer "N/20 mục · M ý" with "Xóa hết" (inline confirmation). A sticky box at the bottom ("Ví dụ: Con mèo của mình
-    tên Mơ") sends `tell`; its result shows as a toast with "Xem", which opens the entry with the new details tinted.
+    Footer "N/20 mục · M ý" with "Xóa hết" (inline confirmation). The box sends `tell`; its result shows as a toast
+    floating at the bottom of the view, with "Xem", which opens the entry with the new details tinted.
   - Detail: "← Trí nhớ", the section, the title (focused), Sửa and Xóa, "Cập nhật lần cuối", "Tóm tắt", "Chi tiết", and a
-    sticky "Bảo Peto đổi hay bỏ điều gì" box for that entry. Sửa edits title (not fixed), summary and one detail per
+    "Bảo Peto đổi hay bỏ điều gì" box for that entry. Sửa edits title (not fixed), summary and one detail per
     line. Esc steps back (stop editing, then back to the list) without closing the Settings dialog; focus never drops to
     the body, which would let the next Esc close the dialog.
   - Deleting is immediate; the toast's "Hoàn tác" recreates the entry with `POST`. Errors roll back and show the
     server's Vietnamese message; the tell box keeps its text on failure.
   - The section reloads whenever it becomes the one shown. Nothing polls the memory after a turn. The first load shows
-    `LoadingIndicator` ("Đang tải trí nhớ") in place of the whole section, as Kết nối does; while old notes are being
+    labels at once and grey placeholders for the data (`frontend.md`, "Settings and the account menu"); while old notes are being
     sorted, a bordered line with the icon variant says "Peto đang xếp các ghi nhớ cũ vào từng mục…". A bare "Đang tải…"
     line was there before and the owner found it unprofessional (2026-10-15).
   - Deleting a Companion thread (conversation list, since 2026-10-25; "Bắt đầu lại" and its dialog saying memories
@@ -484,7 +487,8 @@ and free-form model changes without source evidence. Details: `backend/features/
 
 ## Discord bot memory import switch (2026-10-27, complete locally, committed `02af2a4`, not deployed)
 
-Account settings now has one existing-style SettingsSwitch, "Trí nhớ từ bot Discord", visible only for Discord logins.
+Account settings now has one existing-style SettingsSwitch, "Trí nhớ từ bot Discord", visible only for Discord logins (in
+Settings → Trí nhớ since 2026-12-24).
 Defaults on to preserve current behavior. Choice is stored server-side in additive `users.discord_memory_enabled`
 (default1), not reset by OAuth upsert. No bot writes, deletion, new env/dependency or changes to Peto's own memory toggle.
 - GET/PUT `/api/account/discord-memory`: strict boolean only; identity from verified session, Discord numeric owner

@@ -612,7 +612,8 @@ it('lưu trữ chat đang mở, đọc lại trong Cài đặt và khôi phục 
   await waitFor(() => expect(screen.queryByRole('button',{name:'A',exact:true})).toBeNull());
   expect(screen.queryByText('Lịch sử được giữ')).toBeNull();
   await fromAccountMenu('Cài đặt');
-  fireEvent.click(screen.getByRole('button',{name:'Hội thoại đã lưu trữ',exact:true}));
+  fireEvent.click(screen.getByRole('button',{name:'Dữ liệu và kết nối',exact:true}));
+  fireEvent.click(screen.getByRole('button',{name:'Quản lý đã lưu trữ'}));
   fireEvent.click(await screen.findByRole('button',{name:'A',exact:true}));
   await screen.findByText('Lịch sử được giữ');
   expect(screen.queryByLabelText('Nhắn cho Peto')).toBeNull();
@@ -675,6 +676,13 @@ it('chủ động dừng câu đang trả lời không tự đồng bộ hoặc 
 });
 
 /** Bấm ô tài khoản ở đáy thanh bên rồi chọn một mục trong menu tài khoản. */
+/** Ô của Cá nhân hóa sau khi hồ sơ đã tải: trước đó ô nằm sẵn dưới khối xám và bị khóa. */
+async function loaded(label: string) {
+  const field = await screen.findByLabelText(label);
+  await waitFor(() => expect(field).toHaveProperty('disabled', false));
+  return field;
+}
+
 async function fromAccountMenu(item: string) {
   fireEvent.click(screen.getByRole('button', { name: /^Tài khoản · / }));
   fireEvent.click(await screen.findByRole('menuitem', { name: item }));
@@ -726,16 +734,26 @@ it('liên kết của peto login mở hộp cho phép kết nối sau khi vào a
   expect(sessionStorage.getItem('peto-agent-code')).toBeNull();
 });
 
-it('liên kết ?settings=agent của Peto Agent bản desktop mở Cài đặt → Tài khoản, nơi có bảng máy', async () => {
+it('liên kết ?settings=agent của Peto Agent bản desktop mở Cài đặt → Tài khoản, nơi có danh sách máy', async () => {
   window.history.replaceState(null, '', '/?settings=agent&x=1');
   await openApp();
   const dialog = within(await screen.findByRole('dialog', { name: 'Cài đặt' }));
-  // 11/12/2026: mục Peto Agent gộp vào Tài khoản, theo bảng "Where you're logged in" của Claude.
+  // 11/12/2026: mục Peto Agent gộp vào Tài khoản.
   expect(dialog.getByRole('button', { name: 'Tài khoản' }).getAttribute('aria-current')).toBe('page');
   expect(dialog.queryByRole('button', { name: 'Peto Agent' })).toBeNull();
   expect(await dialog.findByRole('heading', { name: 'Máy chạy Peto Agent' })).toBeTruthy();
   expect(window.location.search).toBe('?x=1');
   expect(sessionStorage.getItem('peto-settings-link')).toBeNull();
+  window.history.replaceState(null, '', '/');
+});
+
+it.each([['ho-so', 'Cá nhân hóa', 'Cá nhân hóa'], ['ket-noi', 'Dữ liệu và kết nối', 'Dữ liệu và kết nối'],
+  ['chia-se', 'Dữ liệu và kết nối', 'Link chia sẻ']])('liên kết cũ ?settings=%s vẫn mở đúng chỗ', async (id, item, title) => {
+  window.history.replaceState(null, '', `/?settings=${id}`);
+  await openApp();
+  const dialog = within(await screen.findByRole('dialog', { name: 'Cài đặt' }));
+  expect(dialog.getByRole('button', { name: item, exact: true }).getAttribute('aria-current')).toBe('page');
+  expect(dialog.getByRole('heading', { name: title, level: 2 })).toBeTruthy();
   window.history.replaceState(null, '', '/');
 });
 
@@ -1443,7 +1461,7 @@ it('Cài đặt → Giao diện → Chuyển động: mặc định Mượt dù 
   await openApp();
   expect(document.documentElement.dataset.motion).toBe('full');
   await fromAccountMenu('Cài đặt');
-  const group = within(screen.getByRole('radiogroup', {name: 'Chuyển động'}));
+  const group = within(screen.getByRole('radiogroup', {name: 'Hiệu ứng'}));
   expect((group.getByRole('radio', {name: /Mượt/}) as HTMLInputElement).checked).toBe(true);
 
   fireEvent.click(group.getByRole('radio', {name: /Giảm/}));
@@ -1970,7 +1988,7 @@ describe('Menu tài khoản và hộp Cài đặt', () => {
     expect(screen.queryByRole('dialog', { name: 'Cài đặt' })).toBeNull();
     const items = menu.getAllByRole('menuitem');
     expect(items[0].textContent).toContain('Demo @demo');
-    expect(items.slice(1).map((item) => item.textContent?.trim())).toEqual(['Hồ sơ', 'Cài đặt', 'Hướng dẫn', 'Đăng xuất']);
+    expect(items.slice(1).map((item) => item.textContent?.trim())).toEqual(['Cá nhân hóa', 'Cài đặt', 'Hướng dẫn', 'Đăng xuất']);
     expect(menu.getByRole('menuitem', { name: 'Hướng dẫn' }).getAttribute('href')).toBe('/docs/');
   });
 
@@ -2014,7 +2032,7 @@ describe('Menu tài khoản và hộp Cài đặt', () => {
     await screen.findByRole('menu', { name: 'Tài khoản' });
     expect(document.activeElement?.textContent).toContain('Demo');
     fireEvent.keyDown(document.activeElement!, { key: 'ArrowDown' });
-    expect(document.activeElement?.textContent).toBe('Hồ sơ');
+    expect(document.activeElement?.textContent).toBe('Cá nhân hóa');
     fireEvent.keyDown(document.activeElement!, { key: 'End' });
     expect(document.activeElement?.textContent).toBe('Đăng xuất');
     fireEvent.keyDown(document.activeElement!, { key: 'ArrowDown' });
@@ -2044,67 +2062,83 @@ describe('Menu tài khoản và hộp Cài đặt', () => {
     expect(account().textContent).not.toContain('@Demo');
   });
 
-  it('mỗi lần một mục: đổi mục thì đổi tiêu đề, chữ đang gõ ở Hồ sơ vẫn còn khi quay lại', async () => {
+  it('mỗi lần một mục: đổi mục thì đổi tiêu đề, chữ đang gõ ở Cá nhân hóa vẫn còn khi quay lại', async () => {
     await openApp();
     await fromAccountMenu('Cài đặt');
     const dialog = within(screen.getByRole('dialog', { name: 'Cài đặt' }));
     expect(dialog.getByRole('button', { name: 'Giao diện' }).getAttribute('aria-current')).toBe('page');
 
-    fireEvent.click(dialog.getByRole('button', { name: 'Hồ sơ' }));
-    expect(dialog.getByRole('heading', { name: 'Hồ sơ' })).toBeTruthy();
-    expect(dialog.getByRole('button', { name: 'Hồ sơ' }).getAttribute('aria-current')).toBe('page');
+    fireEvent.click(dialog.getByRole('button', { name: 'Cá nhân hóa' }));
+    expect(dialog.getByRole('heading', { name: 'Cá nhân hóa' })).toBeTruthy();
+    expect(dialog.getByRole('button', { name: 'Cá nhân hóa' }).getAttribute('aria-current')).toBe('page');
     expect(dialog.getByRole('button', { name: 'Giao diện' }).getAttribute('aria-current')).toBeNull();
-    fireEvent.change(await dialog.findByLabelText('Peto nên gọi bạn là gì?'), { target: { value: 'Bé Na' } });
+    await waitFor(() => expect(dialog.getByLabelText('Peto gọi bạn là')).toHaveProperty('disabled', false));
+    fireEvent.change(dialog.getByLabelText('Peto gọi bạn là'), { target: { value: 'Bé Na' } });
 
     fireEvent.click(dialog.getByRole('button', { name: 'Tài khoản' }));
     expect(dialog.getByRole('heading', { name: 'Tài khoản' })).toBeTruthy();
     expect(dialog.getByText('@demo · Đăng nhập bằng Discord')).toBeTruthy();
-    expect(dialog.queryByRole('textbox', { name: 'Peto nên gọi bạn là gì?' })).toBeNull();
-    expect(dialog.getByRole('link', { name: /Mở hướng dẫn/ }).getAttribute('href')).toBe('/docs/');
+    expect(dialog.queryByRole('textbox', { name: 'Peto gọi bạn là' })).toBeNull();
+    expect(dialog.getByRole('link', { name: 'Mở hướng dẫn dùng Peto' }).getAttribute('href')).toBe('/docs/');
 
-    fireEvent.click(dialog.getByRole('button', { name: 'Hồ sơ' }));
-    expect((dialog.getByLabelText('Peto nên gọi bạn là gì?') as HTMLInputElement).value).toBe('Bé Na');
+    fireEvent.click(dialog.getByRole('button', { name: 'Cá nhân hóa' }));
+    expect((dialog.getByLabelText('Peto gọi bạn là') as HTMLInputElement).value).toBe('Bé Na');
     // Chữ chưa lưu còn nguyên nên không tải lại đè lên.
     expect(api.getProfile).toHaveBeenCalledTimes(1);
   });
 
-  it('mở Hồ sơ từ menu thì vào thẳng trang Hồ sơ; nút quay lại về danh sách mục; đóng thì tiêu điểm về ô tài khoản', async () => {
+  it('sáu mục chia ba cụm', async () => {
     await openApp();
-    await fromAccountMenu('Hồ sơ');
+    await fromAccountMenu('Cài đặt');
+    const clusters = [...document.querySelectorAll('.settings-nav-list')].map(list => [...list.querySelectorAll('.settings-nav-item')].map(item => item.textContent));
+    expect(clusters).toEqual([['Tài khoản', 'Mức dùng'], ['Giao diện', 'Cá nhân hóa', 'Trí nhớ'], ['Dữ liệu và kết nối']]);
+  });
+
+  it('mở Cá nhân hóa từ menu thì vào thẳng trang đó; nút quay lại về danh sách mục; đóng thì tiêu điểm về ô tài khoản', async () => {
+    await openApp();
+    await fromAccountMenu('Cá nhân hóa');
     const element = screen.getByRole('dialog', { name: 'Cài đặt' });
     const dialog = within(element);
-    expect(dialog.getByRole('heading', { name: 'Hồ sơ' })).toBeTruthy();
+    expect(dialog.getByRole('heading', { name: 'Cá nhân hóa' })).toBeTruthy();
     expect(element.dataset.page).toBe('section');
     fireEvent.click(dialog.getByRole('button', { name: 'Quay lại danh sách cài đặt' }));
     expect(element.dataset.page).toBe('list');
-    fireEvent.click(dialog.getByRole('button', { name: 'Link chia sẻ' }));
+    fireEvent.click(dialog.getByRole('button', { name: 'Dữ liệu và kết nối' }));
     expect(element.dataset.page).toBe('section');
+    // Trang con: mục cha vẫn sáng, nút quay lại về trang cha và tiêu điểm về đúng nút Quản lý vừa bấm.
+    fireEvent.click(dialog.getByRole('button', { name: 'Quản lý link chia sẻ' }));
     expect(dialog.getByRole('heading', { name: 'Link chia sẻ' })).toBeTruthy();
+    expect(dialog.getByRole('button', { name: 'Dữ liệu và kết nối' }).getAttribute('aria-current')).toBe('page');
+    const back = dialog.getByRole('button', { name: 'Quay lại Dữ liệu và kết nối' });
+    expect(document.activeElement).toBe(back);
+    fireEvent.click(back);
+    expect(dialog.getByRole('heading', { name: 'Dữ liệu và kết nối' })).toBeTruthy();
+    expect(document.activeElement).toBe(dialog.getByRole('button', { name: 'Quản lý link chia sẻ' }));
     fireEvent.click(dialog.getByRole('button', { name: 'Đóng cài đặt' }));
     expect(screen.queryByRole('dialog', { name: 'Cài đặt' })).toBeNull();
     await waitFor(() => expect(document.activeElement).toBe(account()));
   });
 });
 
-describe('Hồ sơ trong Cài đặt', () => {
+describe('Cá nhân hóa trong Cài đặt', () => {
   const PROFILE = { full_name: 'Nguyễn An', nickname: 'An', occupation: 'student', instructions: 'Trả lời ngắn.' };
   const data = () => ({ profile: PROFILE, limits: { full_name: 80, nickname: 40, instructions: 1500 },
     occupations: [{ value: 'student', label: 'Học sinh, sinh viên' }, { value: 'other', label: 'Khác' }] });
   const openSettings = async () => {
     await openApp();
-    await fromAccountMenu('Hồ sơ');
+    await fromAccountMenu('Cá nhân hóa');
   };
 
   it('tải hồ sơ vào các ô và chỉ cho lưu khi có thay đổi', async () => {
     vi.mocked(api.getProfile).mockResolvedValue(data());
     await openSettings();
-    expect((await screen.findByLabelText('Họ và tên') as HTMLInputElement).value).toBe('Nguyễn An');
-    expect((screen.getByLabelText('Peto nên gọi bạn là gì?') as HTMLInputElement).value).toBe('An');
-    expect(screen.getByRole('combobox', { name: 'Công việc của bạn' }).textContent).toContain('Học sinh, sinh viên');
+    expect((await loaded('Họ và tên') as HTMLInputElement).value).toBe('Nguyễn An');
+    expect((screen.getByLabelText('Peto gọi bạn là') as HTMLInputElement).value).toBe('An');
+    expect(screen.getByRole('combobox', { name: 'Công việc' }).textContent).toContain('Học sinh, sinh viên');
     expect((screen.getByLabelText('Hướng dẫn cho Peto') as HTMLTextAreaElement).value).toBe('Trả lời ngắn.');
     const save = screen.getByRole('button', { name: 'Lưu thay đổi' });
     expect(save).toHaveProperty('disabled', true);
-    fireEvent.change(screen.getByLabelText('Peto nên gọi bạn là gì?'), { target: { value: 'Bé An' } });
+    fireEvent.change(screen.getByLabelText('Peto gọi bạn là'), { target: { value: 'Bé An' } });
     expect(save).toHaveProperty('disabled', false);
   });
 
@@ -2112,13 +2146,13 @@ describe('Hồ sơ trong Cài đặt', () => {
     vi.mocked(api.getProfile).mockResolvedValue(data());
     vi.mocked(api.saveProfile).mockResolvedValue({ ...PROFILE, nickname: 'Bé An', occupation: 'other' });
     await openSettings();
-    fireEvent.change(await screen.findByLabelText('Peto nên gọi bạn là gì?'), { target: { value: '  Bé   An ' } });
-    fireEvent.click(screen.getByRole('combobox', { name: 'Công việc của bạn' }));
+    fireEvent.change(await loaded('Peto gọi bạn là'), { target: { value: '  Bé   An ' } });
+    fireEvent.click(screen.getByRole('combobox', { name: 'Công việc' }));
     fireEvent.click(screen.getByRole('option', { name: 'Khác' }));
     fireEvent.click(screen.getByRole('button', { name: 'Lưu thay đổi' }));
     await screen.findByText('Đã lưu');
     expect(api.saveProfile).toHaveBeenCalledWith({ ...PROFILE, nickname: '  Bé   An ', occupation: 'other' });
-    expect((screen.getByLabelText('Peto nên gọi bạn là gì?') as HTMLInputElement).value).toBe('Bé An');
+    expect((screen.getByLabelText('Peto gọi bạn là') as HTMLInputElement).value).toBe('Bé An');
     expect(screen.getByRole('button', { name: 'Lưu thay đổi' })).toHaveProperty('disabled', true);
   });
 
@@ -2126,17 +2160,17 @@ describe('Hồ sơ trong Cài đặt', () => {
     vi.mocked(api.getProfile).mockResolvedValue(data());
     vi.mocked(api.saveProfile).mockRejectedValue(new Error('Tên để Peto gọi dài quá, tối đa 40 ký tự nhé.'));
     await openSettings();
-    fireEvent.change(await screen.findByLabelText('Peto nên gọi bạn là gì?'), { target: { value: 'Tên mới' } });
+    fireEvent.change(await loaded('Peto gọi bạn là'), { target: { value: 'Tên mới' } });
     fireEvent.click(screen.getByRole('button', { name: 'Lưu thay đổi' }));
     expect(await screen.findByRole('alert')).toHaveProperty('textContent', 'Tên để Peto gọi dài quá, tối đa 40 ký tự nhé.');
-    expect((screen.getByLabelText('Peto nên gọi bạn là gì?') as HTMLInputElement).value).toBe('Tên mới');
+    expect((screen.getByLabelText('Peto gọi bạn là') as HTMLInputElement).value).toBe('Tên mới');
   });
 
   it('không tải được hồ sơ thì cho thử lại', async () => {
     vi.mocked(api.getProfile).mockRejectedValueOnce(new Error('mat mang')).mockResolvedValue(data());
     await openSettings();
     fireEvent.click(await screen.findByRole('button', { name: 'Thử lại' }));
-    expect((await screen.findByLabelText('Họ và tên') as HTMLInputElement).value).toBe('Nguyễn An');
+    expect((await loaded('Họ và tên') as HTMLInputElement).value).toBe('Nguyễn An');
   });
 
   it('đổi ảnh và về mặc định cập nhật toàn ứng dụng, giữ chữ hồ sơ chưa lưu', async () => {
@@ -2144,7 +2178,7 @@ describe('Hồ sơ trong Cài đặt', () => {
     vi.mocked(api.uploadAvatar).mockResolvedValue({ avatar_url: '/api/profile/avatar?v=new', custom_avatar: true });
     vi.mocked(api.resetAvatar).mockResolvedValue({ avatar_url: '/default-avatar.png', custom_avatar: false });
     await openSettings();
-    fireEvent.change(await screen.findByLabelText('Họ và tên'), { target: { value: 'Tên chưa lưu' } });
+    fireEvent.change(await loaded('Họ và tên'), { target: { value: 'Tên chưa lưu' } });
     fireEvent.click(screen.getByRole('button', { name: 'Đổi ảnh đại diện' }));
     expect(screen.getByRole('menuitem', { name: 'Về mặc định' })).toHaveProperty('disabled', true);
     fireEvent.keyDown(screen.getByRole('menu', { name: 'Ảnh đại diện' }), { key: 'Escape' });
@@ -2205,8 +2239,8 @@ describe('Lời chào theo giờ', () => {
   it('lưu tên mới trong Hồ sơ là lời chào đổi theo ngay', async () => {
     vi.mocked(api.saveProfile).mockResolvedValue({ full_name: '', nickname: 'Bé An', occupation: '', instructions: '' });
     await openApp();
-    await fromAccountMenu('Hồ sơ');
-    fireEvent.change(await screen.findByLabelText('Peto nên gọi bạn là gì?'), { target: { value: 'Bé An' } });
+    await fromAccountMenu('Cá nhân hóa');
+    fireEvent.change(await loaded('Peto gọi bạn là'), { target: { value: 'Bé An' } });
     fireEvent.click(screen.getByRole('button', { name: 'Lưu thay đổi' }));
     await screen.findByText('Đã lưu');
     expect(screen.getByRole('heading', { level: 1, name: 'Chào buổi tối, Bé An' })).toBeTruthy();

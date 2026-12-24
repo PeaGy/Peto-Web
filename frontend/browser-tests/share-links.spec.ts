@@ -136,7 +136,8 @@ test('Cài đặt → Link chia sẻ: liệt kê và xóa link', async ({ page }
   await page.getByRole('button', { name: /^Tài khoản · / }).click();
   await page.getByRole('menuitem', { name: 'Cài đặt', exact: true }).click();
   const settings = page.getByRole('dialog', { name: 'Cài đặt', exact: true });
-  await settings.getByRole('button', { name: 'Link chia sẻ', exact: true }).click();
+  await settings.getByRole('button', { name: 'Dữ liệu và kết nối', exact: true }).click();
+  await settings.getByRole('button', { name: 'Quản lý link chia sẻ' }).click();
   const list = settings.getByRole('list', { name: 'Danh sách link chia sẻ' });
   await expect(list.getByRole('link', { name: new RegExp(title) })).toHaveAttribute('href', new RegExp(`/s/${SHARE_ID}$`));
   await list.getByRole('button', { name: `Xóa link: ${title}` }).click();

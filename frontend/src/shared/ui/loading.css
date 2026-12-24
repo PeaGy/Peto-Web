@@ -129,5 +129,4 @@
 
 /* Các vùng chờ tải phần giao diện giữ vị trí cũ; logo bên trong dùng bản thu gọn. */
 .view-loading { flex: 1; min-width: 0; display: grid; place-content: center; padding: 24px; }
-.settings-loading { display: grid; place-items: center; min-height: 160px; }
 

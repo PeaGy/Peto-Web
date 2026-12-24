@@ -2,11 +2,12 @@ import { SETTINGS_SECTIONS, type SettingsSection } from "./SettingsDialog";
 
 const LINK_KEY = "peto-settings-link";
 
-// Mục Peto Agent đã gộp vào Tài khoản (11/12/2026); ứng dụng Peto Agent cũ vẫn mở `?settings=agent`.
-const MOVED: Record<string, SettingsSection> = { agent: "tai-khoan" };
+// Mã mục cũ vẫn mở đúng chỗ: ứng dụng Peto Agent cũ mở `?settings=agent` (gộp vào Tài khoản ngày 11/12/2026); Hồ sơ thành
+// Cá nhân hóa, Kết nối vào Dữ liệu và kết nối ngày 24/12/2026.
+const MOVED: Record<string, SettingsSection> = { agent: "tai-khoan", "ho-so": "ca-nhan-hoa", "ket-noi": "du-lieu" };
 
 function section(value: string | null): SettingsSection | null {
-  const wanted = value !== null && value in MOVED ? MOVED[value] : value;
+  const wanted = value !== null && Object.hasOwn(MOVED, value) ? MOVED[value] : value;
   return SETTINGS_SECTIONS.find((item) => item.id === wanted)?.id ?? null;
 }
 

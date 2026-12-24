@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import { CLOSED_SETTINGS, type SettingsSection, type SettingsView } from '../features/settings/SettingsDialog';
 import { forgetSettingsLink } from '../features/settings/settingsLink';
+import { loadSettings, preload } from './lazyViews';
 import { placeAccountMenu, type AccountMenuPlace } from './AccountMenu';
 
 /** Hộp Cài đặt chung và menu của ô tài khoản (mở Cài đặt từ menu thì đóng xong trả tiêu điểm về ô tài khoản).
@@ -11,8 +12,10 @@ export function useSettingsMenu(authenticated: boolean | undefined, connectorRes
   // Hộp Cài đặt: mở hay đóng, mục đang xem, và trên điện thoại đang ở danh sách mục hay trang của mục.
   const [settings, setSettings] = useState<SettingsView>(CLOSED_SETTINGS);
   const settingsOpen = settings.open;
+  // Mở hộp là tải sẵn mã của mọi mục, để sang mục khác không phải chờ tệp.
+  useEffect(() => { if (settingsOpen) preload(loadSettings)(); }, [settingsOpen]);
   useEffect(() => {
-    if (authenticated && connectorResult) setSettings({ open: true, section: 'ket-noi', page: true });
+    if (authenticated && connectorResult) setSettings({ open: true, section: 'du-lieu', page: true });
   }, [authenticated, connectorResult]);
   useEffect(() => {
     if (!authenticated || !settingsLink) return;

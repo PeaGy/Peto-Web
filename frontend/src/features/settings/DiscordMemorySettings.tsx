@@ -1,8 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { getDiscordMemorySettings, setDiscordMemorySettings, UnauthorizedError, type DiscordMemorySettings as State } from '../../shared/api/api';
-import { SettingsRow, SettingsSwitch } from './settingsUi';
+import { LoadingNote, Pending, SettingsRow, SettingsSwitch } from './settingsUi';
 
-/** Mounted only for a Discord account; the authenticated server decides whose preference is read/written. */
+/** Hàng trong Cài đặt → Trí nhớ. Mounted only for a Discord account; the authenticated server decides whose preference is read/written. */
 export default function DiscordMemorySettings({ open, onUnauthorized }: { open: boolean; onUnauthorized: () => void }) {
   const id = useId();
   const [state, setState] = useState<State | null>(null);
@@ -57,11 +57,14 @@ export default function DiscordMemorySettings({ open, onUnauthorized }: { open: 
 
   return <>
     <SettingsRow label="Trí nhớ từ bot Discord" htmlFor={id}
-      desc={loading ? 'Đang tải lựa chọn…' : state && !state.available
+      desc={state && !state.available
         ? 'Kết nối trí nhớ Discord chưa được cấu hình. Lựa chọn của bạn vẫn được lưu.'
-        : 'Cho Peto đọc trí nhớ từ bot Discord ở lượt mới. Không xóa dữ liệu đã có.'}>
-      <SettingsSwitch id={id} label="Trí nhớ từ bot Discord" checked={state?.enabled ?? false}
-        disabled={loading || saving || !state} onChange={value => void toggle(value)} />
+        : 'Chỉ đọc, không sửa gì bên bot.'}>
+      <LoadingNote on={loading && !state} label="Đang tải lựa chọn" />
+      <Pending on={loading && !state} solid>
+        <SettingsSwitch id={id} label="Trí nhớ từ bot Discord" checked={state?.enabled ?? false}
+          disabled={loading || saving || !state} onChange={value => void toggle(value)} />
+      </Pending>
     </SettingsRow>
     {error && <div className="settings-error" role="alert">{error}{!state && <button type="button" className="settings-button" onClick={() => setReload(value => value + 1)}>Thử lại</button>}</div>}
   </>;

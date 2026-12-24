@@ -17,7 +17,7 @@ export function placeAccountMenu(anchor: HTMLElement): AccountMenuPlace {
 }
 
 /**
- * Menu tài khoản như ChatGPT (chủ web chọn ngày 2026-09-29): tên tài khoản, Hồ sơ, Cài đặt, Hướng dẫn, Đăng xuất. Mở
+ * Menu tài khoản như ChatGPT (chủ web chọn ngày 2026-09-29): tên tài khoản, Cá nhân hóa, Cài đặt, Hướng dẫn, Đăng xuất. Mở
  * thì tiêu điểm vào mục đầu; mũi tên, Home, End đi giữa các mục; Esc đóng và trả tiêu điểm về ô tài khoản; bấm ra ngoài
  * hay đổi cỡ cửa sổ thì đóng.
  */
@@ -94,8 +94,8 @@ export default function AccountMenu({ place, avatar, name, subtitle, signOutDisa
         <span className="account-menu-trail"><SettingsIcon name="chevronRight" size={16} /></span>
       </button>
       <div className="popup-menu-sep" role="separator" />
-      <button type="button" role="menuitem" tabIndex={-1} onClick={() => onOpenSettings("ho-so", true)}>
-        <SettingsIcon name="user" />Hồ sơ
+      <button type="button" role="menuitem" tabIndex={-1} onClick={() => onOpenSettings("ca-nhan-hoa", true)}>
+        <SettingsIcon name="user" />Cá nhân hóa
       </button>
       <button type="button" role="menuitem" tabIndex={-1} onClick={() => onOpenSettings("giao-dien", false)}>
         <SettingsIcon name="gear" />Cài đặt

@@ -24,7 +24,7 @@ async function settings(page: Parameters<typeof mockPeto>[0]) {
   await openSidebar(page);
   await page.getByRole('button', { name: 'Tài khoản · Người kiểm thử' }).click();
   await page.getByRole('menuitem', { name: 'Cài đặt', exact: true }).click();
-  await page.getByRole('button', { name: 'Kết nối', exact: true }).click();
+  await page.getByRole('button', { name: 'Dữ liệu và kết nối', exact: true }).click();
   return page.getByRole('dialog', { name: 'Cài đặt', exact: true });
 }
 
@@ -32,20 +32,11 @@ test('quản lý GitHub, kiểm tra và ngắt kết nối trên PC/mobile', asy
   const state = await setup(page);
   await page.goto('/');
   const dialog = await settings(page);
-  await expect(dialog.getByText('@nguoi-kiem-thu')).toBeVisible();
+  await expect(dialog.getByText('Đã kết nối · @nguoi-kiem-thu')).toBeVisible();
   await noPageOverflow(page);
   await expect(dialog).toHaveScreenshot('github-connected.png', { maxDiffPixelRatio: 0 });
-  const filter = dialog.getByRole('combobox', { name: 'Lọc trạng thái kết nối' });
-  await filter.click();
-  await expect(dialog).toHaveScreenshot('github-filter.png');
-  await filter.press('Escape');
-  await expect(dialog).toBeVisible();
-  await filter.click();
-  await dialog.getByRole('option', { name: 'Cần kết nối' }).click();
-  await expect(dialog.getByText('Không có kết nối phù hợp.')).toBeVisible();
-  await filter.click();
-  await dialog.getByRole('option', { name: 'Tất cả trạng thái' }).click();
-  await dialog.getByRole('button', { name: 'Quản lý', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Quản lý GitHub' }).click();
+  await expect(dialog).toHaveScreenshot('github-manage.png');
   await dialog.getByRole('button', { name: 'Kiểm tra kết nối' }).click();
   await expect(dialog.getByText('Kết nối GitHub đang hoạt động.')).toBeVisible();
   expect(state.checks).toBe(1);
@@ -55,27 +46,23 @@ test('quản lý GitHub, kiểm tra và ngắt kết nối trên PC/mobile', asy
   expect(state.disconnects).toBe(0);
   await dialog.getByRole('button', { name: 'Ngắt kết nối', exact: true }).click();
   await dialog.getByRole('button', { name: 'Xác nhận ngắt kết nối' }).click();
-  await expect(dialog.getByText('Bạn chưa kết nối ứng dụng nào.')).toBeVisible();
+  await expect(dialog.getByText(/^Chưa kết nối/)).toBeVisible();
   expect(state.disconnects).toBe(1);
-  await dialog.getByRole('button', { name: 'Khám phá kết nối' }).click();
-  await expect(dialog.getByRole('tabpanel', { name: 'Khám phá' }).getByRole('button', { name: 'Kết nối', exact: true })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Kết nối', exact: true })).toBeVisible();
   await noPageOverflow(page);
 });
 
-test('khám phá GitHub và quay về đúng trang sau cấp quyền', async ({ page }) => {
+test('kết nối GitHub và quay về đúng trang sau cấp quyền', async ({ page }) => {
   await setup(page, false);
   await page.goto('/?connector_result=connected');
   const dialog = page.getByRole('dialog', { name: 'Cài đặt', exact: true });
-  await expect(dialog.getByRole('heading', { name: 'Kết nối', exact: true })).toBeVisible();
-  await expect(dialog.getByText('Bạn chưa kết nối ứng dụng nào.')).toBeVisible();
+  await expect(dialog.getByRole('heading', { name: 'Dữ liệu và kết nối', exact: true })).toBeVisible();
+  await expect(dialog.getByText(/^Chưa kết nối/)).toBeVisible();
   expect(new URL(page.url()).searchParams.has('connector_result')).toBe(false);
-  await dialog.getByRole('tab', { name: 'Khám phá', exact: true }).click();
-  await expect(dialog.getByRole('tabpanel', { name: 'Khám phá' }).getByRole('button', { name: 'Kết nối', exact: true })).toBeVisible();
-  await dialog.getByRole('searchbox', { name: 'Tìm kết nối' }).fill('GitHub');
   await noPageOverflow(page);
   // Chặn chuyển hướng tới GitHub để kiểm tra nút kết nối mà không gọi tài khoản thật.
   await page.route('https://github.com/login/oauth/authorize**', route => route.fulfill({ body: '<h1>Cấp quyền GitHub giả</h1>', contentType: 'text/html' }));
-  await dialog.getByRole('tabpanel', { name: 'Khám phá' }).getByRole('button', { name: 'Kết nối', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Kết nối', exact: true }).click();
   await expect(page).toHaveURL(/github\.com\/login\/oauth\/authorize/);
 });
 

@@ -1,4 +1,4 @@
-"""Lời dặn riêng trong Cài đặt → Hồ sơ thắng tính cách mặc định, như custom instructions của ChatGPT và Claude
+"""Lời dặn riêng trong Cài đặt → Cá nhân hóa thắng tính cách mặc định, như custom instructions của ChatGPT và Claude
 (21/11/2026: Peto bỏ qua lời dặn kiểu kawaii của chủ web vì khung cũ xếp nó dưới phần Personality và ghi chú trí nhớ)."""
 from features.chat.prompt_context import _build_system_prompt
 from prompts import build_companion_memory

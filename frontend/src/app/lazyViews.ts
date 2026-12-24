@@ -15,7 +15,7 @@ const agentDevices = preloadable(() => import('../features/settings/AgentDevices
 const usageSettings = preloadable(() => import('../features/settings/UsageSettings'));
 const archiveSettings = preloadable(() => import('../features/settings/ArchivedConversations'));
 const connectorSettings = preloadable(() => import('../features/connectors/ConnectorSettings'));
-// Link chia sẻ (28/11/2026): hộp Chia sẻ và mục Cài đặt → Link chia sẻ.
+// Link chia sẻ (28/11/2026): hộp Chia sẻ và trang Cài đặt → Dữ liệu và kết nối → Link chia sẻ.
 const shareDialog = preloadable(() => import('../features/chat/ShareDialog'));
 const shareSettings = preloadable(() => import('../features/settings/ShareLinks'));
 // Trang Quản trị chỉ chủ web mở; tải riêng nên người dùng thường không phải tải mã biểu đồ.

@@ -1,15 +1,18 @@
 /* Trí nhớ trong Cài đặt (MemorySettings.tsx), kiểu "Như Claude" chủ web chọn ngày 15/10/2026: các mục chia nhóm Bạn,
-   Chủ đề, Lĩnh vực; bấm một hàng là sang trang chi tiết; ô bảo Peto bám đáy vùng cuộn. */
-.memory-page { --memory-dock-bg: var(--panel); --memory-dock-gap: 32px; }
+   Chủ đề, Lĩnh vực; bấm một hàng là sang trang chi tiết. Ô bảo Peto đứng đầu nhóm "Peto đang nhớ". */
+.memory-section { margin-top: 16px; }
+.memory-section > h4 { margin: 0 0 2px; color: var(--muted); font-size: 12.5px; font-weight: 500; }
 .memory-empty { margin: 0; padding: 14px 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
 .memory-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-top: 18px; color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
 .memory-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--text); }
 .memory-note { margin: 0 0 8px; color: var(--muted); font-size: 12.5px; line-height: 1.5; }
 /* Peto đang xếp ghi nhớ cũ: logo chờ nhỏ (LoadingIndicator bản icon) cạnh một dòng chữ, trong khung viền mảnh. */
 .memory-sorting { display: flex; align-items: center; gap: 10px; margin-top: 18px; padding: 8px 14px 8px 10px; border: 1px solid var(--line); border-radius: 12px; color: var(--muted); font-size: 13px; line-height: 1.5; }
-.memory-sorting + .settings-group { margin-top: 26px; }
 
-.settings-button.danger { color: var(--danger); border-color: var(--danger); }
+.settings-button.danger { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 30%, transparent); background: color-mix(in srgb, var(--danger) 9%, transparent); }
+/* Nút phụ trong danh sách: không viền, nhạt cho tới khi rê chuột. */
+.settings-button.quiet { border-color: transparent; background: none; color: var(--muted); }
+.settings-button.quiet:disabled { opacity: 0.6; cursor: default; }
 
 .settings-button {
   padding: 8px 14px;
@@ -22,7 +25,12 @@
   cursor: pointer;
   transition: transform 160ms var(--ease-out);
 }
-@media (hover: hover) and (pointer: fine) { .settings-button:hover:not(:disabled) { background: var(--panel-3); } }
+.settings-dialog .settings-button { min-height: 32px; padding: 5px 12px; border-radius: 9px; font-weight: 500; white-space: nowrap; }
+@media (hover: hover) and (pointer: fine) {
+  .settings-button:hover:not(:disabled) { background: var(--panel-3); }
+  .settings-button.quiet:hover:not(:disabled) { background: var(--menu-hover); color: var(--text); }
+  .settings-button.danger:hover:not(:disabled) { background: color-mix(in srgb, var(--danger) 16%, transparent); color: var(--danger); }
+}
 .settings-button:active:not(:disabled) { transform: scale(0.97); }
 .settings-button:has(> svg) { display: inline-flex; align-items: center; gap: 6px; }
 .settings-button.primary { border-color: var(--accent); background: var(--accent); color: var(--on-accent); font-weight: 600; }
@@ -33,14 +41,11 @@
 
 /* ---------- Danh sách ---------- */
 
-/* Mỗi nhóm là một SettingsGroup (trang Cài đặt Companion vẽ nó thành thẻ); hàng tự có vạch ngăn nên bỏ vạch của nhóm. */
-.memory-group .settings-group-body > * + * { border-top: 0; }
 .memory-rows { margin: 0; padding: 0; list-style: none; }
-.memory-row { display: flex; align-items: center; border-radius: 9px; transition: background-color 120ms ease-out; }
-.memory-row + .memory-row { box-shadow: 0 -1px 0 var(--line); }
+/* Nền khi rê chuột tràn ra hai bên 10px để chữ vẫn thẳng cột với tên nhóm. */
+.memory-row { display: flex; align-items: center; margin: 0 -10px; border-radius: 9px; transition: background-color 120ms ease-out; }
 @media (hover: hover) and (pointer: fine) {
-  .memory-row:hover { background: var(--panel-2); box-shadow: none; }
-  .memory-row:hover + .memory-row { box-shadow: none; }
+  .memory-row:hover { background: var(--panel-2); }
 }
 .memory-row:focus-within { background: var(--panel-2); }
 
@@ -52,7 +57,7 @@
   align-items: center;
   gap: 18px;
   min-height: 46px;
-  padding: 0 4px 0 12px;
+  padding: 0 4px 0 10px;
   border: 0;
   border-radius: 9px;
   background: none;
@@ -95,15 +100,9 @@
 
 /* ---------- Ô bảo Peto ---------- */
 
-/* Bám đáy vùng cuộn; chữ cuộn khuất dần sau nó. Trong hộp Cài đặt, vùng cuộn có lề dưới 32px nên kéo ô xuống bù. */
-.memory-dock {
-  position: sticky;
-  bottom: calc(-1 * var(--memory-dock-gap));
-  z-index: 1;
-  margin: 24px 0 calc(-1 * var(--memory-dock-gap));
-  padding: 16px 0 24px;
-  background: linear-gradient(to bottom, transparent, var(--memory-dock-bg) 16px);
-}
+/* Ô ở cuối trang chi tiết một mục. */
+.memory-ask { margin-top: 26px; }
+.settings-group-body > .memory-tell { margin: 6px 0 4px; }
 
 .memory-tell {
   display: flex;
@@ -111,7 +110,7 @@
   gap: 8px;
   padding: 6px 6px 6px 16px;
   border: 1px solid var(--line);
-  border-radius: 18px;
+  border-radius: 14px;
   background: var(--panel-2);
   transition: border-color 120ms ease-out;
 }
@@ -159,13 +158,18 @@
 .memory-dots i:nth-child(3) { animation-delay: 320ms; }
 @keyframes memory-dot { 0%, 100% { opacity: 0.3; } 40% { opacity: 1; } }
 
+/* Thông báo nổi ở đáy vùng cuộn, không chiếm chỗ: xóa một mục ở cuối danh sách vẫn thấy Hoàn tác. */
+.memory-toast-place { position: sticky; bottom: 0; z-index: 2; height: 0; }
+
 .memory-toast {
+  position: absolute;
+  bottom: 12px;
+  left: 0;
   display: flex;
   align-items: center;
   gap: 10px;
   width: fit-content;
   max-width: 100%;
-  margin: 0 0 10px;
   padding: 8px 8px 8px 14px;
   border: 1px solid var(--menu-line);
   border-radius: 12px;
@@ -232,22 +236,19 @@
 
 @keyframes memory-fresh { 0%, 40% { opacity: 1; } 100% { opacity: 0; } }
 
-/* Trang Cài đặt Companion: mỗi nhóm là một thẻ trên nền --bg, vùng cuộn là cả trang (không có lề dưới riêng). */
-.companion-settings .memory-page { --memory-dock-bg: var(--bg); --memory-dock-gap: 0px; display: flex; flex-direction: column; gap: 16px; }
+/* Trang Cài đặt Companion: mỗi nhóm là một thẻ, vạch của nhóm chỉ để ngăn các hàng. */
+.companion-settings .memory-page { display: flex; flex-direction: column; gap: 16px; }
 .companion-settings .memory-page .settings-group + .settings-group { margin-top: 0; }
-.companion-settings .memory-detail { --memory-dock-bg: var(--cs-card); }
-.companion-settings .memory-dock { margin-top: 0; }
-.companion-settings .memory-detail .memory-dock { margin-top: 24px; padding-bottom: 4px; }
+.companion-settings .settings-group-body > .memory-section, .companion-settings .settings-group-body > .memory-foot,
+.companion-settings .settings-group-body > .memory-empty { border-top: 0; }
 
 @media (max-width: 720px) {
-  .memory-page { --memory-dock-gap: calc(28px + env(safe-area-inset-bottom, 0px)); }
-  .memory-row-main { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "title chevron" "summary chevron"; gap: 2px 12px; min-height: 60px; padding: 8px 4px 8px 8px; }
+  .memory-row-main { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "title chevron" "summary chevron"; gap: 2px 12px; min-height: 60px; padding: 8px 6px 8px 10px; }
   .memory-row-main .memory-row-title { grid-area: title; font-size: 15px; }
   .memory-row-main .memory-row-summary { grid-area: summary; }
   .memory-row-date, .memory-row-actions { display: none; }
   .memory-row-chevron { display: grid; grid-area: chevron; }
   .memory-detail-head { flex-wrap: wrap; }
-  .memory-dock { padding-bottom: 16px; }
 }
 
 @media (pointer: coarse) {

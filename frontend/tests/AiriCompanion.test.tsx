@@ -121,8 +121,8 @@ describe('Companion bản AIRI bật', () => {
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Cài đặt' }));
     const dialog = within(screen.getByRole('dialog', { name: 'Cài đặt' }));
     fireEvent.click(dialog.getByRole('button', { name: 'Trí nhớ', exact: true }));
-    expect(await dialog.findByText(/Peto ghi lại điều bạn kể trong Chat, kể cả/)).toBeTruthy();
-    expect(dialog.queryByText(/trong Chat và Companion/)).toBeNull();
+    expect(await dialog.findByText('Xóa điều gì là Peto quên điều đó.')).toBeTruthy();
+    expect(dialog.queryByText(/Companion/)).toBeNull();
   });
 });
 

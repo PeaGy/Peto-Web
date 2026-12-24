@@ -3,13 +3,13 @@ import { UnauthorizedError, getProfile, saveProfile, type Profile, type ProfileD
 import { Dropdown } from '../../shared/ui/Dropdown';
 import ProfileAvatar from './ProfileAvatar';
 import './profile.css';
-import { SettingsGroup, SettingsRow } from './settingsUi';
+import { LoadFailed, LoadingNote, Pending, SettingsGroup, SettingsRow } from './settingsUi';
 
 const EMPTY: Profile = { full_name: '', nickname: '', occupation: '', instructions: '' };
 const FIELDS = Object.keys(EMPTY) as (keyof Profile)[];
 
 /**
- * Mục Hồ sơ trong Cài đặt: tên, cách Peto gọi, công việc và hướng dẫn riêng.
+ * Mục Cá nhân hóa trong Cài đặt (tới 24/12/2026 là mục Hồ sơ): tên, cách Peto gọi, công việc và hướng dẫn riêng.
  * Máy chủ ghép hồ sơ vào prompt ở mỗi lượt chat, nên lưu xong là tin nhắn kế
  * tiếp đã theo.
  *
@@ -18,7 +18,7 @@ const FIELDS = Object.keys(EMPTY) as (keyof Profile)[];
  * như vậy không gõ hay bôi chọn được chữ.
  */
 export default function ProfileSettings({ open, avatar, customAvatar, onAvatarChanged, onUnauthorized, onSaved }: {
-  /** Mục Hồ sơ đang được xem: lúc đó mới tải hồ sơ. */
+  /** Mục đang được xem: lúc đó mới tải hồ sơ. */
   open: boolean;
   avatar: ReactNode;
   customAvatar?: boolean;
@@ -43,7 +43,7 @@ export default function ProfileSettings({ open, avatar, customAvatar, onAvatarCh
   useEffect(() => { dirtyRef.current = dirty; }, [dirty]);
   useEffect(() => () => window.clearTimeout(savedTimer.current), []);
 
-  // Mở mục Hồ sơ là tải lại, vì hồ sơ có thể vừa được sửa ở máy khác. Riêng khi
+  // Mở mục là tải lại, vì hồ sơ có thể vừa được sửa ở máy khác. Riêng khi
   // còn thay đổi chưa lưu thì giữ nguyên, để sang mục khác hay đóng rồi mở lại không mất chữ.
   useEffect(() => {
     if (!open || dirtyRef.current) return;
@@ -99,59 +99,54 @@ export default function ProfileSettings({ open, avatar, customAvatar, onAvatarCh
 
   const limits = data?.limits ?? { full_name: 80, nickname: 40, instructions: 1500 };
 
-  return <>
-    <p className="settings-intro">
-      Cá nhân hóa cách Peto trò chuyện với bạn.
-    </p>
-    {loadFailed ? (
-      <div className="profile-load-error" role="alert">
-        <span>Chưa tải được hồ sơ.</span>
-        <button type="button" onClick={() => setReloadKey((key) => key + 1)}>Thử lại</button>
-      </div>
-    ) : !data ? (
-      <p className="settings-hint" role="status">Đang tải hồ sơ…</p>
-    ) : (
-      <form className="profile-form" onSubmit={(event) => void save(event)}>
-        <SettingsGroup>
-          <SettingsRow label="Ảnh đại diện" desc="PNG, JPEG hoặc WebP, tối đa 10 MB.">
-            <ProfileAvatar avatar={avatar} custom={customAvatar ?? false} onChanged={onAvatarChanged} onUnauthorized={onUnauthorized} />
-          </SettingsRow>
-          <SettingsRow label="Họ và tên" htmlFor="profile-full-name">
+  const waiting = !data;
+
+  if (loadFailed) return <LoadFailed text="Chưa tải được hồ sơ." onRetry={() => setReloadKey((key) => key + 1)} />;
+  return (
+    <form className="profile-form" onSubmit={(event) => void save(event)}>
+      <LoadingNote on={waiting} label="Đang tải hồ sơ" />
+      <SettingsGroup title="Hồ sơ">
+        <SettingsRow label="Ảnh đại diện">
+          <ProfileAvatar avatar={avatar} custom={customAvatar ?? false} onChanged={onAvatarChanged} onUnauthorized={onUnauthorized} />
+        </SettingsRow>
+        <SettingsRow label="Họ và tên" htmlFor="profile-full-name">
+          <Pending on={waiting} solid>
             <input id="profile-full-name" className="settings-input" value={form.full_name} maxLength={limits.full_name}
-              autoComplete="name" onChange={update('full_name')} />
-          </SettingsRow>
-          <SettingsRow label="Peto nên gọi bạn là gì?" htmlFor="profile-nickname">
+              placeholder="Chưa điền" autoComplete="name" disabled={waiting} onChange={update('full_name')} />
+          </Pending>
+        </SettingsRow>
+        <SettingsRow label="Peto gọi bạn là" htmlFor="profile-nickname">
+          <Pending on={waiting} solid>
             <input id="profile-nickname" className="settings-input" value={form.nickname} maxLength={limits.nickname}
-              autoComplete="nickname" onChange={update('nickname')} />
-          </SettingsRow>
-          <SettingsRow label="Công việc của bạn" htmlFor="profile-occupation" labelId="profile-occupation-label">
+              placeholder="Chưa điền" autoComplete="nickname" disabled={waiting} onChange={update('nickname')} />
+          </Pending>
+        </SettingsRow>
+        <SettingsRow label="Công việc" htmlFor="profile-occupation" labelId="profile-occupation-label">
+          <Pending on={waiting} width="72px">
             <div className="settings-choice profile-occupation">
-              <Dropdown id="profile-occupation" value={form.occupation} placeholder="Chọn" options={[{ value: '', label: 'Chọn' }, ...data.occupations]}
+              <Dropdown id="profile-occupation" value={form.occupation} placeholder="Chọn" options={[{ value: '', label: 'Chọn' }, ...(data?.occupations ?? [])]}
                 onChange={value => { setForm(prev => ({ ...prev, occupation: value })); setJustSaved(false); setError(null); }} />
             </div>
-          </SettingsRow>
-          <SettingsRow
-            stack
-            label="Hướng dẫn cho Peto"
-            htmlFor="profile-instructions"
-            descId="profile-instructions-hint"
-            desc="Peto sẽ nhớ những điều này trong mọi cuộc trò chuyện của bạn, nhưng không vì thế mà bỏ các quy tắc an toàn của mình."
-          >
-            <textarea id="profile-instructions" className="settings-input settings-textarea" rows={4} value={form.instructions}
-              maxLength={limits.instructions} aria-describedby="profile-instructions-hint"
-              placeholder="Ví dụ: giải thích ngắn gọn, đi thẳng vào vấn đề" onChange={update('instructions')} />
-            <span className="profile-count">{form.instructions.length}/{limits.instructions}</span>
-          </SettingsRow>
-        </SettingsGroup>
+          </Pending>
+        </SettingsRow>
+      </SettingsGroup>
+      <SettingsGroup title="Hướng dẫn cho Peto" titleId="profile-instructions-title"
+        desc="Peto nhớ những điều này trong mọi cuộc trò chuyện." descId="profile-instructions-hint">
+        <Pending on={waiting} solid block>
+          <textarea id="profile-instructions" className="settings-input settings-textarea" rows={4} value={form.instructions}
+            maxLength={limits.instructions} aria-labelledby="profile-instructions-title" aria-describedby="profile-instructions-hint"
+            placeholder="Ví dụ: giải thích ngắn gọn, đi thẳng vào vấn đề" disabled={waiting} onChange={update('instructions')} />
+        </Pending>
         <div className="settings-actions">
+          <span className="profile-count">{form.instructions.length}/{limits.instructions}</span>
           <span className={error ? 'profile-status error' : 'profile-status'} role={error ? 'alert' : 'status'}>
             {error ?? (justSaved ? 'Đã lưu' : '')}
           </span>
-          <button type="submit" className="profile-save" disabled={!dirty || saving}>
+          <button type="submit" className="settings-button primary" disabled={!dirty || saving}>
             {saving ? 'Đang lưu…' : 'Lưu thay đổi'}
           </button>
         </div>
-      </form>
-    )}
-  </>;
+      </SettingsGroup>
+    </form>
+  );
 }

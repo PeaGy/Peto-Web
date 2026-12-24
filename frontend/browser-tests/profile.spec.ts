@@ -25,7 +25,7 @@ test('hồ sơ: dropdown, ảnh riêng, khôi phục và F5 trên PC/mobile', as
     await expect(page.getByLabel('Nhắn cho Peto', { exact: true })).toBeVisible();
     await openSidebar(page);
     await page.getByRole('button', { name: 'Tài khoản · Người kiểm thử' }).click();
-    await page.getByRole('menuitem', { name: 'Hồ sơ', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Cá nhân hóa', exact: true }).click();
     return page.getByRole('dialog', { name: 'Cài đặt', exact: true });
   }
   await page.goto('/');
@@ -33,9 +33,14 @@ test('hồ sơ: dropdown, ảnh riêng, khôi phục và F5 trên PC/mobile', as
   await expect(dialog.getByLabel('Họ và tên')).toHaveValue('Nguyễn An');
   await noPageOverflow(page);
   await expect(dialog).toHaveScreenshot('profile.png');
-  const occupation = dialog.getByRole('combobox', { name: 'Công việc của bạn' });
+  const occupation = dialog.getByRole('combobox', { name: 'Công việc' });
+  // Tên công việc hiện đủ, không bị cắt bằng dấu ba chấm.
+  expect(await occupation.locator('.dropdown-value').evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
+  const closed = await occupation.boundingBox();
   await occupation.click();
   await expect(dialog.getByRole('listbox')).toBeVisible();
+  // Mở danh sách không làm ô chọn xê dịch.
+  expect((await occupation.boundingBox())!.y).toBe(closed!.y);
   await expect(dialog).toHaveScreenshot('profile-occupation.png');
   // Esc đóng dropdown trước, giữ nguyên hộp Cài đặt; End chọn dòng cuối trong danh sách dài.
   await occupation.press('Escape');
@@ -60,7 +65,7 @@ test('hồ sơ: dropdown, ảnh riêng, khôi phục và F5 trên PC/mobile', as
   await noPageOverflow(page);
   // Cửa sổ thấp: menu phải lật lên và cuộn riêng, không tràn khỏi vùng Cài đặt.
   await page.setViewportSize({ width: 360, height: 568 });
-  await dialog.getByRole('combobox', { name: 'Công việc của bạn' }).click();
+  await dialog.getByRole('combobox', { name: 'Công việc' }).click();
   const list = dialog.getByRole('listbox');
   const bounds = await list.boundingBox();
   const body = await dialog.locator('.settings-page-body').boundingBox();

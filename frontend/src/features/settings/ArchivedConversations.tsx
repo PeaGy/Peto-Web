@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { deleteConversation, listConversations, updateConversation, UnauthorizedError, type Conversation } from '../../shared/api/api';
+import { dayLabel } from './settingsDates';
+import { LoadFailed, LoadingNote, PendingRows } from './settingsUi';
 import './archive.css';
 
+/** Cài đặt → Dữ liệu và kết nối → Đã lưu trữ: tìm, mở đọc, khôi phục hay xóa hội thoại đã lưu trữ. */
 export default function ArchivedConversations({open, disabled, onOpen, onChanged, onUnauthorized}: {
   open: boolean; disabled: boolean; onOpen: (id: string) => void;
   onChanged: (item: Conversation, deleted: boolean) => void; onUnauthorized: () => void;
@@ -64,24 +67,25 @@ export default function ArchivedConversations({open, disabled, onOpen, onChanged
   }, [disabled, onChanged, onUnauthorized]);
 
   return <div className="archive-settings">
-    <p className="settings-hint">Hội thoại đã lưu trữ được giữ nguyên nội dung và tệp đính kèm. Khôi phục để tiếp tục trò chuyện.</p>
+    <p className="settings-hint">Nội dung và tệp đính kèm vẫn còn nguyên. Khôi phục để trò chuyện tiếp.</p>
     <input className="archive-search text-field" type="search" aria-label="Tìm hội thoại đã lưu trữ" placeholder="Tìm tiêu đề hoặc nội dung…" maxLength={200} value={query} disabled={busy} onChange={e => {setQuery(e.target.value); setOffset(0); setItems([]); setConfirm(null);}} />
-    {error && <div role="alert"><p>{error}</p><button className="settings-button" disabled={busy} onClick={() => {setOffset(0); setRevision(n => n + 1);}}>Thử lại</button></div>}
+    <LoadingNote on={loading} label="Đang tải hội thoại đã lưu trữ" />
+    {error && <LoadFailed text={error} onRetry={() => {setOffset(0); setRevision(n => n + 1);}} />}
+    {loading && !items.length && <PendingRows />}
     <ul className="archive-list" aria-label="Danh sách hội thoại đã lưu trữ">
       {items.map(item => <li key={item.id}>
-        <button className="archive-open" title={item.title} disabled={disabled || busy || loading} onClick={() => onOpen(item.id)}>{item.title || 'Chưa có tiêu đề'}</button>
+        <button className="archive-open" title={item.title} aria-label={item.title || 'Chưa có tiêu đề'} disabled={disabled || busy || loading} onClick={() => onOpen(item.id)}>{item.title || 'Chưa có tiêu đề'}<small>{dayLabel(item.updated_at)}</small></button>
         {confirm === item.id ? <div className="archive-confirm" role="group" aria-label={`Xác nhận xóa: ${item.title}`}>
           <p>Xóa vĩnh viễn hội thoại và tệp đính kèm?</p>
           <button className="settings-button" disabled={busy} onClick={() => setConfirm(null)}>Hủy</button>
           <button className="settings-button danger" disabled={disabled || busy} onClick={() => void run(item, true)}>Xóa vĩnh viễn</button>
         </div> : <div className="archive-actions">
-          <button className="settings-button" disabled={disabled || busy || loading} aria-label={`Khôi phục: ${item.title}`} onClick={() => void run(item, false)}>Khôi phục</button>
-          <button className="settings-button danger" disabled={disabled || busy || loading} aria-label={`Xóa: ${item.title}`} onClick={() => setConfirm(item.id)}>Xóa</button>
+          <button className="settings-button quiet" disabled={disabled || busy || loading} aria-label={`Khôi phục: ${item.title}`} onClick={() => void run(item, false)}>Khôi phục</button>
+          <button className="settings-button quiet danger" disabled={disabled || busy || loading} aria-label={`Xóa: ${item.title}`} onClick={() => setConfirm(item.id)}>Xóa</button>
         </div>}
       </li>)}
     </ul>
-    {loading && <p role="status">Đang tải hội thoại…</p>}
     {!loading && !error && !items.length && <p className="settings-hint">{query.trim() ? 'Không tìm thấy hội thoại phù hợp.' : 'Chưa có hội thoại đã lưu trữ.'}</p>}
-    {more && !error && <button className="settings-button" disabled={loading || busy} onClick={() => setOffset(items.length)}>Xem thêm</button>}
+    {more && !error && <button className="settings-button" disabled={loading || busy} onClick={() => setOffset(items.length)}>{loading ? 'Đang tải…' : 'Xem thêm'}</button>}
   </div>;
 }

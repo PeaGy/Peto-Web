@@ -224,7 +224,7 @@ GITHUB_PROMPT = (
 )
 NO_GITHUB_PROMPT = (
     "GitHub is not connected this turn. For private repositories or Actions logs, direct the user to "
-    "“Cài đặt → Kết nối”; do not claim account access."
+    "“Cài đặt → Dữ liệu và kết nối”; do not claim account access."
 )
 # Grok đôi khi chỉ viết câu báo "Peto sửa lại từ file gốc…" rồi dừng lượt mà không gọi công cụ (2026-10-05): ai/xai.py
 # gửi lời nhắc này một lần, dưới dạng tin người dùng, khi hội thoại có tệp Excel/Word sửa được và tin nhắn xin sửa.

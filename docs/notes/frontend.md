@@ -86,8 +86,8 @@ awaits `get_app_identity`, that function must never raise.
 ### Settings and the account menu
 
 On 2026-09-29 the owner asked for a compact account row and menu like ChatGPT's and a settings panel like Claude's, then
-picked "Từng mục" from three live variants (the repo's `prototype` skill). The other two were one scrolling page with a
-scrollspy list, and grouped cards with coloured icons.
+picked "Từng mục" from three live variants. On 2026-12-24 they picked "Kẻ thoáng" for its look and content (see the dated
+log, "Airy Settings with grey placeholders").
 
 - **Account row** (`.account`, bottom of the sidebar): a 24px avatar, the display name and one line under it
   (`accountSubtitle`). That line is `@username` for Discord, "Google" for Google accounts (their username is the display
@@ -96,7 +96,7 @@ scrollspy list, and grouped cards with coloured icons.
     tight like ChatGPT's: 6px between the list and the row (`.sidebar-section + .sidebar-foot`) and 6px under it.
   - The conversation list and the image library fade over their last 20px (with as much bottom padding), so a
     half-cut row never sits on the account row.
-- **Account menu** (`AccountMenu.tsx`): the account (opens Tài khoản), Hồ sơ, Cài đặt, Hướng dẫn (`/docs/` in a new
+- **Account menu** (`AccountMenu.tsx`): the account (opens Tài khoản), Cá nhân hóa, Cài đặt, Hướng dẫn (`/docs/` in a new
   tab) and Đăng xuất (disabled while a reply streams).
   - It is fixed-positioned above the row and rendered outside the sidebar, because the sidebar clips overflow. With the
     sidebar collapsed to 64px it widens to 248px, to the right.
@@ -104,32 +104,50 @@ scrollspy list, and grouped cards with coloured icons.
     Tab or a resize closes.
   - It fades out for 110 ms before unmounting, with a timer fallback: jsdom and hidden windows fire no animationend.
 - **Dialog** (`SettingsDialog.tsx`, still a `<dialog>` opened with `showModal` in a layout effect). A 216px list of
-  sections sits on the left and one section shows on the right. The sections are Giao diện, Hồ sơ, Trí nhớ, Tài khoản,
-  Mức dùng, Hội thoại đã lưu trữ, Link chia sẻ (since 2026-11-28, see `chat.md` "Share links"), Peto Agent and Kết nối.
-  App keeps a `SettingsView` of `{open, section, page}`.
+  sections sits on the left and one section shows on the right. App keeps a `SettingsView` of `{open, section, page}`.
+  - **Six sections in three clusters**, separated by a hairline and without names (`CLUSTERS`): Tài khoản, Mức dùng |
+    Giao diện, Cá nhân hóa, Trí nhớ | Dữ liệu và kết nối.
+  - **Sub-pages.** Đã lưu trữ and Link chia sẻ are sections with a `parent` (Dữ liệu và kết nối), opened by its "Quản lý"
+    buttons. The parent stays highlighted, the title gets a back arrow on desktop too, focus goes to that arrow and
+    comes back to the button (`data-subpage`).
+  - **Links.** `?settings=<id>` accepts every id, sub-pages included; `MOVED` in `settingsLink.ts` keeps the old ids
+    `agent`, `ho-so` and `ket-noi` working. Add a line there when renaming a section.
   - **No Companion group since 2026-10-13.** Nhân vật, Giọng nói and Tra web moved to the Companion settings page (see
     "Companion settings page"). Trí nhớ stays here and also appears there.
-  - **Opening.** "Cài đặt" in the menu opens Giao diện, "Hồ sơ" opens Hồ sơ and the account item opens Tài khoản.
+  - **Opening.** "Cài đặt" in the menu opens Giao diện, "Cá nhân hóa" opens that section and the account item opens Tài khoản.
   - **Focus.** On open, focus goes to the current section's item (on a phone page, to the back button). After opening
     from the menu, closing refocuses the account row (`settingsReturn`), since the menu item is gone.
-  - **Mounting.** Visited sections stay mounted and are only hidden, so an unsaved Hồ sơ edit survives switching
+  - **Mounting.** Visited sections stay mounted and are only hidden, so an unsaved Cá nhân hóa edit survives switching
     sections. `render(section, active)` passes `active` (dialog open, section shown) as each component's `open` prop.
     Sections therefore load their data when shown.
   - **Close button.** It has its own `.settings-close`. The shared `.dialog-close` × still belongs to the other
     dialogs (Nhân vật, Bối cảnh, model check, Beat Sync, documents, the Imagine lightbox). Commit 33d52a4 deleted it
     together with the old settings CSS, and those buttons fell back to the browser's grey box until it was restored.
   - **Phones.** Below 720px the dialog fills the screen. The list of sections comes first; picking one slides its page
-    in from the right, iOS style, with a back button. This uses `data-motion` push/pop and is skipped under reduced
+    in from the right, iOS style, with a back button. Each cluster is a list of its own. This uses `data-motion` push/pop and is skipped under reduced
     motion. `data-page` on the dialog says which screen shows.
 - **Rows** (`settingsUi.tsx`):
-  - `SettingsRow` puts the label and description on the left and the control on the right, with hairlines between rows.
-    `SettingsGroup` groups rows under an optional small title.
-  - `Segmented` is made of real radio inputs, so arrow keys and `.checked` work; the theme choice uses icons.
-    `SettingsSwitch` and `SettingsIcon` complete the set.
+  - `SettingsRow` puts the label and description on the left and the control on the right. `SettingsGroup` groups rows
+    under a title, with an optional description and one `action` button level with the title (`null` keeps its place).
+  - In this dialog rows have no hairlines or cards and groups are 34px apart; those rules are scoped to
+    `.settings-dialog`. The Companion settings page uses the same pieces and draws each group as a card.
+  - A description is only for what the label does not say. Side buttons in lists are `.settings-button.quiet`.
+  - `Segmented` is made of real radio inputs, so arrow keys and `.checked` work. `SettingsSwitch` and `SettingsIcon`
+    complete the set.
+- **Loading** (`Pending`, `PendingRows`, `LoadingNote`, `LoadFailed` in `settingsUi.tsx`), after Claude's Settings, whose
+  loading the owner praised:
+  - Everything already known (titles, labels, buttons, empty inputs) is drawn at once. `Pending` wraps only the missing
+    piece: its placeholder content keeps its space but is hidden and `inert`, with a grey block over exactly that space.
+  - The block appears after 250 ms and then pulses slowly (no pulse under reduced motion); arrived data fades in over
+    150 ms. Nothing may move when data arrives: `browser-tests/settings.spec.ts` holds every API back and compares the
+    position of a group title on each page, PC and phone. Give placeholders the usual length of the real text.
+  - A section already loaded shows its old data while it reloads. `LoadingNote` tells screen readers.
+  - Opening the dialog preloads the code of every section, so there is no blank page between sections.
   - Section components render straight into these rows, without their own heading: the dialog shows the section title.
     On phones, inputs and dropdowns drop under their label, while switches stay on the right.
 - **Tests:**
-  - `App.test.tsx` has a "Menu tài khoản và hộp Cài đặt" group.
+  - `App.test.tsx` has a "Menu tài khoản và hộp Cài đặt" group; `browser-tests/settings.spec.ts` walks every page and, with
+    `PETO_SHOTS=<folder>`, saves a picture of each one while loading and loaded.
   - The settings helpers in `Companion.test.tsx` and `Hearing.test.tsx` open settings the way a user does: Trí nhớ
     through the account row, the menu and the section; voice, hearing and web search through the gear in the Companion
     chat column, then Mô-đun, then the page.
@@ -241,7 +259,7 @@ dislike it reduce it here, like Claude's Appearance → Motion.
 - Settings → "Giao diện" contains the theme selector and Chuyển động. Since 2026-10-13 the shared Settings dialog has no Companion
   group: character motion, voice, hearing, web search, Beat Sync, scenes and diagnostics are on `/companion/settings/`
   (character motion on its Nhân vật page). Saved selections and motion values are unchanged.
-- Settings → "Kết nối" manages per-owner GitHub App connections (`features/connectors/`, `storage/connectors.py`).
+- Settings → "Dữ liệu và kết nối", group "Kết nối", manages per-owner GitHub App connections (`features/connectors/`, `storage/connectors.py`).
   Configure the five `PETO_GITHUB_*` / `PETO_CONNECTOR_SECRET` variables described in
   `backend/features/connectors/README.md`; no live connection exists until that setup and user consent are complete.
   Tokens/refresh tokens and PKCE verifiers are encrypted with a separate persistent secret; OAuth state is single-use,
@@ -367,6 +385,22 @@ One panel with tabs on the right of Chat (`features/panel/`, 2026-12-23) holds d
   its width and reading position.
 
 # Dated log (newest first)
+
+## Airy Settings with grey placeholders (2026-12-24, branch `settings-airy`)
+
+The owner asked for new Settings after looking at Claude, ChatGPT and Grok together, and picked "Kẻ thoáng" (Claude's
+style) over "Khung bo góc" from two clickable mock-ups. Current behaviour is under "Settings and the account menu".
+
+- **Eight flat sections became six.** Hồ sơ is now Cá nhân hóa; Hội thoại đã lưu trữ, Link chia sẻ and Kết nối became one
+  section, Dữ liệu và kết nối. "Trí nhớ từ bot Discord" moved from Tài khoản to Trí nhớ. Đăng xuất sits on the account row.
+- **Peto Agent machines** are rows instead of a table with a ⋯ menu: last use and connection date under the name, "Dùng gần
+  nhất" on the newest (machines often share a name), "Ngắt" pressed twice.
+- **Trí nhớ**: the "bảo Peto nhớ" box opens the group "Peto đang nhớ" instead of sticking to the bottom, where it covered the
+  end of the list. The undo message floats at the bottom of the view.
+- **GitHub** is one row whose "Quản lý" opens its controls below. The tabs, search and filter are gone: there is only one
+  connector. Bring them back when there are several.
+- **Archived and shared counts** come from the existing lists (`DataSettings.tsx`): at most 50, then "50+".
+- Server texts, the Chat prompt line for a missing GitHub connection and the public guides name the new places.
 
 ## npm security updates (2026-12-23, branch `npm-security`, cut from `document-editor`)
 

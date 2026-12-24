@@ -19,11 +19,11 @@ beforeEach(() => {
   vi.mocked(api.setDiscordMemorySettings).mockImplementation(async enabled => ({ enabled, available: true }));
 });
 
-it('loads only when Account opens and rechecks persisted state when reopened', async () => {
+it('loads only when Memory opens and rechecks persisted state when reopened', async () => {
   const { rerender } = render(<DiscordMemorySettings open={false} onUnauthorized={unauthorized} />);
   expect(api.getDiscordMemorySettings).not.toHaveBeenCalled();
   rerender(<DiscordMemorySettings open onUnauthorized={unauthorized} />);
-  const toggle = screen.getByRole('switch', { name: 'Trí nhớ từ bot Discord' });
+  const toggle = screen.getByRole('switch', { name: 'Trí nhớ từ bot Discord', hidden: true });
   await waitFor(() => expect(toggle).toHaveProperty('checked', true));
   fireEvent.click(toggle);
   await waitFor(() => expect(api.setDiscordMemorySettings).toHaveBeenCalledExactlyOnceWith(false));
@@ -42,7 +42,7 @@ it('keeps the switch disabled until loaded and rolls back a failed save', async 
   vi.mocked(api.getDiscordMemorySettings).mockReturnValue(load.promise);
   vi.mocked(api.setDiscordMemorySettings).mockReturnValue(save.promise);
   render(<DiscordMemorySettings open onUnauthorized={unauthorized} />);
-  const toggle = screen.getByRole('switch');
+  const toggle = screen.getByRole('switch', { hidden: true }); // còn nằm dưới khối xám
   expect(toggle).toHaveProperty('disabled', true);
   await act(async () => load.resolve({ enabled: true, available: true }));
   fireEvent.click(toggle);
@@ -60,7 +60,7 @@ it('allows a preference change without an available bot connection', async () =>
   vi.mocked(api.getDiscordMemorySettings).mockResolvedValue({ enabled: true, available: false });
   vi.mocked(api.setDiscordMemorySettings).mockResolvedValue({ enabled: false, available: false });
   render(<DiscordMemorySettings open onUnauthorized={unauthorized} />);
-  const toggle = screen.getByRole('switch');
+  const toggle = screen.getByRole('switch', { hidden: true }); // còn nằm dưới khối xám
   await waitFor(() => expect(toggle).toHaveProperty('disabled', false));
   expect(screen.getByText(/chưa được cấu hình/)).toBeTruthy();
   fireEvent.click(toggle);

@@ -454,8 +454,10 @@ Keyboard (see `ChatSettingsMenu.tsx`, `AccountMenu.tsx`):
 
 Use the pieces in `features/settings/settingsUi.tsx`:
 
-- `SettingsGroup` and `SettingsRow`: label and description on the left, control on the right, rows separated by 1px
-  hairlines.
+- `SettingsGroup` and `SettingsRow`: bold group title, label and description on the left, control on the right. In the
+  Settings dialog there are no cards and no hairlines between rows; groups are 34px apart ("Kẻ thoáng", 2026-12-24).
+- Write a description only when the label does not say enough.
+- `Pending`: a grey block that keeps the place of data still loading (see "Notices, errors, loading").
 - `Segmented`: real radio inputs, so arrow keys and screen readers behave.
 - `SettingsSwitch`: `input type="checkbox" role="switch"`.
 - `SettingsIcon`: the icon set for the section list and action menus.
@@ -470,7 +472,10 @@ below their label while switches stay on the right.
 - **Plain notice** `.notice`: `--muted` text, `--line` border.
 - **Form errors**: 12–13px `--danger`, right under the field.
 - **Empty**: `.empty-hint`, 13px `--muted`.
-- **Loading**: `LoadingIndicator` (`shared/ui/LoadingIndicator.tsx`) with `variant` `screen`, `panel` or `icon`. No
+- **Loading a page of known shape** (Settings): draw every label, title and button at once and wrap only the missing data
+  in `Pending`. The grey block (`--panel-3`) takes exactly the space of the data, appears after 250 ms and pulses slowly.
+  Nothing may move when the data arrives.
+- **Loading elsewhere**: `LoadingIndicator` (`shared/ui/LoadingIndicator.tsx`) with `variant` `screen`, `panel` or `icon`. No
   other spinner styles, no invented percentages. The full-screen splash says "Loading" (the owner's choice); everything
   else is Vietnamese, for example "Đang tải…".
 - **Chat's live work indicator** is the one exception to the rule above. While a turn runs, a small animated canvas

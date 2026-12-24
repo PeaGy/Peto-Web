@@ -8,7 +8,7 @@ async function account(page: Page) {
   await page.getByRole('button', { name: 'Tài khoản · Người kiểm thử' }).click();
   await page.getByRole('menuitem', { name: 'Cài đặt', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Cài đặt', exact: true });
-  await dialog.getByRole('button', { name: 'Tài khoản', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Trí nhớ', exact: true }).click();
   return dialog;
 }
 
@@ -50,7 +50,7 @@ test('Discord memory switch persists across reload and a second device; failures
     await expect(secondToggle).toBeEnabled();
   } finally { await otherContext.close(); }
   await dialog.getByRole('button', { name: 'Đóng cài đặt' }).click();
-  // Opening Account again re-reads a change made on another device.
+  // Opening Memory again re-reads a change made on another device.
   dialog = await account(page); toggle = dialog.getByRole('switch', { name: 'Trí nhớ từ bot Discord' });
   await expect(toggle).toBeChecked();
   fail = true;
@@ -72,7 +72,7 @@ test('Google and GitHub accounts do not display or request the Discord-only sett
   await page.route('**/api/account/discord-memory', route => { requests++; return route.fulfill({ status: 403 }); });
   for (provider of ['google', 'github']) {
     const dialog = await account(page);
-    await expect(dialog.getByRole('heading', { name: 'Tài khoản', exact: true })).toBeVisible();
+    await expect(dialog.getByRole('heading', { name: 'Trí nhớ', exact: true })).toBeVisible();
     await expect(dialog.getByRole('switch', { name: 'Trí nhớ từ bot Discord' })).toHaveCount(0);
     await dialog.getByRole('button', { name: 'Đóng cài đặt' }).click();
   }

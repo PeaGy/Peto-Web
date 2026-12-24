@@ -87,14 +87,14 @@ test('chọn Tetris cỡ Lớn trong Cài đặt: hình thử đổi ngay, Tetri
   await page.getByRole('button', { name: /^Tài khoản · / }).click();
   await page.getByRole('menuitem', { name: 'Cài đặt', exact: true }).click();
   const settings = page.getByRole('dialog', { name: 'Cài đặt', exact: true });
-  const picker = settings.getByRole('combobox', { name: 'Chỉ báo đang làm' });
+  const picker = settings.getByRole('combobox', { name: 'Hình động' });
   if (!await picker.isVisible()) await settings.getByRole('button', { name: 'Giao diện', exact: true }).click();
   const preview = settings.getByTestId('indicator-preview').locator('canvas');
   await expect(preview).toHaveAttribute('data-indicator', 'machine-love-1');
   await picker.click();
   await settings.getByRole('option', { name: /^Tetris/ }).click();
   await expect(preview).toHaveAttribute('data-indicator', 'tetris');
-  await settings.getByRole('radiogroup', { name: 'Kích thước chỉ báo' }).getByRole('radio', { name: 'Lớn', exact: true }).check();
+  await settings.getByRole('radiogroup', { name: 'Kích thước' }).getByRole('radio', { name: 'Lớn', exact: true }).check();
   await expect.poll(async () => (await preview.boundingBox())?.width).toBe(24);
   expect(await page.evaluate(() => [localStorage.getItem('peto-indicator'), localStorage.getItem('peto-indicator-size')]))
     .toEqual(['tetris', '24']);

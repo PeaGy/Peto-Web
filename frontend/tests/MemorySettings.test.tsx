@@ -61,7 +61,7 @@ it('bấm một hàng là sang trang chi tiết; nút Trí nhớ hay Esc đưa v
   expect(screen.queryByRole('switch')).toBeNull();
 
   fireEvent.click(screen.getByRole('button', { name: 'Trí nhớ' }));
-  expect(await screen.findByRole('switch', { name: 'Cho Peto ghi nhớ' })).toBeTruthy();
+  expect(await screen.findByRole('switch', { name: 'Ghi nhớ từ trò chuyện' })).toBeTruthy();
   expect(document.activeElement).toBe(row('Hồ sơ'));
 
   fireEvent.click(row('Sở thích'));
@@ -175,7 +175,7 @@ it('Bảo Peto trong trang chi tiết gửi kèm id mục và báo ngay trên ô
 
 it('tắt công tắc thì lưu lên máy chủ, danh sách mờ đi, ô bảo Peto khóa lại; lỗi thì bật lại', async () => {
   render(<MemorySettings open onUnauthorized={vi.fn()} />);
-  const toggle = await screen.findByRole('switch', { name: 'Cho Peto ghi nhớ' }) as HTMLInputElement;
+  const toggle = await screen.findByRole('switch', { name: 'Ghi nhớ từ trò chuyện' }) as HTMLInputElement;
   expect(toggle.checked).toBe(true);
 
   fireEvent.click(toggle);
@@ -225,15 +225,19 @@ it('ghi nhớ cũ đang được xếp thì báo và hỏi lại sau vài giây;
   expect(api.getCompanionMemory).toHaveBeenCalledTimes(2);
 });
 
-it('lần tải đầu hiện logo chờ của Peto thay cả mục, không phải một dòng chữ trơn', async () => {
+it('lần tải đầu: nhãn, tiêu đề và ô nhập hiện ngay, dữ liệu còn thiếu là khối xám', async () => {
   let finish!: (value: api.CompanionMemoryState) => void;
   vi.mocked(api.getCompanionMemory).mockReturnValue(new Promise((resolve) => { finish = resolve; }));
   const { container } = render(<MemorySettings open onUnauthorized={vi.fn()} />);
   expect(screen.getByRole('status', { name: 'Đang tải trí nhớ' })).toBeTruthy();
-  expect(container.querySelector('.settings-loading .brand-loading')).toBeTruthy();
+  expect(screen.getByText('Ghi nhớ từ trò chuyện')).toBeTruthy();
+  expect(screen.getByRole('heading', { name: 'Peto đang nhớ' })).toBeTruthy();
+  expect((screen.getByRole('textbox', { name: 'Bảo Peto nhớ điều gì đó' }) as HTMLTextAreaElement).disabled).toBe(true);
+  expect(container.querySelector('[data-state="waiting"]')).toBeTruthy();
   expect(screen.queryByRole('switch')).toBeNull();
   finish(state());
-  expect(await screen.findByRole('switch', { name: 'Cho Peto ghi nhớ' })).toBeTruthy();
+  expect(await screen.findByRole('switch', { name: 'Ghi nhớ từ trò chuyện' })).toBeTruthy();
+  expect(container.querySelector('[data-state="waiting"]')).toBeNull();
   expect(screen.queryByRole('status', { name: 'Đang tải trí nhớ' })).toBeNull();
 });
 
