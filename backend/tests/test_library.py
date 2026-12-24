@@ -1,5 +1,6 @@
 """Trang Thư viện: danh sách gộp của mọi cuộc trò chuyện, tài liệu, tệp và ảnh; ảnh thu nhỏ."""
 import io
+import time
 
 from PIL import Image
 
@@ -29,11 +30,13 @@ async def attach(owner, cid, path, kind, *, key, name=None):
 
 
 async def imagine(owner, job, path, *, root=None, status='complete', kind='output'):
+    # Vừa tạo: cả bộ kiểm dùng chung một database, ảnh cũ sẽ bị các bài khác đẩy khỏi trang đầu.
+    now = time.time()
     async with connection.connect() as db:
-        await db.execute("INSERT INTO imagine_jobs(id,owner,prompt,quality,resolution,aspect_ratio,created_at,status,root_image_id) VALUES(?,?,?,'','','',5,?,?)",
-                         (job, owner, 'Mèo đội mũ Giáng sinh', status, root))
-        await db.execute("INSERT INTO imagine_images(id,job_id,owner,mime,path,created_at,kind) VALUES(?,?,?,'image/png',?,5,?)",
-                         (f'{job}-anh', job, owner, str(path), kind))
+        await db.execute("INSERT INTO imagine_jobs(id,owner,prompt,quality,resolution,aspect_ratio,created_at,status,root_image_id) VALUES(?,?,?,'','','',?,?,?)",
+                         (job, owner, 'Mèo đội mũ Giáng sinh', now, status, root))
+        await db.execute("INSERT INTO imagine_images(id,job_id,owner,mime,path,created_at,kind) VALUES(?,?,?,'image/png',?,?,?)",
+                         (f'{job}-anh', job, owner, str(path), now, kind))
         await db.commit()
 
 
