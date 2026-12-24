@@ -323,6 +323,9 @@ nothing is selected, into the composer as a quote (2026-12-24).
 - **`suggest_page_edit` never edits the document.** Each edit replaces the selection, whole blocks quoted word for word, a
   pending suggestion ("G1") or adds at the end; an empty replacement removes the part. Rows live in `page_suggestions`
   (at most 40 pending per page), so they survive a reload and show on other devices.
+- **Reminder** (`ai/xai.py`, `PAGE_FOLLOW_UP`). Grok sometimes announces the rewrite and ends the turn without calling the tool.
+  When a message about the page asks for a change (`asks_change`), or its reasoning names the tool, and the reply is 300
+  characters or shorter with no document tool called, Grok is reminded once in the same turn. "XONG" means nothing was needed.
 - **On the page** (`pageSuggest.ts`, a ProseMirror plugin) the old text is struck through and the new text follows with "Nhận"
   and "Bỏ". These are decorations: a suggestion is never part of the saved content. Its place follows edits; if the passage is
   gone, a notice offers to copy or drop the new version. "Nhận" is one undo step and goes through the normal autosave, then
@@ -641,6 +644,14 @@ chat answer into Word, which broke overlines into "xˉ".
 - **Tests:** `backend/tests/test_word_edit.py`, frontend `DocumentArtifactCard.test.tsx` and `RightPanel.test.tsx`.
 
 # Dated log (newest first)
+
+## "Hỏi Peto": a promise without the edit (2026-12-24, branch `page-ask-follow-up`)
+
+Two real messages to Grok on the live site, with the owner's go-ahead. The first ("Viết lại đoạn này cho tự nhiên hơn…"): Grok
+finished the rewrite in its reasoning, replied "để mình sửa cho bớt vụng nha~" and stopped, so the page showed nothing. The
+second called the tool, and the suggestion, "Nhận" and Ctrl+Z worked. The existing reminder covered only uploaded Excel/Word
+files; it now covers the page too, and the turn's guide says to call the tool in the same reply. How often Grok does this was
+not measured, and the reminder has not run against real Grok yet. Tests: `test_page_ask.py`.
 
 ## Asking Peto about a passage on the page (2026-12-24, branch `ask-peto`)
 

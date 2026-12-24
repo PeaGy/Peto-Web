@@ -39,8 +39,8 @@ from features.companion import player_tools
 from features.chat.context_budget import enforce as enforce_chat_budget, side_output_cap
 from features.chat import capabilities, request_context
 from prompts.chat import (CODE_PROMPT, FINALIZING_PROMPT, FOLLOW_UP_PROMPT, GITHUB_PROMPT, NO_GITHUB_PROMPT,
-                          RUNTIME_PLACEMENT_PROMPT, SEARCH_FALLBACK_PROMPT, SEARCH_FOLLOW_UP_PROMPT,
-                          WRITE_FOLLOW_UP_PROMPT)
+                          PAGE_FOLLOW_UP_PROMPT, RUNTIME_PLACEMENT_PROMPT, SEARCH_FALLBACK_PROMPT,
+                          SEARCH_FOLLOW_UP_PROMPT, WRITE_FOLLOW_UP_PROMPT)
 
 from .base import ChatMessage, ChatProvider, ProviderError, StreamChunk
 
@@ -77,6 +77,7 @@ PULSE_SECONDS = 10.0
 # kết thúc lượt, nên người dùng không nhận được tệp nào.
 FOLLOW_UP_CHARS = 300
 FOLLOW_UP = FOLLOW_UP_PROMPT
+PAGE_FOLLOW_UP = PAGE_FOLLOW_UP_PROMPT
 SEARCH_FOLLOW_UP = SEARCH_FOLLOW_UP_PROMPT
 WRITE_FOLLOW_UP = WRITE_FOLLOW_UP_PROMPT
 # Câu hứa tra web ("để mình lục xem", "mình kiểm tra lại cho chắc", "let me check"): ngày 22/11/2026 Grok (chế độ tìm web
@@ -111,6 +112,8 @@ _WRITE = re.compile(r"(?<!\w)(?:viết|kể|soạn|sáng tác|làm|tạo|kéo d�
 _WORD_COUNT = re.compile(r"(?<!\w)(\d{1,3}(?:[.,]\d{3})+|\d+)\s*(k|nghìn|ngàn)?\s*(?:từ|chữ|words?)(?!\w)")
 # Phần suy nghĩ nhắc tới công cụ chạy mã mà lượt không chạy lần nào.
 _CODE_PLAN = re.compile(r"code[\s_-]*interpreter", re.IGNORECASE)
+# Phần suy nghĩ định để gợi ý lên trang ("Sẽ dùng công cụ suggest_page_edit…") mà lượt không gọi.
+_PAGE_PLAN = re.compile(r"suggest[\s_-]*page[\s_-]*edit", re.IGNORECASE)
 
 
 def asks_long_text(text: str) -> bool:
@@ -433,6 +436,9 @@ class _ResponsesRun:
         self.max_calls = max(MAX_TOOL_CALLS, MAX_GITHUB_TOOL_CALLS if self.github_schemas else 0, MAX_WORKBOOK_TOOL_CALLS if workbooks else 0)
         # Lượt nhờ sửa tệp Excel hay Word còn có thể nhắc làm tiếp: chưa sửa hay tạo tệp nào, và chưa nhắc lần nào.
         self.watching = bool(p.service == "xAI" and self.tools_enabled and workbooks and getattr(document_session, "edit_request", False))
+        # "Hỏi Peto" trên trang: cùng cách nhắc, bằng lời riêng.
+        page = getattr(document_session, "page", None)
+        self.page = page if p.service == "xAI" and self.tools_enabled and page and page.fresh else None
 
     def tool_output(self, result: dict) -> str:
         text = json.dumps(result, ensure_ascii=False)
@@ -784,7 +790,7 @@ class _ResponsesRun:
                                       and (item.get("type") != "web_search_call" or item.get("status") == "completed"))
             self.search_fallback = True
             self.search_enabled = False
-            self.watching = False
+            self.watching, self.page = False, None
             self.follow_up_next = False
             self.decision = 'continue'
             return
@@ -812,12 +818,13 @@ class _ResponsesRun:
             if self.write_nudge:
                 logger.info("Nhắc viết tiếp: lần gọi nhắc viết thêm %d ký tự", len(written_text))
                 return
-            if self.watching and not self.finalizing and self.round_index + 1 < self.max_rounds \
+            page_edit = bool(self.page and (self.page.change_request or _PAGE_PLAN.search("".join(self.reasoning))))
+            if (self.watching or page_edit) and not self.finalizing and self.round_index + 1 < self.max_rounds \
                     and self.calls_used < self.max_calls and 0 < len(written_text) <= FOLLOW_UP_CHARS:
-                self.watching = False
+                self.watching, self.page = False, None
                 self.follow_up_next = True
                 self.payload_input.extend(self.output_items)
-                self.payload_input.append({"role": "user", "content": [{"type": "input_text", "text": FOLLOW_UP}]})
+                self.payload_input.append({"role": "user", "content": [{"type": "input_text", "text": PAGE_FOLLOW_UP if page_edit else FOLLOW_UP}]})
                 logger.info("Nhắc làm tiếp: lần gọi %d chỉ viết %d ký tự, chưa gọi công cụ", self.round_index + 1,
                             len(written_text))
                 self.decision = 'continue'
@@ -896,7 +903,7 @@ class _ResponsesRun:
                     else:
                         self.result = item
         elif call.get('name') in DOCUMENT_TOOLS and document_session:
-            self.watching = False        # Grok đã bắt tay sửa/tạo tệp: không cần nhắc nữa
+            self.watching, self.page = False, None        # Grok đã bắt tay sửa/tạo tệp: không cần nhắc nữa
             status, run = DOCUMENT_TOOLS[call['name']]
             yield StreamChunk('document_status', status)
             result = await getattr(document_session, run)(call.get('arguments', ''))

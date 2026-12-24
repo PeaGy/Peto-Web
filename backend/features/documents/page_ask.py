@@ -9,6 +9,8 @@ from dataclasses import dataclass, field
 from typing import Literal
 import json
 import logging
+import re
+import unicodedata
 
 from fastapi import HTTPException
 from markdown_it import MarkdownIt
@@ -26,6 +28,16 @@ MAX_REPLACEMENT = 20_000
 # Khối runtime của Grok được lưu và gửi lại mãi, nên các gợi ý còn chờ chỉ nhắc lại chừng này.
 MAX_PENDING_CHARS = 6_000
 NOT_PAGES = ('pptx', 'xlsx')
+
+# Lời nhờ đổi chữ trên trang. Chỉ để ai/xai.py biết có nên nhắc Grok làm tiếp khi nó hứa rồi dừng, không quyết định công cụ.
+_CHANGE_WORDS = re.compile(r'(?<!\w)(viết|sửa|chỉnh|thêm|bớt|xóa|xoá|bỏ|đổi|thay|gộp|tách|chèn|cắt|dịch|rút gọn|tóm gọn|gọn|ngắn|dài|'
+                           r'mở rộng|làm lại|cập nhật|chuyển|sắp xếp|rewrite|write|fix|edit|shorten|expand|translate|add|remove|'
+                           r'change|make)(?!\w)', re.IGNORECASE)
+
+
+def asks_change(text: str) -> bool:
+    return bool(_CHANGE_WORDS.search(unicodedata.normalize('NFC', text or '')))
+
 
 SCHEMA = {
     'type': 'function', 'name': NAME, 'strict': True,
@@ -82,6 +94,8 @@ class PageAsk:
     quote: dict | None = None
     # Tin này hỏi từ trang, hoặc ngay sau một tin như vậy: Peto cần đọc cả trang.
     fresh: bool = False
+    # Tin này nhờ đổi chữ (asks_change); phía chat đặt.
+    change_request: bool = False
     pending: list[dict] = field(default_factory=list)
     changed: bool = False
 
@@ -149,7 +163,8 @@ class PageAsk:
         """Chỉ dẫn của lượt, nằm trong khối runtime ở đuôi đầu vào."""
         title = json.dumps(self.title, ensure_ascii=False)
         parts = [f'## Open page\nThe user is working on the page {title} in the side panel; its current text is attached to the latest '
-                 f'message. To change it call {NAME}: the edit shows on the page with Nhận/Bỏ buttons. Do not paste the rewrite in '
+                 f'message. To change it call {NAME} in this same reply: the edit shows on the page with Nhận/Bỏ buttons, and announcing '
+                 'a change without the call leaves the page as it was. Do not paste the rewrite in '
                  'the reply or make a new file for it. If they only ask about it, just answer.']
         if self.pending:
             waiting, room = [], MAX_PENDING_CHARS

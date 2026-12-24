@@ -236,6 +236,13 @@ FOLLOW_UP_PROMPT = (
     "tool in the same reply, unless the user said to wait for their approval. Do not repeat the announcement. If the "
     "request really needs no tool, reply with exactly one word: XONG."
 )
+# Cùng lời nhắc cho "Hỏi Peto" trên trang: 24/12/2026 Grok viết "để mình sửa cho bớt vụng nha~" rồi dừng, trang không có gợi ý.
+PAGE_FOLLOW_UP_PROMPT = (
+    "[Automatic Peto reminder, not the user's words] Your last reply called no tool, so nothing appeared on the user's "
+    "open page. If they asked for any change to it, call suggest_page_edit now with the finished text (or whichever tool "
+    "the request needs), then answer in a sentence or two. Do not repeat your last reply. If they only asked a question "
+    "and you already answered it, reply with exactly one word: XONG."
+)
 
 
 # Grok viết "để mình lục xem…" rồi kết thúc lượt mà không tra (22/11/2026, hỏi giá Regera và Agera RS ở chế độ tự
