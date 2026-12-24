@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import type { WorkStep } from '../../shared/api/api';
 import { NEW_TAB } from '../../shared/ui/newTab';
 import { GitHubIcon } from '../../shared/ui/GitHubIcon';
-import { GlobeIcon, SourceIcon, sourceHost } from './SourceIcon';
+import { GlobeIcon, SourceIcon, sourceHost, sourceName } from './SourceIcon';
 import type { DisplaySource } from './sourceActivity';
 import { chatDate, clock, duration, rowText, shortThought, stoppedLabel, thoughts, type StepLookup, type Thought } from './workText';
 
@@ -50,9 +50,9 @@ function Results({ title, sources }: { title: string; sources: DisplaySource[] }
   return <section className="work-results">
     <p>{title}</p>
     <ul>{shown.map(source => <li key={source.url}>
-      <a href={source.url} {...NEW_TAB} title={source.title}>
+      <a href={source.url} {...NEW_TAB} title={source.url}>
         <span className="work-result-icon" aria-hidden="true"><SourceIcon url={source.url} /></span>
-        <span className="work-result-title">{source.title}</span>{' '}
+        <span className="work-result-title">{sourceName(source)}</span>{' '}
         <span className="work-result-site">{sourceHost(source.url)}</span>
       </a>
     </li>)}</ul>

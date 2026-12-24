@@ -136,7 +136,9 @@ test('đang đọc giữa câu trả lời dài mà lượt xong: khối phía t
 test('nhiều từ khóa trong một bước tìm: mỗi từ khóa một nhóm kết quả, chữ dài không tràn, cả nền sáng và tối', async ({ page }, info) => {
   await mockPeto(page);
   const s = (n: number, title: string) => ({ url: `https://trang${n}.example/bai`, title, access: 'search' });
-  const sources = [s(1, 'Ghi chú phát hành Grok 4.7'), s(2, 'Grok bản mới có gì'), s(3, 'Bảng xếp hạng model tháng 12'), s(4, 'So giá API các model')];
+  const sources = [s(1, 'Ghi chú phát hành Grok 4.7'), s(2, 'Grok bản mới có gì'), s(3, 'Bảng xếp hạng model tháng 12'),
+    // Grok chỉ gửi tên miền: tên lấy từ địa chỉ.
+    { url: 'https://trang4.example/tin/so-gia-api-cac-model.html', title: 'trang4.example', access: 'search' }];
   const work = { ms: 24000, complete: true, web: { version: 1, sources, calls: [
     { id: 'a', kind: 'search', queries: ['grok bản mới nhất'], state: 'done', source_urls: [sources[0].url, sources[1].url] },
     { id: 'b', kind: 'search', queries: ['bảng xếp hạng model ngôn ngữ tháng 12 2026'], state: 'done', source_urls: [sources[2].url] }] },
@@ -158,6 +160,7 @@ test('nhiều từ khóa trong một bước tìm: mỗi từ khóa một nhóm 
     await page.getByRole('button', { name: /^Đã tìm trên web grok/ }).click();
     await noPageOverflow(page);
     await expect(page.locator('.work-results > p')).toHaveText(['grok bản mới nhất', 'bảng xếp hạng model ngôn ngữ tháng 12 2026', 'Nguồn khác']);
+    await expect(page.locator('.work-results a').last()).toHaveText('So gia api cac model trang4.example');
     await expect(page.getByText('40 thay đổi · tính lại 64 công thức')).toBeVisible();
     await page.locator('.work-log').screenshot({ path: info.outputPath(`nhieu-tu-khoa-${theme}.png`) });
   }
