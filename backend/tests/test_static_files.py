@@ -78,6 +78,10 @@ async def test_docs_deep_links(site_client):
         assert 'Peto Docs' in response.text
         assert response.headers['cache-control'] == 'no-cache'
     assert (await site_client.get('/docs/nonexistent/')).status_code == 404
+    # Địa chỉ của bài đã gộp chuyển sang bài thay nó.
+    for path in ('/docs/lenh-peto-moi/', '/docs/lenh-peto-moi'):
+        moved = await site_client.get(path, follow_redirects=False)
+        assert moved.status_code == 301 and moved.headers['location'] == '/docs/lenh-agent/'
 
 
 def reader_text(page: str) -> str:
@@ -95,7 +99,7 @@ async def test_docs_pages_carry_their_text_for_readers_without_javascript(site_c
     """Ngày 6/10/2026 Peto tra web về docs của chính nó và chỉ thấy trang trống: bài được vẽ bằng JavaScript. Ngày
     12/12/2026 Peto Agent bản desktop vẫn thấy trang trống, vì chữ nằm trong <noscript>."""
     from features.docs import api as docs_api
-    article = next(page for page in docs_api.pages()[1] if page['slug'] == 'bat-dau')
+    article = next(page for page in docs_api.pages() if page['slug'] == 'bat-dau')
     page = (await site_client.get('/docs/bat-dau/')).text
     snapshot = reader_text(page)
     # Trình duyệt ẩn chữ này bằng CSS khi #root có nội dung, như màn khởi động.
@@ -104,7 +108,7 @@ async def test_docs_pages_carry_their_text_for_readers_without_javascript(site_c
     assert '<strong>Trò chuyện</strong>' in snapshot and '<a href="/docs/khac-phuc/">' in snapshot
     assert '<link rel="alternate" type="text/markdown" href="/api/docs/bat-dau.md" />' in page
     home = (await site_client.get('/docs/')).text
-    assert home.count('<a href="/docs/') == len(docs_api.pages()[1]) and 'text/markdown' not in home
+    assert home.count('<a href="/docs/') == len(docs_api.pages()) and 'text/markdown' not in home
 
 
 @pytest.mark.parametrize('path', ['/download', '/download/'])

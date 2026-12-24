@@ -22,16 +22,16 @@ Chat and Companion turn (not the Agent CLI).
   serve the docs site's search box. Longer matches rank higher.
 - Before 2026-09-29 a message needed "Peto", "Agent"… to get any article, and single syllables of the body picked it
   ("nói" pulled "Giọng nói"). The owner approved the change.
-- Keywords live in `articles.json` (the generated pages set theirs in `pages()`); `docs_content/README.md` says how to
+- Keywords live in `articles.json`; `docs_content/README.md` says how to
   write them. `tests/test_docs_api.py` pins questions that must find their article and everyday questions (literature,
   physics, code) that must find none.
 
-- **Trial guide for `peto-moi`** (2026-12-17). Four articles with `"trial": true` in `articles.json` (`peto-moi`,
-  `lenh-peto-moi`, `quyen-peto-moi`, `mo-rong-peto-moi`) describe the Rust CLI from peto-harness, checked against its
-  1.0.0-dev.8 code. `pages()` puts them after the generated pages of the current CLI, and `DocsReader.tsx` leaves the
-  current CLI's version badge off them. `peto-moi` is in `DISTINCT_WORDS`; "peto moi" with a space is not a keyword,
-  because "Peto mỗi…" folds to the same letters. When `peto-moi` becomes the default `peto` (stage 4 of the CLI plan),
-  these replace `cai-agent`'s CLI part, `quyen`, `lenh-agent`, `skills` and `mcp`.
+- **Agent CLI group** (2026-12-24, `peto` 1.0). Six written articles describe the Rust `peto`: `cai-agent`, `dung-peto`,
+  `lenh-agent`, `quyen`, `mcp` (MCP, skills, own keys) and `peto-cu` (the old Python CLI). The pages once generated from the
+  Python CLI's `command_catalog.json`, the `trial` flag and the "CLI x.y.z" badge are gone. Addresses that moved
+  (`peto-moi`, `lenh-peto-moi`, `quyen-peto-moi`, `mo-rong-peto-moi`, `skills`) redirect with 301 through `docs_api.MOVED`.
+  "peto moi" with a space is not a keyword, because "Peto mỗi…" folds to the same letters. The Chat guide
+  (`features/agent/guide.py`) takes its command list from the "- `/…`" lines of `lenh-agent`.
 
 - **Text for readers without JavaScript** (2026-10-06). Peto's own web search found the docs pages empty, since React
   draws the article. `core/static_files.py` now adds `features/docs/snapshot.docs_text` before `</body>`: the article

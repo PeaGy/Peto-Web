@@ -5,10 +5,8 @@ import { useReducedMotion } from '../../shared/motion';
 /** Dữ liệu, tiện ích và biểu tượng dùng chung cho Peto Docs (Docs.tsx, DocsHome.tsx, DocsReader.tsx). */
 export type Page = {
   slug: string; title: string; group: string; description: string; body: string; keywords: string[];
-  /** Bài về bản thử peto-moi: phiên bản CLI hiện tại không áp dụng cho bài này. */
-  trial?: boolean;
 };
-export type DocsData = { version: string; pages: Page[] };
+export type DocsData = { pages: Page[] };
 
 export const GROUPS = ['Bắt đầu', 'Peto Web', 'Companion', 'Agent CLI', 'Trợ giúp'];
 export const GROUP_ICONS: Record<string, string> = {

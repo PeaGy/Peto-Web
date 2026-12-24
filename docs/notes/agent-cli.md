@@ -6,6 +6,16 @@ Moved out of `CLAUDE.md` on 2026-11-12 (G0.2). Write new notes for this area her
 
 # Current behavior
 
+### Two CLIs since 2026-12-24
+
+- **`peto` 1.0 and later** is the Rust client of the Peto Harness engine (peto-harness, branch `peto-cli`, folder
+  `peto-cli/`). It uses the gateway `/api/agent/v1` like the desktop app. Peto Web only serves `/install.ps1` and
+  `/api/agent/cli/release` for it (`features/agent/cli_release.py`).
+- **The Python CLI in `agent-cli/`** is installed as `peto-cu` from `/install-cu.ps1`. Everything below describes it,
+  under its former name `peto`. It gets fixes only. It still has two things 1.0 lacks: signing in with a ChatGPT plan and
+  Peto's own browser. `/api/agent/step` stays at least 90 days after the switch is deployed, then goes once the logs show
+  no caller for 30 days; before that, `peto` needs a way to export the old conversations.
+
 ### Agent/CLI planning context (from "Language convention")
 
 Agent/CLI planning context is recorded in [PETO_AGENT_PLAN.md](PETO_AGENT_PLAN.md).
@@ -1013,6 +1023,20 @@ results in the next step. The server stores no conversation (`store=False`), and
   - Tests: `agent-cli/tests/test_evals.py` covers the policy and a whole task against a scripted fake model.
 
 # Dated log (newest first)
+
+## The Rust client becomes `peto` (2026-12-24, branch `peto-cli-default`)
+
+- `/install.ps1` installs the Rust client; `/install-moi.ps1` gives the same script. It refuses `1.0.0-dev` releases, which
+  install themselves as `peto-moi`: publish 1.0.0 before deploying this. After that every `cli-v…` release reaches everybody.
+- The client does the renaming (peto-harness `peto-cli/crates/peto/src/install.rs`): an existing Python `peto.exe` becomes
+  `peto-cu.exe`, with its venv and conversations untouched; a trial `peto-moi.exe` opens `peto` from then on.
+- Old CLIs move by themselves: `cli_version` in `/api/agent/me` is now the newest release (`old_cli_version`, at most 2
+  seconds of waiting for GitHub, else the Python version so nothing is announced). Their `/update` runs `/install.ps1` and
+  reopens `peto --resume <old id>`; the new client recognises the id and points to `peto-cu`. `peto-cu` keeps announcing
+  the update, because the installed 0.33 versions cannot know that 1.0 is already there.
+- `agent-cli/install.ps1` now installs `peto-cu.exe` and is served at `/install-cu.ps1`. It must never write `peto.exe`.
+- Chat guide and `/docs/`: see `docs-site.md`.
+- The paid evals planned before the switch were not run.
 
 ## CLI 0.33.11: no rule for forms of address (2026-12-20, branch `no-address-rule`)
 

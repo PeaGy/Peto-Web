@@ -1,4 +1,8 @@
-# Peto Agent CLI
+# Peto Agent CLI (bản cũ, `peto-cu`)
+
+> Từ bản 1.0 (tháng 12/2026) lệnh `peto` là chương trình Rust ở repo peto-harness, thư mục `peto-cli/`, cài bằng
+> `/install.ps1`. Bản Python trong thư mục này cài bằng `/install-cu.ps1` và mang tên `peto-cu`; chỗ nào dưới đây ghi `peto`
+> thì gõ `peto-cu`. Bản này chỉ còn nhận sửa lỗi.
 
 Chương trình dòng lệnh chạy trên máy Windows của bạn. Mở nó trong thư mục dự án rồi nhờ Peto sửa code: Peto đọc, tìm,
 sửa tệp và chạy lệnh kiểm tra ngay trên máy bạn. Máy chủ Peto chỉ xác thực, đếm số bước và gọi mô hình AI; token của
@@ -15,14 +19,14 @@ dịch vụ AI không bao giờ xuống máy bạn.
 Mở PowerShell (không cần quyền quản trị) và chạy:
 
 ```powershell
-irm https://dia-chi-peto/install.ps1 | iex
+irm https://dia-chi-peto/install-cu.ps1 | iex
 ```
 
 Bộ cài lấy mọi thứ từ chính máy chủ Peto đó:
 
 - tải gói `peto` và so mã băm SHA-256;
 - cài vào môi trường Python riêng ở `%LOCALAPPDATA%\PetoAgent\venv`, không đụng các gói Python khác trên máy;
-- chép `peto.exe` sang `%LOCALAPPDATA%\PetoAgent\bin` và thêm thư mục đó vào PATH của tài khoản Windows;
+- chép `peto.exe` sang `%LOCALAPPDATA%\PetoAgent\bin` thành `peto-cu.exe` và thêm thư mục đó vào PATH của tài khoản Windows;
 - ghi địa chỉ Peto vào gói, nên `peto login` không phải hỏi.
 
 `peto` được cài một lần cho cả tài khoản Windows và dùng được ở mọi thư mục; không cần cài lại cho từng thư mục. Muốn cập
@@ -1043,13 +1047,13 @@ Chạy backend với `PETO_AI_PROVIDER=mock` và `PETO_FRONTEND_URL=http://local
 `peto login --server http://127.0.0.1:8000`. Chỉ máy chủ chạy ngay trên máy này mới được dùng `http`. Với nhà cung
 cấp giả, yêu cầu có `__demo__` chạy một vòng mẫu: đọc `README.md` → sửa dòng đầu → chạy một lệnh → tóm tắt.
 
-Thử bộ cài mà không đụng PATH và cấu hình thật (gọi thẳng backend ở cổng 8000; Vite không chuyển `/install.ps1`):
+Thử bộ cài mà không đụng PATH và cấu hình thật (gọi thẳng backend ở cổng 8000; Vite không chuyển `/install-cu.ps1`):
 
 ```powershell
 $env:PETO_AGENT_INSTALL_DIR = "$env:TEMP\peto-thu"
 $env:PETO_AGENT_NO_MODIFY_PATH = '1'
 $env:PETO_AGENT_HOME = "$env:TEMP\peto-thu\home"
-irm http://127.0.0.1:8000/install.ps1 | iex
+irm http://127.0.0.1:8000/install-cu.ps1 | iex
 ```
 
 Script bộ cài chưa có test tự động; khi sửa `install.ps1`, chạy lại lệnh trên bằng Windows PowerShell 5.1.

@@ -1,13 +1,13 @@
-# Bộ cài một dòng cho lệnh peto (Peto Agent) trên Windows:
+# Bộ cài một dòng cho peto cũ (viết bằng Python) trên Windows; peto hiện tại cài bằng /install.ps1. Lệnh cài ra là peto-cu:
 #
-#     irm https://<địa chỉ Peto>/install.ps1 | iex
+#     irm https://<địa chỉ Peto>/install-cu.ps1 | iex
 #
-# Máy chủ Peto phục vụ tệp này tại /install.ps1 và điền địa chỉ Peto, đường dẫn tải gói cùng mã băm của gói vào các
+# Máy chủ Peto phục vụ tệp này tại /install-cu.ps1 và điền địa chỉ Peto, đường dẫn tải gói cùng mã băm của gói vào các
 # biến ở đầu khối bên dưới. Bộ cài chỉ đụng tới tài khoản Windows đang dùng, không cần quyền quản trị:
 #   1. Tìm Python 3.12 trở lên qua lệnh py hoặc python.
 #   2. Tải gói peto từ chính máy chủ Peto và so mã băm SHA-256.
 #   3. Cài gói vào môi trường Python riêng ở %LOCALAPPDATA%\PetoAgent\venv.
-#   4. Chép peto.exe sang %LOCALAPPDATA%\PetoAgent\bin rồi thêm thư mục đó vào PATH của tài khoản.
+#   4. Chép peto.exe sang %LOCALAPPDATA%\PetoAgent\bin thành peto-cu.exe rồi thêm thư mục đó vào PATH của tài khoản.
 # Tùy chọn qua biến môi trường: PETO_AGENT_INSTALL_DIR đổi nơi cài; PETO_AGENT_NO_MODIFY_PATH=1 để không sửa PATH.
 #
 # Mọi thứ nằm trong một khối & { } để biến và hàm không sót lại trong cửa sổ PowerShell của người dùng. Không dùng
@@ -63,11 +63,11 @@
         return (Invoke-PetoNative $Python @('-c', $check)).Code -eq 0
     }
 
-    # peto.exe đang chạy thì không ghi đè được nhưng vẫn đổi tên được: dời bản cũ sang tên khác rồi xóa. Bản còn đang
+    # peto-cu.exe đang chạy thì không ghi đè được nhưng vẫn đổi tên được: dời bản cũ sang tên khác rồi xóa. Bản còn đang
     # chạy thì xóa không được, để lần cài sau dọn.
     function Copy-PetoLauncher([string]$Source, [string]$Bin) {
         New-Item -ItemType Directory -Force -Path $Bin | Out-Null
-        $target = Join-Path $Bin 'peto.exe'
+        $target = Join-Path $Bin 'peto-cu.exe'
         if (Test-Path -LiteralPath $target) {
             $old = Join-Path $Bin ('peto-old-' + [guid]::NewGuid().ToString('N') + '.exe')
             Move-Item -LiteralPath $target -Destination $old
@@ -137,9 +137,9 @@
         $venv = Join-Path $root 'venv'
         $venvPython = Join-Path $venv 'Scripts\python.exe'
         $bin = Join-Path $root 'bin'
-        $launcher = Join-Path $bin 'peto.exe'
+        $launcher = Join-Path $bin 'peto-cu.exe'
 
-        Write-Host "Cài peto từ $PetoServer"
+        Write-Host "Cài peto cũ từ $PetoServer"
         $temp = Join-Path ([IO.Path]::GetTempPath()) ('peto-install-' + [guid]::NewGuid().ToString('N'))
         New-Item -ItemType Directory -Path $temp | Out-Null
         try {
@@ -180,7 +180,7 @@
 
         $version = Invoke-PetoNative $launcher @('--version')
         if ($version.Code -ne 0) {
-            Write-PetoError 'Đã cài nhưng peto.exe không chạy được.'
+            Write-PetoError 'Đã cài nhưng peto-cu.exe không chạy được.'
             Write-Host $version.Output
             return
         }
@@ -191,7 +191,7 @@
         } else {
             if (Add-PetoPath $bin) {
                 # Tab mới trong một ứng dụng terminal mở từ trước lúc cài vẫn mang PATH cũ, nên phải nói rõ cách xử lý.
-                $pathNote = ('Đã thêm peto vào PATH: cửa sổ này gõ peto được ngay. Cửa sổ khác báo không nhận ra peto thì ' +
+                $pathNote = ('Đã thêm peto-cu vào PATH: cửa sổ này gõ được ngay. Cửa sổ khác báo không nhận ra peto-cu thì ' +
                     'đóng hẳn ứng dụng terminal (Windows Terminal, VS Code...) rồi mở lại, hoặc mở PowerShell từ menu Start. ' +
                     'Không cần cài lại cho từng thư mục.')
             }
@@ -201,13 +201,11 @@
 
         Write-Host "✓ Đã cài $($version.Output) vào $root" -ForegroundColor Green
         if ($pathNote) { Write-Host "  $pathNote" }
-        # /update trong peto (CLI 0.22.0) chạy lại bộ cài này: máy đã đăng nhập sẵn nên không in các bước bắt đầu.
-        if ($env:PETO_AGENT_UPDATING) { return }
         Write-Host ''
         Write-Host 'Bước tiếp theo:'
-        Write-Host '  peto login   kết nối máy này với tài khoản Peto (Discord hoặc Google)'
+        Write-Host '  peto-cu login   kết nối máy này với tài khoản Peto (Discord hoặc Google)'
         Write-Host '  cd <thư mục dự án>'
-        Write-Host '  peto         bắt đầu nhờ Peto sửa code'
+        Write-Host '  peto-cu         bắt đầu nhờ Peto sửa code'
     }
 
     try {

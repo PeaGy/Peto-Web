@@ -37,7 +37,7 @@ Read the area's note file before changing code there. Each file puts current beh
 | Companion: stage, characters and cards, voice relay and sources, hearing, emotions, private notes, web search, MAGIC, Companion settings, own API keys, Minecraft plan | `docs/notes/companion.md` |
 | YouTube Player inside Companion and Companion controlling it | `docs/notes/player.md` |
 | Imagine (image generation) | `docs/notes/imagine.md` |
-| Peto Agent CLI (`agent-cli/`), `/api/agent/step`, TUI, tools, browser, evals, multi-source models | `docs/notes/agent-cli.md` |
+| Peto Agent CLI: which `peto` is which (Rust 1.0 in peto-harness; Python `agent-cli/`, now `peto-cu`), `/api/agent/step`, TUI, tools, browser, evals, multi-source models | `docs/notes/agent-cli.md` |
 | Peto Harness desktop app (ph), `/api/agent/v1` gateway, `/download/` page, desktop auto-update, Agent web search | `docs/notes/agent-gateway.md` |
 | Backend layout, ops tools, `/admin` dashboard, configuration, database | `docs/notes/admin-ops.md` |
 | Public guides at `/docs/` | `docs/notes/docs-site.md` |

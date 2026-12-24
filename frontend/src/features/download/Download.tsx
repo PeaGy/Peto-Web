@@ -296,7 +296,7 @@ export default function Download() {
           </ol>
           <div className="dl-cli" id="cli" data-reveal="30">
             <div><h3>Thích dòng lệnh?</h3>
-              <p>Bản dòng lệnh <code>peto</code> chạy trong terminal Windows, dùng chung tài khoản Peto. Mở PowerShell rồi dán:</p></div>
+              <p>Bản dòng lệnh <code>peto</code> chạy trong terminal Windows, không cần Python, dùng chung phiên và tài khoản với ứng dụng. Mở PowerShell rồi dán:</p></div>
             <InstallCommand />
           </div>
         </div>

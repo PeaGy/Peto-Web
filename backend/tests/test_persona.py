@@ -42,10 +42,9 @@ def test_agent_guide_teaches_the_given_install_command():
     command = "irm https://peto.example/install.ps1 | iex"
     guide = persona.build_agent_guide(install_command=command, question="cài Peto Agent thế nào?")
     assert f"`{command}`" in guide
-    for marker in ("5-hour session", "no daily step count", "peto login", "Python 3.12", "Discord/Google/GitHub",
-                   "user approvals", "peto logout",
+    for marker in ("5-hour session", "no daily step count", "no Python", "`/login`", "`/logout`", "`/permission`",
                    "/effort", "higher effort use more", "is not recognized", "/usage", "`/` lists commands",
-                   "announces available updates", "Alt+V", "drag an image file", "`/model`"):
+                   "announces new versions", "Alt+V", "`/model`"):
         assert marker in guide, marker
     generic = persona.build_agent_guide(install_command="", question="peto agent")
     assert "https://<địa chỉ Peto>/install.ps1" in generic and "never guess a domain" in generic

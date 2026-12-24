@@ -341,7 +341,7 @@ async def test_me_reports_usage_tokens_effort_and_cli_version(anon_client, clien
     assert {"used_percent", "resets_at", "hours"} <= set(me["usage"]["session"])
     assert me["default_effort"] == agent_api.AGENT_REASONING
     project = tomllib.loads((agent_install.CLI_DIR / "pyproject.toml").read_text(encoding="utf-8"))
-    assert me["cli_version"] == project["project"]["version"], "peto so bản này để nhắc cập nhật"
+    assert me["cli_version"] == project["project"]["version"], "không hỏi được GitHub thì không nhắc gì"
     assert me["disabled_sources"] == [], "mặc định không tắt nguồn trực tiếp nào"
 
 

@@ -32,7 +32,7 @@ from pydantic import BaseModel, Field
 from ai import models as ai_models
 from features.accounts import auth
 import storage as db
-from features.agent.install import cli_version
+from features.agent.cli_release import old_cli_version
 from features.agent.tools import FEATURES, explore_schemas, tool_schemas
 from features.agent import assembly, budget
 from features.agent.step_limits import StepLimits, ticking
@@ -289,8 +289,8 @@ async def me(device: dict = Depends(device_auth)) -> dict:
         "tokens_used": usage["input_tokens"] + usage["output_tokens"],
         # CLI dùng mức này khi người dùng chưa chọn bằng /effort.
         "default_effort": AGENT_REASONING,
-        # Bản peto máy chủ đang phát; CLI cũ hơn thì nhắc chạy lại lệnh cài.
-        "cli_version": cli_version(),
+        # Bản peto mới nhất; peto cũ (Python) thấy cao hơn mình thì mời cập nhật. peto mới hỏi /api/agent/cli/release.
+        "cli_version": await old_cli_version(),
         # Model tài khoản này chọn được bằng /model.
         "models": [{**row, "context_limits": budget.limits(row["key"])}
                    for row in ai_models.public(ai_models.usable(owner, "agent"))],
