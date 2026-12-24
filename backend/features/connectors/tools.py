@@ -120,7 +120,7 @@ class GitHubSession:
                           'has_more': data['total_count'] > (args.page if args.installation_id else 1) * 20})
         return {'repositories': repos, 'installations': installations, 'pages': pages,
                 'has_more_installations': has_more_installations,
-                'hint': 'Nếu chưa thấy repo, mở Cài đặt → Kết nối → GitHub → Quản lý repo để cấp quyền.'}
+                'hint': 'Nếu chưa thấy repo, mở Cài đặt → Dữ liệu và kết nối → GitHub → Quản lý repo để cấp quyền.'}
 
     async def read_repository(self, token, args):
         base = repository_path(args.repository)

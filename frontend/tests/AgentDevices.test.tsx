@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
-import AgentDevices, { deviceTime } from '../src/features/settings/AgentDevices';
+import AgentDevices from '../src/features/settings/AgentDevices';
+import { dayTimeLabel } from '../src/features/settings/settingsDates';
 import * as api from '../src/shared/api/api';
 
 vi.mock('../src/shared/api/api', async (original) => ({
@@ -21,21 +22,25 @@ beforeEach(() => {
   vi.spyOn(Date, 'now').mockReturnValue(NOW * 1000);
 });
 
-it('bảng máy như của Claude: tên, lúc kết nối, lần dùng cuối; nút ⋯ ngắt từng máy', async () => {
+it('mỗi máy một hàng: tên, lần dùng gần nhất, ngày nối; máy dùng gần nhất có nhãn; ngắt một máy phải bấm hai lần', async () => {
   vi.mocked(api.listAgentDevices).mockResolvedValue(devices);
   vi.mocked(api.revokeAgentDevice).mockResolvedValue();
   render(<AgentDevices open onUnauthorized={vi.fn()} />);
-  const table = await screen.findByRole('table');
-  expect(within(table).getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual(
-    ['Máy', 'Kết nối lúc', 'Dùng lần cuối', 'Thao tác']);
-  const row = within(table).getByRole('row', { name: /DESKTOP-BINH/ });
-  expect(row.textContent).toContain('13/11, 16:53');
-  expect(row.textContent).toContain('11/12, 14:55');
-  expect(within(table).getByRole('row', { name: /LAPTOP-TRUONG/ }).textContent).toContain('24/8/2025, 09:05');
-  expect(screen.queryByText(/bước/)).toBeNull();
+  const [first, second] = within(await screen.findByRole('list')).getAllByRole('listitem');
+  expect(first.textContent).toContain('DESKTOP-BINHDùng gần nhất');
+  expect(first.textContent).toContain('Hôm nay lúc 14:55 · nối từ 13/11');
+  expect(second.textContent).toContain('8/12 lúc 15:00 · nối từ 24/8/2025');
+  expect(second.textContent).not.toContain('Dùng gần nhất');
 
-  fireEvent.click(screen.getByRole('button', { name: 'Tùy chọn cho DESKTOP-BINH' }));
-  fireEvent.click(await screen.findByRole('menuitem', { name: 'Ngắt kết nối' }));
+  const button = screen.getByRole('button', { name: 'Ngắt DESKTOP-BINH' });
+  fireEvent.click(button);
+  expect(button.textContent).toBe('Bấm lần nữa để ngắt');
+  // Rời khỏi nút thì thôi chờ, bấm lại vẫn là lần đầu.
+  fireEvent.blur(button);
+  expect(button.textContent).toBe('Ngắt');
+  fireEvent.click(button);
+  expect(api.revokeAgentDevice).not.toHaveBeenCalled();
+  fireEvent.click(button);
   await waitFor(() => expect(screen.queryByText('DESKTOP-BINH')).toBeNull());
   expect(api.revokeAgentDevice).toHaveBeenCalledWith('d1');
   expect(screen.getByText('LAPTOP-TRUONG')).toBeTruthy();
@@ -70,7 +75,23 @@ it('phiên hết hạn thì về màn đăng nhập', async () => {
   await waitFor(() => expect(onUnauthorized).toHaveBeenCalledTimes(1));
 });
 
-it('giờ theo trình duyệt, thêm năm khi khác năm nay', () => {
-  expect(deviceTime(new Date(2026, 0, 5, 7, 3).getTime() / 1000, NOW)).toBe('5/1, 07:03');
-  expect(deviceTime(new Date(2024, 11, 31, 23, 59).getTime() / 1000, NOW)).toBe('31/12/2024, 23:59');
+it('lúc tải thì tiêu đề hiện ngay, hàng là khối xám cho tới khi có danh sách', async () => {
+  let finish!: (value: api.AgentDevices) => void;
+  vi.mocked(api.listAgentDevices).mockReturnValue(new Promise(resolve => { finish = resolve; }));
+  const { container } = render(<AgentDevices open onUnauthorized={vi.fn()} />);
+  expect(screen.getByRole('heading', { name: 'Máy chạy Peto Agent' })).toBeTruthy();
+  expect(screen.getByRole('status', { name: 'Đang tải danh sách máy' })).toBeTruthy();
+  expect(container.querySelectorAll('[data-state="waiting"]').length).toBeGreaterThan(0);
+  finish(devices);
+  expect(await screen.findByText('LAPTOP-TRUONG')).toBeTruthy();
+  expect(container.querySelector('[data-state="waiting"]')).toBeNull();
+  expect(screen.queryByRole('status')).toBeNull();
+});
+
+it('ngày giờ theo trình duyệt, thêm năm khi khác năm nay', () => {
+  const at = (...parts: [number, number, number, number, number]) => dayTimeLabel(new Date(...parts).getTime() / 1000, NOW);
+  expect(at(2026, 11, 11, 0, 1)).toBe('Hôm nay lúc 00:01');
+  expect(at(2026, 11, 10, 23, 59)).toBe('Hôm qua lúc 23:59');
+  expect(at(2026, 0, 5, 7, 3)).toBe('5/1 lúc 07:03');
+  expect(at(2024, 11, 31, 23, 59)).toBe('31/12/2024 lúc 23:59');
 });

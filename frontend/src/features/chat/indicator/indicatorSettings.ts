@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
 /*
- * Cài đặt → Giao diện → Chỉ báo đang làm (27/11/2026, chủ web chọn từ mẫu chạy được): hình nhỏ thay mũi tên ở dòng
+ * Cài đặt → Giao diện → Khi Peto đang làm (27/11/2026, chủ web chọn từ mẫu chạy được): hình nhỏ thay mũi tên ở dòng
  * "Đang làm" khi Peto còn đang trả lời. Lưu trong trình duyệt như Chủ đề và Chuyển động; các tab cùng máy đổi theo nhau.
  */
 

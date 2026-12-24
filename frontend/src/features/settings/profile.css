@@ -1,63 +1,24 @@
-/* ---------- Hồ sơ trong Cài đặt ---------- */
-.profile-form .settings-row { min-height: 70px; }
-.profile-occupation { width: min(270px, 100%); }
+/* ---------- Cá nhân hóa trong Cài đặt ---------- */
 .profile-form .settings-input:not(textarea) { width: 240px; }
+.profile-form .settings-textarea { display: block; margin-top: 8px; }
+.profile-form .settings-choice .dropdown-list { min-width: 240px; }
 .profile-avatar-control { display: flex; align-items: flex-end; flex-direction: column; gap: 6px; }
-.profile-avatar-menu { position: relative; }
-.profile-avatar-trigger { display: grid; place-items: center; position: relative; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 50%; background: var(--panel-2); color: var(--text); cursor: pointer; }
-.profile-avatar-trigger .account-avatar { width: 48px; height: 48px; }
-.profile-avatar-edit { position: absolute; inset: 0; display: grid; place-items: center; opacity: 0; border-radius: inherit; background: rgb(0 0 0 / .55); color: white; transition: opacity 120ms ease; }
-.profile-avatar-trigger:focus-visible .profile-avatar-edit { opacity: 1; }
-.profile-avatar-trigger:disabled { opacity: .55; cursor: wait; }
+.profile-avatar-menu { position: relative; display: flex; align-items: center; gap: 10px; }
 /* Nền, viền, bóng và mục lấy từ .popup-menu (shared/ui/menu.css). */
 .profile-avatar-options { position: absolute; right: 0; top: calc(100% + 8px); width: 192px; z-index: 31;
   transform-origin: top right; animation: popup-menu-down 160ms var(--ease-out); }
 .profile-avatar-status, .profile-avatar-error { max-width: 240px; font-size: 12px; line-height: 1.5; text-align: right; color: var(--muted); }
 .profile-avatar-error { color: var(--danger); }
-@media (hover: hover) and (pointer: fine) {
-  .profile-avatar-trigger:hover .profile-avatar-edit { opacity: 1; }
-}
+.profile-count { margin-right: auto; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 @media (max-width: 720px) {
   .profile-form .settings-input:not(textarea) { width: 100%; }
-  .profile-occupation { width: min(180px, 46vw); }
-  .profile-form .settings-row:has(.profile-occupation) { flex-wrap: nowrap; }
-  .profile-form .settings-row:has(.profile-avatar-control) { flex-wrap: nowrap; }
 }
-.profile-count { align-self: flex-end; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 
 .profile-status { color: var(--muted); font-size: 13px; }
 .profile-status.error { color: var(--danger); }
-
-.profile-save {
-  height: 36px;
-  padding: 0 16px;
-  border: 0;
-  border-radius: 10px;
-  background: var(--accent);
-  color: var(--on-accent);
-  font: inherit;
-  font-size: 13.5px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.profile-load-error { display: flex; align-items: center; gap: 10px; margin-top: 10px; color: var(--muted); font-size: 13px; }
-
-.profile-load-error button {
-  padding: 5px 12px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: none;
-  color: var(--text);
-  font: inherit;
-  font-size: 13px;
-  cursor: pointer;
-}
 
 /* Quy tắc chữ 16px trên màn cảm ứng: dưới 16px iOS tự phóng to trang khi chạm vào ô nhập. */
 @media (pointer: coarse) {
   .settings-input { font-size: 16px; }
 }
-
-:root[data-motion="reduced"] .profile-avatar-edit { transition: none; }
 

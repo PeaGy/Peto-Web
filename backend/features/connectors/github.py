@@ -98,7 +98,7 @@ async def exchange(fields):
 def check_status(status, *, headers=None, message='', path=''):
     headers = headers or {}
     if status == 401:
-        raise GitHubError('GitHub đã hết hạn hoặc bị thu hồi quyền. Mở Cài đặt → Kết nối để kết nối lại.', status_code=status)
+        raise GitHubError('GitHub đã hết hạn hoặc bị thu hồi quyền. Mở Cài đặt → Dữ liệu và kết nối để kết nối lại.', status_code=status)
     if status == 429 or (status == 403 and (headers.get('x-ratelimit-remaining') == '0'
                                           or headers.get('retry-after') or 'rate limit' in message.lower())):
         raise GitHubError('GitHub đang giới hạn lượt truy cập. Hãy chờ trước khi tra cứu tiếp; đây không phải thông báo thiếu quyền repo.', status_code=status)
@@ -175,7 +175,7 @@ async def access_token(owner):
     async with lock(owner):
         account = await store.get_github(owner)
         if not account:
-            raise GitHubError('Bạn chưa kết nối GitHub. Mở Cài đặt → Kết nối để bắt đầu.')
+            raise GitHubError('Bạn chưa kết nối GitHub. Mở Cài đặt → Dữ liệu và kết nối để bắt đầu.')
         data = decrypt(account['credentials'])
         if _needs_reconnect(data):
             raise GitHubError('Quyền GitHub đã hết hạn. Hãy kết nối lại.')

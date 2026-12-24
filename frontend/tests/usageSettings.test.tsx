@@ -26,16 +26,26 @@ describe('Cài đặt → Mức dùng (mẫu Hai thanh)', () => {
     const { container } = render(<UsageSettings open onUnauthorized={() => {}} />);
     expect(await screen.findByRole('img', { name: 'Tuần này: đã dùng 47%' })).toBeTruthy();
     expect(screen.getByRole('img', { name: 'Phiên hiện tại: đã dùng 22%' })).toBeTruthy();
-    expect(screen.getByText('Free')).toBeTruthy();
+    expect(screen.getByText('Gói Free')).toBeTruthy();
     expect(screen.getByText('Bây giờ: ngày 5/7')).toBeTruthy();
     expect(screen.getByText('Bây giờ: 2 giờ 0 phút / 5 giờ')).toBeTruthy();
-    expect(container.querySelector('.usage-legend')!.textContent).toContain('Companion <1%');
+    expect(container.querySelector('.usage-groups')!.textContent).toContain('Companion <1%');
     expect(screen.getByText('Mỗi phiên 5 giờ dùng tối đa 30% mức tuần. Dùng hết thì chờ tới lúc đặt lại.')).toBeTruthy();
     expect(screen.getByText(/Chưa có lượt đặt lại nào/)).toBeTruthy();
     // Ngày 5/7 (khoảng 60% tuần) mà mới dùng 47%: đúng nhịp.
     expect(screen.getByText(/^Đúng nhịp\. Bạn sẽ tới lúc đặt lại vào .+ \d+\/\d+ mà vẫn còn dư\.$/)).toBeTruthy();
     // Dòng Tuần này luôn kèm ngày, vì ngày đặt lại có thể trùng thứ với hôm nay.
     expect(screen.getByText(/^Đặt lại \d\d:\d\d, .+ \d+\/\d+$/)).toBeTruthy();
+  });
+
+  it('đang tải thì hai thanh và các hàng đã có tên, không báo số giả cho trình đọc màn hình', () => {
+    vi.spyOn(api, 'getUsage').mockReturnValue(new Promise(() => {}));
+    const { container } = render(<UsageSettings open onUnauthorized={() => {}} />);
+    expect(screen.getByRole('status', { name: 'Đang tải mức dùng' })).toBeTruthy();
+    for (const name of ['Phiên hiện tại', 'Tuần này', 'Tuần này dùng vào đâu']) expect(screen.getByText(name)).toBeTruthy();
+    expect(screen.queryByRole('img')).toBeNull();
+    for (const node of screen.getAllByText('0%')) expect(node.closest('[aria-hidden="true"]')).toBeTruthy();
+    expect(container.querySelector('.usage-track-fill')).toBeNull();
   });
 
   it('dùng nhanh hơn nhịp tuần thì nói thẳng', () => {

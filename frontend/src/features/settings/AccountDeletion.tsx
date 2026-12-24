@@ -31,7 +31,7 @@ const ICON_WARNING = <Icon size={30}><path d="M12 9v4" /><path d="M10.36 3.59L2.
 const ICON_BACK = <Icon><path d="M5 12h14M5 12l6 6M5 12l6-6" /></Icon>;
 
 /**
- * Mục Cài đặt → Tài khoản: các hàng cũ (`children`), rồi `after` (bảng máy chạy Peto Agent), rồi hàng Xóa tài khoản
+ * Mục Cài đặt → Tài khoản: các hàng đầu (`children`), rồi `after` (máy chạy Peto Agent), rồi hàng Xóa tài khoản
  * ở cuối cùng; bấm Xóa tài khoản thì cả mục thành bảng xác nhận.
  */
 export default function AccountSettings({ user, disabled, onUnauthorized, onDeleted, children, after }: {
@@ -56,7 +56,7 @@ export default function AccountSettings({ user, disabled, onUnauthorized, onDele
     {after}
     <SettingsGroup>
       <SettingsRow label="Xóa tài khoản"
-        desc={admin ? 'Tài khoản quản trị không xóa được ở đây.' : 'Xóa vĩnh viễn tài khoản và mọi dữ liệu của bạn trên Peto.'}>
+        desc={admin ? 'Tài khoản quản trị không xóa được ở đây.' : 'Xóa vĩnh viễn tài khoản và mọi dữ liệu.'}>
         {!admin && (
           <button type="button" className="settings-button danger" disabled={disabled} onClick={() => setConfirming(true)}>
             Xóa tài khoản

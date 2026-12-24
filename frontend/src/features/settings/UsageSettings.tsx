@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { UnauthorizedError, applyUsageReset, getUsage, type WeeklyUsage } from "../../shared/api/api";
-import { SettingsGroup } from "./settingsUi";
+import { LoadFailed, LoadingNote, Pending, SettingsGroup, SettingsRow } from "./settingsUi";
 import {
   DAY, WEEK, clockLabel, durationLabel, level, pace, percentLabel, resetLabel, statusLine,
 } from "./usageView";
@@ -8,27 +8,35 @@ import "./usage.css";
 
 export { percentLabel, resetLabel } from "./usageView";
 
-function UsageRow({ title, detail, percent, tick, caption, children }: {
-  title: string; detail: string; percent: number; tick: number | null; caption: string | null; children?: ReactNode;
+function UsageRow({ title, detail, percent, tick, caption, waiting }: {
+  title: string; detail: string; percent: number; tick: number | null; caption: string | null; waiting: boolean;
 }) {
   return (
     <div className="usage-row">
-      <div className="usage-row-label"><b>{title}</b><span>{detail}</span></div>
-      <div className="usage-track" role="img" aria-label={`${title}: đã dùng ${percentLabel(percent)}`}>
-        <span className={`usage-track-fill ${level(percent)}`} style={{ width: `${Math.min(100, percent)}%` }} />
-        {tick !== null && <span className="usage-track-tick" style={{ left: `${tick}%` }} aria-hidden="true" />}
+      <div className="usage-row-head"><span className="settings-row-label">{title}</span>
+        <span className="usage-row-percent"><Pending on={waiting}>{percentLabel(percent)}</Pending></span></div>
+      <div className="usage-track" {...(waiting ? { "aria-hidden": true } : { role: "img", "aria-label": `${title}: đã dùng ${percentLabel(percent)}` })}>
+        {!waiting && <span className={`usage-track-fill ${level(percent)}`} style={{ width: `${Math.min(100, percent)}%` }} />}
+        {!waiting && tick !== null && <span className="usage-track-tick" style={{ left: `${tick}%` }} aria-hidden="true" />}
       </div>
-      <span className="usage-row-percent">{percentLabel(percent)}</span>
-      {caption && <span className="usage-row-caption">{caption}</span>}
-      {children}
+      <div className="usage-row-foot"><Pending on={waiting}>{detail}</Pending>{caption && <span>{caption}</span>}</div>
     </div>
   );
 }
 
+/** Dài bằng câu nhận xét thường gặp nhất, để trên điện thoại chỗ giữ sẵn cũng xuống đúng hai dòng. */
+const WAITING_STATUS = "Đúng nhịp. Bạn sẽ tới lúc đặt lại vào thứ sáu 25/12 mà vẫn còn dư.";
+
+/** Tên các phần như máy chủ trả (`features/usage/api.py`), để vẽ sẵn hàng trong lúc chờ số. */
+const GROUPS: WeeklyUsage["groups"] = [
+  { key: "chat", label: "Trò chuyện", percent: 0 }, { key: "agent", label: "Peto Agent", percent: 0 },
+  { key: "companion", label: "Companion", percent: 0 }, { key: "imagine", label: "Tạo ảnh", percent: 0 },
+];
+
 /**
  * Cài đặt → Mức dùng, mẫu "Hai thanh" (chủ web chọn ngày 10/12/2026, theo trang Usage của Claude): thanh Phiên hiện tại và
- * Tuần này, mỗi thanh có vạch "Bây giờ" để biết đang dùng nhanh hay chậm; dòng nhận xét đầu trang; lượt đặt lại chủ web
- * tặng, người dùng tự bấm dùng.
+ * Tuần này, mỗi thanh có vạch "Bây giờ" để biết đang dùng nhanh hay chậm; dòng nhận xét đầu trang; tuần này dùng vào đâu;
+ * lượt đặt lại chủ web tặng, người dùng tự bấm dùng.
  */
 export default function UsageSettings({ open, onUnauthorized }: { open: boolean; onUnauthorized: () => void }) {
   const [usage, setUsage] = useState<WeeklyUsage | null>(null);
@@ -81,56 +89,53 @@ export default function UsageSettings({ open, onUnauthorized }: { open: boolean;
     }
   }
 
-  if (failed) return <SettingsGroup>
-    <p className="usage-note" role="alert">Chưa tải được mức dùng. <button type="button" className="usage-retry" onClick={() => void load()}>Thử lại</button></p>
-  </SettingsGroup>;
-  if (!usage) return <SettingsGroup><p className="usage-note">Đang tải mức dùng…</p></SettingsGroup>;
+  if (failed) return <LoadFailed text="Chưa tải được mức dùng." onRetry={() => void load()} />;
 
-  const session = usage.session;
-  const limited = !usage.unlimited && !usage.measuring;
+  const waiting = !usage;
+  // Đang chờ thì vẫn vẽ đủ hai thanh và các hàng; con số giữ chỗ nằm dưới khối xám.
+  const session = usage ? usage.session : { hours: 5, share_percent: 0, started_at: null, resets_at: null, used_percent: 0 };
+  const limited = !!usage && !usage.unlimited && !usage.measuring;
   const sessionLength = (session?.hours ?? 5) * 3600;
-  const weekDay = usage.started_at ? Math.min(7, Math.floor((now - usage.started_at) / DAY) + 1) : null;
-  const resets = usage.resets ?? [];
+  const weekDay = usage?.started_at ? Math.min(7, Math.floor((now - usage.started_at) / DAY) + 1) : null;
+  const resets = usage?.resets ?? [];
   return (
-    <SettingsGroup>
-      <div className="usage-panel">
-        <div className="usage-panel-head">
-          <span className="usage-tier">{usage.tier_label ?? (usage.unlimited ? "Owner" : "Free")}</span>
-          <button type="button" className="usage-refresh" onClick={() => void load()} aria-label="Tải lại mức dùng">
-            Cập nhật lúc {clockLabel(loadedAt || now)}
-          </button>
-        </div>
-        <p className="usage-status">{statusLine(usage, now)}</p>
-        <div className="usage-rows">
-          {session && <UsageRow title="Phiên hiện tại"
-            detail={session.resets_at ? `Bắt đầu lại lúc ${clockLabel(session.resets_at)}` : "Bắt đầu từ lần dùng tới"}
-            percent={session.used_percent} tick={pace(session.started_at, sessionLength, now)}
-            caption={session.started_at ? `Bây giờ: ${durationLabel(now - session.started_at)} / ${session.hours} giờ` : null} />}
-          <UsageRow title="Tuần này"
-            detail={usage.resets_at ? `Đặt lại ${resetLabel(usage.resets_at)}` : "Bắt đầu từ lần dùng tới"}
-            percent={usage.used_percent} tick={pace(usage.started_at, WEEK, now)}
-            caption={weekDay ? `Bây giờ: ngày ${weekDay}/7` : null}>
-            <ul className="usage-legend">
-              {usage.groups.map(group => <li key={group.key}><span className={`usage-dot usage-${group.key}`} aria-hidden="true" />{group.label} <b>{percentLabel(group.percent)}</b></li>)}
-            </ul>
-          </UsageRow>
-        </div>
-        {limited && <div className="usage-resets">
-          <h4>Lượt đặt lại</h4>
-          {resets.length ? resets.map(item => (
-            <div key={item.id} className="usage-reset-card">
-              <div><b>Đặt lại mức tuần</b><span>Chủ web tặng · Hết hạn {resetLabel(item.expires_at)}</span></div>
-              <button type="button" className="usage-reset-use" disabled={resetting !== null} onClick={() => void spendReset(item.id)}>
-                {resetting === item.id ? "Đang đặt lại…" : "Dùng ngay"}
-              </button>
-            </div>
-          )) : <p className="usage-note">Chưa có lượt đặt lại nào. Khi được tặng, lượt đặt lại hiện ở đây kèm hạn dùng.</p>}
-          {resetError && <p className="usage-note usage-error" role="alert">{resetError}</p>}
-        </div>}
-        {limited && session && <p className="usage-note">
-          Mỗi phiên {session.hours} giờ dùng tối đa {Math.round(session.share_percent)}% mức tuần. Dùng hết thì chờ tới lúc đặt lại.
-        </p>}
-      </div>
-    </SettingsGroup>
+    <div className="usage-panel">
+      <LoadingNote on={waiting} label="Đang tải mức dùng" />
+      <SettingsGroup
+        title={<Pending on={waiting}>Gói {usage ? usage.tier_label ?? (usage.unlimited ? "Owner" : "Free") : "Free"}</Pending>}
+        desc={<Pending on={waiting} width="min(320px, 80%)" block>{usage ? statusLine(usage, now) : WAITING_STATUS}</Pending>}
+        action={<button type="button" className="settings-button quiet usage-refresh" disabled={waiting}
+          onClick={() => void load()} aria-label="Tải lại mức dùng">
+          <Pending on={waiting}>Cập nhật lúc {clockLabel(loadedAt || now)}</Pending>
+        </button>}>
+        {session && <UsageRow title="Phiên hiện tại" waiting={waiting}
+          detail={session.resets_at ? `Bắt đầu lại lúc ${clockLabel(session.resets_at)}` : "Bắt đầu từ lần dùng tới"}
+          percent={session.used_percent} tick={pace(session.started_at, sessionLength, now)}
+          caption={session.started_at ? `Bây giờ: ${durationLabel(now - session.started_at)} / ${session.hours} giờ` : null} />}
+        <UsageRow title="Tuần này" waiting={waiting}
+          detail={usage?.resets_at ? `Đặt lại ${resetLabel(usage.resets_at)}` : "Bắt đầu từ lần dùng tới"}
+          percent={usage?.used_percent ?? 0} tick={pace(usage?.started_at ?? null, WEEK, now)}
+          caption={weekDay ? `Bây giờ: ngày ${weekDay}/7` : null} />
+      </SettingsGroup>
+      <SettingsGroup title="Tuần này dùng vào đâu">
+        <ul className="settings-list usage-groups">
+          {(usage?.groups ?? GROUPS).map(group => <li key={group.key}>{group.label}{" "}
+            <Pending on={waiting}>{percentLabel(group.percent)}</Pending></li>)}
+        </ul>
+      </SettingsGroup>
+      {limited && <SettingsGroup title="Lượt đặt lại">
+        {resets.length ? resets.map(item => (
+          <SettingsRow key={item.id} label="Đặt lại mức tuần" desc={`Chủ web tặng · Hết hạn ${resetLabel(item.expires_at)}`}>
+            <button type="button" className="settings-button primary" disabled={resetting !== null} onClick={() => void spendReset(item.id)}>
+              {resetting === item.id ? "Đang đặt lại…" : "Dùng ngay"}
+            </button>
+          </SettingsRow>
+        )) : <p className="settings-note">Chưa có lượt đặt lại nào. Khi được tặng, lượt đặt lại hiện ở đây kèm hạn dùng.</p>}
+        {resetError && <p className="voice-error" role="alert">{resetError}</p>}
+      </SettingsGroup>}
+      {limited && session && <p className="settings-note usage-limit">
+        Mỗi phiên {session.hours} giờ dùng tối đa {Math.round(session.share_percent)}% mức tuần. Dùng hết thì chờ tới lúc đặt lại.
+      </p>}
+    </div>
   );
 }

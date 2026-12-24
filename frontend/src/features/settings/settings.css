@@ -1,6 +1,7 @@
 /* ---------- Hộp Cài đặt ---------- */
-/* Kiểu "Từng mục" chủ web chọn từ ba bản mẫu ngày 2026-09-29, theo Cài đặt của Claude: danh sách mục bên trái, mỗi
-   lần một mục bên phải; hàng nhãn trái nút phải, ngăn nhau bằng vạch mảnh (SettingsDialog.tsx, settingsUi.tsx). */
+/* Theo Cài đặt của Claude: danh sách mục bên trái, mỗi lần một mục bên phải; hàng nhãn trái nút phải (SettingsDialog.tsx,
+   settingsUi.tsx). Hộp này dùng kiểu "Kẻ thoáng" chủ web chọn ngày 24/12/2026: không thẻ, không vạch giữa các hàng, tên
+   nhóm đậm, các nhóm cách nhau 34px. Trang Cài đặt Companion dùng chung hàng và nhóm nhưng tự vẽ thành thẻ. */
 .settings-dialog {
   width: min(920px, calc(100% - 48px));
   height: min(700px, calc(100dvh - 48px));
@@ -37,8 +38,8 @@
 
 .settings-nav-title { margin: 2px 10px 14px; font-size: 19px; font-weight: 600; letter-spacing: -0.01em; }
 .settings-nav-scroll { flex: 1; min-height: 0; overflow-y: auto; }
-.settings-nav-group { margin: 18px 10px 6px; color: var(--muted); font-size: 12.5px; font-weight: 500; }
 .settings-nav-list { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.settings-nav-list + .settings-nav-list { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
 
 .settings-nav-item {
   width: 100%;
@@ -67,9 +68,14 @@
 .settings-nav-chevron { display: none; color: var(--muted); }
 
 .settings-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-.settings-page-head { flex: none; display: flex; align-items: center; padding: 22px 64px 10px 36px; }
+.settings-page-head { flex: none; display: flex; align-items: center; gap: 6px; min-height: 62px; padding: 16px 64px 6px 36px; }
 .settings-page-title { margin: 0; font-size: 19px; font-weight: 600; letter-spacing: -0.01em; text-wrap: balance; }
-.settings-back { display: none; }
+/* Máy tính chỉ cần nút quay lại ở trang con; điện thoại thì trang nào cũng có. */
+.settings-back { display: none; place-items: center; width: 32px; height: 32px; margin-left: -8px; padding: 0; border: 0; border-radius: 9px;
+  background: none; color: var(--text); cursor: pointer; }
+.settings-dialog[data-subpage-open] .settings-back { display: grid; }
+@media (hover: hover) and (pointer: fine) { .settings-back:hover { background: var(--menu-hover); } }
+.settings-page { animation: settings-fade 130ms ease-out; }
 
 /* Chỉ phần dưới tiêu đề mục được cuộn; rãnh cuộn dừng trước góc bo dưới của hộp. */
 .settings-page-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 36px 32px; }
@@ -99,6 +105,9 @@
 .settings-note { margin: 0; padding: 14px 0; color: var(--muted); font-size: 13px; line-height: 1.55; }
 
 .settings-group + .settings-group { margin-top: 26px; }
+.settings-group-head { display: flex; align-items: center; justify-content: space-between; gap: 4px 12px; min-height: 32px; }
+.settings-group-head > div { min-width: 0; }
+.settings-group-desc { margin: 2px 0 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
 .settings-group-title { margin: 0 0 2px; font-size: 14.5px; font-weight: 600; }
 .settings-group-body > * + * { border-top: 1px solid var(--line); }
 
@@ -110,6 +119,50 @@
   min-height: 62px;
   padding: 12px 0;
 }
+
+/* "Kẻ thoáng": chỉ trong hộp Cài đặt chung. */
+.settings-dialog .settings-group + .settings-group { margin-top: 34px; }
+.settings-dialog .settings-group-title { margin-bottom: 4px; }
+.settings-dialog .settings-group-head .settings-group-title { margin-bottom: 0; }
+.settings-dialog .settings-group-body > * + * { border-top: 0; }
+.settings-dialog .settings-row { min-height: 46px; padding: 9px 0; }
+.settings-dialog .settings-row-label { font-size: 14px; }
+.settings-dialog .settings-row-desc { margin-top: 2px; }
+.settings-dialog .settings-note { padding: 8px 0; }
+/* Nút không viền ở mép phải: kéo ra bằng lề trong của nút để chữ thẳng cột với các nút có viền. */
+.settings-dialog :is(.settings-group-head, .settings-row-control, .archive-actions) > .settings-button.quiet:last-child { margin-right: -12px; }
+.settings-dialog .settings-row-control:has(.settings-choice) { margin-right: -10px; }
+.settings-dialog .settings-choice .dropdown-list { right: 10px; }
+
+.settings-list { margin: 0; padding: 0; list-style: none; }
+.settings-tag { margin-left: 8px; color: var(--muted); font-size: 12px; font-weight: 400; white-space: nowrap; }
+.settings-count { color: var(--muted); font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.settings-failed { color: var(--muted); font-size: 13.5px; }
+
+/* Khối xám giữ chỗ (Pending trong settingsUi.tsx). Nội dung vẫn chiếm chỗ nhưng ẩn, nên dữ liệu tới thì không hàng nào
+   nhảy. Hiện sau 250 ms để mạng nhanh không thấy chớp, rồi thở chậm. */
+.settings-pending { position: relative; display: inline-block; max-width: 100%; vertical-align: top; }
+.settings-pending.block, .settings-pending.block > span { display: block; }
+.settings-pending.solid:not(.block) { display: inline-flex; }
+.settings-pending[data-state="waiting"] > * { visibility: hidden; }
+.settings-pending[data-state="waiting"] { color: transparent; user-select: none; }
+.settings-pending[data-state="waiting"]::after {
+  content: "";
+  position: absolute;
+  inset: calc(50% - 6px) auto auto 0;
+  width: var(--pending-width, 100%);
+  height: 12px;
+  border-radius: 6px;
+  background: var(--panel-3);
+  opacity: 0;
+  animation: settings-pending-in 160ms ease-out 250ms forwards, settings-pending-breathe 1.6s ease-in-out 500ms infinite;
+}
+.settings-pending.solid[data-state="waiting"]::after { inset: 0; width: 100%; height: 100%; border-radius: 10px; }
+.settings-row-control > .settings-pending[data-state="waiting"]:not(.solid)::after { left: auto; right: 0; }
+.settings-pending[data-state="arrived"] { animation: settings-fade 150ms ease-out; }
+@keyframes settings-pending-in { to { opacity: 1; } }
+@keyframes settings-pending-breathe { 50% { background: color-mix(in srgb, var(--panel-3) 55%, var(--panel)); } }
+:root[data-motion="reduced"] .settings-pending[data-state="waiting"]::after { animation: settings-pending-in 160ms ease-out 250ms forwards; }
 
 .settings-row-text { flex: 1 1 auto; min-width: 0; }
 .settings-row-label { display: block; font-size: 14.5px; font-weight: 500; }
@@ -173,13 +226,10 @@
 .settings-link { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
 
 .settings-account { justify-content: flex-start; gap: 12px; }
+.settings-account .account-name { flex: 1; }
 .settings-account .account-name { line-height: 1.35; }
 .settings-account .account-name strong { font-size: 15px; font-weight: 600; }
 .settings-account .account-name span { font-size: 13px; white-space: normal; }
-
-.settings-meter { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; font-size: 13.5px; font-weight: 500; font-variant-numeric: tabular-nums; }
-.settings-meter-bar { width: 140px; height: 6px; overflow: hidden; border-radius: 999px; background: var(--panel-2); }
-.settings-meter-bar i { display: block; height: 100%; border-radius: inherit; background: var(--voice-meter); }
 
 /* Điện thoại: hộp phủ kín màn hình. Trước là danh sách mục; chạm một mục thì trang của nó trượt vào từ bên phải như
    Cài đặt của iOS, danh sách lùi nhẹ ra sau; nút quay lại trượt trang ra. */
@@ -214,7 +264,10 @@
   }
 
   .settings-nav-scroll { padding: 6px 8px calc(24px + env(safe-area-inset-bottom, 0px)); }
-  .settings-nav-group { margin: 18px 12px 6px; }
+  /* Mỗi cụm là một danh sách kiểu iOS: vạch giữa các mục, khoảng trống giữa các cụm. */
+  .settings-nav-list { gap: 0; }
+  .settings-nav-list + .settings-nav-list { margin-top: 22px; padding-top: 0; border-top: 0; }
+  .settings-nav-list > li + li { border-top: 1px solid var(--line); }
   .settings-nav-item { min-height: 50px; padding: 0 12px; font-size: 15px; }
   .settings-nav-item[aria-current] { background: none; font-weight: 400; }
   .settings-nav-item[aria-current] > svg { color: var(--muted); }
@@ -230,6 +283,7 @@
   .settings-page-head {
     display: grid;
     grid-template-columns: 44px minmax(0, 1fr) 44px;
+    gap: 0;
     min-height: 52px;
     padding: env(safe-area-inset-top, 0px) 6px 0;
     border-bottom: 1px solid var(--line);
@@ -237,32 +291,29 @@
 
   .settings-page-title { overflow: hidden; font-size: 16px; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
 
-  .settings-back {
-    display: grid;
-    place-items: center;
-    width: 40px;
-    height: 40px;
-    border: 0;
-    border-radius: 10px;
-    background: none;
-    color: var(--text);
-    cursor: pointer;
-  }
+  .settings-back { display: grid; width: 40px; height: 40px; margin-left: 0; }
 
   .settings-page-body { padding: 16px 16px calc(28px + env(safe-area-inset-bottom, 0px)); }
   .settings-close { top: calc(9px + env(safe-area-inset-top, 0px)); right: 9px; }
 
   .settings-row { flex-wrap: wrap; min-height: 56px; }
+  .settings-dialog .settings-row { min-height: 50px; }
   .settings-row-control { flex: 0 1 auto; }
   /* Công tắc luôn đứng bên phải như Cài đặt của iOS; nút chọn liền khối rộng hơn thì xuống dòng dưới nhãn. */
-  .settings-row:has(> .settings-row-control > .settings-switch) { flex-wrap: nowrap; }
+  .settings-row:has(> .settings-row-control .settings-switch) { flex-wrap: nowrap; }
+  /* Hàng có chữ dài và một nút: chữ xuống dòng, nút vẫn đứng cuối hàng. */
+  .settings-dialog .settings-row:has(> .settings-row-control .settings-button) { flex-wrap: nowrap; }
+  .settings-dialog .settings-row:has(> .settings-row-control > .settings-seg) { flex-direction: column; align-items: stretch; gap: 8px; }
+  .settings-dialog .settings-row-control > .settings-seg { display: flex; width: 100%; }
+  .settings-dialog .settings-seg label { flex: 1; }
+  .settings-dialog .settings-seg span { padding: 0 4px; }
 
   /* Ô nhập và ô chọn xuống dưới nhãn, rộng hết hàng. */
-  .settings-row:has(> .settings-row-control > .settings-input),
+  .settings-row:has(> .settings-row-control .settings-input),
   .settings-row:has(> .settings-row-control > .settings-dropdown) { flex-direction: column; align-items: stretch; gap: 8px; }
-  .settings-row:has(> .settings-row-control > .settings-input) .settings-row-control,
+  .settings-row:has(> .settings-row-control .settings-input) .settings-row-control,
   .settings-row:has(> .settings-row-control > .settings-dropdown) .settings-row-control { justify-content: stretch; }
-  .settings-row-control > .settings-input, .settings-row-control > .settings-dropdown { width: 100%; }
+  .settings-row-control .settings-input, .settings-row-control .settings-pending:has(> .settings-input), .settings-row-control > .settings-dropdown { width: 100%; }
 }
 
 :root[data-motion="reduced"] .account-menu { animation-name: account-menu-fade; }
@@ -270,3 +321,6 @@
 :root[data-motion="reduced"] .settings-nav { transition: none; }
 :root[data-motion="reduced"] .account, :root[data-motion="reduced"] .settings-nav-item, :root[data-motion="reduced"] .settings-seg span, :root[data-motion="reduced"] .settings-close { transition: none; }
 
+@media (pointer: coarse) {
+  .settings-dialog .settings-button { min-height: 40px; }
+}

@@ -1,14 +1,16 @@
-import { useId, type ReactNode } from "react";
+import { useId, useRef, type CSSProperties, type ReactNode } from "react";
 import './settingsChoice.css';
 
 /*
- * Mảnh ghép chung của Cài đặt, kiểu "Từng mục" chủ web chọn từ ba bản mẫu ngày 2026-09-29 (theo Cài đặt của Claude):
- * mỗi hàng có nhãn và lời giải thích bên trái, nút điều khiển bên phải, các hàng ngăn nhau bằng vạch mảnh.
+ * Mảnh ghép chung của Cài đặt, theo Cài đặt của Claude: mỗi hàng có nhãn và lời giải thích bên trái, nút điều khiển bên
+ * phải. Hộp Cài đặt chung dùng kiểu "Kẻ thoáng" (24/12/2026): không vạch ngăn, các nhóm cách nhau bằng khoảng trống;
+ * trang Cài đặt Companion vẽ mỗi nhóm thành một thẻ.
  */
 
 /** Biểu tượng nét 1.7px cùng họ với thanh bên, cho danh sách mục của Cài đặt và menu tài khoản. */
 const ICONS = {
   pencil: <><path d="m14.5 5 4.5 4.5M4 20l4.5-1 11-11a3.2 3.2 0 0 0-4.5-4.5L4 14.5Z" /></>,
+  data: <><ellipse cx="12" cy="6" rx="7" ry="2.7" /><path d="M5 6v12c0 1.5 3.1 2.7 7 2.7s7-1.2 7-2.7V6M5 12c0 1.5 3.1 2.7 7 2.7s7-1.2 7-2.7" /></>,
   photo: <><rect x="3.5" y="3.5" width="17" height="17" rx="3" /><circle cx="8.5" cy="8.5" r="1.5" /><path d="m4 17 5-5 4 4 3-3 4 4" /></>,
   reset: <><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6" /></>,
   search: <><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 4.5 4.5" /></>,
@@ -99,12 +101,85 @@ export function SettingsRow({ label, desc, descId, htmlFor, labelId, stack, clas
   );
 }
 
-/** Một nhóm hàng, có hoặc không có tiêu đề nhỏ. */
-export function SettingsGroup({ title, className, children }: { title?: string; className?: string; children: ReactNode }) {
+/** Một nhóm hàng, có hoặc không có tiêu đề nhỏ. `action`: nút của cả nhóm, đứng ngang tiêu đề; `null` là chưa có
+ * nút nhưng giữ sẵn chỗ, để tiêu đề không xê dịch khi nút hiện ra. */
+export function SettingsGroup({ title, titleId, desc, descId, action, className, children }: {
+  title?: ReactNode;
+  titleId?: string;
+  desc?: ReactNode;
+  descId?: string;
+  action?: ReactNode;
+  className?: string;
+  children: ReactNode;
+}) {
+  const heading = title && <h3 className="settings-group-title" id={titleId}>{title}</h3>;
   return (
     <div className={className ? `settings-group ${className}` : "settings-group"}>
-      {title && <h3 className="settings-group-title">{title}</h3>}
+      {desc !== undefined || action !== undefined ? <div className="settings-group-head">
+        <div>{heading}{desc && <p className="settings-group-desc" id={descId}>{desc}</p>}</div>
+        {action}
+      </div> : heading}
       <div className="settings-group-body">{children}</div>
+    </div>
+  );
+}
+
+/**
+ * Chỗ của một dữ liệu đang tải (24/12/2026, theo Cài đặt của Claude): nội dung giữ chỗ vẫn nằm đó nhưng ẩn đi, khối xám
+ * phủ đúng bằng chỗ ấy, nên khi dữ liệu tới không hàng nào nhảy. Chữ đã biết trước (nhãn, tiêu đề, nút) thì để ngoài,
+ * hiện ngay. Khối xám chỉ hiện sau 250 ms: mạng nhanh thì không thấy gì chớp.
+ *
+ * `width`: bề ngang vạch xám của một dòng chữ. `solid`: phủ kín cả khối (nút, công tắc, ô nhập).
+ */
+export function Pending({ on, width, solid, block, className, children }: {
+  on: boolean;
+  width?: string;
+  solid?: boolean;
+  /** Chiếm cả dòng thay vì nằm trong dòng chữ. */
+  block?: boolean;
+  className?: string;
+  children: ReactNode;
+}) {
+  // Chỉ mờ hiện khi dữ liệu vừa tới; có sẵn từ đầu thì vẽ thẳng.
+  const waited = useRef(on);
+  if (on) waited.current = true;
+  return (
+    <span
+      className={["settings-pending", solid && "solid", block && "block", className].filter(Boolean).join(" ")}
+      data-state={on ? "waiting" : waited.current ? "arrived" : undefined}
+      style={on && width ? { "--pending-width": width } as CSSProperties : undefined}
+      aria-hidden={on || undefined}
+      inert={on}
+    >
+      {children}
+    </span>
+  );
+}
+
+/** Câu báo đang tải chỉ cho trình đọc màn hình: mắt đã thấy các khối xám. */
+export function LoadingNote({ on, label }: { on: boolean; label: string }) {
+  return on ? <span className="sr-only" role="status" aria-label={label}>{label}</span> : null;
+}
+
+/** Vài hàng giữ chỗ cho một danh sách chưa biết có gì: tên, dòng phụ và (nếu có) nút ở cuối hàng. */
+export function PendingRows({ rows = 3, action = true }: { rows?: number; action?: boolean }) {
+  return <>{Array.from({ length: rows }, (_, index) => (
+    <div key={index} className="settings-row" aria-hidden="true">
+      <div className="settings-row-text">
+        <Pending on block width={`${46 - index * 6}%`}><span className="settings-row-label">Đang tải</span></Pending>
+        <Pending on block width={`${64 - index * 7}%`}><span className="settings-row-desc">Đang tải</span></Pending>
+      </div>
+      {action && <div className="settings-row-control"><Pending on solid><span className="settings-button">Mở</span></Pending></div>}
+    </div>
+  ))}</>;
+}
+
+/** Không tải được một danh sách: câu báo và nút thử lại. */
+export function LoadFailed({ text, onRetry }: { text: string; onRetry: () => void }) {
+  return (
+    <div className="settings-row settings-failed">
+      <span role="alert">{text}</span>
+      <button type="button" className="settings-button" onClick={onRetry}>Thử lại</button>
     </div>
   );
 }

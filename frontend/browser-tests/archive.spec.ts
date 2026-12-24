@@ -45,7 +45,8 @@ async function settings(page:Page) {
   await openSidebar(page);
   await page.getByRole('button',{name:'Tài khoản · Người kiểm thử'}).click();
   await page.getByRole('menuitem',{name:'Cài đặt',exact:true}).click();
-  await page.getByRole('button',{name:'Hội thoại đã lưu trữ',exact:true}).click();
+  await page.getByRole('button',{name:'Dữ liệu và kết nối',exact:true}).click();
+  await page.getByRole('button',{name:'Quản lý đã lưu trữ'}).click();
   return page.getByRole('dialog',{name:'Cài đặt',exact:true});
 }
 

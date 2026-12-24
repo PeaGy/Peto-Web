@@ -130,11 +130,11 @@ step's cost varies more than tenfold.
   `GET /api/admin/usage/accounts` lists accounts used in 7 days, Plus or holding a reset, with week and session percent
   and the shared-cap percent. Research rows count under "Trò chuyện".
 - **UI, mockup "Hai thanh"** (the owner's pick of three on 2026-12-10, after Claude's Usage page):
-  - Settings → Mức dùng (`UsageSettings.tsx`, helpers in `usageView.ts`): plan chip ("Free", "Plus", "Owner"), "Cập
+  - Settings → Mức dùng (`UsageSettings.tsx`, helpers in `usageView.ts`): plan ("Gói Free", "Gói Plus", "Gói Owner"), "Cập
     nhật lúc HH:MM" (reloads), a status line ("Đúng nhịp. Bạn sẽ tới lúc đặt lại vào chủ nhật mà vẫn còn dư." or "Đang
     dùng nhanh hơn nhịp tuần…" when the week is more than 5 points ahead of the elapsed share), two rows "Phiên hiện
     tại" and "Tuần này" with a bar (blue, amber from 80%, red at 100%), a "Bây giờ" tick and caption ("Bây giờ: 2 giờ 0
-    phút / 5 giờ", "Bây giờ: ngày 5/7"), the group legend under the week, "Lượt đặt lại" cards with "Dùng ngay", and
+    phút / 5 giờ", "Bây giờ: ngày 5/7"), the group "Tuần này dùng vào đâu" with one row per part, "Lượt đặt lại" rows with "Dùng ngay", and
     the session rule. Owner accounts and measuring mode show no resets section.
   - Above the Chat composer (`UsageNotice.tsx`, rendered by `App.tsx` for signed-in accounts in the Chat view): a warning
     at 80% and 95% of the week (dismissible, remembered per window and level in localStorage `peto-usage-warn`), and a

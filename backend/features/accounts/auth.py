@@ -610,7 +610,7 @@ async def me(request: Request) -> dict:
             "username": user["username"],
             "display_name": user["display_name"],
             **avatar_info(user),
-            # Tên tự đặt trong Cài đặt → Hồ sơ. Lời chào ở màn hình trống dùng
+            # Tên tự đặt trong Cài đặt → Cá nhân hóa. Lời chào ở màn hình trống dùng
             # nó ngay lúc tải trang; gửi kèm ở đây thì khỏi tải hồ sơ riêng rồi
             # thấy tên nhảy từ tên Discord sang.
             "nickname": profile["nickname"],

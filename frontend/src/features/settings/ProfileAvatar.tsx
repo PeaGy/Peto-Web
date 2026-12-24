@@ -45,12 +45,13 @@ export default function ProfileAvatar({ avatar, custom, onChanged, onUnauthorize
     <div ref={root} className="profile-avatar-menu" onBlur={event => {
       if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget as Node)) setOpen(false);
     }}>
-      <button ref={trigger} type="button" className="profile-avatar-trigger" aria-label="Đổi ảnh đại diện"
+      {avatar}
+      <button ref={trigger} type="button" className="settings-button" aria-label="Đổi ảnh đại diện"
         aria-haspopup="menu" aria-expanded={open} aria-controls={menuId} disabled={busy}
         onClick={() => setOpen(value => !value)} onKeyDown={event => {
           if (['ArrowDown', 'ArrowUp'].includes(event.key)) { event.preventDefault(); setOpen(true); }
         }}>
-        {avatar}<span className="profile-avatar-edit"><SettingsIcon name="pencil" size={19} /></span>
+        Đổi ảnh
       </button>
       {open && <div id={menuId} role="menu" aria-label="Ảnh đại diện" className="profile-avatar-options popup-menu" onKeyDown={event => {
         const list = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')];

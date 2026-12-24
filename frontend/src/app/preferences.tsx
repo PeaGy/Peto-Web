@@ -1,6 +1,6 @@
 import type { Effort } from '../shared/api/api';
 import type { MotionChoice } from "../shared/motion";
-import { SettingsIcon, type SegmentOption } from '../features/settings/settingsUi';
+import type { SegmentOption } from '../features/settings/settingsUi';
 
 export const EFFORT_KEY = "peto-effort";
 export const MODEL_KEY = "peto-model";
@@ -20,9 +20,9 @@ export type ThemeChoice = "light" | "dark" | "system";
 export type AppView = "chat" | "imagine" | "companion" | "admin";
 
 export const THEMES: SegmentOption<ThemeChoice>[] = [
-  { value: "system", label: "Theo máy", hint: "Theo máy: đổi theo cài đặt của thiết bị", icon: <SettingsIcon name="monitor" size={17} /> },
-  { value: "light", label: "Sáng", hint: "Sáng: nền trắng, hợp ban ngày", icon: <SettingsIcon name="sun" size={17} /> },
-  { value: "dark", label: "Tối", hint: "Tối: nền tối, dịu mắt buổi đêm", icon: <SettingsIcon name="moon" size={17} /> },
+  { value: "system", label: "Theo máy", hint: "Đổi theo cài đặt của thiết bị" },
+  { value: "light", label: "Sáng" },
+  { value: "dark", label: "Tối" },
 ];
 
 /** Cài đặt → Giao diện → Chuyển động (13/10/2026): mặc định Mượt, kể cả khi thiết bị bật giảm chuyển động. */

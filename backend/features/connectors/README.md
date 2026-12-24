@@ -1,6 +1,6 @@
 # Kết nối GitHub
 
-Mục **Cài đặt → Kết nối** quản lý GitHub riêng cho từng tài khoản Peto. Trong chat, Peto có thể liệt kê repo được cấp quyền, đọc thư mục/tệp UTF-8, xem các lần chạy GitHub Actions, các job/bước và log của job. Công cụ chỉ gọi API đọc; không tạo bình luận, sửa tệp hay chạy lại workflow. Companion và tác vụ đặt tên không có các công cụ này.
+Mục **Cài đặt → Dữ liệu và kết nối** quản lý GitHub riêng cho từng tài khoản Peto. Trong chat, Peto có thể liệt kê repo được cấp quyền, đọc thư mục/tệp UTF-8, xem các lần chạy GitHub Actions, các job/bước và log của job. Công cụ chỉ gọi API đọc; không tạo bình luận, sửa tệp hay chạy lại workflow. Companion và tác vụ đặt tên không có các công cụ này.
 
 ## Cấu hình máy chủ
 
@@ -22,7 +22,7 @@ Cài lại `backend/requirements.txt` để có `cryptography`, rồi khởi đ�
 
 ## Sử dụng
 
-1. Mở **Cài đặt → Kết nối → Khám phá → GitHub → Kết nối**. GitHub hỏi cấp quyền rồi đưa về mục Kết nối của đúng tài khoản Peto.
+1. Mở **Cài đặt → Dữ liệu và kết nối**, bấm **Kết nối** ở hàng GitHub. GitHub hỏi cấp quyền rồi đưa về mục Kết nối của đúng tài khoản Peto.
 2. Bấm **Quản lý**, sau đó **Quản lý repo** để cài GitHub App cho tài khoản/tổ chức và chọn repo được phép đọc. Cấp quyền ứng dụng và chọn repo là hai bước riêng. Nếu tổ chức cần quản trị viên phê duyệt thì chờ phê duyệt trước khi đọc repo đó.
 3. Bấm **Kiểm tra kết nối** để xác minh token còn được GitHub chấp nhận. Phép kiểm này xác minh tài khoản; nó không cam kết quyền của mọi repo. Thử trong chat: “Kiểm tra lần chạy GitHub Actions mới nhất của owner/repo và giải thích lỗi.” Hoặc “Đọc README.md của owner/repo.”
 4. **Ngắt kết nối** xóa khóa đang lưu và các phiên cấp quyền chờ của tài khoản khỏi Peto. Nó không gỡ GitHub App hay thu hồi cấp quyền phía GitHub; muốn thu hồi hoàn toàn, vào GitHub Settings → Applications. Dữ liệu đã trích dẫn trong chat vẫn còn trong lịch sử và có thể tiếp tục được AI sử dụng; việc ngắt chỉ chặn các lần đọc mới.

@@ -570,7 +570,7 @@ async def tell(owner: str, text: str, entry_id: int | None = None) -> dict:
         raise MemoryRequestError(503, "Chủ web đã tắt trí nhớ trên máy chủ này.")
     async with _lock(owner):
         if not await enabled_for(owner):
-            raise MemoryRequestError(409, "Trí nhớ đang tắt. Bật “Cho Peto ghi nhớ” rồi thử lại nha.")
+            raise MemoryRequestError(409, "Trí nhớ đang tắt. Bật “Ghi nhớ từ trò chuyện” rồi thử lại nha.")
         state = await db.ensure_memory_state(owner)
         existing = await db.list_memories(owner)
         entry = next((item for item in existing if item["id"] == entry_id), None)

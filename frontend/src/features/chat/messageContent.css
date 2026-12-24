@@ -88,7 +88,7 @@
 
 .work-chevron { flex-shrink: 0; transform: rotate(-90deg); transition: transform 160ms var(--ease-out); }
 .work-chevron.open { transform: none; }
-/* Hình động của lượt đang chạy (Cài đặt → Giao diện → Chỉ báo đang làm), đứng chỗ biểu tượng của hàng. */
+/* Hình động của lượt đang chạy (Cài đặt → Giao diện → Khi Peto đang làm), đứng chỗ biểu tượng của hàng. */
 .work-indicator { display: block; flex-shrink: 0; }
 .work-clock { font-variant-numeric: tabular-nums; }
 .work-stopped { color: var(--text); }

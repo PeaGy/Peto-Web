@@ -1,9 +1,13 @@
-.archive-settings .settings-hint { margin-top:0; }
-.archive-list { list-style:none; margin:16px 0; padding:0; }
-.archive-list>li { display:flex; align-items:center; flex-wrap:wrap; gap:10px; padding:12px 0; border-bottom:1px solid var(--line); }
-.archive-open { flex:1; min-width:0; border:0; background:transparent; color:var(--text); font:inherit; text-align:left; padding:8px 0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; cursor:pointer; }
-@media (hover: hover) and (pointer: fine) { .archive-open:hover { text-decoration:underline; } }
-.archive-actions { display:flex; gap:6px; }
-.archive-confirm { width:100%; display:flex; flex-wrap:wrap; gap:8px; }
-.archive-confirm p { width:100%; margin:0 0 4px; color:var(--muted); }
-@media (max-width:720px) { .archive-open { flex-basis:100%; } .archive-actions { margin-left:auto; } }
+/* Trang Đã lưu trữ và Link chia sẻ trong Cài đặt → Dữ liệu và kết nối. */
+.archive-settings > .settings-hint { margin: 0; font-size: 13px; line-height: 1.55; }
+.archive-search { width: 100%; margin-top: 14px; }
+.archive-list { list-style: none; margin: 10px 0 0; padding: 0; }
+.archive-list:empty { display: none; }
+.archive-list > li { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; padding: 6px 0; }
+.archive-open { flex: 1; min-width: 0; padding: 3px 0; border: 0; background: transparent; color: var(--text); font: inherit; font-size: 14px; font-weight: 500;
+  text-align: left; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.archive-open small { display: block; margin-top: 2px; color: var(--muted); font-size: 13px; font-weight: 400; }
+@media (hover: hover) and (pointer: fine) { .archive-open:hover { text-decoration: underline; } }
+.archive-actions { flex: none; display: flex; gap: 4px; }
+.archive-confirm { width: 100%; display: flex; flex-wrap: wrap; gap: 8px; }
+.archive-confirm p { width: 100%; margin: 0 0 4px; color: var(--muted); }

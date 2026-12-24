@@ -55,7 +55,7 @@ test('Chuyển động mặc định Mượt dù máy giảm chuyển động; c
   await page.getByRole('button', { name: /^Tài khoản · / }).click();
   await page.getByRole('menuitem', { name: 'Cài đặt', exact: true }).click();
   const settings = page.getByRole('dialog', { name: 'Cài đặt', exact: true });
-  const group = settings.getByRole('radiogroup', { name: 'Chuyển động' });
+  const group = settings.getByRole('radiogroup', { name: 'Hiệu ứng' });
   // Điện thoại: Cài đặt mở danh sách mục trước, chạm Giao diện mới tới trang có công tắc.
   if (!await group.isVisible()) await settings.getByRole('button', { name: 'Giao diện', exact: true }).click();
   await group.getByRole('radio', { name: /^Giảm/ }).check();

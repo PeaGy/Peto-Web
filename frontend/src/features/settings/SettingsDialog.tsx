@@ -1,8 +1,10 @@
-import { Fragment, useEffect, useLayoutEffect, useRef, useState, type AnimationEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type AnimationEvent, type ReactNode } from "react";
 import { SettingsIcon, type SettingsIconName } from "./settingsUi";
 import { isReducedMotion } from "../../shared/motion";
 
-export type SettingsSection = "giao-dien" | "ho-so" | "tai-khoan" | "muc-dung" | "luu-tru" | "chia-se" | "ket-noi" | "tri-nho";
+export type SettingsSection = "tai-khoan" | "muc-dung" | "giao-dien" | "ca-nhan-hoa" | "tri-nho" | "du-lieu" | SettingsSubpage;
+/** Trang con mở từ nút Quản lý trong mục Dữ liệu và kết nối; không có tên riêng ở danh sách mục. */
+export type SettingsSubpage = "luu-tru" | "chia-se";
 
 export interface SettingsView {
   open: boolean;
@@ -13,24 +15,30 @@ export interface SettingsView {
 
 export const CLOSED_SETTINGS: SettingsView = { open: false, section: "giao-dien", page: false };
 
+interface SectionInfo { id: SettingsSection; title: string; icon: SettingsIconName; parent?: SettingsSection }
+
 /**
- * Thứ tự các mục. Nhóm có nhãn riêng như nhóm "Customize" trong Cài đặt của Claude; nhóm Companion (Nhân vật, Giọng nói,
- * Tra web) đã chuyển sang trang /companion/settings/ ngày 13/10/2026, nên hiện không còn nhóm nào.
+ * Sáu mục, ba cụm ngăn nhau bằng một vạch mảnh, không đặt tên cụm (kiểu "Kẻ thoáng" chủ web chọn ngày 24/12/2026): tài
+ * khoản, cách Peto trông và cư xử, dữ liệu. Trước đó là tám mục ngang hàng.
  */
-export const SETTINGS_SECTIONS: { id: SettingsSection; title: string; icon: SettingsIconName; group?: "Companion" }[] = [
-  { id: "giao-dien", title: "Giao diện", icon: "palette" },
-  { id: "ho-so", title: "Hồ sơ", icon: "user" },
-  { id: "tri-nho", title: "Trí nhớ", icon: "bookmark" },
-  { id: "tai-khoan", title: "Tài khoản", icon: "idcard" },
-  { id: "muc-dung", title: "Mức dùng", icon: "chart" },
-  { id: "luu-tru", title: "Hội thoại đã lưu trữ", icon: "archive" },
-  { id: "chia-se", title: "Link chia sẻ", icon: "share" },
-  { id: "ket-noi", title: "Kết nối", icon: "connectors" },
+const CLUSTERS: SectionInfo[][] = [
+  [
+    { id: "tai-khoan", title: "Tài khoản", icon: "idcard" },
+    { id: "muc-dung", title: "Mức dùng", icon: "chart" },
+  ],
+  [
+    { id: "giao-dien", title: "Giao diện", icon: "palette" },
+    { id: "ca-nhan-hoa", title: "Cá nhân hóa", icon: "user" },
+    { id: "tri-nho", title: "Trí nhớ", icon: "bookmark" },
+  ],
+  [{ id: "du-lieu", title: "Dữ liệu và kết nối", icon: "data" }],
 ];
 
-const GROUPS = [...new Set(SETTINGS_SECTIONS.map((item) => item.group))].map(
-  (group) => [group, SETTINGS_SECTIONS.filter((item) => item.group === group)] as const,
-);
+export const SETTINGS_SECTIONS: SectionInfo[] = [
+  ...CLUSTERS.flat(),
+  { id: "luu-tru", title: "Đã lưu trữ", icon: "archive", parent: "du-lieu" },
+  { id: "chia-se", title: "Link chia sẻ", icon: "share", parent: "du-lieu" },
+];
 
 /** Dưới 720px hộp là danh sách mục rồi tới trang của mục, như ngăn kéo thanh bên. */
 function narrow(): boolean {
@@ -43,11 +51,11 @@ function slides(): boolean {
 }
 
 /**
- * Hộp Cài đặt kiểu "Từng mục" (chủ web chọn từ ba bản mẫu ngày 2026-09-29, theo Cài đặt của Claude): danh sách mục bên
- * trái, mỗi lần một mục bên phải. Dưới 720px hộp phủ kín màn hình: trước là danh sách mục, chạm một mục thì trang của nó
- * trượt vào như Cài đặt của iOS, nút quay lại đưa về danh sách.
+ * Hộp Cài đặt theo Cài đặt của Claude: danh sách mục bên trái, mỗi lần một mục bên phải. Dưới 720px hộp phủ kín màn
+ * hình: trước là danh sách mục, chạm một mục thì trang của nó trượt vào như Cài đặt của iOS, nút quay lại đưa về danh
+ * sách. Trang con (`parent`) có nút quay lại ở cả máy tính.
  *
- * Mục nào đã mở thì giữ nguyên (chỉ ẩn đi) tới khi rời app, nên chữ đang gõ dở trong Hồ sơ không mất khi sang mục khác.
+ * Mục nào đã mở thì giữ nguyên (chỉ ẩn đi) tới khi rời app, nên chữ đang gõ dở ở Cá nhân hóa không mất khi sang mục khác.
  * `render(mục, đang xem)`: mục chỉ tải dữ liệu khi đang được xem, như trước đây khi cả hộp mở.
  */
 export default function SettingsDialog({ view, onView, onClose, render }: {
@@ -70,7 +78,7 @@ export default function SettingsDialog({ view, onView, onClose, render }: {
     if (!dialog) return;
     if (view.open && !dialog.open) {
       dialog.showModal();
-      // showModal đặt tiêu điểm vào mục đầu danh sách; mở thẳng Hồ sơ hay Trí nhớ thì tiêu điểm phải ở mục đó. Điện thoại
+      // showModal đặt tiêu điểm vào mục đầu danh sách; mở thẳng Cá nhân hóa hay Trí nhớ thì tiêu điểm phải ở mục đó. Điện thoại
       // đang ở trang của mục thì danh sách nằm khuất sau trang, nên vào nút quay lại.
       const target = view.page && narrow()
         ? dialog.querySelector<HTMLElement>(".settings-back")
@@ -79,9 +87,21 @@ export default function SettingsDialog({ view, onView, onClose, render }: {
     } else if (!view.open && dialog.open) dialog.close();
   }, [view.open]);
 
-  // Sang mục khác thì đọc từ đầu mục đó.
+  const current = SETTINGS_SECTIONS.find((item) => item.id === view.section) ?? SETTINGS_SECTIONS[0];
+  const parent = SETTINGS_SECTIONS.find((item) => item.id === current.parent);
+
+  // Sang mục khác thì đọc từ đầu mục đó. Nút Quản lý vừa bấm ẩn theo trang cũ, nên vào trang con thì tiêu điểm sang nút
+  // quay lại, và quay lại thì về đúng nút Quản lý đó.
+  const previous = useRef(current);
   useLayoutEffect(() => {
     if (bodyRef.current) bodyRef.current.scrollTop = 0;
+    const from = previous.current;
+    previous.current = current;
+    if (!view.open || from === current) return;
+    if (current.parent === from.id) dialogRef.current?.querySelector<HTMLElement>(".settings-back")?.focus();
+    else if (from.parent === current.id && document.activeElement?.closest(".settings-main")) {
+      dialogRef.current?.querySelector<HTMLElement>(`[data-subpage="${from.id}"]`)?.focus({ preventScroll: true });
+    }
   }, [view.section]);
 
   // Hiệu ứng trượt xong thì gỡ; phòng khi trình duyệt không báo animationend (cửa sổ bị ẩn), vẫn gỡ sau một lúc.
@@ -102,7 +122,8 @@ export default function SettingsDialog({ view, onView, onClose, render }: {
   }
 
   function back() {
-    if (slides()) setMotion("pop");
+    if (parent) onView({ ...view, section: parent.id });
+    else if (slides()) setMotion("pop");
     else onView({ ...view, page: false });
   }
 
@@ -110,14 +131,13 @@ export default function SettingsDialog({ view, onView, onClose, render }: {
     if (event.target === event.currentTarget && motion) settle(motion);
   }
 
-  const current = SETTINGS_SECTIONS.find((item) => item.id === view.section) ?? SETTINGS_SECTIONS[0];
-
   return (
     <dialog
       ref={dialogRef}
       className="settings-dialog"
       aria-labelledby="settings-title"
       data-page={view.page ? "section" : "list"}
+      data-subpage-open={parent ? "" : undefined}
       data-motion={motion ?? undefined}
       onCancel={(event) => {
         event.preventDefault();
@@ -127,33 +147,30 @@ export default function SettingsDialog({ view, onView, onClose, render }: {
       <nav className="settings-nav" aria-labelledby="settings-title">
         <h2 id="settings-title" className="settings-nav-title">Cài đặt</h2>
         <div className="settings-nav-scroll">
-          {GROUPS.map(([group, items]) => (
-            <Fragment key={group ?? "chung"}>
-              {group && <h3 className="settings-nav-group">{group}</h3>}
-              <ul className="settings-nav-list">
-                {items.map((item) => (
-                  <li key={item.id}>
-                    <button
-                      type="button"
-                      className="settings-nav-item"
-                      aria-current={item.id === view.section ? "page" : undefined}
-                      onClick={() => pick(item.id)}
-                    >
-                      <SettingsIcon name={item.icon} />
-                      <span className="settings-nav-label">{item.title}</span>
-                      <span className="settings-nav-chevron"><SettingsIcon name="chevronRight" size={16} /></span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </Fragment>
+          {CLUSTERS.map((items) => (
+            <ul className="settings-nav-list" key={items[0].id}>
+              {items.map((item) => (
+                <li key={item.id}>
+                  <button
+                    type="button"
+                    className="settings-nav-item"
+                    aria-current={item.id === (parent ?? current).id ? "page" : undefined}
+                    onClick={() => pick(item.id)}
+                  >
+                    <SettingsIcon name={item.icon} />
+                    <span className="settings-nav-label">{item.title}</span>
+                    <span className="settings-nav-chevron"><SettingsIcon name="chevronRight" size={16} /></span>
+                  </button>
+                </li>
+              ))}
+            </ul>
           ))}
         </div>
       </nav>
 
       <div className="settings-main" onAnimationEnd={ended}>
         <div className="settings-page-head">
-          <button type="button" className="settings-back" aria-label="Quay lại danh sách cài đặt" onClick={back}>
+          <button type="button" className="settings-back" aria-label={parent ? `Quay lại ${parent.title}` : "Quay lại danh sách cài đặt"} onClick={back}>
             <SettingsIcon name="chevronLeft" size={20} />
           </button>
           <h2 className="settings-page-title">{current.title}</h2>
@@ -161,8 +178,8 @@ export default function SettingsDialog({ view, onView, onClose, render }: {
         {/* Chỉ phần dưới tiêu đề mục được cuộn. */}
         <div className="settings-page-body" ref={bodyRef}>
           {SETTINGS_SECTIONS.filter((item) => visited.has(item.id)).map((item) => (
-            <section key={item.id} className="settings-page" aria-label={item.title} hidden={item.id !== view.section}>
-              {render(item.id, view.open && item.id === view.section)}
+            <section key={item.id} className="settings-page" aria-label={item.title} hidden={item.id !== current.id}>
+              {render(item.id, view.open && item.id === current.id)}
             </section>
           ))}
         </div>

@@ -20,40 +20,51 @@ beforeEach(() => {
   vi.mocked(api.disconnectGitHub).mockResolvedValue({ disconnected: true });
 });
 
-it('hiện tài khoản, tìm kiếm và kiểm tra kết nối', async () => {
+const manage = async () => fireEvent.click(await screen.findByRole('button', { name: 'Quản lý GitHub' }));
+
+it('một hàng GitHub có tên tài khoản; Quản lý mở phần quản lý và kiểm tra kết nối', async () => {
   mount();
-  expect(await screen.findByText('@demo')).toBeTruthy();
-  fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'không có' } });
-  expect(screen.getByText('Không có kết nối phù hợp.')).toBeTruthy();
-  fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'demo' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Quản lý', exact: true }));
+  expect(await screen.findByText('Đã kết nối · @demo')).toBeTruthy();
+  expect(screen.queryByRole('group')).toBeNull();
+  await manage();
+  expect(screen.getByRole('button', { name: 'Quản lý GitHub' }).getAttribute('aria-expanded')).toBe('true');
   expect(screen.getByRole('link', { name: /Quản lý repo/ }).getAttribute('href')).toBe(github.install_url);
   fireEvent.click(screen.getByRole('button', { name: 'Kiểm tra kết nối' }));
   await screen.findByText('Kết nối GitHub đang hoạt động.');
   expect(api.checkGitHub).toHaveBeenCalledTimes(1);
 });
 
-it('khám phá chỉ hiện GitHub thực sự có hỗ trợ; chưa cấu hình thì không kết nối được', async () => {
+it('chưa kết nối thì có nút Kết nối; máy chủ chưa cấu hình thì nút khóa và nói lý do', async () => {
   vi.mocked(api.listConnectors).mockResolvedValue({ connectors: [{ ...github, status: 'not_connected', configured: false, login: null }] });
   mount();
-  await screen.findByText('Bạn chưa kết nối ứng dụng nào.');
-  fireEvent.click(screen.getByRole('button', { name: 'Khám phá kết nối' }));
+  await screen.findByText(/^Chưa kết nối/);
   expect(screen.getByRole('button', { name: 'Kết nối', exact: true }).hasAttribute('disabled')).toBe(true);
   expect(screen.getByText(/chưa được quản trị viên bật/)).toBeTruthy();
-  expect(screen.queryByText('Google Drive')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Quản lý GitHub' })).toBeNull();
+});
+
+it('cần kết nối lại thì vẫn vào Quản lý để ngắt được', async () => {
+  vi.mocked(api.listConnectors).mockResolvedValue({ connectors: [{ ...github, status: 'reconnect' }] });
+  mount();
+  await screen.findByText('Cần kết nối lại · @demo');
+  expect(screen.getByRole('button', { name: 'Kết nối lại' })).toBeTruthy();
+  await manage();
+  expect(screen.getByRole('button', { name: 'Ngắt kết nối' })).toBeTruthy();
 });
 
 it('ngắt kết nối cần xác nhận và giữ nguyên khi hủy', async () => {
   mount();
-  fireEvent.click(await screen.findByRole('button', { name: 'Quản lý', exact: true }));
+  await screen.findByText('Đã kết nối · @demo');
+  await manage();
   fireEvent.click(screen.getByRole('button', { name: 'Ngắt kết nối', exact: true }));
   fireEvent.click(screen.getByRole('button', { name: 'Giữ kết nối' }));
   expect(api.disconnectGitHub).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Ngắt kết nối', exact: true }));
   vi.mocked(api.listConnectors).mockResolvedValue({ connectors: [{ ...github, status: 'not_connected', login: null }] });
   fireEvent.click(screen.getByRole('button', { name: 'Xác nhận ngắt kết nối' }));
-  await screen.findByText('Bạn chưa kết nối ứng dụng nào.');
+  await screen.findByText(/^Chưa kết nối/);
   expect(api.disconnectGitHub).toHaveBeenCalledTimes(1);
+  expect(screen.queryByRole('group')).toBeNull();
 });
 
 it('phiên hết hạn gọi luồng đăng nhập; lỗi tải có thể thử lại', async () => {
@@ -61,7 +72,7 @@ it('phiên hết hạn gọi luồng đăng nhập; lỗi tải có thể thử 
   mount();
   await screen.findByRole('alert');
   vi.mocked(api.listConnectors).mockRejectedValueOnce(new UnauthorizedError());
-  fireEvent.click(screen.getByRole('button', { name: 'Tải lại danh sách' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
   await waitFor(() => expect(unauthorized).toHaveBeenCalled());
 });
 
@@ -76,5 +87,5 @@ it('callback chỉ nhận kết quả hiển thị và xóa tham số khỏi URL
 it('kết quả cấp quyền được hiển thị sau khi trở về', async () => {
   mount('connected');
   expect(screen.getByText(/Đã kết nối GitHub\. Bạn có thể/)).toBeTruthy();
-  await screen.findByText('@demo');
+  await screen.findByText('Đã kết nối · @demo');
 });

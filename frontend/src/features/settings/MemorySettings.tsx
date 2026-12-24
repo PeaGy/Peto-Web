@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import {
   UnauthorizedError,
   clearCompanionMemory,
@@ -14,13 +14,14 @@ import {
   type MemorySection,
 } from "../../shared/api/api";
 import { LoadingIndicator } from "../../shared/ui/LoadingIndicator";
-import { SettingsGroup, SettingsIcon, SettingsRow, SettingsSwitch } from "./settingsUi";
+import { LoadFailed, LoadingNote, Pending, PendingRows, SettingsGroup, SettingsIcon, SettingsRow, SettingsSwitch } from "./settingsUi";
 
 /*
- * Mục Trí nhớ trong Cài đặt, kiểu "Như Claude" chủ web chọn từ ba bản mẫu ngày 15/10/2026 (theo trang Memory của Claude):
- * các mục chia ba nhóm Bạn, Chủ đề, Lĩnh vực; mỗi hàng có tên, dòng tóm tắt và ngày cập nhật, rê chuột thì hiện Sửa và
- * Xóa. Bấm một hàng là sang trang chi tiết (tóm tắt, các ý, sửa tay, xóa), cuối trang có ô bảo Peto đổi hay bỏ điều gì;
- * cuối danh sách có ô bảo Peto nhớ điều mới. Máy chủ đọc lại trí nhớ ở mỗi lượt Chat và Companion, nên đổi gì ở đây là
+ * Mục Trí nhớ trong Cài đặt, kiểu "Như Claude" chủ web chọn từ ba bản mẫu ngày 15/10/2026 (theo trang Memory của Claude).
+ * Trên là các nguồn trí nhớ; dưới là "Peto đang nhớ": ô bảo Peto nhớ điều mới (từ 24/12/2026 đứng đầu nhóm, trước đó bám
+ * đáy và che cuối danh sách), rồi các mục chia ba phần Bạn, Chủ đề, Lĩnh vực; mỗi hàng có tên, dòng tóm tắt và ngày cập
+ * nhật, rê chuột thì hiện Sửa và Xóa. Bấm một hàng là sang trang chi tiết (tóm tắt, các ý, sửa tay, xóa), cuối trang có ô
+ * bảo Peto đổi hay bỏ điều gì. Máy chủ đọc lại trí nhớ ở mỗi lượt Chat và Companion, nên đổi gì ở đây là
  * lượt sau Peto theo đó. Trang Cài đặt Companion (/companion/settings/memory) dùng lại đúng component này.
  */
 
@@ -67,7 +68,7 @@ const SEND = (
 );
 
 /**
- * Ô "bảo Peto" như ô cuối trang Trí nhớ của Claude: Enter gửi, Shift+Enter xuống dòng. Chữ chỉ xóa khi Peto đã làm
+ * Ô "bảo Peto" như ở trang Trí nhớ của Claude: Enter gửi, Shift+Enter xuống dòng. Chữ chỉ xóa khi Peto đã làm
  * xong; lỗi thì giữ lại để gửi lại.
  */
 function TellBox({ label, placeholder, disabled, onSend }: {
@@ -116,7 +117,7 @@ function TellBox({ label, placeholder, disabled, onSend }: {
   );
 }
 
-/** Thông báo ngắn trên ô bảo Peto: "Đã xóa … · Hoàn tác", "Đã thêm vào … · Xem". Tự tắt sau 6 giây. */
+/** Thông báo ngắn nổi ở đáy vùng đang xem: "Đã xóa … · Hoàn tác", "Đã thêm vào … · Xem". Tự tắt sau 6 giây. */
 function Toast({ toast, onDone }: { toast: ToastState; onDone: () => void }) {
   useEffect(() => {
     const timer = window.setTimeout(onDone, 6000);
@@ -273,7 +274,7 @@ function EntryDetail({ entry, enabled, startEditing, fresh, onBack, onSave, onDe
       </dl>
 
       {!editing && (
-        <div className="memory-dock">
+        <div className="memory-ask">
           {note && <p className="memory-note" role="status">{note}</p>}
           <TellBox
             label={`Bảo Peto đổi hay bỏ điều gì trong ${entry.title}`}
@@ -291,11 +292,13 @@ function EntryDetail({ entry, enabled, startEditing, fresh, onBack, onSave, onDe
  * Mục Trí nhớ. `open`: mục đang được xem; lúc đó mới tải danh sách (mở lại là tải lại, vì lượt vừa xong có thể vừa ghi
  * thêm).
  */
-export default function MemorySettings({ open, onUnauthorized, companionUsesMemory = true }: {
+export default function MemorySettings({ open, onUnauthorized, companionUsesMemory = true, moreSources }: {
   open: boolean;
   onUnauthorized: () => void;
   /** Companion React đọc và ghi trí nhớ này; Companion bản AIRI (từ 15/11/2026) thì không, nó nhớ trong trình duyệt. */
   companionUsesMemory?: boolean;
+  /** Hàng thêm ở cuối nhóm Nguồn trí nhớ (trí nhớ từ bot Discord). */
+  moreSources?: ReactNode;
 }) {
   const [state, setState] = useState<CompanionMemoryState | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -483,11 +486,11 @@ export default function MemorySettings({ open, onUnauthorized, companionUsesMemo
   const dismissToast = useCallback(() => setToast(null), []);
   const memories = state?.memories ?? [];
   const ideas = memories.reduce((sum, item) => sum + item.details.length, 0);
-  const intro = `Peto ghi lại điều bạn kể trong ${companionUsesMemory ? 'Chat và Companion' : 'Chat'}, kể cả cách bạn muốn được xưng hô, để lần sau nhớ.`;
-  const hint = !state ? intro
-    : !state.available ? "Chủ web đã tắt trí nhớ trên máy chủ này."
-    : state.enabled ? `${intro} Chỉ bạn thấy trang này; xóa điều gì là Peto quên điều đó.`
-    : "Đang tắt: Peto không ghi thêm và không dùng các ghi nhớ bên dưới.";
+  // Chưa biết trả lời thì vẽ như lúc bật: nhãn và lời giải thích hiện ngay, không đổi khi dữ liệu tới.
+  const waiting = !state;
+  const hint = state && !state.available ? "Chủ web đã tắt trí nhớ trên máy chủ này."
+    : state && !state.enabled ? "Đang tắt: Peto không ghi thêm và không dùng các ghi nhớ bên dưới."
+    : `${companionUsesMemory ? "Từ Chat và Companion. " : ""}Xóa điều gì là Peto quên điều đó.`;
 
   if (state?.available && entry && view) {
     return (
@@ -517,43 +520,45 @@ export default function MemorySettings({ open, onUnauthorized, companionUsesMemo
     { key: "legacy", title: "Chưa xếp mục", items: memories.filter((item) => item.legacy) },
   ].filter((group) => group.items.length);
 
-  // Lần tải đầu: logo chờ của Peto thay cả mục (DESIGN.md, "Notices, errors, loading"), như mục Kết nối.
-  if (!state && !loadFailed) {
-    return <div className="memory-page"><div className="settings-loading"><LoadingIndicator label="Đang tải trí nhớ" /></div></div>;
-  }
-
   return (
     <div className="memory-page" ref={rootRef}>
-      <SettingsGroup>
-        <SettingsRow label="Cho Peto ghi nhớ" htmlFor={state?.available ? switchId : undefined} desc={hint}>
-          {state?.available && (
-            <SettingsSwitch id={switchId} label="Cho Peto ghi nhớ" checked={state.enabled} disabled={busy} onChange={toggle} />
-          )}
-        </SettingsRow>
-        {state && state.past_chats !== undefined && <SettingsRow label="Tìm trong cuộc trò chuyện cũ" htmlFor={`${switchId}-past`}
-          desc="Khi bạn nhắc chuyện cũ, Peto mở lại đúng cuộc đó. Trong dự án chỉ tìm trong dự án.">
-          <SettingsSwitch id={`${switchId}-past`} label="Tìm trong cuộc trò chuyện cũ" checked={state.past_chats} disabled={busy}
-            onChange={togglePastChats} />
-        </SettingsRow>}
+      <LoadingNote on={waiting && !loadFailed} label="Đang tải trí nhớ" />
+      <SettingsGroup title="Nguồn trí nhớ">
+        {loadFailed ? <LoadFailed text="Chưa tải được trí nhớ." onRetry={() => load()} /> : <>
+          <SettingsRow label="Ghi nhớ từ trò chuyện" htmlFor={waiting || state.available ? switchId : undefined} desc={hint}>
+            {(waiting || state.available) && <Pending on={waiting} solid>
+              <SettingsSwitch id={switchId} label="Ghi nhớ từ trò chuyện" checked={state?.enabled ?? false}
+                disabled={busy || waiting} onChange={toggle} />
+            </Pending>}
+          </SettingsRow>
+          {(waiting || state.past_chats !== undefined) && <SettingsRow label="Tìm trong cuộc trò chuyện cũ" htmlFor={`${switchId}-past`}>
+            <Pending on={waiting} solid>
+              <SettingsSwitch id={`${switchId}-past`} label="Tìm trong cuộc trò chuyện cũ" checked={state?.past_chats ?? false}
+                disabled={busy || waiting} onChange={togglePastChats} />
+            </Pending>
+          </SettingsRow>}
+        </>}
+        {moreSources}
       </SettingsGroup>
 
-      {loadFailed ? (
-        <div className="voice-row">
-          <p className="settings-hint" role="alert">Chưa tải được trí nhớ.</p>
-          <button type="button" className="settings-button" onClick={() => load()}>Thử lại</button>
-        </div>
-      ) : null}
-
-      {!loadFailed && state?.available && (
-        <>
-          {state.sorting && (
+      {!loadFailed && (waiting || state.available) && (
+        <SettingsGroup title="Peto đang nhớ">
+          <TellBox
+            label="Bảo Peto nhớ điều gì đó"
+            placeholder="Thêm một điều, ví dụ: Con mèo của mình tên Mơ"
+            disabled={!state?.enabled}
+            onSend={async (text) => (await tell(text)) !== null}
+          />
+          {error && <p className="voice-error" role="alert">{error}</p>}
+          {state?.sorting && (
             <div className="memory-sorting">
               <LoadingIndicator variant="icon" label="Peto đang xếp các ghi nhớ cũ vào từng mục" />
               <span aria-hidden="true">Peto đang xếp các ghi nhớ cũ vào từng mục…</span>
             </div>
           )}
-          {groups.length ? groups.map((group) => (
-            <SettingsGroup key={group.key} title={group.title} className="memory-group">
+          {waiting ? <PendingRows action={false} /> : groups.length ? groups.map((group) => (
+            <div key={group.key} className="memory-section">
+              <h4>{group.title}</h4>
               <ul className={state.enabled ? "memory-rows" : "memory-rows off"} aria-label={group.title}>
                 {[...group.items].sort((a, b) => a.title.localeCompare(b.title, "vi")).map((item) => (
                   <li key={item.id} className="memory-row" data-entry={item.id}>
@@ -576,14 +581,13 @@ export default function MemorySettings({ open, onUnauthorized, companionUsesMemo
                   </li>
                 ))}
               </ul>
-            </SettingsGroup>
+            </div>
           )) : (
             <p className="memory-empty">Chưa có ghi nhớ nào. Cứ trò chuyện, Peto sẽ tự ghi lại những điều đáng nhớ.</p>
           )}
-
           {memories.length > 0 && (
             <div className="memory-foot">
-              <span>{memories.length}/{state.limit} mục · {ideas} ý</span>
+              <span>{memories.length}/{state?.limit} mục · {ideas} ý</span>
               {confirmClear ? (
                 <span className="memory-confirm" role="group" aria-label="Xác nhận xóa hết">
                   Xóa hết {memories.length} mục?
@@ -595,20 +599,10 @@ export default function MemorySettings({ open, onUnauthorized, companionUsesMemo
               )}
             </div>
           )}
-          {error && <p className="voice-error" role="alert">{error}</p>}
-
-          <div className="memory-dock">
-            {toast && <Toast toast={toast} onDone={dismissToast} />}
-            <TellBox
-              label="Bảo Peto nhớ điều gì đó"
-              placeholder="Ví dụ: Con mèo của mình tên Mơ"
-              disabled={!state.enabled}
-              onSend={async (text) => (await tell(text)) !== null}
-            />
-          </div>
-        </>
+        </SettingsGroup>
       )}
-      {!loadFailed && state && !state.available && error && <p className="voice-error" role="alert">{error}</p>}
+      {(loadFailed || (state && !state.available)) && error && <p className="voice-error" role="alert">{error}</p>}
+      {toast && <div className="memory-toast-place"><Toast toast={toast} onDone={dismissToast} /></div>}
     </div>
   );
 }

@@ -299,6 +299,9 @@ line once it has been tried, and record the result in the area's note file. Paid
 
 ## Frontend (`frontend.md`)
 
+- [ ] The airy Settings of 2026-12-24 on a real phone and in Safari: the list and pages slide well, the grey placeholders
+  appear only on a slow network, `inert` and `:has()` rules work, the keyboard does not cover the "Peto đang nhớ" box.
+  Only Playwright Chromium has run it — `frontend.md`, "Airy Settings with grey placeholders".
 - [ ] The motion polish of 2026-12-04 on a real phone and in Safari: the sidebar drawer slides in and out without a
   flash, the backdrop fades, the ⋯ menu, rename dialog, Sources sheet and error notice feel quick rather than slow.
   Only Playwright Chromium has run it — `frontend.md`, "Motion polish".

@@ -1,8 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { mockPeto, openSidebar, noPageOverflow } from './fixtures';
 
-// Cài đặt → Tài khoản → Máy chạy Peto Agent (11/12/2026, theo bảng "Where you're logged in" của Claude). Trước đó là
-// mục Cài đặt → Peto Agent riêng, kèm số bước trong ngày.
+// Cài đặt → Tài khoản → Máy chạy Peto Agent: mỗi máy một hàng (24/12/2026; từ 11/12/2026 tới đó là một bảng).
 const HOUR = 3600;
 const now = Math.floor(Date.UTC(2026, 11, 11, 8, 0) / 1000);
 const DEVICES = [
@@ -36,20 +35,20 @@ async function accountSettings(page: Page) {
   return dialog;
 }
 
-test('Tài khoản có bảng máy chạy Peto Agent; mục Peto Agent riêng không còn', async ({ page }, info) => {
+test('Tài khoản có danh sách máy chạy Peto Agent; mục Peto Agent riêng không còn', async ({ page }, info) => {
   const state = await fixture(page);
   const dialog = await accountSettings(page);
   await expect(dialog.getByRole('button', { name: 'Peto Agent', exact: true })).toHaveCount(0);
-  const table = dialog.getByRole('table');
-  await expect(table.getByRole('row')).toHaveCount(DEVICES.length + 1);
+  const list = dialog.getByRole('list', { name: 'Máy chạy Peto Agent' });
+  await expect(list.getByRole('listitem')).toHaveCount(DEVICES.length);
   await expect(dialog.getByText(/bước/)).toHaveCount(0);
-  await table.getByRole('row', { name: /P1046/ }).scrollIntoViewIfNeeded();
+  await list.getByText('P1046').scrollIntoViewIfNeeded();
   await noPageOverflow(page);
   if (process.env.PETO_SHOTS) await page.screenshot({ path: `${process.env.PETO_SHOTS}/account-devices-${info.project.name}.png` });
 
-  await dialog.getByRole('button', { name: 'Tùy chọn cho P1046' }).click();
-  await dialog.getByRole('menuitem', { name: 'Ngắt kết nối' }).click();
-  await expect(table.getByRole('row')).toHaveCount(DEVICES.length);
+  await dialog.getByRole('button', { name: 'Ngắt P1046' }).click();
+  await dialog.getByRole('button', { name: 'Bấm lần nữa để ngắt P1046' }).click();
+  await expect(list.getByRole('listitem')).toHaveCount(DEVICES.length - 1);
   expect(state.devices.map(device => device.id)).toEqual(['d1', 'd3']);
 
   await dialog.getByRole('button', { name: 'Ngắt mọi máy' }).click();

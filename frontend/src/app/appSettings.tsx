@@ -2,12 +2,12 @@ import { Suspense, type Dispatch, type ReactNode, type RefObject, type SetStateA
 import AccountSettings from '../features/settings/AccountDeletion';
 import DiscordMemorySettings from '../features/settings/DiscordMemorySettings';
 import IndicatorSettings from '../features/settings/IndicatorSettings';
-import type { SettingsSection } from '../features/settings/SettingsDialog';
-import { Segmented, SettingsGroup, SettingsIcon, SettingsRow } from '../features/settings/settingsUi';
+import DataSettings from '../features/settings/DataSettings';
+import type { SettingsSection, SettingsSubpage } from '../features/settings/SettingsDialog';
+import { PendingRows, Segmented, SettingsGroup, SettingsIcon, SettingsRow } from '../features/settings/settingsUi';
 import { isConversation, type AuthState } from '../shared/api/api';
 import type { MotionChoice } from '../shared/motion';
 import LazyBoundary from '../shared/ui/LazyBoundary';
-import { LoadingIndicator } from '../shared/ui/LoadingIndicator';
 import { AccountAvatar, accountLine } from './accountUi';
 import { AgentDevices, ArchivedConversations, ConnectorSettings, MemorySettings, ProfileSettings, ShareLinks, UsageSettings } from './lazyViews';
 import { MOTIONS, THEMES, type ThemeChoice } from './preferences';
@@ -23,6 +23,8 @@ export type AppSettingsContext = {
   deleting: boolean;
   metadataBusy: boolean;
   closeSettings: () => void;
+  /** Mở trang con của Dữ liệu và kết nối. */
+  openSettingsPage: (page: SettingsSubpage) => void;
   openConversation: (id: string) => Promise<void>;
   removeConversationDraft: (id: string) => void;
   conversationIdRef: RefObject<string | null>;
@@ -41,19 +43,21 @@ export type AppSettingsContext = {
   accountDeleted: () => void;
 };
 
-const settingsLoading = (
-  <div className="settings-loading"><LoadingIndicator label="Đang tải cài đặt" /></div>
-);
-// Mỗi mục tải tệp riêng và có lớp chờ riêng: mục Giao diện không phải đợi tệp của mục Giọng nói.
+// Mã các mục thường đã tải sẵn (loadSettings); lỡ chưa kịp thì hiện khối xám như lúc chờ dữ liệu, không hiện trang trống.
+const settingsLoading = <PendingRows rows={3} />;
+// Mỗi mục tải tệp riêng và có lớp chờ riêng: mục Giao diện không phải đợi tệp của mục Trí nhớ.
 // `active`: mục đang được xem trong hộp đang mở; các mục chỉ tải dữ liệu lúc đó.
 export function renderAppSettings(section: SettingsSection, active: boolean, ctx: AppSettingsContext): ReactNode {
-  const { auth, connectorResult, handleUnauthorized, streaming, deleting, metadataBusy, closeSettings, openConversation, removeConversationDraft,
+  const { auth, connectorResult, handleUnauthorized, streaming, deleting, metadataBusy, closeSettings, openSettingsPage, openConversation, removeConversationDraft,
     conversationIdRef, newConversation, setArchived, refreshConversations, activeProjectRef, refreshProjectChats, theme, setTheme, motion, setMotion, setAuth, signOut, accountDeleted } = ctx;
   switch (section) {
-    case 'ket-noi':
-      return <LazyBoundary><Suspense fallback={settingsLoading}>
-        <ConnectorSettings key={auth.user?.id} open={active} result={connectorResult} onUnauthorized={handleUnauthorized} />
-      </Suspense></LazyBoundary>;
+    case 'du-lieu':
+      return <>
+        <LazyBoundary><Suspense fallback={settingsLoading}>
+          <ConnectorSettings key={auth.user?.id} open={active} result={connectorResult} onUnauthorized={handleUnauthorized} />
+        </Suspense></LazyBoundary>
+        <DataSettings key={`data:${auth.user?.id}`} open={active} onOpenPage={openSettingsPage} onUnauthorized={handleUnauthorized} />
+      </>;
     case 'luu-tru':
       return <LazyBoundary><Suspense fallback={settingsLoading}>
         <ArchivedConversations key={auth.user?.id} open={active} disabled={streaming || deleting || metadataBusy}
@@ -74,24 +78,23 @@ export function renderAppSettings(section: SettingsSection, active: boolean, ctx
       </Suspense></LazyBoundary>;
     case "giao-dien":
       return (
-        <SettingsGroup>
-          <SettingsRow label="Chủ đề" desc="Nền sáng, nền tối, hoặc theo cài đặt của máy.">
-            <Segmented label="Chủ đề" value={theme} options={THEMES} onChange={setTheme} />
-          </SettingsRow>
-          <SettingsRow label="Chuyển động"
-            desc="Hiệu ứng khi mở menu, chuyển trang, hiện câu trả lời và các phần khác. Mượt thì luôn có hiệu ứng, kể cả khi thiết bị bật giảm chuyển động.">
-            <Segmented label="Chuyển động" value={motion} options={MOTIONS} onChange={setMotion} />
-          </SettingsRow>
+        <>
+          <SettingsGroup title="Màu sắc">
+            <SettingsRow label="Chủ đề"><Segmented label="Chủ đề" value={theme} options={THEMES} onChange={setTheme} /></SettingsRow>
+          </SettingsGroup>
+          <SettingsGroup title="Chuyển động">
+            <SettingsRow label="Hiệu ứng"><Segmented label="Hiệu ứng" value={motion} options={MOTIONS} onChange={setMotion} /></SettingsRow>
+          </SettingsGroup>
           <IndicatorSettings />
-        </SettingsGroup>
+        </>
       );
-    case "ho-so":
+    case "ca-nhan-hoa":
       return (
         <LazyBoundary><Suspense fallback={settingsLoading}>
           <ProfileSettings
             key={auth.user?.id}
             open={active}
-            avatar={<AccountAvatar user={auth.user} size={48} />}
+            avatar={<AccountAvatar user={auth.user} size={34} />}
             customAvatar={auth.user?.custom_avatar}
             onAvatarChanged={avatar => setAuth(prev => prev?.user ? { ...prev, user: { ...prev.user, ...avatar } } : prev)}
             onUnauthorized={handleUnauthorized}
@@ -108,33 +111,20 @@ export function renderAppSettings(section: SettingsSection, active: boolean, ctx
           </Suspense></LazyBoundary>} key={auth.user?.id} user={auth.user} disabled={streaming || deleting} onUnauthorized={handleUnauthorized}
           onDeleted={() => { closeSettings(); accountDeleted(); }}>
           <div className="settings-row settings-account">
-            <AccountAvatar user={auth.user} size={40} />
+            <AccountAvatar user={auth.user} size={42} />
             <div className="account-name">
               <strong>{auth.user?.display_name}</strong>{" "}
               <span>{accountLine(auth.user)}</span>
             </div>
-          </div>
-          {auth.user?.provider === 'discord' && <DiscordMemorySettings key={`discord-memory:${auth.user.id}`} open={active} onUnauthorized={handleUnauthorized} />}
-          <SettingsRow label="Hướng dẫn Peto" desc="Cách dùng Trò chuyện, Companion và Peto Agent.">
-            <a className="settings-button settings-link" href="/docs/" target="_blank" rel="noreferrer">
-              Mở hướng dẫn <SettingsIcon name="external" size={14} />
-            </a>
-          </SettingsRow>
-          <SettingsRow
-            label="Đăng xuất"
-            desc="Thoát tài khoản trên trình duyệt này. Hội thoại vẫn còn khi bạn đăng nhập lại."
-          >
-            <button
-              type="button"
-              className="settings-button danger"
-              disabled={streaming}
-              onClick={() => {
-                closeSettings();
-                void signOut();
-              }}
-            >
+            <button type="button" className="settings-button" disabled={streaming}
+              onClick={() => { closeSettings(); void signOut(); }}>
               Đăng xuất
             </button>
+          </div>
+          <SettingsRow label="Hướng dẫn dùng Peto">
+            <a className="settings-button settings-link" href="/docs/" target="_blank" rel="noreferrer" aria-label="Mở hướng dẫn dùng Peto">
+              Mở <SettingsIcon name="external" size={14} />
+            </a>
           </SettingsRow>
         </AccountSettings>
       );
@@ -147,7 +137,8 @@ export function renderAppSettings(section: SettingsSection, active: boolean, ctx
     case "tri-nho":
       return (
         <LazyBoundary><Suspense fallback={settingsLoading}>
-          <MemorySettings open={active} onUnauthorized={handleUnauthorized} companionUsesMemory={!auth.companion_airi} />
+          <MemorySettings open={active} onUnauthorized={handleUnauthorized} companionUsesMemory={!auth.companion_airi}
+            moreSources={auth.user?.provider === 'discord' && <DiscordMemorySettings key={`discord-memory:${auth.user.id}`} open={active} onUnauthorized={handleUnauthorized} />} />
         </Suspense></LazyBoundary>
       );
   }
