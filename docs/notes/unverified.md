@@ -76,10 +76,10 @@ line once it has been tried, and record the result in the area's note file. Paid
 - [x] A real Haiku task with several tool steps through `peto` gets no 400, keeps its thinking and shows titles (checked
   2026-12-24 on `fb2ab6d`) — `agent-gateway.md`, "Claude keeps its thinking between steps, and thinking text for every model".
 - [ ] Whether Sol, Terra and Sonnet send thinking text in Peto Agent, and how the ph app shows it — same section.
-- [ ] After `work-steps-like-claude` is deployed: a real search by Grok, Luna and Haiku shows its query and results in its own
-  row, also when one reply searches twice with a sentence in between — `chat.md`, "Tool steps as rows, like Claude".
-- [ ] After `work-block-like-grok` is deployed: a real Grok search and a real Haiku answer show the block and the fading words
-  smoothly, also on a phone; on Safari, the text being read stays put when the block closes — `chat.md`, "Work block shaped like Grok".
+- [x] A real Grok search shows its queries and results in one row, and Grok and Haiku show the new block with fading words
+  (checked 2026-12-24 on `91ee2bf`) — `chat.md`, "Two fixes from the first real turns of the new block".
+- [ ] The new block with a real search by Luna or Haiku, on a real phone, and on Safari: the text being read stays put when the
+  block closes — `chat.md`, "Work block shaped like Grok".
 - [x] Deep research with real Grok (checked 2026-12-06 on `3cfce71`): plan in 9 s, run 2 min 18 s, report about 1,000
   words under the output cap, citations drawn, about 0.43 USD per run; the report did not compute the answer, traced to
   source numbering — `chat.md`, "Deep research tried live; cited sources numbered first".
