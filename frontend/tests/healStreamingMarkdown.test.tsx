@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { ChatMessage } from '../src/features/chat/ChatMessage';
 import { healStreamingMarkdown } from '../src/features/chat/healStreamingMarkdown';
@@ -75,7 +75,7 @@ describe('câu trả lời đang chạy hiện Markdown viết dở', () => {
 
   it('chữ đậm chưa đóng hiện đậm ngay, không có dấu sao thô', () => {
     const box = show('Mở đầu.\n\nĐây là **chữ đậm', true);
-    expect(screen.getByText('chữ đậm').tagName).toBe('STRONG');
+    expect(box.querySelector('strong')!.textContent).toBe('chữ đậm');
     expect(box.textContent).not.toContain('**');
   });
 

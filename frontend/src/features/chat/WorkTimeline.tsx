@@ -1,23 +1,25 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { WorkLog, WorkStep } from '../../shared/api/api';
-import { normalizeWeb, type WebActivity } from './sourceActivity';
+import { normalizeWeb } from './sourceActivity';
 import WorkIndicator, { tetrisMode } from './indicator/WorkIndicator';
 import { Chevron, WorkRow } from './WorkRows';
-import { assignCalls, clock, duration, headline, QUIET, thoughts, toolSummary } from './workText';
+import { assignCalls, duration, failedLabel, isTask, QUIET, thoughts } from './workText';
 
-// Khối suy nghĩ + làm việc kiểu Claude (chủ dự án chọn ngày 24/12/2026 từ ba mẫu chạy được; trước đó là Dòng thời gian mở
-// sẵn, 5/10/2026). Đang chạy: một dòng nói Peto đang nghĩ hay làm gì, có đồng hồ và chỉ báo. Xong: dòng đó giữ ý cuối. Bấm
-// một lần là thấy cả khung, mỗi việc một hàng (WorkRows.tsx). Lượt có dùng công cụ thì dòng đầu kể các việc đã làm. Lượt hỏng
-// mà chưa có chữ thì khung và lý do lỗi mở sẵn.
+// Khối suy nghĩ + làm việc, dáng của Grok (chủ dự án chọn ngày 24/12/2026 sau khi quay thử grok.com; trước đó cùng ngày là
+// một dòng kiểu Claude, dòng đầu hay dài vì mang ý suy nghĩ của Grok):
+// - Mới nghĩ: một hàng ngắn có chỉ báo.
+// - Bắt đầu làm việc: "Đang làm · 5 giây", vạch ngang, các việc xếp dần ở dưới, mở sẵn.
+// - Xong: gập lại còn "Đã suy nghĩ 7 giây", bấm để mở. Không có gì để xem thì không hiện gì.
+// Lượt dừng mà chưa có chữ thì các hàng và lý do lỗi mở sẵn.
 
 /** "Đang tìm trên web…" → "Đã tìm trên web", như máy chủ làm khi một bước xong. */
-const doneLabel = (label: string) => label.replace(/…$/, '').replace(/^Đang /, 'Đã ');
+const pastLabel = (label: string) => label.replace(/…$/, '').replace(/^Đang /, 'Đã ');
 
 /** Không nhận được bản chốt từ máy chủ (mất kết nối, bấm Dừng): tự đóng các bước còn dở theo đồng hồ trình duyệt. */
 export function closeWork(work: WorkLog | undefined, complete: boolean, ms: number): WorkLog | undefined {
   if (!work) return work;
   const steps = work.steps.filter(step => step.kind !== 'wait').map(step => step.state !== 'live' ? step : complete
-    ? { ...step, state: 'done' as const, end: Math.max(step.start, ms), label: doneLabel(step.label) }
+    ? { ...step, state: 'done' as const, end: Math.max(step.start, ms), label: pastLabel(step.label) }
     : { ...step, state: 'stopped' as const, end: Math.max(step.start, ms) });
   const { web: rawWeb, ...rest } = work;
   const activity = normalizeWeb(rawWeb);
@@ -38,74 +40,58 @@ function useElapsed(live: boolean, startedAt?: number) {
   return live && startedAt != null ? Math.max(0, now - startedAt) : 0;
 }
 
-/** Dòng đầu lúc đang chạy: ý đang nghĩ, hoặc việc đang làm kèm từ khóa đang tìm. */
-function liveTitle(steps: WorkStep[], web: WebActivity | undefined) {
-  const step = steps.filter(item => item.state === 'live' && item.kind !== 'note').at(-1);
-  if (!step) return doneTitle(steps) ?? (steps.length ? 'Đang trả lời' : 'Đang làm');
-  if (step.kind === 'think') {
-    const thought = thoughts(step.summary, true).at(-1);
-    if (thought) return headline(thought.title, true);
-    const before = steps.slice(0, steps.indexOf(step)).filter(item => item.kind !== 'think' && item.kind !== 'note').at(-1);
-    return before?.kind === 'search' && before.state === 'done' && before.detail ? `Đang đọc ${before.detail}` : 'Đang suy nghĩ';
-  }
-  const query = step.kind === 'search' ? web?.calls.filter(call => call.state === 'live' && call.queries.length).at(-1)?.queries[0] : '';
-  return step.label.replace(/…$/, '') + (query ? `: ${query}` : '');
+/** Chữ khi Peto đang nghĩ mà chưa có ý nào ngắn: ngay sau lần tìm web thì là đang đọc nguồn. */
+function thinkingLabel(steps: WorkStep[], step: WorkStep) {
+  const at = steps.indexOf(step);
+  const before = (at < 0 ? steps : steps.slice(0, at)).filter(item => item.kind !== 'note').at(-1);
+  return before?.kind === 'search' && before.state === 'done' && before.detail ? `Đang đọc ${before.detail}` : 'Đang suy nghĩ';
 }
 
-/** Dòng đầu khi đã nghĩ và làm xong (kể cả lúc đang viết câu trả lời): các việc đã làm; không dùng công cụ thì ý cuối. */
-function doneTitle(steps: WorkStep[]) {
-  const tools = toolSummary(steps);
-  if (tools) return tools;
-  // Có thử mà không việc nào xong: nói thẳng là hỏng, đừng để ý suy nghĩ che mất.
-  const failed = steps.filter(step => step.state === 'failed').at(-1);
-  if (failed) return failed.label;
-  const thought = steps.flatMap(step => step.kind === 'think' ? thoughts(step.summary) : []).at(-1);
-  if (thought) return headline(thought.title, false);
-  return steps.filter(step => !QUIET.has(step.kind) && step.kind !== 'note').at(-1)?.label;
-}
-
-/** "Đã suy nghĩ 5 giây, làm trong 7 giây": dòng cuối trong khung, khi đã xong. */
-function summaryLine(work: WorkLog) {
-  const thinking = work.steps.reduce((sum, step) => step.kind === 'think' ? sum + (step.end ?? step.start) - step.start : sum, 0);
-  const total = `${work.complete === false ? 'dừng sau' : 'làm trong'} ${duration(work.ms)}`;
-  return thinking >= 1000 ? `Đã suy nghĩ ${duration(thinking)}, ${total}` : `Đã ${total}`;
-}
-
-function WorkBox({ work, live, elapsed, showProblems }: { work: WorkLog; live: boolean; elapsed: number; showProblems: boolean }) {
-  const web = useMemo(() => normalizeWeb(work.web), [work.web]);
-  const lookups = useMemo(() => assignCalls(work.steps, web), [work.steps, web]);
-  return <div className="work-box"><ol className="work-timeline">
-    {work.steps.map(step => <WorkRow key={step.id} step={step} elapsed={elapsed} lookup={lookups.get(step.id)} showProblems={showProblems} />)}
-    {!live && <li className="work-total">{summaryLine(work)}</li>}
-  </ol></div>;
+/** Thời gian tới khi xong việc cuối, không tính lúc viết câu trả lời (như "Thought for 9s" của Grok). */
+function doneLabel(work: WorkLog, stopped: boolean) {
+  if (stopped) return `Đã dừng sau ${duration(work.ms)}`;
+  const ms = Math.max(0, ...work.steps.map(step => step.end ?? step.start));
+  return `${work.steps.some(step => step.kind === 'think') ? 'Đã suy nghĩ' : 'Đã làm trong'} ${duration(ms)}`;
 }
 
 export default function WorkTimeline({ work, live, startedAt, answering }: {
   work: WorkLog; live: boolean; startedAt?: number; answering: boolean;
 }) {
   const elapsed = useElapsed(live, startedAt);
-  const stopped = !live && work.complete === false;
   const [choice, setChoice] = useState<boolean | null>(null);
-  // Xong lượt thì thu lại như mặc định, kể cả khi người dùng đã mở khối lúc đang chạy.
-  useEffect(() => { if (!live) setChoice(null); }, [live]);
+  const web = useMemo(() => normalizeWeb(work.web), [work.web]);
+  const lookups = useMemo(() => assignCalls(work.steps, web), [work.steps, web]);
+  const { steps } = work;
+  const busy = steps.filter(step => step.state === 'live' && step.kind !== 'note').at(-1);
+  const tasks = steps.some(isTask);
+
+  // Còn chạy và còn gì để theo dõi: chỉ nghĩ mà đã bắt đầu trả lời thì coi như xong phần này.
+  if (live && (tasks || busy || !answering)) {
+    // Giữa hai bước chưa có bước nào chạy: Peto vẫn đang nghĩ.
+    const waiting: WorkStep | null = busy || answering ? null
+      : { id: 'idle', kind: 'think', label: 'Đang suy nghĩ…', state: 'live', start: Math.max(0, ...steps.map(step => step.end ?? step.start)) };
+    // Lần nghĩ đã xong tạm ẩn cho gọn; xong lượt mở khối ra thì có đủ.
+    const shown = [...steps.filter(step => step.kind === 'note' || step.state === 'live' || isTask(step)), ...(waiting ? [waiting] : [])];
+    const current = busy ?? waiting;
+    return <div className="work-log">
+      {tasks && <div className="work-head static">Đang làm · <span className="work-clock">{duration(elapsed)}</span></div>}
+      <ol className={`work-timeline${tasks ? ' work-lined' : ''}`}>{shown.map(step => <WorkRow key={step.id} step={step} elapsed={elapsed}
+        lookup={lookups.get(step.id)} showProblems={false} thinking={step === current ? thinkingLabel(steps, step) : undefined}
+        indicator={step === current ? <WorkIndicator mode={tetrisMode(step.kind)} /> : undefined} />)}</ol>
+    </div>;
+  }
+
+  if (steps.every(step => QUIET.has(step.kind) && step.state !== 'stopped' && !thoughts(step.summary).length)) return null;
+  const stopped = !live && work.complete === false;
   const open = choice ?? (stopped && !answering);
-  const steps = work.steps;
-  const label = live ? liveTitle(steps, work.web) : stopped ? `Đã dừng sau ${duration(work.ms)}` : doneTitle(steps) ?? `Đã làm trong ${duration(work.ms)}`;
-  const title = <>
-    {/* key: chữ đổi thì dòng mới hiện dần vào, thay vì đổi cái rụp. */}
-    <span key={label} className={`work-title${live && !answering ? ' work-shimmer' : ''}${stopped ? ' work-stopped' : ''}`}>{label}</span>
-    {live && <span className="work-clock" aria-hidden="true">{clock(elapsed)}</span>}
-  </>;
-  // Lượt còn chạy: hình động theo Cài đặt → Giao diện đứng đầu dòng (27/11/2026).
-  const current = steps.filter(step => step.state === 'live' && step.kind !== 'note').at(-1);
-  const indicator = live ? <WorkIndicator mode={tetrisMode(current?.kind, answering)} /> : null;
-  // Không có gì để xem thêm (model không gửi chữ suy nghĩ và không dùng công cụ): dòng chữ thường, không bấm được.
-  const empty = steps.every(step => QUIET.has(step.kind) && step.state !== 'stopped' && !thoughts(step.summary, live).length);
-  if (empty) return <div className="work-log"><div className="work-head static">{indicator}{title}</div></div>;
+  const failed = stopped ? '' : failedLabel(steps);
   return <div className="work-log">
     <button type="button" className="work-head" aria-expanded={open} onClick={() => setChoice(!open)}>
-      {indicator}{title}<Chevron open={open} />
+      <span className={stopped ? 'work-stopped' : undefined}>{doneLabel(work, stopped)}</span>
+      {failed && <> <span className="work-tag">{failed}</span></>}
+      <Chevron open={open} />
     </button>
-    {open && <WorkBox work={work} live={live} elapsed={elapsed} showProblems={stopped && !answering} />}
+    {open ? <ol className="work-timeline work-lined">{steps.map(step => <WorkRow key={step.id} step={step} elapsed={elapsed}
+      lookup={lookups.get(step.id)} showProblems={stopped && !answering} />)}</ol> : <div className="work-lined" />}
   </div>;
 }

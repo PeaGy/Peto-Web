@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { mockPeto, noPageOverflow, openSidebar } from './fixtures';
 
-// Chỉ báo đang làm (27/11/2026): hình động đứng đầu dòng của khối suy nghĩ khi lượt còn chạy, chọn ở Cài đặt → Giao diện
+// Chỉ báo đang làm (27/11/2026): hình động đứng đầu hàng đang chạy của khối suy nghĩ, chọn ở Cài đặt → Giao diện
 // (Machine Love - 1 mặc định, Machine Love - 2, Tetris) cùng cỡ. Luồng /api/chat giả chạy trong trang: nghĩ, rồi tìm web,
 // rồi đứng chờ tới khi test cho xong, để kiểm được lúc đang chạy.
 
@@ -55,11 +55,11 @@ async function send(page: Page) {
   await composer.press('Enter');
 }
 
-test('mặc định Machine Love - 1: Peto đứng đầu dòng khi lượt chạy, xong thì chỉ còn chữ và mũi tên', async ({ page }, info) => {
+test('mặc định Machine Love - 1: Peto đứng đầu hàng đang chạy, xong thì chỉ còn chữ và mũi tên', async ({ page }, info) => {
   await setup(page);
   await send(page);
-  const head = page.locator('.bubble.assistant .work-head').last();
-  const indicator = head.locator('.work-indicator');
+  const block = page.locator('.bubble.assistant .work-log').last();
+  const indicator = block.locator('.work-indicator');
   await expect(indicator).toHaveAttribute('data-indicator', 'machine-love-1');
   const box = (await indicator.boundingBox())!;
   expect(box.width).toBe(20);
@@ -76,8 +76,8 @@ test('mặc định Machine Love - 1: Peto đứng đầu dòng khi lượt ch�
   await finish(page);
   await expect.poll(() => phase(page)).toBe('done');
   await expect(page.getByText('Xong rồi nè.')).toBeVisible();
-  await expect(head.locator('.work-indicator')).toHaveCount(0);
-  await expect(head.locator('.work-chevron')).toHaveCount(1);
+  await expect(block.locator('.work-indicator')).toHaveCount(0);
+  await expect(block.locator('.work-head .work-chevron')).toHaveCount(1);
   await noPageOverflow(page);
 });
 
@@ -102,7 +102,7 @@ test('chọn Tetris cỡ Lớn trong Cài đặt: hình thử đổi ngay, Tetri
   await expect(settings).toBeHidden();
 
   await send(page);
-  const indicator = page.locator('.bubble.assistant .work-head .work-indicator').last();
+  const indicator = page.locator('.bubble.assistant .work-row .work-indicator').last();
   await expect(indicator).toHaveAttribute('data-indicator', 'tetris');
   await expect(indicator).toHaveAttribute('data-mode', 'autoplay');
   expect((await indicator.boundingBox())!.width).toBe(24);
@@ -119,7 +119,7 @@ test('chọn Tetris cỡ Lớn trong Cài đặt: hình thử đổi ngay, Tetri
 test('Machine Love - 2 theo màu chữ: giao diện sáng vẽ đen như ảnh GIF, tối vẽ sáng', async ({ page }) => {
   await setup(page, { 'peto-indicator': 'machine-love-2' });
   await send(page);
-  const indicator = page.locator('.bubble.assistant .work-head .work-indicator').last();
+  const indicator = page.locator('.bubble.assistant .work-row .work-indicator').last();
   await expect(indicator).toHaveAttribute('data-indicator', 'machine-love-2');
   // Điểm ảnh đậm nhất trên canvas: theo --text của giao diện.
   const brightest = () => indicator.evaluate((canvas: HTMLCanvasElement) => {

@@ -30,6 +30,8 @@ vi.mock('../src/shared/api/api', async (original) => ({
 
 const conversation = (id: string): api.Conversation => ({ id, title: id, created_at: 0, updated_at: 0, message_count: 2 });
 const row = (content: string): api.Message => ({ role: 'user', content });
+// Câu trả lời đang chạy nằm trong từng `span` một từ (fadeWords.ts): so chữ của cả đoạn.
+const written = (text: string) => (_: string, node: Element | null) => node?.tagName === 'P' && node.textContent === text;
 const deferred = <T,>() => {
   let resolve!: (value: T) => void;
   let reject!: (reason: unknown) => void;
@@ -134,7 +136,7 @@ describe('soạn tiếp trong lúc Peto trả lời', () => {
     const input = screen.getByLabelText('Nhắn cho Peto') as HTMLTextAreaElement;
     fireEvent.change(input, { target: { value: 'Câu đầu' } });
     fireEvent.click(screen.getByRole('button', { name: 'Gửi', exact: true }));
-    await screen.findByText('Câu trả lời dở');
+    await screen.findByText(written('Câu trả lời dở'));
     fireEvent.change(input, { target: { value: 'Nháp mới cần giữ' } });
     if (outcome === 'dừng') fireEvent.click(screen.getByRole('button', { name: 'Dừng', exact: true }));
     else await act(async () => { callbacks.onError?.('Dịch vụ đang bận'); done.resolve(); });
@@ -440,12 +442,12 @@ it('ID đến muộn ở Imagine không kéo về Chat; quay lại tiếp tục 
   await act(async () => meta.resolve());
   expect(window.location.pathname).toBe('/imagine');
   fireEvent.click(screen.getByRole('button', { name: 'Trò chuyện', exact: true }));
-  await screen.findByText('Phần đang nhận');
+  await screen.findByText(written('Phần đang nhận'));
   expect(window.location.pathname).toBe('/chat/C');
   expect(api.getMessages).not.toHaveBeenCalled();
   expect(signal?.aborted).toBe(false);
   await act(async () => done.resolve());
-  await screen.findByText('Phần đang nhận và phần cuối');
+  await screen.findByText(written('Phần đang nhận và phần cuối'));
   expect(api.sendMessage).toHaveBeenCalledOnce();
 });
 
@@ -466,7 +468,7 @@ it('đổi URL bằng history khi đang trả lời không hủy luồng hoặc 
   await screen.findByText('Lịch sử A');
   fireEvent.change(screen.getByLabelText('Nhắn cho Peto'), { target: { value: 'Tin tiếp theo' } });
   fireEvent.click(screen.getByRole('button', { name: 'Gửi', exact: true }));
-  await screen.findByText('Phần đầu');
+  await screen.findByText(written('Phần đầu'));
   const visit = (path: string) => act(() => {
     history.pushState(history.state, '', path);
     window.dispatchEvent(new PopStateEvent('popstate', { state: history.state }));
@@ -474,10 +476,10 @@ it('đổi URL bằng history khi đang trả lời không hủy luồng hoặc 
   visit('/chat/B');
   await screen.findByText('Lịch sử B');
   act(() => handlers.onDelta?.(' và phần sau'));
-  expect(screen.queryByText('Phần đầu và phần sau')).toBeNull();
+  expect(screen.queryByText(written('Phần đầu và phần sau'))).toBeNull();
   expect(signal?.aborted).toBe(false);
   visit('/chat/A');
-  await screen.findByText('Phần đầu và phần sau');
+  await screen.findByText(written('Phần đầu và phần sau'));
   expect(api.getMessages).toHaveBeenCalledTimes(2);
   await act(async () => done.resolve());
   expect(api.sendMessage).toHaveBeenCalledOnce();
@@ -513,7 +515,7 @@ it('Back rồi Forward trước khi có ID vẫn giữ tin đầu đang chờ m�
   expect(window.location.pathname).toBe('/');
   expect(signal?.aborted).toBe(false);
   await act(async () => meta.resolve());
-  await screen.findByText('Câu trả lời mới');
+  await screen.findByText(written('Câu trả lời mới'));
   expect(window.location.pathname).toBe('/chat/C');
   expect(api.getMessages).toHaveBeenCalledTimes(2);
   await act(async () => done.resolve());
@@ -531,7 +533,7 @@ it('quay lại luồng đang chạy rồi gặp lỗi vẫn thử lại đúng t
   await openApp();
   fireEvent.change(screen.getByLabelText('Nhắn cho Peto'), { target: { value: 'Câu cần thử lại' } });
   fireEvent.click(screen.getByRole('button', { name: 'Gửi', exact: true }));
-  await screen.findByText('Phần trả lời dở');
+  await screen.findByText(written('Phần trả lời dở'));
   const visit = (path: string) => act(() => {
     history.pushState(history.state, '', path);
     window.dispatchEvent(new PopStateEvent('popstate', { state: history.state }));
@@ -541,7 +543,7 @@ it('quay lại luồng đang chạy rồi gặp lỗi vẫn thử lại đúng t
   act(() => handlers.onError?.('Dịch vụ tạm lỗi trong chat A'));
   expect(screen.queryByText('Dịch vụ tạm lỗi trong chat A')).toBeNull();
   visit('/chat/A');
-  await screen.findByText('Phần trả lời dở');
+  await screen.findByText(written('Phần trả lời dở'));
   await screen.findByText('Dịch vụ tạm lỗi trong chat A');
   await act(async () => done.resolve());
   const retry = screen.getByRole('button', { name: 'Thử lại', exact: true });
@@ -661,11 +663,11 @@ it('chủ động dừng câu đang trả lời không tự đồng bộ hoặc 
   await openApp();
   fireEvent.change(screen.getByLabelText('Nhắn cho Peto'), { target: { value: 'Tin cần dừng' } });
   fireEvent.click(screen.getByRole('button', { name: 'Gửi', exact: true }));
-  await screen.findByText('Phần cần giữ');
+  await screen.findByText(written('Phần cần giữ'));
   fireEvent.click(screen.getByRole('button', { name: 'Dừng', exact: true }));
   // Như Grok: ghi ngay trong bong bóng trả lời, không còn dòng báo trên ô nhắn.
   await screen.findByText('Đã dừng theo yêu cầu của bạn.');
-  expect(screen.getByText('Phần cần giữ')).toBeTruthy();
+  expect(screen.getByText(written('Phần cần giữ'))).toBeTruthy();
   expect(screen.queryByText('Đã dừng. Phần đã trả lời được giữ lại.')).toBeNull();
   expect(api.getMessages).not.toHaveBeenCalled();
   expect(screen.queryByText('Đang kiểm tra phần trả lời đã lưu…')).toBeNull();
@@ -1262,16 +1264,13 @@ describe('Sending and stopping', () => {
     await openApp();
     fireEvent.change(screen.getByPlaceholderText('Nhắn cho Peto…'), {target: {value: 'Giải giúp'}});
     fireEvent.click(screen.getByRole('button', {name:'Gửi', exact:true}));
-    // Đang chạy: một dòng là ý mới nhất, đồng hồ chạy cạnh chữ, khung còn đóng.
+    // Mới nghĩ: một hàng mang ý mới nhất, chưa có dòng "Đang làm".
     expect((await screen.findByRole('button', {name: 'Checking the math'})).getAttribute('aria-expanded')).toBe('false');
-    expect(document.querySelector('.work-clock')?.textContent).toMatch(/^\d+:\d\d$/);
+    expect(document.querySelector('.work-head')).toBeNull();
     await act(async () => reply.resolve());
     await screen.findByText('Kết quả là 4.');
     expect(document.querySelector('.work-timeline')).toBeNull();
-    // Lượt vừa xong thì nhật ký tự thu lại trong useEffect; bấm trước lúc đó thì lần bấm bị xóa mất.
-    await act(async () => {});
-    fireEvent.click(screen.getByRole('button', {name: 'Đã tìm trên web'}));
-    expect(screen.getByText('Đã suy nghĩ 4 giây, làm trong 8 giây')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', {name: 'Đã suy nghĩ 6 giây'}));
     expect(screen.queryByText('The user wants 2 + 2.')).toBeNull();
     fireEvent.click(screen.getByRole('button', {name: 'Checking the math'}));
     expect(screen.getByText('The user wants 2 + 2.')).toBeTruthy();
@@ -1292,7 +1291,7 @@ describe('Sending and stopping', () => {
     fireEvent.click(screen.getByRole('button', {name:'Gửi', exact:true}));
     await screen.findByText('Lỗi ở dòng 19.996.');
     await act(async () => {});
-    fireEvent.click(screen.getByRole('button', {name: 'Đã tra trong tệp'}));
+    fireEvent.click(screen.getByRole('button', {name: 'Đã làm trong 1 giây'}));
     expect(screen.getByText('Đã tìm “ERROR” trong app.log: 2 dòng khớp')).toBeTruthy();
     expect(screen.getAllByText('Đã đọc app.log, dòng 19.990–20.000')).toHaveLength(1);
     expect(screen.queryByText('Đang tìm “ERROR” trong app.log…')).toBeNull();
@@ -1332,14 +1331,13 @@ describe('Sending and stopping', () => {
     await openApp();
     fireEvent.change(screen.getByLabelText('Nhắn cho Peto'), {target: {value: 'Đọc repo'}});
     fireEvent.click(screen.getByRole('button', {name: 'Gửi', exact: true}));
-    fireEvent.click(await screen.findByRole('button', {name: 'Đang đọc GitHub · 10 mục đã đọc · 2 mục chưa đọc được'}));
-    const step = document.querySelector('.work-row-toggle')!;
+    const step = await screen.findByRole('button', {name: 'Đang đọc GitHub 10 mục đã đọc · 2 mục chưa đọc được'});
     expect(step.getAttribute('aria-expanded')).toBe('false');
     expect(screen.queryByText(issue)).toBeNull();
     await act(async () => reply.resolve());
     await screen.findByText('Đã khảo sát các tệp đọc được.');
     await act(async () => {});
-    fireEvent.click(screen.getByRole('button', {name: 'Đã đọc GitHub'}));
+    fireEvent.click(screen.getByRole('button', {name: 'Đã làm trong 5 giây'}));
     fireEvent.click(screen.getByRole('button', {name: 'Đọc GitHub 11 mục đã đọc · 2 mục chưa đọc được 5 giây'}));
     expect(screen.getByText(issue)).toBeTruthy();
   });
@@ -1419,7 +1417,7 @@ describe('Sending and stopping', () => {
     fireEvent.change(screen.getByPlaceholderText('Nhắn cho Peto…'), {target: {value: 'Xin chào'}});
     fireEvent.click(screen.getByRole('button', {name:'Gửi', exact:true}));
     await screen.findByText('Câu trả lời chưa hoàn tất');
-    expect(screen.getByText('Phần đầu')).toBeTruthy();
+    expect(screen.getByText(written('Phần đầu'))).toBeTruthy();
     expect(document.querySelectorAll('.bubble.user').length).toBe(1);
   });
 });

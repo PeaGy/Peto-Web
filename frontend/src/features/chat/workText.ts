@@ -56,12 +56,12 @@ export function thoughts(summary: string | undefined, writing = false): Thought[
   return list;
 }
 
-/** Một ý làm dòng đầu của khối: bỏ dấu chấm cuối; lượt đã xong thì bỏ cả "Đang" ("Đang so bảng." → "So bảng"). */
-export function headline(title: string, live: boolean) {
-  const text = title.replace(/[.:…]+$/, '').trim();
-  if (live) return text;
-  const rest = text.replace(/^Đang\s+/i, '');
-  return rest === text || !rest ? text : rest.charAt(0).toLocaleUpperCase('vi') + rest.slice(1);
+/** Ý dài hơn chừng này thì không làm chữ của hàng: dòng luôn gọn như Grok (862 lượt thật: 37% số ý ngắn tới mức này). */
+const SHORT_THOUGHT = 50;
+
+/** Ý ngắn mới nhất, bỏ dấu câu cuối; không có ý nào ngắn thì rỗng. Các ý dài vẫn đọc được khi mở hàng. */
+export function shortThought(list: Thought[]) {
+  return list.map(thought => thought.title.replace(/[.:…]+$/, '').trim()).filter(title => title && title.length <= SHORT_THOUGHT).at(-1) ?? '';
 }
 
 export const stoppedLabel = (label: string) => `Đã dừng khi ${label.replace(/^Đang /, 'đang ').replace(/…$/, '')}`;
@@ -69,24 +69,13 @@ export const stoppedLabel = (label: string) => `Đã dừng khi ${label.replace(
 /** Bước không có gì để xem khi thiếu chữ suy nghĩ. */
 export const QUIET = new Set<WorkStep['kind']>(['think', 'wait']);
 
-/** Việc đã làm bằng công cụ, để gộp vào dòng đầu. Tệp người dùng gửi kèm (read) và bước soạn (compose) không tính. */
-function toolPhrase(step: WorkStep) {
-  if (step.state !== 'done') return '';
-  if (step.kind === 'search') return 'tìm trên web';
-  if (step.kind === 'page') return 'đọc trang';
-  if (step.kind === 'code') return 'chạy mã';
-  if (step.kind === 'github') return 'đọc GitHub';
-  if (step.kind === 'chats') return 'tìm trong cuộc trò chuyện cũ';
-  if (step.kind === 'lookup') return /lịch sử/.test(step.label) ? 'đối chiếu lịch sử' : 'tra trong tệp';
-  if (step.kind !== 'tool') return '';
-  const file = /^Đã (sửa|tạo) /.exec(step.label);
-  return file ? `${file[1]} tệp` : step.label.replace(/^Đã /, '');
-}
+/** Bước là một việc (đọc tệp, tìm web, chạy mã…), không phải suy nghĩ hay câu dẫn. */
+export const isTask = (step: WorkStep) => !QUIET.has(step.kind) && step.kind !== 'note';
 
-/** "Đã tìm trên web, chạy mã, sửa tệp"; không có việc nào xong thì rỗng. */
-export function toolSummary(steps: WorkStep[]) {
-  const phrases = [...new Set(steps.map(toolPhrase).filter(Boolean))];
-  return phrases.length ? `Đã ${phrases.join(', ')}` : '';
+/** Mọi việc bằng công cụ đều hỏng: chữ báo hỏng cho dòng đầu, để khối gập lại vẫn cho biết. */
+export function failedLabel(steps: WorkStep[]) {
+  const tools = steps.filter(step => isTask(step) && step.kind !== 'read' && step.kind !== 'compose');
+  return tools.some(step => step.state !== 'failed') ? '' : tools.at(-1)?.label ?? '';
 }
 
 /** Các lần tra cứu của một bước, và nguồn không thuộc lần nào. */
@@ -143,13 +132,14 @@ function failure(label: string): [string, string] {
 export function rowText(step: WorkStep, lookup?: StepLookup): RowText {
   const live = step.state === 'live';
   const [verb, tag] = step.state === 'failed' ? failure(step.label)
-    : [step.state === 'stopped' ? stoppedLabel(step.label) : step.label, undefined];
+    : [step.state === 'stopped' ? stoppedLabel(step.label) : step.label.replace(/…$/, ''), undefined];
   if (step.kind === 'search') {
     const queries = [...new Set(lookup?.groups.flatMap(group => group.call.queries) ?? [])];
     if (!queries.length) return { verb, meta: step.detail, tag };
-    // Đang tìm thì hiện từ khóa mới nhất; xong thì từ khóa đầu.
-    return { verb: verb.replace(/ · (?:lần )?\d+(?: lần)?…?$|…$/, ''), subject: live ? queries.at(-1) : queries[0],
-      meta: !live && queries.length > 1 ? `và ${queries.length - 1} từ khóa khác` : undefined, tag };
+    const more = queries.length > 1 ? `và ${queries.length - 1} từ khóa khác` : '';
+    // Đang tìm thì hiện từ khóa mới nhất; xong thì từ khóa đầu và số nguồn.
+    return { verb: verb.replace(/ · (?:lần )?\d+(?: lần)?$/, ''), subject: live ? queries.at(-1) : queries[0],
+      meta: live ? undefined : [more, step.detail].filter(Boolean).join(' · ') || undefined, tag };
   }
   if (step.kind === 'page') {
     const pages = [...new Set(lookup?.groups.map(({ call, sources }) => sources[0]?.title ?? (call.url ? sourceHost(call.url) : '')).filter(Boolean) ?? [])];

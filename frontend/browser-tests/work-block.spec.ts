@@ -1,14 +1,14 @@
 import { expect, test, type Page } from '@playwright/test';
 import { mockPeto, noPageOverflow } from './fixtures';
 
-// Khối suy nghĩ + làm việc kiểu Claude (24/12/2026): một dòng nói Peto đang nghĩ gì, bấm mở khung có từng ý và từng việc.
+// Khối suy nghĩ + làm việc, dáng của Grok (24/12/2026): đang làm thì các việc xếp dần dưới dòng đầu, xong thì gập còn một dòng.
 
 type Gate = Window & { gate: { open: (name: string) => void; wait: (name: string) => Promise<void> } };
 const open = (page: Page, name: string) => page.evaluate(step => (window as unknown as Gate).gate.open(step), name);
 
-async function start(page: Page) {
+async function start(page: Page, tail = 'hồi đầu tháng 10.') {
   await mockPeto(page);
-  await page.addInitScript(() => {
+  await page.addInitScript((tail: string) => {
     const opened = new Set<string>();
     const gate = { open: (name: string) => { opened.add(name); },
       wait: async (name: string) => { while (!opened.has(name)) await new Promise(resolve => setTimeout(resolve, 20)); } };
@@ -41,67 +41,96 @@ async function start(page: Page) {
         const web = { version: 1, sources, calls: [{ id: 'q1', kind: 'search', queries: ['grok bản mới nhất'], state: 'done', source_urls: sources.map(item => item.url) }] };
         send({ type: 'source_activity', web });
         for (const step of [search, code, failed, last]) send({ type: 'step', step });
-        send({ type: 'delta', text: 'Bản chính gần nhất ra hồi đầu tháng 10.' });
+        send({ type: 'delta', text: 'Bản chính gần nhất ra ' });
+        await gate.wait('write');
+        send({ type: 'delta', text: tail });
+        await gate.wait('end');
         send({ type: 'work', work: { ms: 8200, complete: true, steps: [think, search, code, failed, last], web } });
         send({ type: 'done', message_id: 202 });
         controller.close();
       } });
       return new Response(stream, { headers: { 'content-type': 'text/event-stream' } });
     };
-  });
+  }, tail);
   await page.goto('/');
   const composer = page.getByLabel('Nhắn cho Peto', { exact: true });
   await composer.fill('Lâu rồi Grok chưa có model mới nhỉ?');
   await composer.press('Enter');
 }
 
-test('dòng đầu đổi theo việc Peto đang nghĩ, xong giữ ý cuối, bấm mở khung thấy đủ các việc', async ({ page }, info) => {
+test('mới nghĩ là một hàng, có việc thì xếp dần dưới "Đang làm", xong gập còn một dòng, bấm mở thấy đủ', async ({ page }, info) => {
   await start(page);
-  const head = page.locator('.bubble.assistant .work-head').last();
-  const title = head.locator('.work-title');
-  await expect(title).toHaveText('Đang suy nghĩ');
+  const block = page.locator('.bubble.assistant .work-log').last();
+  const rows = block.locator('.work-item');
+  await expect(rows).toHaveText(['Đang suy nghĩ']);
   await open(page, 'think');
-  await expect(title).toHaveText('Đang xem lần ra mắt gần nhất của Grok');
-  await expect(head).toHaveAttribute('aria-expanded', 'false');
-  await expect(head.locator('.work-clock')).toBeVisible();
+  await expect(rows).toHaveText(['Đang xem lần ra mắt gần nhất của Grok']);
+  await expect(block.locator('.work-head')).toHaveCount(0);
+  await expect(rows.locator('.work-indicator')).toBeVisible();
   await page.screenshot({ path: info.outputPath('1-dang-nghi.png') });
   await open(page, 'search');
-  await expect(title).toHaveText('Đang tìm trên web: grok bản mới nhất');
-  await head.click();
-  await expect(page.locator('.work-box')).toBeVisible();
-  await page.screenshot({ path: info.outputPath('2-dang-tim-mo-khung.png') });
+  await expect(rows).toHaveText(['Đang tìm trên web grok bản mới nhất']);
+  const head = block.locator('.work-head');
+  await expect(head).toHaveText(/^Đang làm · \d+ giây$/);
+  await page.screenshot({ path: info.outputPath('2-dang-tim.png') });
   await open(page, 'done');
+  // Đang viết: các việc vẫn mở, từ mới hiện dần, từ cũ giữ nguyên.
+  await expect(page.locator('.fade-word')).toHaveText(['Bản', 'chính', 'gần', 'nhất', 'ra']);
+  await expect(rows).toHaveCount(3);
+  await page.screenshot({ path: info.outputPath('3-dang-viet.png') });
+  await page.locator('.fade-word').first().evaluate(node => { (node as HTMLElement).dataset.cu = '1'; });
+  await open(page, 'write');
+  await expect(page.locator('.fade-word')).toHaveCount(9);
+  await expect(page.locator('.fade-word').first()).toHaveAttribute('data-cu', '1');
+  await open(page, 'end');
+  await expect(page.locator('.fade-word')).toHaveCount(0);
   await expect(page.getByText('Bản chính gần nhất ra hồi đầu tháng 10.', { exact: true })).toBeVisible();
-  // Xong lượt: khung thu lại, dòng đầu kể các việc đã làm.
-  await expect(page.locator('.work-box')).toHaveCount(0);
-  await expect(title).toHaveText('Đã tìm trên web, chạy mã');
-  expect((await head.boundingBox())!.height).toBeLessThan(32);
+  // Xong lượt: gập lại, dòng đầu luôn ngắn.
+  await expect(head).toHaveText('Đã suy nghĩ 8 giây');
+  await expect(rows).toHaveCount(0);
   await noPageOverflow(page);
-  await page.screenshot({ path: info.outputPath('3-xong.png') });
+  await page.screenshot({ path: info.outputPath('4-xong.png') });
 
   await head.click();
-  const box = page.locator('.work-box');
-  await expect(box.getByText('Đã suy nghĩ 5 giây, làm trong 8 giây')).toBeVisible();
+  const box = block;
   // Khung vừa mở: mỗi việc một hàng, chưa hàng nào bung.
   await expect(box.locator('.work-body')).toHaveCount(0);
-  await page.screenshot({ path: info.outputPath('4-mo-khung.png') });
+  await page.screenshot({ path: info.outputPath('5-mo-khoi.png') });
   for (const row of await box.locator('.work-row').all()) expect((await row.boundingBox())!.height).toBeLessThan(info.project.name === 'mobile' ? 90 : 60);
   await box.getByRole('button', { name: /^Đã tìm trên web grok bản mới nhất/ }).click();
   await expect(box.locator('.work-results a')).toHaveCount(10);
   await box.getByRole('button', { name: 'Xem thêm 2 nguồn' }).click();
   await expect(box.locator('.work-results a')).toHaveCount(12);
   await noPageOverflow(page);
-  await page.screenshot({ path: info.outputPath('5-ket-qua-tim.png') });
+  await page.screenshot({ path: info.outputPath('6-ket-qua-tim.png') });
   await box.getByRole('button', { name: /^Đã tìm trên web grok bản mới nhất/ }).click();
   await expect(box.getByText('Ô F10 nằm trong vùng gộp E10:F10')).toHaveCount(0);
   await box.getByRole('button', { name: 'Sửa tệp bao-cao-doanh-thu-quy-4.xlsx Chưa được' }).click();
   await expect(box.getByText('Ô F10 nằm trong vùng gộp E10:F10')).toBeVisible();
-  await box.getByRole('button', { name: 'Đang xem lần ra mắt gần nhất của Grok.' }).click();
+  await box.getByRole('button', { name: 'Đang xem lần ra mắt gần nhất của Grok' }).click();
   await expect(box.locator('.work-thought')).toHaveText('Bản chính ra hồi đầu tháng 10.');
+  // Ý dài không lên hàng, mở ra vẫn đọc được.
+  await box.getByRole('button', { name: 'Đã suy nghĩ', exact: true }).click();
+  await expect(box.getByText(/^Đang so các bản phát hành gần đây/)).toBeVisible();
   await box.getByRole('button', { name: 'Đã chạy mã Python · 2 dòng' }).click();
   await expect(box.getByLabel('Kết quả in ra')).toBeVisible();
   await noPageOverflow(page);
-  await page.screenshot({ path: info.outputPath('6-mo-het.png') });
+  await page.screenshot({ path: info.outputPath('7-mo-het.png') });
+});
+
+test('đang đọc giữa câu trả lời dài mà lượt xong: khối phía trên gập lại không làm chữ nhảy', async ({ page }) => {
+  await start(page, `hồi đầu tháng 10.\n\n${Array.from({ length: 40 }, (_, index) => `Đoạn số ${index + 1} của câu trả lời, viết dài một chút để trang phải cuộn qua nhiều màn hình.`).join('\n\n')}`);
+  for (const step of ['think', 'search', 'done', 'write']) await open(page, step);
+  const middle = page.getByText(/^Đoạn số 20 /);
+  await expect(page.getByText(/^Đoạn số 40 /)).toBeAttached();
+  await middle.evaluate(node => node.scrollIntoView({ block: 'center' }));
+  await expect(page.locator('.work-log')).not.toBeInViewport();
+  // Đợi hai khung hình cho vị trí cuộn đứng yên.
+  const top = () => middle.evaluate(node => new Promise<number>(done => requestAnimationFrame(() => requestAnimationFrame(() => done(node.getBoundingClientRect().top)))));
+  const before = await top();
+  await open(page, 'end');
+  await expect(page.locator('.work-head')).toHaveText('Đã suy nghĩ 8 giây');
+  expect(Math.abs(await top() - before)).toBeLessThan(3);
 });
 
 test('nhiều từ khóa trong một bước tìm: mỗi từ khóa một nhóm kết quả, chữ dài không tràn, cả nền sáng và tối', async ({ page }, info) => {

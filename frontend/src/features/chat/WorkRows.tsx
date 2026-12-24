@@ -2,12 +2,28 @@ import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import type { WorkStep } from '../../shared/api/api';
 import { NEW_TAB } from '../../shared/ui/newTab';
-import { SourceIcon, sourceHost } from './SourceIcon';
+import { GitHubIcon } from '../../shared/ui/GitHubIcon';
+import { GlobeIcon, SourceIcon, sourceHost } from './SourceIcon';
 import type { DisplaySource } from './sourceActivity';
-import { chatDate, clock, duration, headline, rowText, stoppedLabel, thoughts, type StepLookup, type Thought } from './workText';
+import { chatDate, clock, duration, rowText, shortThought, stoppedLabel, thoughts, type StepLookup, type Thought } from './workText';
 
-// Từng hàng trong khung của khối "Đang làm", theo hai ảnh Claude chủ dự án gửi ngày 24/12/2026: việc chữ mờ, đối tượng chữ
-// sáng, có vạch ngăn; hàng nào có chi tiết thì có mũi tên, bấm cả hàng để mở.
+// Từng hàng của khối "Đang làm" (24/12/2026): dáng của Grok (biểu tượng đầu hàng, không khung), chữ của Claude (việc chữ mờ,
+// đối tượng chữ sáng); hàng nào có chi tiết thì có mũi tên, bấm cả hàng để mở.
+
+const svg = (path: ReactNode) => <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
+  strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{path}</svg>;
+const ICONS: Partial<Record<WorkStep['kind'], ReactNode>> = {
+  think: svg(<><path d="M9 18h6M10 21h4" /><path d="M8.5 15a6 6 0 1 1 7 0c-.6.5-.9 1.1-1 2h-5c-.1-.9-.4-1.5-1-2z" /></>),
+  read: svg(<><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5M9 13h6M9 17h4" /></>),
+  compose: svg(<><path d="M4 20h4L19 9l-4-4L4 16z" /><path d="m14 6 4 4" /></>),
+  tool: svg(<><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 10h18M3 15h18M9 4v16" /></>),
+  lookup: svg(<><circle cx="11" cy="11" r="6" /><path d="m20 20-4.5-4.5" /></>),
+  page: svg(<><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" /><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /></>),
+  code: svg(<path d="m8 7-5 5 5 5M16 7l5 5-5 5" />),
+  chats: svg(<><path d="M4 12a8 8 0 1 0 2.4-5.7L4 8.5" /><path d="M4 4v4.5h4.5M12 8v4l2.5 2" /></>),
+  search: <GlobeIcon />,
+  github: <GitHubIcon size={16} />,
+};
 
 export function Chevron({ open }: { open: boolean }) {
   return <svg className={`work-chevron${open ? ' open' : ''}`} viewBox="0 0 24 24" width="12" height="12" aria-hidden="true">
@@ -55,33 +71,43 @@ function lookupBody({ groups, others }: StepLookup) {
   ];
 }
 
-function Thinking({ list, live }: { list: Thought[]; live: boolean }) {
-  const last = list[list.length - 1];
-  const single = list.length === 1;
-  return <Row head={<span className={`work-label${live ? ' work-shimmer' : ''}`}>{single ? last.title : headline(last.title, true)}</span>}>
-    {single && !last.detail ? undefined : <div className="work-thoughts">{list.map((thought, index) => <div key={index}>
+/** Suy nghĩ: ý ngắn mới nhất làm chữ của hàng, không có thì ``fallback``. Mở ra thấy đủ các ý. */
+function Thinking({ list, live, fallback, icon, time }: {
+  list: Thought[]; live: boolean; fallback: string; icon: ReactNode; time: string;
+}) {
+  const label = shortThought(list) || fallback;
+  const single = list.length === 1 && label !== fallback;
+  return <Row head={<>{icon}<Label live={live}>{label}</Label>{time && <> <span className="work-time">{time}</span></>}</>}>
+    {!list.length || (single && !list[0].detail) ? undefined : <div className="work-thoughts">{list.map((thought, index) => <div key={index}>
       {!single && <p>{thought.title}</p>}
       {thought.detail && <p className="work-thought">{thought.detail}</p>}
     </div>)}</div>}
   </Row>;
 }
 
-export function WorkRow({ step, elapsed, lookup, showProblems }: {
-  step: WorkStep; elapsed: number; lookup?: StepLookup; showProblems: boolean;
+/** key: chữ đang chạy đổi thì chữ mới hiện dần vào, thay vì đổi cái rụp. */
+function Label({ live, children }: { live: boolean; children: string }) {
+  return <span key={live ? children : 'xong'} className={`work-label${live ? ' work-title work-shimmer' : ''}`}>{children}</span>;
+}
+
+/** ``indicator``: hình động thay biểu tượng ở hàng đang chạy cuối cùng. ``thinking``: chữ khi chưa có ý nào ngắn. */
+export function WorkRow({ step, elapsed, lookup, showProblems, indicator, thinking = 'Đang suy nghĩ' }: {
+  step: WorkStep; elapsed: number; lookup?: StepLookup; showProblems: boolean; indicator?: ReactNode; thinking?: string;
 }) {
   const live = step.state === 'live';
+  const icon = <span className="work-icon" aria-hidden="true">{indicator ?? ICONS[step.kind]}</span>;
+  const ms = live ? elapsed - step.start : (step.end ?? step.start) - step.start;
+  // Đồng hồ chung đã ở dòng đầu: bước nào lâu mới ghi thời gian riêng.
+  const time = ms < LONG_STEP_MS ? '' : live ? clock(ms) : duration(ms);
   if (step.kind === 'note') return <li className="work-item work-note">{step.label}</li>;
   if (step.kind === 'think') {
     const list = thoughts(step.summary, live);
     return <>
-      {list.length > 0 && <Thinking list={list} live={live} />}
-      {step.state === 'stopped' && <Row className="stopped" head={<span className="work-label">{stoppedLabel(step.label)}</span>} />}
+      {(live || list.length > 0) && <Thinking list={list} live={live} fallback={live ? thinking : 'Đã suy nghĩ'} icon={icon} time={time} />}
+      {step.state === 'stopped' && <Row className="stopped" head={<>{icon}<span className="work-label">{stoppedLabel(step.label)}</span></>} />}
     </>;
   }
   const { verb, subject, meta, tag } = rowText(step, lookup);
-  const ms = live ? elapsed - step.start : (step.end ?? step.start) - step.start;
-  // Đồng hồ chung đã ở dòng đầu: bước nào lâu mới ghi thời gian riêng.
-  const time = ms < LONG_STEP_MS ? '' : live ? clock(ms) : duration(ms);
   const body: ReactNode[] = lookup ? lookupBody(lookup) : [];
   if (step.chats?.length) body.push(<ul key="chats" className="work-chats" aria-label="Cuộc trò chuyện cũ đã tìm thấy">
     {step.chats.map(chat => <li key={chat.id}>
@@ -97,11 +123,12 @@ export function WorkRow({ step, elapsed, lookup, showProblems }: {
   </div>);
   if (step.problems?.length) body.push(<ul key="problems" className="work-problems">{step.problems.map(item => <li key={item}>{item}</li>)}</ul>);
   return <Row className={step.state} startOpen={showProblems && Boolean(step.problems?.length)} head={<>
+    {icon}
     {/* Phần thêm không vừa thì xuống dòng dưới, việc và đối tượng luôn chung một dòng. Dấu cách ở giữa để trình đọc màn
         hình không đọc dính. */}
     <span className="work-main">
       <span className="work-what">
-        <span className={`work-label${live ? ' work-shimmer' : ''}`}>{verb}</span>
+        <Label live={live}>{verb}</Label>
         {subject && <> <span className="work-subject">{subject}</span></>}
         {tag && <> <span className="work-tag">{tag}</span></>}
       </span>
