@@ -236,18 +236,26 @@ FOLLOW_UP_PROMPT = (
     "tool in the same reply, unless the user said to wait for their approval. Do not repeat the announcement. If the "
     "request really needs no tool, reply with exactly one word: XONG."
 )
-# Cùng lời nhắc cho "Hỏi Peto" trên trang: 24/12/2026 Grok viết "để mình sửa cho bớt vụng nha~" rồi dừng, trang không có gợi ý.
-PAGE_FOLLOW_UP_PROMPT = (
-    "[Automatic Peto reminder, not the user's words] Your last reply called no tool, so nothing appeared on the user's "
-    "open page. If they asked for any change to it, call suggest_page_edit now with the finished text (or whichever tool "
-    "the request needs), then answer in a sentence or two. Do not repeat your last reply. If they only asked a question "
-    "and you already answered it, reply with exactly one word: XONG."
+# "Hỏi Peto" trên trang: Grok hay viết "để mình sửa nha~" hay "sửa rồi đó, bấm Nhận đi" mà không gọi suggest_page_edit
+# (24/12/2026, bản thật). Nhắc bằng lời thì nó bỏ qua, ép tool_choice thì nó viết mãi tới giới hạn. Vì vậy lần gọi lại không
+# có công cụ: Grok chỉ viết chữ mới trong thẻ, máy chủ tự để gợi ý lên trang (ai/xai.py, features/documents/page_ask.py).
+PAGE_TEXT_PROMPT = (
+    "No suggestion exists on the user's open page: your last reply called no tool, even if it says the page was changed. "
+    "Tools are off for this step. Write the new text below and the server will put it on the page as a suggestion."
 )
-# Bản bắt buộc: lần gọi này chỉ có suggest_page_edit. 24/12/2026 Grok viết "sửa rồi đó, bấm Nhận đi" khi chưa gọi công cụ, và bị
-# nhắc bằng lời thì vẫn tin là đã sửa.
-PAGE_FORCE_PROMPT = (
-    "[Automatic Peto reminder, not the user's words] No suggestion exists: your last reply called no tool, even if it says "
-    "the page was changed. Call suggest_page_edit now with the finished text for what the user asked."
+PAGE_SELECTION_FORMAT = (
+    "Output only <page_text>NEW TEXT</page_text>, where NEW TEXT is Markdown that replaces the whole selected passage. "
+    "Include everything that should stay; leave it empty only if the user asked to delete the passage. Keep the "
+    "document's own language and tone unless asked otherwise. No explanation, greeting or persona style."
+)
+PAGE_EDITS_FORMAT = (
+    'Output only <page_edits>{"edits":[{"place":"blocks","find":"...","replacement":"..."}]}</page_edits> with valid '
+    'JSON. place is "blocks" (find: one or more whole consecutive blocks of the attached page, copied word for word), '
+    '"suggestion" (find: "G1", a suggestion already waiting) or "end" (find: "", adds at the end of the page). '
+    "replacement is Markdown in the document's own language and tone. No explanation."
+)
+PAGE_NOTHING_FORMAT = (
+    "If the user only asked a question and wants nothing on the page changed, output exactly one word instead: XONG."
 )
 
 

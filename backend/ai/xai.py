@@ -40,8 +40,8 @@ from features.companion import player_tools
 from features.chat.context_budget import enforce as enforce_chat_budget, side_output_cap
 from features.chat import capabilities, request_context
 from prompts.chat import (CODE_PROMPT, FINALIZING_PROMPT, FOLLOW_UP_PROMPT, GITHUB_PROMPT, NO_GITHUB_PROMPT,
-                          PAGE_FOLLOW_UP_PROMPT, PAGE_FORCE_PROMPT, RUNTIME_PLACEMENT_PROMPT, SEARCH_FALLBACK_PROMPT,
-                          SEARCH_FOLLOW_UP_PROMPT, WRITE_FOLLOW_UP_PROMPT)
+                          RUNTIME_PLACEMENT_PROMPT, SEARCH_FALLBACK_PROMPT, SEARCH_FOLLOW_UP_PROMPT,
+                          WRITE_FOLLOW_UP_PROMPT)
 
 from .base import ChatMessage, ChatProvider, ProviderError, StreamChunk
 
@@ -78,8 +78,6 @@ PULSE_SECONDS = 10.0
 # kết thúc lượt, nên người dùng không nhận được tệp nào.
 FOLLOW_UP_CHARS = 300
 FOLLOW_UP = FOLLOW_UP_PROMPT
-PAGE_FOLLOW_UP = PAGE_FOLLOW_UP_PROMPT
-PAGE_FORCE = PAGE_FORCE_PROMPT
 SEARCH_FOLLOW_UP = SEARCH_FOLLOW_UP_PROMPT
 WRITE_FOLLOW_UP = WRITE_FOLLOW_UP_PROMPT
 # Câu hứa tra web ("để mình lục xem", "mình kiểm tra lại cho chắc", "let me check"): ngày 22/11/2026 Grok (chế độ tìm web
@@ -438,11 +436,11 @@ class _ResponsesRun:
         self.max_calls = max(MAX_TOOL_CALLS, MAX_GITHUB_TOOL_CALLS if self.github_schemas else 0, MAX_WORKBOOK_TOOL_CALLS if workbooks else 0)
         # Lượt nhờ sửa tệp Excel hay Word còn có thể nhắc làm tiếp: chưa sửa hay tạo tệp nào, và chưa nhắc lần nào.
         self.watching = bool(p.service == "xAI" and self.tools_enabled and workbooks and getattr(document_session, "edit_request", False))
-        # "Hỏi Peto" trên trang: cùng cách nhắc, bằng lời riêng.
+        # "Hỏi Peto" trên trang: Grok không gọi công cụ thì lần gọi sau chỉ viết chữ mới, máy chủ tự để gợi ý (_place_text).
         page = getattr(document_session, "page", None)
         self.page = page if p.service == "xAI" and self.tools_enabled and page and page.fresh else None
-        # Lần gọi này chỉ có công cụ để gợi ý và phải gọi nó.
-        self.page_force = self.page_force_next = False
+        self.page_text = self.page_text_next = None      # trang của lần gọi chỉ viết chữ
+        self.page_must = False                           # người dùng nhờ sửa rõ ràng, hoặc câu trả lời nói đã sửa
 
     def tool_output(self, result: dict) -> str:
         text = json.dumps(result, ensure_ascii=False)
@@ -501,7 +499,7 @@ class _ResponsesRun:
         for round_index in range(self.max_rounds + 1):
             self.round_index = round_index
             self.follow_up, self.follow_up_next = self.follow_up_next, False
-            self.page_force, self.page_force_next = self.page_force_next, False
+            self.page_text, self.page_text_next = self.page_text_next, None
             self.search_nudge, self.search_nudge_next = self.search_nudge_next, False
             self.write_nudge, self.write_nudge_next = self.write_nudge_next, False
             # Dành lần gọi cuối để tổng hợp kết quả đã đọc, không mở thêm tra cứu khi hết ngân sách.
@@ -514,7 +512,7 @@ class _ResponsesRun:
                 web_search=self.web_search, tools_enabled=self.tools_enabled, finalizing=self.finalizing,
                 required_search=self.required_search(),
                 search_fallback=self.search_fallback, code_reason=self.code_reason, past_chats=self.past_chats,
-                required_page=self.page_force)
+                page_text=self.page_text is not None)
             self.round_started = perf_counter()
             if self.tools_enabled and not (self.follow_up or self.search_nudge or self.write_nudge):
                 # Mốc cho nhật ký "Đang làm": từ đây tới chữ hay lệnh đầu tiên là lúc mô hình suy nghĩ. Lần gọi nhắc làm
@@ -522,9 +520,17 @@ class _ResponsesRun:
                 # công cụ thì câu báo thành câu dẫn trong nhật ký.
                 yield StreamChunk("round")
             self.create_kwargs = self._request()
-            async with aclosing(self._call()) as chunks:
-                async for chunk in chunks:
-                    yield chunk
+            try:
+                async with aclosing(self._call()) as chunks:
+                    async for chunk in chunks:
+                        yield chunk
+            except ProviderError:
+                if not self.page_text:
+                    raise
+                # Câu trả lời đã có từ lần gọi trước: lần viết chữ cho trang hỏng thì chỉ nói là chưa để được gợi ý.
+                logger.warning("Viết chữ cho trang: lần gọi %d bị lỗi", self.round_index + 1)
+                self.completed, self.output_items = True, []
+                self.held.clear()
             self.decision = 'tools'
             async with aclosing(self._finish_round()) as chunks:
                 async for chunk in chunks:
@@ -576,8 +582,9 @@ class _ResponsesRun:
             if self.required_search():
                 # Chỉ đưa công cụ tìm web ở lần đầu để 'required' không bị thỏa bởi đồng hồ.
                 create_kwargs["tool_choice"] = "required"
-        if self.page_force and self.plan.schemas:
-            create_kwargs["tool_choice"] = "required"
+        if self.page_text and self.page_text.selected:
+            # Đoạn mới không dài hơn nhiều so với đoạn cũ: chặn sớm nếu Grok viết mãi không dừng.
+            create_kwargs["max_output_tokens"] = min(p.max_output_tokens, 3000 + len(self.page_text.quote["text"]))
         if snapshot is not None:
             # Khối runtime ở đuôi input, chỉ nối thêm: đầu lượt một khối đóng băng (giờ, envelope, snapshot); vòng
             # có manifest khác lần báo trước thì thêm một bản snapshot mới (cùng mốc giờ); vòng cuối thêm ghi chú.
@@ -589,6 +596,8 @@ class _ResponsesRun:
             elif manifest != self.shown_manifest:
                 p._place_runtime(self.payload_input, snapshot.render(**details))
             self.shown_manifest = manifest
+            if self.page_text:
+                p._place_runtime(self.payload_input, self.page_text.text_prompt(self.page_must))
             if self.search_fallback or finalizing:
                 p._place_runtime(self.payload_input, SEARCH_FALLBACK_PROMPT if self.search_fallback else FINALIZING_PROMPT)
             if p.prompt_cache_key:
@@ -814,6 +823,11 @@ class _ResponsesRun:
             if self.search_nudge and not self.search_ids:
                 logger.warning("Nhắc tìm web: lần gọi nhắc vẫn không tra, chữ thêm %d ký tự", len("".join(self.written).strip()))
                 return
+            if self.page_text:
+                async with aclosing(self._place_text()) as chunks:
+                    async for chunk in chunks:
+                        yield chunk
+                return
             if self.follow_up:
                 # Nhắc rồi vẫn không gọi công cụ: câu báo giữ nguyên làm câu trả lời. Chữ ngắn thêm vào (như "XONG")
                 # bỏ đi; chữ dài là nội dung thật (danh sách lỗi khi người dùng dặn chờ đồng ý) thì giữ.
@@ -821,8 +835,6 @@ class _ResponsesRun:
                 logger.info("Nhắc làm tiếp: vẫn không gọi công cụ, chữ thêm %d ký tự", len(extra))
                 if len(extra) > FOLLOW_UP_CHARS:
                     yield "\n\n" + extra
-                if self.page_force:
-                    yield "\n\n" + page_ask.NOTHING_ON_PAGE
                 return
             written_text = "".join(self.written).strip()
             if self.write_nudge:
@@ -832,14 +844,17 @@ class _ResponsesRun:
                 self.page.change_request or _PAGE_PLAN.search("".join(self.reasoning)) or page_ask.claims_change(written_text)))
             if (self.watching or page_edit) and not self.finalizing and self.round_index + 1 < self.max_rounds \
                     and self.calls_used < self.max_calls and 0 < len(written_text) <= FOLLOW_UP_CHARS:
-                self.page_force_next = page_edit and (self.page.must_change or page_ask.claims_change(written_text))
+                if page_edit:
+                    self.page_text_next = self.page
+                    self.page_must = self.page.must_change or page_ask.claims_change(written_text)
+                    self.first_reply = written_text
                 self.watching, self.page = False, None
                 self.follow_up_next = True
                 self.payload_input.extend(self.output_items)
-                self.payload_input.append({"role": "user", "content": [{"type": "input_text", "text": (
-                    PAGE_FORCE if self.page_force_next else PAGE_FOLLOW_UP if page_edit else FOLLOW_UP)}]})
+                if not page_edit:
+                    self.payload_input.append({"role": "user", "content": [{"type": "input_text", "text": FOLLOW_UP}]})
                 logger.info("Nhắc làm tiếp: lần gọi %d chỉ viết %d ký tự, chưa gọi công cụ%s", self.round_index + 1,
-                            len(written_text), " (bắt buộc để gợi ý lên trang)" if self.page_force_next else "")
+                            len(written_text), " (viết chữ cho trang)" if page_edit else "")
                 self.decision = 'continue'
             elif self.search_enabled and not self.search_ids and not self.search_nudged and not self.finalizing \
                     and self.round_index + 1 < self.max_rounds and 0 < len(written_text) <= FOLLOW_UP_CHARS \
@@ -863,6 +878,34 @@ class _ResponsesRun:
             return
         if self.finalizing:
             raise ProviderError("Dịch vụ AI vẫn yêu cầu tra cứu sau khi được yêu cầu kết thúc. Phần đã trả lời được giữ lại; bạn có thể hỏi tiếp về một tệp cụ thể.")
+
+    async def _place_text(self) -> AsyncIterator[str | StreamChunk]:
+        """Chữ Grok viết riêng cho trang thành gợi ý trên trang, đi đúng đường của suggest_page_edit. Câu trả lời trước ở lại."""
+        output = "".join(self.held)
+        self.held.clear()
+        arguments = self.page_text.text_arguments(output)
+        if arguments is None:
+            logger.info("Viết chữ cho trang: không có chữ mới (%d ký tự)", len(output))
+            if self.page_must:
+                yield "\n\n" + page_ask.NOTHING_ON_PAGE
+            return
+        name = page_ask.NAME
+        status, run = DOCUMENT_TOOLS[name]
+        yield StreamChunk("tool", name)
+        yield StreamChunk("document_status", status)
+        result = await getattr(self.document_session, run)(arguments)
+        ui = result.pop("_ui", None) or {}
+        self.record_tool_result(result)
+        placed = bool(result.get("ok"))
+        logger.info("Viết chữ cho trang: %s", "đã để gợi ý" if placed else "bị từ chối")
+        if placed:
+            yield StreamChunk("page_suggestion", self.page_text.id)
+        yield StreamChunk("tool_result", info={"tool": name, "ok": placed, "error": result.get("error"), **ui})
+        yield StreamChunk("document_status", "")
+        if not placed:
+            yield "\n\n" + page_ask.NOTHING_ON_PAGE
+        elif not page_ask.points_at_page(self.first_reply):
+            yield "\n\n" + page_ask.LOOK_AT_PAGE
 
     async def _run_tools(self) -> AsyncIterator[str | StreamChunk]:
         """Chạy các lệnh công cụ của lần gọi vừa xong; mỗi lệnh có đúng một kết quả gửi lại cho mô hình."""

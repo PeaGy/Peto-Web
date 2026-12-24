@@ -19,6 +19,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from features.documents import reader as document_reader
 from features.documents.cover import split_cover
 from features.documents.export import MAX_CONTENT, clean_text, parse_blocks
+from prompts.chat import PAGE_EDITS_FORMAT, PAGE_NOTHING_FORMAT, PAGE_SELECTION_FORMAT, PAGE_TEXT_PROMPT
 from storage import documents as document_store, page_suggestions
 
 logger = logging.getLogger('peto_web.documents')
@@ -51,6 +52,10 @@ def asks_change(text: str) -> bool:
 def orders_change(text: str) -> bool:
     """Lời nhờ sửa rõ ràng, không phải câu hỏi: trang phải có gợi ý."""
     return asks_change(text) and not _QUESTION.search(unicodedata.normalize('NFC', text).strip())
+
+
+def points_at_page(reply: str) -> bool:
+    return bool(re.search(r'bấm\W{0,3}nhận(?!\w)|trên trang', unicodedata.normalize('NFC', reply), re.IGNORECASE))
 
 
 def claims_change(reply: str) -> bool:
@@ -114,7 +119,7 @@ class PageAsk:
     fresh: bool = False
     # Tin này nhờ đổi chữ (asks_change); phía chat đặt.
     change_request: bool = False
-    # Lời nhờ rõ ràng (orders_change): Grok không gọi công cụ thì lần gọi sau bị bắt buộc gọi.
+    # Lời nhờ rõ ràng (orders_change): Grok không gọi công cụ thì lần gọi sau phải viết chữ mới, không được trả lời XONG.
     must_change: bool = False
     pending: list[dict] = field(default_factory=list)
     changed: bool = False
@@ -140,6 +145,25 @@ class PageAsk:
         except Exception:
             logger.exception('Không lưu được gợi ý trên trang')
             return {'error': 'Chưa lưu được gợi ý. Không nói đã sửa; báo người dùng thử lại.', '_ui': {'label': 'Chưa để được gợi ý'}}
+
+    @property
+    def selected(self) -> bool:
+        return bool(self.quote and self.quote['text'].strip())
+
+    def text_prompt(self, must: bool) -> str:
+        """Lời nhắn của lần gọi lại: Grok viết chữ mới trong thẻ, máy chủ để lên trang."""
+        return '\n'.join([PAGE_TEXT_PROMPT, PAGE_SELECTION_FORMAT if self.selected else PAGE_EDITS_FORMAT,
+                          *([] if must else [PAGE_NOTHING_FORMAT])])
+
+    def text_arguments(self, output: str) -> str | None:
+        """Đổi chữ Grok viết trong thẻ thành tham số của suggest_page_edit; None khi không có thẻ trọn vẹn."""
+        tag = 'page_text' if self.selected else 'page_edits'
+        found = re.search(rf'<{tag}>(.*)</{tag}>', output, re.DOTALL)
+        if not found:
+            return None
+        if not self.selected:
+            return found[1].strip()
+        return json.dumps({'edits': [{'place': 'selection', 'find': '', 'replacement': found[1].strip('\n')}]}, ensure_ascii=False)
 
     def _items(self, edits: list[Edit]) -> list[dict]:
         items, used, body = [], [], split_cover_text(self.content)
@@ -236,8 +260,9 @@ def find_blocks(body: str, find: str) -> tuple[int, int]:
                      'muốn sửa một phần câu thì chép cả đoạn chứa nó.')
 
 
-# Bắt buộc rồi mà vẫn không có gợi ý: không để câu "sửa rồi đó" đứng một mình.
+# Lần gọi lại vẫn không có chữ mới: không để câu "sửa rồi đó" đứng một mình.
 NOTHING_ON_PAGE = 'Mình chưa để được gợi ý nào lên trang, nên tài liệu vẫn như cũ. Bạn nhờ lại giúp mình nhé.'
+LOOK_AT_PAGE = 'Gợi ý đang ở trên trang, bạn xem rồi bấm Nhận hoặc Bỏ nhé.'
 
 
 async def open_page(owner: str, conversation_id: str, rows: list[dict]) -> PageAsk | None:

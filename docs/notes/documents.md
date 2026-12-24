@@ -323,11 +323,14 @@ nothing is selected, into the composer as a quote (2026-12-24).
 - **`suggest_page_edit` never edits the document.** Each edit replaces the selection, whole blocks quoted word for word, a
   pending suggestion ("G1") or adds at the end; an empty replacement removes the part. Rows live in `page_suggestions`
   (at most 40 pending per page), so they survive a reload and show on other devices.
-- **Second call** (`ai/xai.py`). Grok sometimes ends the turn without calling the tool, after announcing the rewrite or even
-  claiming it is done. When the reply is 300 characters or shorter and no document tool was called, there is one more call in
-  the same turn. A clear order (`orders_change`) or a reply that claims a change (`claims_change`) **forces** it: only
-  `suggest_page_edit` is offered, with `tool_choice: required`. A question that mentions editing gets a plain reminder, and
-  "XONG" means nothing was needed. If the forced call still brings nothing, the reply says so (`NOTHING_ON_PAGE`). Grok only.
+- **When Grok does not call the tool** (`ai/xai.py`, `_place_text`). It often ends the turn after announcing the rewrite, or
+  even claims it is done. When the reply is 300 characters or shorter, no document tool was called, and the message asks for a
+  change (`asks_change`), the reasoning names the tool or the reply claims a change (`claims_change`), there is one more call
+  **without tools**: Grok writes only the new text, `<page_text>` for a selection or `<page_edits>` JSON otherwise, and the
+  server places the suggestion through the same code as the tool. The first reply stays. After a question Grok may answer
+  "XONG" (nothing to change); after a clear order it may not. If nothing usable comes back, or that call fails, the reply adds
+  that the page is unchanged (`NOTHING_ON_PAGE`). Grok only.
+- **Do not use `tool_choice: required` here:** real Grok then wrote until the output limit (66 s) and the turn ended in an error.
 - **On the page** (`pageSuggest.ts`, a ProseMirror plugin) the old text is struck through and the new text follows with "Nhận"
   and "Bỏ". These are decorations: a suggestion is never part of the saved content. Its place follows edits; if the passage is
   gone, a notice offers to copy or drop the new version. "Nhận" is one undo step and goes through the normal autosave, then
@@ -646,6 +649,13 @@ chat answer into Word, which broke overlines into "xˉ".
 - **Tests:** `backend/tests/test_word_edit.py`, frontend `DocumentArtifactCard.test.tsx` and `RightPanel.test.tsx`.
 
 # Dated log (newest first)
+
+## "Hỏi Peto": the server places the text itself (2026-12-24, branch `page-ask-server-place`)
+
+The forced call below ran against real Grok once and was worse than the bug: the first reply claimed "Gợi ý nằm trên trang rồi
+đó", then the call with only `suggest_page_edit` and `tool_choice: required` produced nothing for 66 s, hit the output limit and
+ended the turn with an error. So of four live rewrite requests, one worked. The second call no longer depends on a tool call:
+Grok writes the text, the server makes the suggestion. Not yet run against real Grok.
 
 ## "Hỏi Peto": the second call is forced (2026-12-24, branch `page-ask-force`)
 
