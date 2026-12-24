@@ -219,9 +219,20 @@ class WorkLog:
         return events + sse({'type': 'thinking', 'step': step.id, 'text': piece})
 
     def text(self) -> str:
+        events = ''
         if self.text_at is None:
             self.text_at = self.now()
-        return self._finish(self._live('think'), 'Đã suy nghĩ')
+            events = self._silent_thought()
+        return events + self._finish(self._live('think'), 'Đã suy nghĩ')
+
+    def _silent_thought(self) -> str:
+        """Grok tìm web xong hay im lặng nghĩ tiếp trong cùng một lần gọi, không gửi gì cho tới khi viết (đo 24/12/2026: 44
+        giây). Ghi khoảng đó thành một bước suy nghĩ, nếu không thời gian của lượt dừng ở lần tìm cuối."""
+        last = self.steps[-1] if self.steps else None
+        if last is None or last.end is None or self._live('think') or self.now() - last.end < SHORT_THOUGHT_MS:
+            return ''
+        step, events = self._begin('think', 'Đang suy nghĩ…', at=last.end)
+        return events + self._finish(step, 'Đã suy nghĩ')
 
     def tool(self, name: str) -> str:
         """Mô hình bắt đầu viết lệnh gọi công cụ ``name``."""

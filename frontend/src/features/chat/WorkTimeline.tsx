@@ -40,6 +40,19 @@ function useElapsed(live: boolean, startedAt?: number) {
   return live && startedAt != null ? Math.max(0, now - startedAt) : 0;
 }
 
+/** Grok tìm nhiều lần liền nhau, giữa hai lần chỉ 0,1–0,4 giây: chờ chừng này rồi mới hiện hàng đang nghĩ, để hàng khỏi chớp. */
+const SETTLE_MS = 700;
+
+/** ``true`` khi ``key`` đứng yên đủ ``SETTLE_MS``. */
+function useSettled(key: string) {
+  const [settled, setSettled] = useState('');
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSettled(key), SETTLE_MS);
+    return () => window.clearTimeout(timer);
+  }, [key]);
+  return settled === key;
+}
+
 /** Chữ khi Peto đang nghĩ mà chưa có ý nào ngắn: ngay sau lần tìm web thì là đang đọc nguồn. */
 function thinkingLabel(steps: WorkStep[], step: WorkStep) {
   const at = steps.indexOf(step);
@@ -64,15 +77,18 @@ export default function WorkTimeline({ work, live, startedAt, answering }: {
   const { steps } = work;
   const busy = steps.filter(step => step.state === 'live' && step.kind !== 'note').at(-1);
   const tasks = steps.some(isTask);
+  const settled = useSettled(steps.map(step => `${step.id}:${step.state}:${step.end ?? ''}`).join());
 
   // Còn chạy và còn gì để theo dõi: chỉ nghĩ mà đã bắt đầu trả lời thì coi như xong phần này.
   if (live && (tasks || busy || !answering)) {
-    // Giữa hai bước chưa có bước nào chạy: Peto vẫn đang nghĩ.
-    const waiting: WorkStep | null = busy || answering ? null
+    const last = steps.filter(step => step.kind !== 'note').at(-1);
+    const justDone = last !== undefined && isTask(last);
+    // Giữa hai bước chưa có bước nào chạy: Peto vẫn đang nghĩ. Vừa xong một việc thì việc đó giữ chỉ báo thêm một nhịp.
+    const waiting: WorkStep | null = busy || answering || (justDone && !settled) ? null
       : { id: 'idle', kind: 'think', label: 'Đang suy nghĩ…', state: 'live', start: Math.max(0, ...steps.map(step => step.end ?? step.start)) };
     // Lần nghĩ đã xong tạm ẩn cho gọn; xong lượt mở khối ra thì có đủ.
     const shown = [...steps.filter(step => step.kind === 'note' || step.state === 'live' || isTask(step)), ...(waiting ? [waiting] : [])];
-    const current = busy ?? waiting;
+    const current = busy ?? waiting ?? (answering ? undefined : shown.filter(isTask).at(-1));
     return <div className="work-log">
       {tasks && <div className="work-head static">Đang làm · <span className="work-clock">{duration(elapsed)}</span></div>}
       <ol className={`work-timeline${tasks ? ' work-lined' : ''}`}>{shown.map(step => <WorkRow key={step.id} step={step} elapsed={elapsed}

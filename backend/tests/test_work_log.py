@@ -60,6 +60,36 @@ def test_steps_follow_the_turn_with_their_own_times():
     assert work['ms'] == 90_400 and work['complete'] is True
 
 
+def test_silent_thinking_after_a_search_counts_as_thinking():
+    clock = Clock()
+    log = WorkLog(clock=clock)
+    log.round()
+    clock.tick(4)
+    log.text()
+    log.note('Đợi mình tra nhé.')
+    log.search('searching')
+    clock.tick(16)
+    log.search('completed')
+    clock.tick(45)
+    # Grok không gửi gì trong 45 giây rồi mới viết chữ đầu tiên.
+    assert events_of(log.text())[-1]['step'] == {
+        'id': 'think-4', 'kind': 'think', 'label': 'Đã suy nghĩ', 'state': 'done', 'start': 20_000, 'end': 65_000}
+    clock.tick(30)
+    assert log.text() == ''
+    assert [step['kind'] for step in log.close(True)['steps']] == ['think', 'note', 'search', 'think']
+
+
+def test_a_short_pause_before_the_answer_adds_no_step():
+    clock = Clock()
+    log = WorkLog(clock=clock)
+    log.search('searching')
+    clock.tick(2)
+    log.search('completed')
+    clock.tick(1)
+    log.text()
+    assert [step['kind'] for step in log.close(True)['steps']] == ['search']
+
+
 def test_supplemental_search_failure_stays_visible_when_answer_completes():
     log = WorkLog()
     log.search('searching')

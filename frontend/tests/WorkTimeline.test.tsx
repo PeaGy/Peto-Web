@@ -152,6 +152,27 @@ it('hàng đang chạy theo việc: từ khóa đang tìm, đang đọc nguồn,
   expect(container.innerHTML).toBe('');
 });
 
+it('tìm nhiều lần liền nhau: hàng đang nghĩ đợi một nhịp mới hiện, chỉ báo ở lại hàng vừa xong nên không chớp', () => {
+  vi.useFakeTimers();
+  const search: WorkStep = { id: 's', kind: 'search', label: 'Đang tìm trên web…', state: 'live', start: 0 };
+  const show = (step: WorkStep) => <WorkTimeline work={{ ms: 0, steps: [step] }} live startedAt={performance.now()} answering={false} />;
+  const { rerender } = render(show(search));
+  act(() => { vi.advanceTimersByTime(2000); });
+  const rows = () => [...document.querySelectorAll('.work-item')].map(item => item.textContent);
+  const found: WorkStep = { ...search, state: 'done', label: 'Đã tìm trên web', end: 900, detail: '8 nguồn' };
+  rerender(show(found));
+  act(() => { vi.advanceTimersByTime(300); });
+  expect(rows()).toEqual(['Đã tìm trên web 8 nguồn']);
+  expect(document.querySelector('.work-item .work-indicator')).not.toBeNull();
+  // Tìm tiếp rồi mới dừng hẳn: hết nhịp chờ thì hàng đang nghĩ hiện ra và nhận chỉ báo.
+  rerender(show({ ...search, label: 'Đang tìm trên web · lần 2…' }));
+  act(() => { vi.advanceTimersByTime(300); });
+  rerender(show({ ...found, end: 1500 }));
+  act(() => { vi.advanceTimersByTime(800); });
+  expect(rows()).toEqual(['Đã tìm trên web 8 nguồn', 'Đang đọc 8 nguồn']);
+  expect(document.querySelectorAll('.work-indicator')).toHaveLength(1);
+});
+
 it('xong lượt thì các việc đang mở sẵn tự gập lại', () => {
   const step: WorkStep = { id: 'search-1', kind: 'search', label: 'Đang tìm trên web…', state: 'live', start: 0 };
   const startedAt = performance.now();

@@ -455,10 +455,12 @@ summary ticker, and a phase bar sized by time spent.
   - **Only thinking so far:** one row with the live indicator: "Đang suy nghĩ" or a short thought. No header.
   - **Working** (any step besides think, wait and note): "Đang làm · 5 giây", a hairline, one row per task, always open and not
     collapsible. Finished thinking steps are left out. The last live row carries the indicator; between two steps a
-    "Đang suy nghĩ" row stands in. Right after a search it says "Đang đọc 8 nguồn". While the answer is written the tasks stay.
+    "Đang suy nghĩ" row stands in, 700 ms after a task ends (`SETTLE_MS`): Grok's back-to-back searches are 0.1–0.4 s apart and
+    the row would flash. Right after a search it says "Đang đọc 8 nguồn". While the answer is written the tasks stay.
   - **Finished:** closed to "Đã suy nghĩ 7 giây" and the hairline; a click shows every step, thoughts included. The time runs to
     the end of the last step, so writing is not counted (like "Thought for 9s"). "Đã làm trong …" when the model sent no
-    thinking step. A turn that only thought closes as soon as the answer starts.
+    thinking step. Grok often thinks on in silence after a search, inside the same request: `WorkLog._silent_thought` records that
+    gap as a thinking step without text when the first word arrives, so the time is right. A turn that only thought closes as soon as the answer starts.
   - **Nothing to show** (think or wait steps without text): no block at all.
   - **The header never carries a thought**, so it is always short. A thought names a row only up to 50 characters
     (`SHORT_THOUGHT`: 37% of the thoughts in 862 real turns); the newest short one wins, else "Đang/Đã suy nghĩ". Opening the
@@ -700,6 +702,18 @@ with `--rates`, USD) ceiling before running, and adds per-model time-to-first-te
 `backend/evals/README.md`, "Bộ `chat-core`".
 
 # Dated log (newest first)
+
+## Two fixes from the first real turns of the new block (2026-12-24, branch `work-time-and-flicker`)
+
+Two messages on the live site at `91ee2bf` (the owner allowed them), recorded in the page every 60 ms:
+
+- **Peto with web search**, 101 s: note, five searches in one row (30 sources), then "Đang đọc 30 nguồn", words fading in from
+  66 s on, closed at the end. One long task of 50 ms in the whole turn, for a 4,854-character answer with a table.
+- **Haiku**, 7 s: "Đang suy nghĩ", fading words, "Đã suy nghĩ 5 giây". Its titles are English and here longer than 50 characters.
+- **Bug 1:** the finished header said "Đã suy nghĩ 21 giây" although the answer started at 66 s. Fixed in `work_log.py`. Replies
+  saved before the fix keep the short time.
+- **Bug 2:** the "Đang đọc …" row flashed between searches. Fixed in `WorkTimeline.tsx`.
+- Tests: `test_work_log.py` (silent thinking, short pause), `WorkTimeline.test.tsx` (no flash).
 
 ## Sources without a title are named from their address (2026-12-24, branch `source-names`)
 
