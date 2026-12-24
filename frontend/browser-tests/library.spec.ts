@@ -24,7 +24,7 @@ async function libraryFixture(page: Page) {
   await page.route('**/api/**', async route => {
     const url = new URL(route.request().url()), query = url.searchParams.get('q') ?? '';
     const svg = (body: string) => route.fulfill({ contentType: 'image/svg+xml', body });
-    const match = <T extends { title: string }>(items: T[]) => items.filter(item => item.title.toLowerCase().includes(query.toLowerCase()));
+    const match = (items: readonly { title: string }[]) => items.filter(item => item.title.toLowerCase().includes(query.toLowerCase()));
     if (url.pathname === '/api/conversations') return route.fulfill({ json: { has_more: false, conversations: match(url.searchParams.get('archived') ? state.archived : state.conversations) } });
     if (url.pathname === '/api/conversations/Z' && route.request().method() === 'PATCH') { state.patched = route.request().postDataJSON(); state.archived = []; return route.fulfill({ json: { updated: true } }); }
     if (url.pathname === '/api/library') {
