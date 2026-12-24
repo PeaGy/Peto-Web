@@ -117,6 +117,29 @@ async def test_the_apps_instructions_tools_and_choices_reach_the_model_unchanged
         {"type": "input_text", "text": gateway.SYSTEM_UPDATE + "Workspace changed."}]}
 
 
+async def test_the_apps_persona_names_the_real_model(anon_client, client, monkeypatch):
+    seen = []
+
+    async def model(**kwargs):
+        seen.append(kwargs["instructions"])
+        yield AgentEvent("done", output=({"type": "message", "role": "assistant",
+                                           "content": [{"type": "output_text", "text": "ok"}]},),
+                         usage={"input_tokens": 10, "output_tokens": 1})
+
+    monkeypatch.setattr(gateway, "agent_step", model)
+    monkeypatch.setattr(gateway, "AGENT_MODEL", "grok-4.7")
+    token = await signed_in(anon_client, client)
+    for key in ("peto", "luna", "haiku"):
+        body = request(model=key)
+        body["input"][0]["content"] = f"You are Peto, a coding agent powered by the {key} model. Introduce yourself."
+        response = await anon_client.post("/api/agent/v1/responses", headers=bearer(token), json=body)
+        assert response.status_code == 200
+    assert seen == [
+        f'You are Peto, a coding agent powered by {name} model (listed as "{label}" in the app). Introduce yourself.'
+        for name, label in (("xAI's grok-4.7", "Peto"), ("OpenAI's gpt-6-luna", "6 Luna"),
+                            ("Anthropic's claude-haiku-5-5", "Haiku 5.5"))]
+
+
 async def test_reasoning_text_and_tool_calls_get_their_own_output_slots(anon_client, client, monkeypatch):
     reasoning = {"type": "reasoning", "id": "rs_1", "encrypted_content": "opaque", "summary": []}
     message = {"type": "message", "id": "msg_1", "role": "assistant", "status": "completed",
