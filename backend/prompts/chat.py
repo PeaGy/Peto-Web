@@ -243,6 +243,12 @@ PAGE_FOLLOW_UP_PROMPT = (
     "the request needs), then answer in a sentence or two. Do not repeat your last reply. If they only asked a question "
     "and you already answered it, reply with exactly one word: XONG."
 )
+# Bản bắt buộc: lần gọi này chỉ có suggest_page_edit. 24/12/2026 Grok viết "sửa rồi đó, bấm Nhận đi" khi chưa gọi công cụ, và bị
+# nhắc bằng lời thì vẫn tin là đã sửa.
+PAGE_FORCE_PROMPT = (
+    "[Automatic Peto reminder, not the user's words] No suggestion exists: your last reply called no tool, even if it says "
+    "the page was changed. Call suggest_page_edit now with the finished text for what the user asked."
+)
 
 
 # Grok viết "để mình lục xem…" rồi kết thúc lượt mà không tra (22/11/2026, hỏi giá Regera và Agera RS ở chế độ tự
