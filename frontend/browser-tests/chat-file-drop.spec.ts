@@ -5,7 +5,8 @@ test('toàn vùng chat nhận nhiều tệp, lớp phủ không phủ sidebar v�
   const state = await mockPeto(page);
   await openChat(page);
   // Điện thoại đang mở drawer từ fixture; đóng để nhìn vùng chat thực tế.
-  if (await page.locator('.sidebar-backdrop').isVisible()) await page.locator('.sidebar-backdrop').click({ position: { x: 360, y: 300 } });
+  const close = page.getByRole('button', { name: 'Đóng thanh bên' });
+  if (await close.isVisible()) await close.click();
   const textarea = page.getByLabel('Nhắn cho Peto', { exact: true });
   await textarea.fill('Nháp giữ nguyên khi thêm tệp');
   const files = await page.evaluateHandle(() => {

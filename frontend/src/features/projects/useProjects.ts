@@ -8,7 +8,10 @@ export function useProjects(scope: string | null, onUnauthorized: () => void) {
   const [projects, setProjects] = useState<Project[]>([]);
   const [chats, setChats] = useState<Record<string, ChatPage>>({});
   const [error, setError] = useState('');
-  const [loading, setLoading] = useState(Boolean(scope));
+  const [refreshing, setLoading] = useState(Boolean(scope));
+  /** Tài khoản mà danh sách đang có là của họ. Ngay lượt vẽ đầu sau khi đăng nhập, danh sách trống phải tính là đang tải. */
+  const [settled, setSettled] = useState<string | null>(null);
+  const loading = refreshing || Boolean(scope) && settled !== scope;
   const current = useRef(scope);
   current.current = scope;
   const version = useRef(0);
@@ -64,26 +67,17 @@ export function useProjects(scope: string | null, onUnauthorized: () => void) {
       if (current.current !== session || request !== version.current || epoch !== lifetime.current) return;
       loaded.current = true;
       setProjects(items); setError('');
-      // Tải trang đầu của mọi folder, tối đa ba yêu cầu cùng lúc. Bấm folder dùng lại kết quả hoặc yêu cầu đang chạy.
-      let index = 0;
-      const preload = async () => {
-        while (index < items.length) {
-          if (current.current !== session || epoch !== lifetime.current || request !== version.current) return;
-          await ensureChats(items[index++].id);
-        }
-      };
-      void Promise.all(Array.from({length:Math.min(3,items.length)},preload));
     } catch (err) {
       if (current.current !== session || request !== version.current || epoch !== lifetime.current) return;
       if (err instanceof UnauthorizedError) onUnauthorized();
       else setError('Chưa tải được dự án.');
     } finally {
-      if (current.current === session && request === version.current && epoch === lifetime.current) setLoading(false);
+      if (current.current === session && request === version.current && epoch === lifetime.current) { setLoading(false); setSettled(session); }
     }
-  }, [scope, onUnauthorized, ensureChats]);
+  }, [scope, onUnauthorized]);
 
   useEffect(() => {
-    setProjects([]); setChats({}); setError(''); setLoading(Boolean(scope));
+    setProjects([]); setChats({}); setError(''); setLoading(Boolean(scope)); setSettled(null);
     loaded.current = false;
     chatsRef.current = {}; pending.current = {}; chatVersions.current = {};
     void refresh();

@@ -17,7 +17,7 @@ export const EFFORTS: { value: Effort; label: string; hint: string }[] = [
 ];
 
 export type ThemeChoice = "light" | "dark" | "system";
-export type AppView = "chat" | "imagine" | "companion" | "admin";
+export type AppView = "chat" | "imagine" | "companion" | "projects" | "admin";
 
 export const THEMES: SegmentOption<ThemeChoice>[] = [
   { value: "system", label: "Theo máy", hint: "Đổi theo cài đặt của thiết bị" },

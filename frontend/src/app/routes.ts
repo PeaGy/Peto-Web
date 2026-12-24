@@ -1,8 +1,9 @@
 import { matchPath, type Location } from 'react-router';
 import type { AppView } from './preferences';
 
-export const VIEW_PATHS: Record<AppView, string> = { chat: '/', companion: '/companion', imagine: '/imagine', admin: '/admin' };
+export const VIEW_PATHS: Record<AppView, string> = { chat: '/', companion: '/companion', imagine: '/imagine', projects: '/projects', admin: '/admin' };
 const IMAGE_PATTERN = '/imagine/:rootId/:imageId';
+const PROJECT_PATTERN = '/projects/:projectId';
 const CHAT_PATTERN = '/chat/:conversationId';
 
 /**
@@ -24,6 +25,13 @@ export function chatId(pathname: string): string | null {
   const id = matchPath(CHAT_PATTERN, pathname)?.params.conversationId;
   if (!id) return null;
   try { return decodeURIComponent(id); } catch { return id; }
+}
+
+export function projectRoute(id: string) { return `/projects/${encodeURIComponent(id)}`; }
+
+/** Mã dự án của trang /projects/<mã>; null ở trang danh sách dự án và mọi trang khác. */
+export function projectId(pathname: string): string | null {
+  return matchPath(PROJECT_PATTERN, pathname)?.params.projectId ?? null;
 }
 
 export function imageRoute(rootId: string, imageId: string) {
@@ -119,6 +127,7 @@ export function companionSettingsPage(pathname: string): CompanionSettingsPage |
 export function appView(pathname: string): AppView {
   if (matchPath('/companion', pathname) || companionSettingsPage(pathname)) return 'companion';
   if (matchPath('/imagine', pathname) || imageMatch(pathname)) return 'imagine';
+  if (matchPath('/projects', pathname) || projectId(pathname)) return 'projects';
   if (matchPath('/admin', pathname)) return 'admin';
   return 'chat';
 }

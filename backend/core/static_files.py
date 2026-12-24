@@ -52,7 +52,7 @@ _COMPANION_PROVIDERS = (r"xai|anthropic|openai|gemini|deepseek|mistral|azure-ope
 _COMPANION_CARDS = r"cards(?:/(?:new|(?:peto|[0-9a-f]{32})(?:/edit)?))?"
 _COMPANION_SETTINGS = (r"companion/settings(?:/(?:modules(?:/(?:brain|voice|hearing|web-search|beat-sync))?"
                        r"|providers(?:/(?:%s))?|%s|character|scene|memory|diagnostics))?" % (_COMPANION_PROVIDERS, _COMPANION_CARDS))
-_APP_PATH = re.compile(r"(?:chat/[^/.]+|companion|%s|admin|imagine(?:/[^/.]+/[^/.]+)?)/?\Z" % _COMPANION_SETTINGS)
+_APP_PATH = re.compile(r"(?:chat/[^/.]+|companion|%s|admin|projects(?:/[^/.]+)?|imagine(?:/[^/.]+/[^/.]+)?)/?\Z" % _COMPANION_SETTINGS)
 
 
 _SHARE_PATH = re.compile(r"s/[A-Za-z0-9_-]{16,64}/?")

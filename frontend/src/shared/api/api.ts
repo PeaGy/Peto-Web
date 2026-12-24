@@ -445,10 +445,10 @@ export async function getAppInfo(): Promise<AppInfo> {
   return (await response.json()) as AppInfo;
 }
 
-export async function listConversations(offset = 0, limit = 50, query = '', filter?: {projectId?: string; unassigned?: boolean; archived?: boolean}, signal?: AbortSignal): Promise<{
+export async function listConversations(offset = 0, limit = 50, query = '', filter?: {projectId?: string; archived?: boolean}, signal?: AbortSignal): Promise<{
   conversations: Conversation[]; has_more: boolean;
 }> {
-  const scope = filter?.projectId ? `&project_id=${encodeURIComponent(filter.projectId)}` : filter?.unassigned ? '&unassigned=true' : '';
+  const scope = filter?.projectId ? `&project_id=${encodeURIComponent(filter.projectId)}` : '';
   const response = await fetch(`/api/conversations?offset=${offset}&limit=${limit}&q=${encodeURIComponent(query)}${scope}${filter?.archived ? '&archived=true' : ''}`, {signal});
   return json(response);
 }

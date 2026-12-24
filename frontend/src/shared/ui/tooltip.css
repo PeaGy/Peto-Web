@@ -27,6 +27,9 @@
 
 .app-tooltip[hidden] { display: none; }
 .app-tooltip > span { min-width: 0; overflow-wrap: anywhere; white-space: pre-line; }
+/* Tên đầy đủ và ngày của một hàng ở thanh bên: thẻ hai dòng, cùng màu với menu. */
+.app-tooltip.card { flex-direction: column; align-items: flex-start; gap: 1px; max-width: 250px; padding: 9px 12px; border: 1px solid var(--menu-line); border-radius: 11px; background: var(--menu-bg); color: var(--text); box-shadow: var(--menu-shadow); }
+.app-tooltip small { color: var(--muted); font-size: 12px; font-weight: 400; }
 .app-tooltip kbd { flex: none; color: var(--tooltip-muted); font: inherit; font-weight: 400; white-space: nowrap; }
 
 @starting-style {

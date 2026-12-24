@@ -19,7 +19,7 @@ is the last statement in `main.py`. Move it earlier and API 404s start returning
 line of defense, and blocks path traversal by resolving under `static_dir`.
 
 On 2026-10-09 navigation moved to React Router's BrowserRouter (declarative mode), scoped to the existing App shell.
-`app/routes.ts` maps `/`, `/companion`, `/imagine` and `/imagine/<root>/<version>` (plus the `/companion/settings/…` pages
+`app/routes.ts` maps `/`, `/companion`, `/projects`, `/projects/<id>`, `/imagine` and `/imagine/<root>/<version>` (plus the `/companion/settings/…` pages
 since 2026-10-13); it does not implement history itself.
 App and Imagine read router location and use navigate for user actions. Tab switches push only when the view changes;
 legacy `/#companion`, `/#imagine` and image hashes replace the current entry, preserving query parameters.
@@ -89,17 +89,12 @@ On 2026-09-29 the owner asked for a compact account row and menu like ChatGPT's 
 picked "Từng mục" from three live variants. On 2026-12-24 they picked "Kẻ thoáng" for its look and content (see the dated
 log, "Airy Settings with grey placeholders").
 
-- **Account row** (`.account`, bottom of the sidebar): a 24px avatar, the display name and one line under it
-  (`accountSubtitle`). That line is `@username` for Discord, "Google" for Google accounts (their username is the display
-  name) and `@login · GitHub` for GitHub. There is no gear: the row opens the menu, not Settings.
-  - The first version left 26px above the name and 18px below it, and the owner found the bottom "taller". It is now
-    tight like ChatGPT's: 6px between the list and the row (`.sidebar-section + .sidebar-foot`) and 6px under it.
-  - The conversation list and the image library fade over their last 20px (with as much bottom padding), so a
-    half-cut row never sits on the account row.
+- **Account row** (`.account`, bottom of the sidebar): one line since 2026-12-25, like Claude's: a 26px avatar, the
+  display name and the plan. `@username` and the sign-in provider are in the menu and in Settings. There is no gear: the
+  row opens the menu, not Settings. A thin line separates it from the list.
 - **Account menu** (`AccountMenu.tsx`): the account (opens Tài khoản), Cá nhân hóa, Cài đặt, Hướng dẫn (`/docs/` in a new
   tab) and Đăng xuất (disabled while a reply streams).
-  - It is fixed-positioned above the row and rendered outside the sidebar, because the sidebar clips overflow. With the
-    sidebar collapsed to 64px it widens to 248px, to the right.
+  - It is fixed-positioned above the row and rendered outside the sidebar, because the sidebar clips overflow.
   - Focus goes to the first item. Arrows, Home and End move; Esc closes and refocuses the row; a pointerdown outside,
     Tab or a resize closes.
   - It fades out for 110 ms before unmounting, with a timer fallback: jsdom and hidden windows fire no animationend.
@@ -347,13 +342,42 @@ dislike it reduce it here, like Claude's Appearance → Motion.
   `chat-image-viewer.spec.ts` cover geometry, focus, downloads, unchanged history/drafts/scroll, image failures and
   Chromium touch input; this does not substitute for testing touch feel on physical Android/iOS hardware.
 - The desktop sidebar has an unobtrusive right-edge resize separator (`useSidebarResize.ts`). Dragging tracks the
-  pointer without a width transition from 64px to 420px, fades labels with the dragged width, and leaves 360px
-  for the main view. Release at/below 128px commits the existing collapsed state; otherwise it settles to a
-  220–420px expanded width. Collapsing preserves `peto-sidebar-width` for button expansion; dragging out from
-  the rail also works. Preferences are saved only on release. Arrow keys/Home/End resize/collapse it;
-  double-click restores 260px. Mobile keeps its existing fixed drawer size.
+  pointer without a width transition between 220 and 420px and leaves 360px for the main view; at or below 128px the
+  sidebar hides at once and comes back if the same drag goes out again. Collapsing preserves `peto-sidebar-width`.
+  Preferences are saved only on release. Arrow keys/Home/End resize/collapse it; double-click restores 260px.
+  See "Left sidebar" below.
   Chat/Imagine scroll containers extend 6px toward the edge while preserving content padding, leaving a gap
   between the native scrollbar and the separator. Resizing does not touch chat state, drafts, routes or history.
+
+### Left sidebar
+
+Like Claude's since 2026-12-25 ("Như Claude"). `app/Sidebar.tsx` is the frame, `app/SidebarHistory.tsx` the lists.
+- **Content**: Cuộc trò chuyện mới, Tìm kiếm (Ctrl+K), Dự án (`/projects`), Tạo ảnh, Companion; then "Đã ghim" (only when
+  something is pinned) and "Gần đây". Both groups fold (`peto-sidebar-closed`). The filter button of Gần đây groups by day
+  (`peto-sidebar-by-day`) and opens the archive. Navigation and lists scroll together.
+- **Gần đây lists every chat**, project chats too, with a small folder icon. The server's `unassigned` filter is still
+  there but the web app no longer sends it.
+- **Loading** shows grey bars after 250ms, never "no chats yet". Long titles fade at the edge; hovering shows a card with
+  the whole title and the update day (`data-tip-note`, see DESIGN.md "Tooltips").
+- **Collapsed means hidden** (width 0, `visibility: hidden`), there is no icon rail. `.app` gets `sidebar-hidden` and each
+  view shows its own `.menu-btn` where the toggle was. Focus moves between the two buttons (effect in `App.tsx`). A new
+  view needs a `.menu-btn` or there is no way back to the sidebar.
+- **Phones**: the drawer covers the whole screen and closes with ✕ or Escape. The search row is sticky at the top;
+  `.app-nav` is `display: contents` for that.
+- **Row menu**: `⋯`, right click, or a long press of 450ms (`shared/ui/pressMenu.ts`, also used on the Projects page). On
+  phones every `ConversationMenu` slides up from the bottom. After a long press the browser still sends a click to
+  whatever is under the finger (the menu's backdrop, even "Xóa"), so `pressMenu` swallows that one click on `window`.
+- **Drag to pin** (`app/useConversationDrag.ts`, mouse only): dragging a row onto "Đã ghim" pins it, dragging a pinned row
+  onto "Gần đây" unpins it. The target group appears while dragging and turns blue when a drop would count. The row stays
+  in its new place while the server answers. Escape, or releasing elsewhere, cancels. Off while a reply streams.
+- **Cuộc trò chuyện mới always starts a new chat**; from another view, click the open conversation to go back to it. While
+  a reply streams it goes back to that chat instead.
+
+### Projects page
+
+`features/projects/ProjectsPage.tsx`, `/projects` and `/projects/<id>` (declared in `core/static_files.py` too). The list
+shows each project with its chat count; a project shows its chats, "Cuộc trò chuyện mới" and `⋯`. An unknown id returns to
+the list. Chats of a project load when it is opened and stay cached (`useProjects.ensureChats`).
 
 ### Right panel of Chat
 
@@ -385,6 +409,18 @@ One panel with tabs on the right of Chat (`features/panel/`, 2026-12-23) holds d
   its width and reading position.
 
 # Dated log (newest first)
+
+## Left sidebar like Claude's, Projects page (2026-12-25, branch `sidebar-like-claude`)
+
+The owner recorded Claude's sidebar on PC and phone and picked "Như Claude" from two clickable mock-ups. Two packages: this
+one, then a "Thư viện" page (chats, documents and images in tabs), which needs a server list of documents over all chats.
+While it was being built they asked for long press on phones and sent a video of dragging a chat to pin it.
+- Current behaviour: "Left sidebar" and "Projects page" above.
+- Gone: the 64px icon rail, project folders in the sidebar (and preloading their chats), the image column beside Tạo ảnh
+  (the page has its own Thư viện button), the dark backdrop of the phone drawer.
+- Not copied from Claude: custom sections ("New section" while dragging) and "Mark as unread".
+- Found by the browser test, not by reading: after a long press, lifting the finger clicked the menu's backdrop and closed it.
+- `ui`: the menu buttons of Tạo ảnh, Companion and /admin now use the same sidebar icon as Chat instead of ☰.
 
 ## Airy Settings with grey placeholders (2026-12-24, branch `settings-airy`)
 

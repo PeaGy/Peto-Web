@@ -130,14 +130,7 @@
 }
 
 /* ---------- Tài khoản trong thanh bên ---------- */
-/* margin-top: auto giữ ô tài khoản ở đáy cả khi giữa thanh bên không có mục nào giãn ra, như ở Companion. */
-.sidebar-foot { margin-top: auto; }
-/* Chỉ 6px giữa danh sách và ô tài khoản thay cho khoảng 14px chung của thanh bên (chủ web thấy khối đáy cao quá,
-   2026-09-29). Ở Companion không có danh sách nên margin-top: auto vẫn đẩy ô xuống đáy. */
-.sidebar-section + .sidebar-foot { margin-top: -8px; }
-
-/* Ô tài khoản gọn như ChatGPT (chủ web chọn ngày 2026-09-29): avatar 24px, tên và một dòng phụ, bấm vào mở menu.
-   Avatar nằm đúng trục 32px của thanh bên, nên thu gọn còn 64px thì chỉ còn avatar, đứng yên tại chỗ. */
+/* Ô tài khoản ở đáy, một dòng như Claude: ảnh, tên và tên gói; bấm vào mở menu. */
 .account {
   width: 100%;
   display: flex;

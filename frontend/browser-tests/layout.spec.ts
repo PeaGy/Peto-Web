@@ -30,16 +30,15 @@ test('tiêu đề dài mờ ở cuối khi rê chuột và tooltip hiện đủ 
   const label = opener.locator('.conv-title');
   const actions = page.getByRole('button', { name: `Tùy chọn ${longTitle}`, exact: true });
   await expect(opener).not.toHaveAttribute('title', /.+/);
-  await expect(label).toHaveCSS('text-overflow', 'ellipsis');
+  // Tên dài mờ dần ở mép, có rê chuột hay không.
+  await expect(label).toHaveCSS('mask-image', /linear-gradient/);
   expect(await label.evaluate(node => node.scrollWidth > node.clientWidth)).toBe(true);
   if (info.project.name === 'pc') {
     await opener.hover();
-    await expect(label).toHaveCSS('text-overflow', 'clip');
-    await expect(label).toHaveCSS('mask-image', /linear-gradient/);
-    await expect(page.getByRole('tooltip')).toHaveText(longTitle);
+    await expect(page.getByRole('tooltip')).toContainText(longTitle);
+    await expect(page.getByRole('tooltip')).toContainText('Cập nhật');
     await expect(page.getByRole('tooltip')).toHaveAttribute('data-side', 'right');
   } else {
-    await expect(label).toHaveCSS('mask-image', 'none');
     await expect(page.getByRole('tooltip')).toBeHidden();
   }
   await actions.click();

@@ -3,7 +3,6 @@ import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } fr
 export const SIDEBAR_WIDTH_KEY = 'peto-sidebar-width';
 export const DEFAULT_SIDEBAR_WIDTH = 260;
 export const MIN_SIDEBAR_WIDTH = 220;
-export const COLLAPSED_SIDEBAR_WIDTH = 64;
 const COLLAPSE_THRESHOLD = 128;
 const MAX_SIDEBAR_WIDTH = 420;
 
@@ -14,6 +13,11 @@ export function sidebarMaxWidth(viewport: number) {
 
 function boundWidth(value: number, viewport: number) {
   return Math.round(Math.max(MIN_SIDEBAR_WIDTH, Math.min(sidebarMaxWidth(viewport), value)));
+}
+
+/** Kéo hẹp hơn ngưỡng thì ẩn hẳn, còn lại không hẹp hơn mức tối thiểu (như Claude): chữ không bao giờ bị ép. */
+function snapWidth(value: number, viewport: number) {
+  return value <= COLLAPSE_THRESHOLD ? 0 : boundWidth(value, viewport);
 }
 
 function readWidth() {
@@ -37,10 +41,9 @@ export function useSidebarResize(collapsed: boolean, onCollapsedChange: (collaps
   const handle = useRef<HTMLDivElement>(null);
   const drag = useRef<{ id: number; x: number; width: number; current: number } | null>(null);
   const maxWidth = sidebarMaxWidth(viewport);
-  const expandedWidth = boundWidth(dragWidth ?? preferredWidth, viewport);
-  const width = dragWidth ?? (collapsed ? COLLAPSED_SIDEBAR_WIDTH : expandedWidth);
-  const visualCollapsed = dragWidth === null ? collapsed : dragWidth <= COLLAPSE_THRESHOLD;
-  const contentOpacity = dragWidth === null ? undefined : Math.max(0, Math.min(1, (dragWidth - COLLAPSE_THRESHOLD) / (MIN_SIDEBAR_WIDTH - COLLAPSE_THRESHOLD)));
+  const expandedWidth = boundWidth(dragWidth || preferredWidth, viewport);
+  const width = dragWidth ?? (collapsed ? 0 : expandedWidth);
+  const visualCollapsed = dragWidth === null ? collapsed : dragWidth === 0;
 
   function change(next: number) {
     preferred.current = boundWidth(next, window.innerWidth);
@@ -58,8 +61,8 @@ export function useSidebarResize(collapsed: boolean, onCollapsedChange: (collaps
     setDragWidth(null);
     if (handle.current?.hasPointerCapture?.(active.id)) handle.current.releasePointerCapture(active.id);
     if (commit) {
-      const nextCollapsed = active.current <= COLLAPSE_THRESHOLD;
-      // Kéo vào rail giữ nguyên độ rộng đã chọn; mở bằng nút vẫn khôi phục được.
+      const nextCollapsed = active.current === 0;
+      // Kéo tới khi ẩn thì giữ độ rộng đã chọn, để mở lại bằng nút vẫn như cũ.
       if (!nextCollapsed) change(active.current);
       collapseChange.current(nextCollapsed);
       save();
@@ -91,7 +94,7 @@ export function useSidebarResize(collapsed: boolean, onCollapsedChange: (collaps
   }
   function move(event: PointerEvent<HTMLDivElement>) {
     if (!drag.current || drag.current.id !== event.pointerId) return;
-    const next = Math.round(Math.max(COLLAPSED_SIDEBAR_WIDTH, Math.min(sidebarMaxWidth(window.innerWidth), drag.current.width + event.clientX - drag.current.x)));
+    const next = snapWidth(drag.current.width + event.clientX - drag.current.x, window.innerWidth);
     drag.current.current = next;
     setDragWidth(next);
   }
@@ -99,9 +102,9 @@ export function useSidebarResize(collapsed: boolean, onCollapsedChange: (collaps
     if (window.innerWidth <= 720 || drag.current) return;
     const step = event.shiftKey ? 20 : 10;
     let next: number;
-    if (event.key === 'ArrowLeft') next = collapsed ? COLLAPSED_SIDEBAR_WIDTH : width - step;
+    if (event.key === 'ArrowLeft') next = collapsed ? 0 : width - step;
     else if (event.key === 'ArrowRight') next = collapsed ? boundWidth(preferred.current, window.innerWidth) : width + step;
-    else if (event.key === 'Home') next = COLLAPSED_SIDEBAR_WIDTH;
+    else if (event.key === 'Home') next = 0;
     else if (event.key === 'End') next = maxWidth;
     else return;
     event.preventDefault();
@@ -111,7 +114,7 @@ export function useSidebarResize(collapsed: boolean, onCollapsedChange: (collaps
     save();
   }
 
-  return { width, expandedWidth, maxWidth, resizing, visualCollapsed, contentOpacity, handleProps: {
+  return { width, expandedWidth, maxWidth, resizing, visualCollapsed, handleProps: {
     ref: handle, onPointerDown: start, onPointerMove: move, onPointerUp: finish,
     onPointerCancel: cancel, onLostPointerCapture: finish, onKeyDown: keyboard,
     onDoubleClick: () => { if (window.innerWidth > 720) { change(DEFAULT_SIDEBAR_WIDTH); collapseChange.current(false); save(); } },

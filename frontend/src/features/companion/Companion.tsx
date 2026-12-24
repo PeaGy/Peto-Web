@@ -19,6 +19,7 @@ import { activeCard, getCompanionCards, loadCompanionCards, markActiveCard, pick
 import { CardAvatar, ChevronIcon, CompanionPopover, ConversationIcon, ConversationList, ProfileList } from './cards/CompanionMenus';
 import './cards/companionCards.css';
 import { LoadingIndicator } from '../../shared/ui/LoadingIndicator';
+import { SidebarIcon } from '../../app/navigationIcons';
 import { PlayerIcon } from '../../shared/ui/PlayerIcon';
 import { usePlayerLayout } from './ytplayer/playerLayout';
 import { PlayerControlBridge } from './ytplayer/playerControl';
@@ -96,14 +97,6 @@ function messageEmotion(message: Message): StageEmotion | null {
   return asStageEmotion(message.emotion)
     ?? asStageEmotion(message.emotion_cues?.find(item => asStageEmotion(item.emotion))?.emotion)
     ?? replyEmotion(message.content) ?? null;
-}
-
-function MenuIcon() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-    </svg>
-  );
 }
 
 function SettingsGearIcon() {
@@ -1086,7 +1079,7 @@ export default function Companion({ ownerId, active, appInfo, voice, characterMo
             nhắn, đang nói, bộ não dùng khóa riêng) không còn hiện thành chữ, chỉ còn cho trình đọc màn hình. */}
         <header className="companion-head cchat-head">
           <button ref={menuButton} type="button" className="menu-btn companion-menu" aria-label="Mở menu" onClick={onOpenSidebar}>
-            <MenuIcon />
+            <SidebarIcon />
           </button>
           <button
             ref={sessionsButton}

@@ -323,6 +323,9 @@ line once it has been tried, and record the result in the area's note file. Paid
 - [ ] Chat image viewer touch feel on physical Android/iOS — `frontend.md`, "Frontend conventions".
 - [ ] A live GitHub connection once the GitHub App and secrets are set up — `frontend.md`, "Frontend conventions".
 
+- [ ] Left sidebar on a real phone and in Safari: long press opens the menu without selecting text or the system menu, the
+  bottom sheet, scrolling a long list; and dragging to pin with a real mouse. Only Chromium was used — `frontend.md`,
+  "Left sidebar".
 - [ ] Page editor on a real phone: typing Vietnamese with the phone's keyboard (Telex, suggestions), the bottom bar above
   the keyboard, and selecting text. Only Chromium at phone size was used — `documents.md`, "Writing on the page".
 - [ ] Typing Vietnamese on Windows with UniKey in the page editor, especially right after `/`, `**` and in the title.

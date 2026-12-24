@@ -1,6 +1,6 @@
 import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
-import ProjectSidebar from '../src/features/projects/ProjectSidebar';
+import ProjectsPage from '../src/features/projects/ProjectsPage';
 import MoveConversationDialog from '../src/features/projects/MoveConversationDialog';
 import { useProjects } from '../src/features/projects/useProjects';
 import * as projects from '../src/features/projects/projectApi';
@@ -52,75 +52,68 @@ it('không cho chuyển về đích cũ, báo tải lỗi và cho thử tải l�
   expect(props.onRetry).toHaveBeenCalledOnce();
 });
 
-it('bấm folder chỉ đóng mở chat, nút chat mới và hội thoại có thao tác riêng', () => {
-  const chat={id:'A',title:'Hội thoại báo cáo',created_at:1,updated_at:1,message_count:2};
-  const state={projects:[detail()],chats:{P:{items:[chat],more:false,loading:false}},loading:false,error:'',refresh:vi.fn(),refreshChats:vi.fn(),ensureChats:vi.fn()};
-  const props={state,activeId:null,conversationId:'A',disabled:false,onCreate:vi.fn(),onNewChat:vi.fn(),onChat:vi.fn(),onMenu:vi.fn(),onConversationMenu:vi.fn()};
-  const view=render(<ProjectSidebar {...props}/>);
-  const folder=screen.getByRole('button',{name:'Báo cáo',exact:true});
-  expect(folder.getAttribute('aria-expanded')).toBe('false');
-  fireEvent.click(folder);
-  expect(folder.getAttribute('aria-expanded')).toBe('true');
-  expect(state.ensureChats).toHaveBeenCalledWith('P');
-  expect(state.refreshChats).not.toHaveBeenCalled();
-  expect(props.onChat).not.toHaveBeenCalled();
-  expect(props.onNewChat).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button',{name:'Hội thoại báo cáo',exact:true}));
-  expect(props.onChat).toHaveBeenCalledWith('A');
-  view.rerender(<ProjectSidebar {...props} activeId="P"/>);
-  fireEvent.click(folder);
-  expect(screen.queryByRole('button',{name:'Hội thoại báo cáo',exact:true})).toBeNull();
-  view.rerender(<ProjectSidebar {...props} activeId="P"/>);
-  expect(folder.getAttribute('aria-expanded')).toBe('false');
-  fireEvent.click(screen.getByRole('button',{name:'Chat mới trong dự án Báo cáo'}));
-  expect(props.onNewChat).toHaveBeenCalledWith('P');
-  expect(folder.getAttribute('aria-expanded')).toBe('true');
-  expect(screen.getByRole('button',{name:'Hội thoại báo cáo',exact:true})).toBeTruthy();
-  view.rerender(<ProjectSidebar {...props} activeId="P" state={{...state,loading:true,chats:{P:{items:[chat],more:false,loading:true}}}}/>);
-  expect(screen.queryByRole('status')).toBeNull();
-  fireEvent.click(screen.getByRole('button',{name:'Dự án',exact:true}));
-  expect(screen.queryByRole('button',{name:'Báo cáo',exact:true})).toBeNull();
-  fireEvent.click(screen.getByRole('button',{name:'Dự án',exact:true}));
-  expect(screen.getByRole('button',{name:'Hội thoại báo cáo',exact:true})).toBeTruthy();
-});
+const page = (extra: object = {}) => ({state:{projects:[] as projects.Project[],chats:{},loading:false,error:'',refresh:vi.fn(),refreshChats:vi.fn(),ensureChats:vi.fn(),...extra},
+  projectId:null as string|null,disabled:false,onOpen:vi.fn(),onList:vi.fn(),onCreate:vi.fn(),onNewChat:vi.fn(),onChat:vi.fn(),onMenu:vi.fn(),onConversationMenu:vi.fn(),menuButton:null});
 
-it('thu gọn mục dự án trống, nhớ lựa chọn khi mở lại và vẫn tạo được dự án', () => {
-  const state={projects:[],chats:{},loading:false,error:'',refresh:vi.fn(),refreshChats:vi.fn(),ensureChats:vi.fn()};
-  const props={state,activeId:null,conversationId:null,disabled:false,onCreate:vi.fn(),onNewChat:vi.fn(),onChat:vi.fn(),onMenu:vi.fn(),onConversationMenu:vi.fn()};
-  const view=render(<ProjectSidebar {...props}/>);
-  const heading=screen.getByRole('button',{name:'Dự án',exact:true});
-  expect(heading.getAttribute('aria-expanded')).toBe('true');
-  fireEvent.click(heading);
-  expect(heading.getAttribute('aria-expanded')).toBe('false');
-  expect(screen.getByText('Chưa có dự án.').closest('[hidden]')).toBeTruthy();
-  view.unmount();
-  render(<ProjectSidebar {...props}/>);
-  expect(screen.getByRole('button',{name:'Dự án',exact:true}).getAttribute('aria-expanded')).toBe('false');
-  fireEvent.click(screen.getByRole('button',{name:'Tạo dự án'}));
+it('danh sách dự án: chờ bằng khối xám, trống thì mời tạo, lỗi thì thử lại, bấm hàng để mở', () => {
+  const props=page({loading:true});
+  const view=render(<ProjectsPage {...props}/>);
+  expect(screen.getByRole('status',{name:'Đang tải dự án'})).toBeTruthy();
+  expect(screen.queryByText(/Chưa có dự án/)).toBeNull();
+  view.rerender(<ProjectsPage {...props} state={{...props.state,loading:false}}/>);
+  expect(screen.getByText(/Chưa có dự án/)).toBeTruthy();
+  fireEvent.click(screen.getByRole('button',{name:'Dự án mới'}));
   expect(props.onCreate).toHaveBeenCalledOnce();
-  expect(screen.getByRole('button',{name:'Dự án',exact:true}).getAttribute('aria-expanded')).toBe('true');
-  expect(screen.getByText('Chưa có dự án.').closest('[hidden]')).toBeNull();
+  view.rerender(<ProjectsPage {...props} state={{...props.state,loading:false,error:'Chưa tải được dự án.'}}/>);
+  fireEvent.click(screen.getByRole('button',{name:'Thử lại'}));
+  expect(props.state.refresh).toHaveBeenCalledOnce();
+  view.rerender(<ProjectsPage {...props} state={{...props.state,loading:false,projects:[{...detail(),conversation_count:3}]}}/>);
+  fireEvent.click(screen.getByRole('button',{name:/^Báo cáo/}));
+  expect(props.onOpen).toHaveBeenCalledWith('P');
+  fireEvent.click(screen.getByRole('button',{name:'Tùy chọn dự án Báo cáo'}));
+  expect(props.onMenu.mock.calls[0][0]).toMatchObject({id:'P'});
+  expect(screen.getByText('3 cuộc trò chuyện')).toBeTruthy();
 });
 
-it('tải sẵn chat của mọi folder với tối đa ba yêu cầu, mở folder dùng lại dữ liệu đã tải', async () => {
-  const items=Array.from({length:5},(_,i)=>({...detail(),id:`P${i}`}));
-  vi.mocked(projects.listProjects).mockResolvedValue(items);
-  const replies:Record<string,()=>void>={};
-  vi.mocked(api.listConversations).mockImplementation((_offset,_limit,_query,filter)=>new Promise(resolve=>{
-    const id=filter!.projectId!;
-    replies[id]=()=>resolve({conversations:[],has_more:false});
-  }));
+it('một dự án: tải các cuộc trò chuyện, mở, chat mới, xem cũ hơn; mã lạ thì về danh sách', () => {
+  const chat={id:'A',title:'Hội thoại báo cáo',created_at:1,updated_at:1,message_count:2};
+  const props={...page({projects:[detail()]}),projectId:'P'};
+  const view=render(<ProjectsPage {...props}/>);
+  expect(props.state.ensureChats).toHaveBeenCalledWith('P');
+  expect(screen.getByRole('status',{name:'Đang tải dự án'})).toBeTruthy();
+  view.rerender(<ProjectsPage {...props} state={{...props.state,chats:{P:{items:[chat],more:true,loading:false,loaded:true}}}}/>);
+  fireEvent.click(screen.getByRole('button',{name:/^Hội thoại báo cáo/}));
+  expect(props.onChat).toHaveBeenCalledWith('A');
+  fireEvent.click(screen.getByRole('button',{name:'Cuộc trò chuyện mới'}));
+  expect(props.onNewChat).toHaveBeenCalledWith('P');
+  fireEvent.click(screen.getByRole('button',{name:'Xem hội thoại cũ hơn'}));
+  expect(props.state.refreshChats).toHaveBeenCalledWith('P',true);
+  fireEvent.click(screen.getByRole('button',{name:'Dự án',exact:true}));
+  expect(props.onList).toHaveBeenLastCalledWith();
+  view.rerender(<ProjectsPage {...props} projectId="khong-co"/>);
+  expect(props.onList).toHaveBeenLastCalledWith(true);
+});
+
+it('từ lượt vẽ đầu sau khi đăng nhập đã tính là đang tải, để F5 ở trang một dự án không bị đẩy về danh sách', async () => {
+  const seen:boolean[]=[];
+  const unauthorized=vi.fn();
+  const view=renderHook(({scope}:{scope:string|null})=>{const state=useProjects(scope,unauthorized);if(scope&&!state.projects.length)seen.push(state.loading);return state;},{initialProps:{scope:null as string|null}});
+  expect(view.result.current.loading).toBe(false);
+  view.rerender({scope:'account'});
+  await waitFor(()=>expect(view.result.current.projects).toHaveLength(1));
+  expect(seen.length).toBeGreaterThan(0);
+  expect(seen).not.toContain(false);
+  expect(view.result.current.loading).toBe(false);
+});
+
+it('không tải sẵn chat của dự án nào; mở một dự án mới tải và mở lại thì dùng dữ liệu đã có', async () => {
   const unauthorized=vi.fn();
   const {result}=renderHook(()=>useProjects('account',unauthorized));
-  await waitFor(()=>expect(api.listConversations).toHaveBeenCalledTimes(3));
-  act(()=>{void result.current.ensureChats('P0');});
-  expect(api.listConversations).toHaveBeenCalledTimes(3);
-  await act(async()=>{replies.P0();replies.P1();});
-  await waitFor(()=>expect(api.listConversations).toHaveBeenCalledTimes(5));
-  await act(async()=>{replies.P2();replies.P3();replies.P4();});
-  expect(Object.values(result.current.chats).every(page=>page.loaded && !page.loading)).toBe(true);
-  await act(async()=>{await result.current.ensureChats('P0');await result.current.ensureChats('P4');});
-  expect(api.listConversations).toHaveBeenCalledTimes(5);
+  await waitFor(()=>expect(result.current.projects).toHaveLength(1));
+  expect(api.listConversations).not.toHaveBeenCalled();
+  await act(async()=>{await result.current.ensureChats('P');});
+  await act(async()=>{await result.current.ensureChats('P');});
+  expect(api.listConversations).toHaveBeenCalledOnce();
 });
 
 it('cập nhật nền giữ chat và không bật lại trạng thái tải danh sách dự án', async () => {
@@ -128,7 +121,8 @@ it('cập nhật nền giữ chat và không bật lại trạng thái tải dan
   vi.mocked(api.listConversations).mockResolvedValue({conversations:[chat],has_more:true});
   const unauthorized=vi.fn();
   const {result}=renderHook(()=>useProjects('account',unauthorized));
-  await waitFor(()=>expect(result.current.chats.P?.loaded).toBe(true));
+  await act(async()=>{await result.current.ensureChats('P');});
+  expect(result.current.chats.P?.loaded).toBe(true);
   let projectReply!:(items:projects.Project[])=>void;
   let chatReply!:(page:Awaited<ReturnType<typeof api.listConversations>>)=>void;
   vi.mocked(projects.listProjects).mockImplementationOnce(()=>new Promise(resolve=>{projectReply=resolve;}));

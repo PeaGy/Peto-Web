@@ -581,7 +581,7 @@ it('Companion chờ cả nhân vật và lịch sử; quay lại tab phải ch�
   await act(async () => finish({ conversation_id: null, messages: [] }));
   await screen.findByRole('textbox', { name: 'Nhắn cho Peto trong Companion' });
   expect(screen.queryByRole('status', { name: 'Loading' })).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Trò chuyện' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Cuộc trò chuyện mới' }));
   fireEvent.click(screen.getByRole('button', { name: 'Companion' }));
   await screen.findByRole('status', { name: 'Loading' });
   expect(screen.queryByRole('textbox', { name: 'Nhắn cho Peto trong Companion' })).toBeNull();

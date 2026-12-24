@@ -35,7 +35,7 @@ test('giữ ô ảnh qua tải lại, đổi tab và lúc hiện kết quả; kh
   await expect(page.getByText('Đang tạo 2 ảnh…', { exact: true })).toBeVisible();
   // Điều hướng thật trong Peto: Imagine vẫn được giữ khi sang trò chuyện.
   if (testInfo.project.name === 'mobile') await page.getByRole('button', { name: 'Mở menu', exact: true }).click();
-  await page.locator('.sidebar').getByRole('button', { name: 'Trò chuyện', exact: true }).click();
+  await page.locator('.sidebar').getByRole('button', { name: 'Cuộc trò chuyện mới', exact: true }).click();
   await expect(page.locator('.imagine')).toBeHidden();
   await expect(page.locator('.generation-preview')).toHaveAttribute('data-paused', 'true');
   await page.goBack();

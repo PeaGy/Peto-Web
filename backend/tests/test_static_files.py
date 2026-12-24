@@ -192,7 +192,7 @@ async def test_unknown_api_path_is_404_not_html(site_client):
     assert "Peto" not in response.text
 
 
-@pytest.mark.parametrize('path', ['/chat/thread-id', '/chat/thread-id/', '/companion', '/companion/', '/imagine', '/imagine/', '/imagine/root/version', '/admin', '/admin/',
+@pytest.mark.parametrize('path', ['/chat/thread-id', '/chat/thread-id/', '/companion', '/companion/', '/imagine', '/imagine/', '/imagine/root/version', '/admin', '/admin/', '/projects', '/projects/', '/projects/ma-du-an',
     '/companion/settings', '/companion/settings/', '/companion/settings/modules', '/companion/settings/modules/voice',
     '/companion/settings/modules/hearing/', '/companion/settings/modules/web-search', '/companion/settings/modules/beat-sync',
     '/companion/settings/scene', '/companion/settings/memory', '/companion/settings/diagnostics',
@@ -222,7 +222,7 @@ async def test_app_deep_links_have_spa_fallback(site_client, path, method):
     '/companion/settings/cards/evil', '/companion/settings/cards/new/edit', '/companion/settings/cards/peto/extra',
     '/companion/settings/cards/0123456789ABCDEF0123456789ABCDEF', '/companion/settings/cards/peto/edit/more',
     '/imagine/missing.js/asset.png', '/redoc', '/openapi.json', '/install-missing.ps1',
-    '/chat', '/chat/thread/extra', '/chat/missing.js', '/admin/overview', '/admin/x.js',
+    '/chat', '/projects/ma/thua', '/projects/missing.js', '/chat/thread/extra', '/chat/missing.js', '/admin/overview', '/admin/x.js',
     '/download/windows', '/download/x/', '/downloads',
 ])
 async def test_fallback_does_not_hide_missing_endpoints_or_assets(site_client, path):

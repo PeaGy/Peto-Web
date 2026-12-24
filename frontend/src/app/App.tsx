@@ -5,12 +5,12 @@ import ResetPasswordScreen from './ResetPasswordScreen';
 import { forgetEmailToken, forgetResetToken, takeEmailToken, takeResetToken } from './emailLink';
 import { forgetChatLogin, rememberChatLogin, rememberCompanionLogin, takeChatLogin } from './chatLoginReturn';
 import { BrowserRouter, useLocation, useNavigate } from 'react-router';
-import { AIRI_COMPANION_URL, appPath, appView, chatId, chatRoute, companionSettingsPage, legacyPath, openAiriCompanion, VIEW_PATHS } from './routes';
+import { AIRI_COMPANION_URL, appPath, appView, chatId, chatRoute, companionSettingsPage, legacyPath, openAiriCompanion, VIEW_PATHS, projectId, projectRoute } from './routes';
 import Sidebar from './Sidebar';
 import { useSidebarKeyboard } from './useSidebarKeyboard';
 import { ChatReplyStatus } from '../features/chat/ChatReplyStatus';
 import { useProjects } from '../features/projects/useProjects';
-import ProjectSidebar from '../features/projects/ProjectSidebar';
+import ProjectsPage from '../features/projects/ProjectsPage';
 import { projectActions, renderProjectDialogs, useProjectDialogs, type ProjectActionsContext } from '../features/projects/projectDialogs';
 import ProjectChatHeader from '../features/projects/ProjectChatHeader';
 import { ConversationTitleButton, ShareButton } from './ChatHeaderActions';
@@ -75,7 +75,6 @@ import {
   type AppInfo,
   type AuthState,
   type Conversation,
-  type ImagineJob,
   type Message,
   type ReplyVariant,
   type ReplyVariants,
@@ -166,6 +165,19 @@ function AppContent() {
   const closeSidebar = useCallback(() => setSidebarOpen(false), []);
   useSidebarKeyboard(sidebarOpen, sidebarRef, closeSidebar);
   const [collapsed, setCollapsed] = useState(readStoredCollapsed);
+  /** Nút mở thanh bên ở góc trên bên trái mỗi trang: máy tính thì bỏ thu gọn, điện thoại thì mở ngăn kéo. */
+  const openSidebar = useCallback(() => { if (window.innerWidth > 720) setCollapsed(false); else setSidebarOpen(true); }, []);
+  // Thu gọn thì nút vừa bấm bị ẩn theo thanh bên: chuyển tiêu điểm sang nút mở của trang, và ngược lại.
+  const wasCollapsed = useRef(collapsed);
+  useLayoutEffect(() => {
+    if (wasCollapsed.current === collapsed) return;
+    wasCollapsed.current = collapsed;
+    const active = document.activeElement;
+    if (active !== document.body && !active?.closest('.sidebar, .menu-btn')) return;
+    const next = collapsed ? [...document.querySelectorAll<HTMLElement>('.menu-btn')].find(button => button.getClientRects().length)
+      : sidebarRef.current?.querySelector<HTMLElement>('.sidebar-toggle');
+    next?.focus({ preventScroll: true });
+  }, [collapsed]);
   const [loadingConversation, setLoadingConversation] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Conversation | null>(null);
@@ -204,11 +216,6 @@ function AppContent() {
     setSidebarOpen(false);
   }, [view, airiCompanion]);
   useSearchShortcut(streaming, setSearchOpen);
-  // Bản sao chỉ để vẽ cột trái; Imagine.tsx mới là nơi tạo, xóa và giữ danh sách.
-  const [imagineJobs, setImagineJobs] = useState<ImagineJob[]>([]);
-  const [imagineLibraryRequest, setImagineLibraryRequest] = useState(0);
-  const [focusJobId, setFocusJobId] = useState<string | null>(null);
-  const clearFocusJob = useCallback(() => setFocusJobId(null), []);
 
   const abortRef = useRef<AbortController | null>(null);
   const stopTicketRef = useRef<StopTicket | null>(null);
@@ -397,8 +404,6 @@ function AppContent() {
     // Rác của tài khoản trước. Máy chủ vẫn lọc theo owner nên không lộ nội dung
     // của ai, nhưng người kế tiếp không có lý do gì phải thấy danh sách ảnh cũ
     // nhấp nháy, hay ô soạn bị khóa vì một lần tải hỏng của người trước.
-    setImagineJobs([]);
-    setFocusJobId(null);
     setLoadFailed(false);
     setError(null);
     setDeleteTarget(null);
@@ -719,8 +724,11 @@ function AppContent() {
   }
 
   async function openConversation(id: string) {
-    if (abortRef.current || deleting) return;
+    // Peto đang trả lời: chỉ quay lại được chính cuộc đó (từ Tạo ảnh hay Dự án).
+    const back = view !== 'chat' && isConversation(allConversations.find(item => item.id === id) ?? { id }, conversationIdRef.current);
+    if (abortRef.current && !back || deleting) return;
     setSidebarOpen(false);
+    if (back && conversationIdRef.current) id = conversationIdRef.current;
     if (chatId(window.location.pathname) === id && view === 'chat') {
       if (loadFailed) await loadConversation(id);
       return;
@@ -1044,14 +1052,10 @@ function AppContent() {
     setProjectEdit('create'); setProjectName(''); setProjectError('');
   }
 
-  // Như Grok: đang ở Trò chuyện mà bấm lại thì mở cuộc mới. Từ Tạo ảnh quay về
-  // thì giữ nguyên cuộc đang dở, vì người ta hay qua lại giữa hai tab.
-  function goChat() {
-    if (view !== "chat") {
-      go("chat");
-    } else if (!deleting) {
-      newConversation();
-    }
+  // Peto đang trả lời thì chưa mở được cuộc mới: từ trang khác, bấm vào là về lại cuộc đang chạy.
+  function startNewChat() {
+    if (abortRef.current) { if (view !== 'chat') go('chat'); }
+    else if (!deleting) newConversation();
   }
 
   function go(next: AppView) {
@@ -1080,38 +1084,30 @@ function AppContent() {
   const renderSettings = (section: SettingsSection, active: boolean) => renderAppSettings(section, active, settingsContext);
 
   return (
-    <div className="app">
+    <div className={collapsed ? 'app sidebar-hidden' : 'app'}>
       {view === 'chat' && !readOnly && <button className="chat-skip" type="button" onClick={() => textareaRef.current?.focus({ preventScroll: true })}>Đến ô nhắn</button>}
-      {/* Luôn có trong trang để nền tối mờ dần cả lúc đóng; đóng rồi thì CSS ẩn hẳn (display: none). */}
-      <button
-        className={sidebarOpen ? 'sidebar-backdrop open' : 'sidebar-backdrop'}
-        aria-label="Đóng danh sách hội thoại"
-        aria-hidden={!sidebarOpen || undefined}
-        tabIndex={sidebarOpen ? undefined : -1}
-        onClick={() => setSidebarOpen(false)}
-      />
-
       <Sidebar
-        projects={<ProjectSidebar key={auth.user?.id} state={projectState} activeId={activeProjectId} conversationId={conversationId} disabled={streaming || deleting || projectBusy}
-          onCreate={openCreateProject} onNewChat={newProjectChat} onChat={id => void openConversation(id)}
-          onMenu={(item,rect) => setProjectMenu({item,...menuPosition(rect)})} onConversationMenu={(item,rect) => setConversationMenu({item,...menuPosition(rect)})}/>}
-        sidebarRef={sidebarRef} sidebarOpen={sidebarOpen} collapsed={collapsed} streaming={streaming} deleting={deleting}
-        appInfo={appInfo} auth={auth} view={view} imagineJobs={imagineJobs}
-        conversations={conversations.filter(item => !item.project_id)} conversationId={conversationId} loadingList={loadingList} hasMore={hasMore}
+        sidebarRef={sidebarRef} sidebarOpen={sidebarOpen} collapsed={collapsed} appInfo={appInfo} auth={auth} view={view}
         accountRef={accountRef} accountMenu={accountMenu} setSearchOpen={setSearchOpen}
-        onToggleCollapsed={() => setCollapsed(value => !value)} onCollapsedChange={setCollapsed} goChat={goChat} go={go}
+        onToggleCollapsed={() => setCollapsed(value => !value)} onCollapsedChange={setCollapsed} onNewChat={startNewChat} go={go}
         preloadImagine={preload(loadImagine)} preloadCompanion={airiCompanion ? noPreload : preload(loadCompanion)}
         preloadSettings={preload(loadSettings)}
         setSidebarOpen={setSidebarOpen} onOpenScenes={openScenes} onOpenCharacters={openCharacters} onOpenPlayer={openPlayer}
-        setFocusJobId={setFocusJobId} openConversation={openConversation} setConversationMenu={setConversationMenu}
-        onOpenImagineLibrary={() => { setSidebarOpen(false); setImagineLibraryRequest(value => value + 1); }}
-        onLoadMore={() => { listCount.current = conversations.length + 50; void refreshConversations(); }}
         toggleAccountMenu={toggleAccountMenu}
+        history={{ conversations, conversationId, loadingList, hasMore, streaming, deleting,
+          onOpen: id => void openConversation(id), onMenu: (item, rect) => setConversationMenu({ item, ...menuPosition(rect) }),
+          onPin: (item, pinned) => changeConversation(item, { pinned }),
+          onLoadMore: () => { listCount.current = conversations.length + 50; void refreshConversations(); },
+          onOpenArchive: () => { setSidebarOpen(false); setSettings({ open: true, section: 'luu-tru', page: true }); } }}
       />
+      {view === 'projects' && <ProjectsPage state={projectState} projectId={projectId(location.pathname)} disabled={streaming || deleting || projectBusy}
+        onOpen={id => navigate(projectRoute(id))} onList={replace => navigate(VIEW_PATHS.projects, { replace })} onCreate={openCreateProject}
+        onNewChat={newProjectChat} onChat={id => void openConversation(id)}
+        onMenu={(item, rect) => setProjectMenu({ item, ...menuPosition(rect) })} onConversationMenu={(item, rect) => setConversationMenu({ item, ...menuPosition(rect) })}
+        menuButton={<button type="button" className="menu-btn" aria-label="Mở menu" onClick={openSidebar}><SidebarIcon /></button>} />}
 
       {/* Key nằm ở lớp bọc ngoài cùng để thêm một tab đã ghé không khiến tab bên cạnh bị dựng lại. */}
-      {renderFeatureViews({ imageVisited, view, auth, handleUnauthorized, setSidebarOpen, setImagineJobs, imagineLibraryRequest, focusJobId,
-        clearFocusJob, companionVisited: companionVisited && !airiCompanion,
+      {renderFeatureViews({ imageVisited, view, auth, handleUnauthorized, openSidebar, companionVisited: companionVisited && !airiCompanion,
         companionSettingsView: airiCompanion ? null : companionSettingsView, appInfo, localVoice, sceneRequest, playerRequest, characterMotion,
         characters, characterIds, openCharacters, openHearingSettings, openCompanionSettings, openCompanionCards, location, navigate,
         changeCharacterMotion, leaveAdmin })}
@@ -1128,11 +1124,11 @@ function AppContent() {
           className="menu-btn chat-menu"
           aria-label="Mở danh sách hội thoại"
           aria-expanded={sidebarOpen} aria-controls="peto-sidebar"
-          onClick={() => setSidebarOpen(true)}
+          onClick={openSidebar}
         >
           <SidebarIcon />
         </button>
-        {activeProjectId && <ProjectChatHeader name={projectState.projects.find(project=>project.id===activeProjectId)?.name}/>}
+        {activeProjectId && <ProjectChatHeader name={projectState.projects.find(project=>project.id===activeProjectId)?.name} onOpen={() => navigate(projectRoute(activeProjectId))}/>}
         {openConversationItem && <ConversationTitleButton title={openConversationItem.title}
           open={Boolean(conversationMenu?.fromTitle)}
           onOpen={rect => setConversationMenu({item: openConversationItem, ...menuPosition(rect), fromTitle: true})} />}

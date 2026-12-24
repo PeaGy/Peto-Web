@@ -159,7 +159,7 @@ test('mobile: ẩn trang, chuyển tab, mở Cài đặt và đăng xuất đề
   await expect(page.locator('.yt-player')).toHaveAttribute('data-playing', 'false');
   if (mobile) await page.getByRole('button', { name: 'Ẩn Player', exact: true }).click();
   await openSidebar(page);
-  await page.getByRole('button', { name: 'Trò chuyện', exact: true }).click();
+  await page.getByRole('button', { name: 'Cuộc trò chuyện mới', exact: true }).click();
   await expect(page.locator('.yt-player iframe')).toHaveCount(0);
   await expect(chat(page)).toBeHidden();
   await openSidebar(page); await page.getByRole('button', { name: 'Companion', exact: true }).click();
@@ -202,7 +202,7 @@ test('desktop: chuyển tab/trang Cài đặt giữ phiên phát, pagehide và �
     delete (document as unknown as { hidden?: boolean }).hidden;
     document.dispatchEvent(new Event('visibilitychange'));
   });
-  await page.getByRole('button', { name: 'Trò chuyện', exact: true }).click();
+  await page.getByRole('button', { name: 'Cuộc trò chuyện mới', exact: true }).click();
   await expect(shell).toBeHidden();
   await expect(shell).toHaveAttribute('inert', '');
   await expect(shell).toHaveAttribute('data-active', 'false');

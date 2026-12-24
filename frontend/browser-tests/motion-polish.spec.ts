@@ -64,21 +64,18 @@ for (const motion of ['full', 'reduced'] as const) {
     }
 
     if (isMobile) {
-      // Ngăn kéo: mở trượt vào (hoặc chỉ hiện dần), nền tối hiện dần; đóng thì trượt ra rồi mới ẩn.
+      // Ngăn kéo: mở trượt vào (hoặc chỉ hiện dần); đóng thì trượt ra rồi mới ẩn.
       await page.getByRole('button', { name: 'Mở danh sách hội thoại', exact: true }).tap();
       if (motion === 'full') {
         await page.waitForTimeout(90);
         await page.screenshot({ path: testInfo.outputPath('drawer-opening.png') });
       }
       await expect(page.locator('.sidebar')).toBeVisible();
-      await seen.saw([`sidebar ${moved}`, 'sidebar-backdrop opacity']);
-      await page.getByRole('button', { name: 'Đóng danh sách hội thoại' }).click({ position: { x: page.viewportSize()!.width - 12, y: 200 } });
+      await seen.saw([`sidebar ${moved}`]);
+      await page.getByRole('button', { name: 'Đóng thanh bên' }).click();
       await expect(page.locator('.sidebar')).toBeHidden();
-      await expect(page.locator('.sidebar-backdrop')).toBeHidden();
-      const closing = await seen.saw(['sidebar-backdrop opacity', `sidebar ${moved}`]);
+      const closing = await seen.saw([`sidebar ${moved}`]);
       if (motion === 'reduced') expect(closing).not.toContain('sidebar transform');
-      // Đóng xong thì nút nền không còn bấm hay tab tới được.
-      await expect(page.getByRole('button', { name: 'Đóng danh sách hội thoại' })).toHaveCount(0);
     }
 
     // Menu ⋯ của hội thoại mọc ra từ nút; hộp Đổi tên phóng nhẹ như hộp Cài đặt.
@@ -89,7 +86,7 @@ for (const motion of ['full', 'reduced'] as const) {
     await expect(page.locator('.conversation-menu-popup')).toBeVisible();
     await page.getByRole('button', { name: 'Đổi tên', exact: true }).click();
     await expect(page.getByRole('dialog', { name: 'Đổi tên hội thoại' })).toBeVisible();
-    await seen.saw([`conversation-menu-popup @popup-menu-${fade || 'down'}`, `text-edit-dialog @dialog-${fade || 'in'}`,
+    await seen.saw([`conversation-menu-popup @${isMobile ? `sheet-${fade || 'up'}` : `popup-menu-${fade || 'down'}`}`, `text-edit-dialog @dialog-${fade || 'in'}`,
       'text-edit-dialog::backdrop @dialog-fade']);
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog', { name: 'Đổi tên hội thoại' })).toBeHidden();

@@ -130,6 +130,6 @@ test('Companion gõ/nghĩ/nói/chờ/dừng và rời tab giữ giao diện gọ
   await signalVoice('start');
   await expect(stage).toHaveAttribute('data-activity', 'speaking');
   if (!await page.locator('.sidebar').isVisible()) await page.getByRole('button', { name: 'Mở menu', exact: true }).click();
-  await page.getByRole('button', { name: 'Trò chuyện', exact: true }).click();
+  await page.getByRole('button', { name: 'Cuộc trò chuyện mới', exact: true }).click();
   await expect(stage).toHaveCount(0);
 });

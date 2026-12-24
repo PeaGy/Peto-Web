@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from 'react';
 import { UnauthorizedError, listConversations, type Conversation } from '../shared/api/api';
 
-// Danh sách hội thoại ở thanh bên (các cuộc không thuộc dự án): tải, tải thêm, và hỏi lại tiêu đề lúc Peto đang đặt tên.
+// Danh sách hội thoại ở thanh bên (kể cả các cuộc trong dự án, từ 25/12/2026): tải, tải thêm, và hỏi lại tiêu đề lúc Peto đang đặt tên.
 // Tách khỏi App.tsx (G3.3, 13/11/2026); thân các hàm giữ nguyên.
 
 // Tải danh sách hội thoại hỏng thì thử lại một lần sau chừng này mili giây rồi mới báo. Ngày 21/10/2026 một lần tải sau
@@ -13,13 +13,13 @@ const LIST_RETRY_MS = 2000;
 export function useConversationList() {
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [hasMore, setHasMore] = useState(false);
-  const [loadingList, setLoadingList] = useState(false);
+  const [loadingList, setLoadingList] = useState(true);
   const listVersion = useRef(0);
   const listCount = useRef(50);
   const resetList = useCallback(() => {
     listVersion.current += 1;
     setConversations([]);
-    setLoadingList(false);
+    setLoadingList(true);
     setHasMore(false);
     listCount.current = 50;
   }, []);
@@ -45,7 +45,7 @@ export function useRefreshConversations(list: ListState, options: {
         const all: Conversation[] = [];
         let more = true;
         while (more && all.length < listCount.current) {
-          const page = await listConversations(all.length, 50, '', {unassigned:true});
+          const page = await listConversations(all.length, 50);
           if (version !== listVersion.current) return null;
           all.push(...page.conversations);
           more = page.has_more;
@@ -103,7 +103,7 @@ export function useTitlePolling(list: ListState, options: {
     let attempts = 0;
     const poll = async () => {
       try {
-        const page = await listConversations(0,50,'',activeProjectId ? {projectId:activeProjectId} : {unassigned:true});
+        const page = await listConversations(0, 50);
         if (cancelled) return;
         setConversations(current => current.map(item => {
           const fresh = page.conversations.find(row => row.id === item.id);

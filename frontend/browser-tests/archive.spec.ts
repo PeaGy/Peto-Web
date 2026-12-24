@@ -53,7 +53,6 @@ async function settings(page:Page) {
 test('lưu trữ chat gần đây và dự án, đọc lại và khôi phục đúng folder',async({page})=>{
   const state=await fixture(page);
   await page.goto('/');await expect(page.getByLabel('Nhắn cho Peto',{exact:true})).toBeVisible();await openSidebar(page);
-  await page.getByRole('button',{name:'Dự án công việc',exact:true}).click();
   await page.getByRole('button',{name:title,exact:true}).click();
   await expect(page.locator('.bubble')).toHaveCount(2);
   await archive(page,title);
@@ -78,8 +77,7 @@ test('lưu trữ chat gần đây và dự án, đọc lại và khôi phục đ
   await expect(page.getByLabel('Nhắn cho Peto',{exact:true})).toBeVisible();
   await expect.poll(()=>state.items[0].archived).toBe(false);
   await openSidebar(page);
-  await expect(page.locator('.project-chats').getByRole('button',{name:title,exact:true})).toBeVisible();
-  await expect(page.locator('.conversation-list').getByRole('button',{name:title,exact:true})).toHaveCount(0);
+  await expect(page.locator('.conv').filter({has:page.getByRole('button',{name:title,exact:true})}).locator('.folder-icon')).toHaveCount(1);
 });
 
 test('lưu trữ vẫn còn sau F5, tìm kiếm, lỗi khôi phục và xác nhận xóa',async({page})=>{
