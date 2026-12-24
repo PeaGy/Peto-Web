@@ -164,7 +164,9 @@ async def test_luna_calls_openai_with_its_model_and_key(monkeypatch, effort):
         system_prompt="chỉ dẫn", messages=[ChatMessage("user", "chào")], effort=effort, web_search="off")]
     assert [part for part in parts if isinstance(part, str)] == ["Chào bạn"]
     assert calls[0]["model"] == "gpt-6-luna" and calls[0]["max_output_tokens"] == config.OPENAI_MAX_OUTPUT_TOKENS
-    assert calls[0]["reasoning"] == {"effort": effort} and calls[0]["store"] is False
+    # Tóm tắt suy nghĩ cho khối "Đang làm"; mức "Không" thì không có gì để tóm tắt.
+    assert calls[0]["reasoning"] == {"effort": effort, **({} if effort == "none" else {"summary": "auto"})}
+    assert calls[0]["store"] is False
 
     request = httpx2.Request("POST", "https://api.openai.com/v1/responses")
     response = httpx2.Response(429, request=request, json={"error": {"message": "quota"}})
@@ -177,6 +179,58 @@ async def test_luna_calls_openai_with_its_model_and_key(monkeypatch, effort):
         async for _ in provider.stream(system_prompt="chỉ dẫn", messages=[ChatMessage("user", "chào")],
                                        web_search="off"):
             pass
+
+
+async def test_luna_answers_without_a_summary_when_openai_refuses_it(monkeypatch):
+    """Tổ chức chưa xác minh: OpenAI từ chối cả lần gọi có ``reasoning.summary``. Bỏ phần đó, gọi lại, và thôi xin."""
+    from ai import gpt
+
+    monkeypatch.setattr(ai, "AI_PROVIDER", "xai")
+    monkeypatch.setattr(ai, "_instances", {})
+    monkeypatch.setattr(gpt, "OPENAI_API_KEY", "khoa-thu")
+    provider = ai.get_provider("luna")
+    calls: list[dict] = []
+    message = "Your organization must be verified to generate reasoning summaries."
+
+    async def create(**kwargs):
+        calls.append(kwargs["reasoning"])
+        if "summary" in kwargs["reasoning"]:
+            request = httpx2.Request("POST", "https://api.openai.com/v1/responses")
+            raise openai.BadRequestError(message, response=httpx2.Response(400, request=request), body=None)
+        return FakeStream(completed("Chào bạn"))
+
+    provider._client = SimpleNamespace(responses=SimpleNamespace(create=create))
+
+    async def turn():
+        return [part async for part in provider.stream(system_prompt="", messages=[ChatMessage("user", "chào")],
+                                                       web_search="off") if isinstance(part, str)]
+
+    assert await turn() == ["Chào bạn"] and await turn() == ["Chào bạn"]
+    assert calls == [{"effort": "low", "summary": "auto"}, {"effort": "low"}, {"effort": "low"}]
+    # Lỗi 400 khác không được gọi lại.
+    provider.thinking_summary, message = "auto", "Unsupported value"
+    calls.clear()
+    with pytest.raises(ProviderError):
+        await turn()
+    assert len(calls) == 1
+
+
+async def test_summary_parts_are_separate_thoughts(monkeypatch):
+    from ai import gpt
+
+    monkeypatch.setattr(ai, "AI_PROVIDER", "xai")
+    monkeypatch.setattr(ai, "_instances", {})
+    monkeypatch.setattr(gpt, "OPENAI_API_KEY", "khoa-thu")
+    provider = ai.get_provider("luna")
+    part = SimpleNamespace(type="response.reasoning_summary_part.added")
+    words = [SimpleNamespace(type="response.reasoning_summary_text.delta", delta=text) for text in ("**Xem ngày**", "**So bảng**")]
+
+    async def create(**kwargs):
+        return FakeStream([part, words[0], part, words[1], *completed("Chào bạn")])
+
+    provider._client = SimpleNamespace(responses=SimpleNamespace(create=create))
+    chunks = [chunk async for chunk in provider.stream(system_prompt="", messages=[ChatMessage("user", "chào")], web_search="off")]
+    assert "".join(chunk.text for chunk in chunks if getattr(chunk, "kind", "") == "thinking") == "**Xem ngày**\n\n**So bảng**"
 
 
 async def test_agent_steps_on_terra_go_to_openai(monkeypatch):

@@ -73,26 +73,30 @@
 .hljs-emphasis { font-style: italic; }
 .hljs-strong { font-weight: 600; }
 
-/* Khối "Đang làm" kiểu Dòng thời gian (WorkTimeline.tsx). */
-.work-log { margin-bottom: 10px; font-size: 13.5px; color: var(--muted); }
+/* Khối suy nghĩ + làm việc kiểu Claude (WorkTimeline.tsx): một dòng, bấm mở khung bo góc. */
+.work-log { margin-bottom: 10px; font-size: 14px; color: var(--muted); }
 
 .work-head {
   display: inline-flex;
   align-items: center;
   gap: 7px;
+  max-width: 100%;
   padding: 2px 0;
   border: 0;
   background: none;
   color: var(--muted);
   font: inherit;
-  font-weight: 600;
+  text-align: left;
   cursor: pointer;
 }
+/* Ý đang nghĩ luôn một dòng, dài thì cắt bằng "…". */
+.work-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; animation: work-title 200ms var(--ease-out); }
+.work-title.work-shimmer { animation: work-title 200ms var(--ease-out), work-shimmer 1.6s ease-in-out infinite; }
 
 @media (hover: hover) and (pointer: fine) { .work-head:hover { color: var(--text); } }
 .work-head.static { cursor: default; }
 @media (hover: hover) and (pointer: fine) { .work-head.static:hover { color: var(--muted); } }
-.work-head:focus-visible, .work-item summary:focus-visible, .work-more summary:focus-visible, .work-code pre:focus-visible {
+.work-head:focus-visible, .work-line-toggle:focus-visible, .work-more summary:focus-visible, .work-code pre:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
   border-radius: 4px;
@@ -101,8 +105,8 @@
 .work-chevron { flex-shrink: 0; transition: transform 160ms var(--ease-out); }
 /* Hình động của lượt đang chạy (Cài đặt → Giao diện → Chỉ báo đang làm), đứng chỗ mũi tên. */
 .work-indicator { display: block; flex-shrink: 0; }
-.work-chevron.open { transform: rotate(90deg); }
-.work-clock { font-variant-numeric: tabular-nums; font-weight: 500; }
+.work-chevron.open { transform: rotate(180deg); }
+.work-clock { flex-shrink: 0; font-size: 12.5px; font-variant-numeric: tabular-nums; }
 .work-stopped { color: var(--text); }
 
 .work-shimmer {
@@ -114,36 +118,47 @@
   animation: work-shimmer 1.6s ease-in-out infinite;
 }
 
-.work-timeline {
+.work-box {
+  margin-top: 8px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  font-size: 13.5px;
+  animation: work-enter 200ms var(--ease-out);
+}
+
+/* .bubble ol/li (chat.css) đặt lề cho danh sách trong câu trả lời; đây là khung riêng nên bỏ lề đó. */
+.bubble .work-timeline, .work-timeline {
   list-style: none;
-  margin: 10px 0 0;
-  padding: 0 0 0 2px;
+  margin: 0;
+  padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 
-.work-timeline > li { position: relative; animation: work-enter 200ms var(--ease-out); }
-.work-item { padding-left: 24px; }
-/* Đường dọc nối các bước. */
-.work-item::before {
-  content: "";
-  position: absolute;
-  left: 6px;
-  top: 20px;
-  bottom: -12px;
-  width: 1px;
-  background: var(--line);
+.bubble .work-timeline > li, .work-timeline > li { margin: 0; animation: work-enter 200ms var(--ease-out); }
+.work-line { line-height: 1.55; overflow-wrap: anywhere; }
+.work-line.stopped { color: var(--text); }
+.work-line-toggle {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
 }
-.work-timeline > li:last-child::before { display: none; }
-
-.work-row, .work-item summary { display: flex; align-items: center; gap: 8px; min-height: 22px; }
-.work-item summary { list-style: none; cursor: pointer; }
-.work-item summary::-webkit-details-marker { display: none; }
-.work-icon { position: absolute; left: 0; top: 4px; display: grid; place-items: center; width: 14px; height: 14px; color: var(--muted); }
+.work-line-toggle .work-chevron { margin-left: 5px; vertical-align: -1px; }
+@media (hover: hover) and (pointer: fine) { .work-line-toggle:hover { color: var(--text); } }
+.work-row { display: flex; align-items: flex-start; gap: 8px; }
+.work-icon { display: grid; place-items: center; flex-shrink: 0; width: 14px; height: 1.55em; }
 .work-icon svg { width: 14px; height: 14px; }
-.work-label { min-width: 0; overflow-wrap: anywhere; line-height: 1.5; }
-.work-time { margin-left: auto; padding-left: 12px; font-variant-numeric: tabular-nums; font-size: 12.5px; white-space: nowrap; }
+.work-label { min-width: 0; overflow-wrap: anywhere; line-height: 1.55; }
+.work-time { margin-left: auto; padding-left: 12px; font-variant-numeric: tabular-nums; font-size: 12.5px; line-height: 1.7; white-space: nowrap; }
+/* Phần thêm của một bước thẳng hàng với chữ của nó, sau biểu tượng. */
+.work-item > :not(.work-row) { margin-left: 22px; }
 .work-item.live .work-icon, .work-item.stopped .work-label { color: var(--text); }
 .work-item.failed .work-icon, .work-item.failed .work-label { color: var(--danger); }
 .work-sub { margin: 2px 0 0; font-size: 12.5px; }
@@ -168,18 +183,14 @@
 .work-more ul { margin: 6px 0 0; padding-left: 16px; }
 .work-more li + li { margin-top: 4px; }
 
-/* Ý mới nhất của bước suy nghĩ: luôn một dòng, cắt bằng "…" (tóm tắt thật của Grok rất dài). */
-.work-item.think .work-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-
-.work-thought {
-  max-height: 240px;
-  overflow-y: auto;
-  margin: 6px 0 2px;
+/* Phần giải thích của một ý, chỉ hiện khi bấm. */
+.bubble .work-thought, .work-thought {
+  margin: 4px 0 2px;
   padding-left: 12px;
   border-left: 2px solid var(--line);
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.6;
-  overscroll-behavior: contain;
+  white-space: pre-line;
 }
 /* Mã Peto đã chạy và chữ in ra: cùng kiểu viền trái như tóm tắt suy nghĩ, giữ dòng, cuộn ngang khi dài. */
 .work-code pre {
@@ -193,16 +204,18 @@
 }
 .work-code pre code { font-family: Consolas, "Cascadia Code", monospace; font-size: 12.5px; line-height: 1.55; color: var(--text); }
 .work-code-label { margin: 8px 0 0; }
-.work-thought p { margin: 0 0 8px; }
-.work-thought p:last-child { margin-bottom: 0; }
-.work-thought strong { display: block; color: var(--text); font-weight: 600; }
 
 /* Câu dẫn Peto nói giữa các bước: chữ thường, không biểu tượng. */
-.work-note { padding: 2px 0 2px 24px; color: var(--text); font-size: 14px; line-height: 1.65; }
+.work-note { color: var(--text); font-size: 14px; line-height: 1.6; }
 
 @keyframes work-shimmer {
   0% { background-position: 100% 0; }
   100% { background-position: -100% 0; }
+}
+
+@keyframes work-title {
+  from { opacity: 0; transform: translateY(3px); }
+  to { opacity: 1; transform: none; }
 }
 
 @keyframes work-enter {

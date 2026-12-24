@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+from contextlib import asynccontextmanager
 from types import SimpleNamespace
 
 import anyio
@@ -30,6 +31,10 @@ NATIVE_BLOCK_TYPES = {"text", "thinking", "redacted_thinking", "tool_use", "serv
 # Đọc trang từ link (chỉ Chat): bản cơ bản chạy được trên mọi model Claude, không tính phí riêng ngoài token. Claude chỉ
 # mở được link đã có trong hội thoại; giới hạn số lần và cỡ nội dung để một trang dài không ngốn token.
 WEB_FETCH_TOOL = {"type": "web_fetch_20250910", "name": "web_fetch", "max_uses": 3, "max_content_tokens": 20_000}
+
+# Dòng ngắn nói Claude đang nghĩ gì ("thinking titles", đang thử nghiệm): mặc định Haiku 5.5 gửi khối suy nghĩ trống. Không
+# đổi việc suy nghĩ, chữ ký hay tiền; cần header beta này, thiếu thì API trả 400.
+TITLES_HEADERS = {"anthropic-beta": "thinking-display-titles-2026-12-01"}
 
 
 def _citation(value: dict) -> dict | None:
@@ -262,6 +267,8 @@ class ClaudeClient:
         # nguyên. Chỉ dẫn Agent đổi giữa các yêu cầu (mục tiêu việc trong task_state), và Haiku 5.5 trả HTTP 400 khi
         # chữ ký suy nghĩ không khớp prefix: mọi câu sau câu đầu của hội thoại đều hỏng (gặp 2026-12-07).
         self.bind_thinking = bind_thinking
+        # Anthropic từ chối chế độ dòng suy nghĩ (beta đổi hay bị gỡ) thì thôi xin tới khi máy chủ khởi động lại.
+        self.titles = True
 
     def native_tools(self, portable):
         """Cùng bản chuyển schema dùng khi gửi SDK và khi mô tả capability của Chat."""
@@ -312,6 +319,9 @@ class ClaudeClient:
         if self.adaptive:
             request["thinking"] = {"type": "adaptive"}
             request["output_config"] = {"effort": effort}
+            if kwargs.get("reasoning", {}).get("summary") == "titles" and self.titles:
+                request["thinking"]["display"] = "titles"
+                request["extra_headers"] = TITLES_HEADERS
         if tools:
             # Ép tool_choice không tương thích adaptive thinking. Lượt bắt buộc tìm web đã có chỉ dẫn và kiểm chứng
             # sau khi stream xong trong ResponsesProvider; không tự nhận đã tra nếu Claude chưa chạy công cụ.
@@ -320,11 +330,12 @@ class ClaudeClient:
             # Suy nghĩ tự điều chỉnh chỉ nhận tool_choice auto hoặc none, nên none dùng được cùng nó.
             if kwargs.get("tool_choice") == "none":
                 request["tool_choice"] = {"type": "none"}
-        return ClaudeStream(self.sdk, request, bind_prefix=runtime_at is not None or self.bind_thinking)
+        return ClaudeStream(self.sdk, request, bind_prefix=runtime_at is not None or self.bind_thinking, client=self)
 
 
 class ClaudeStream:
-    def __init__(self, sdk, request, *, bind_prefix=False):
+    def __init__(self, sdk, request, *, bind_prefix=False, client=None):
+        self.client = client
         self.sdk = sdk
         self.request = request
         self.stream = None
@@ -342,6 +353,28 @@ class ClaudeStream:
                 await self.stream.close()
             self.stream = None
 
+    @asynccontextmanager
+    async def _open(self):
+        """Mở stream; Anthropic từ chối riêng phần xin dòng suy nghĩ (400, chưa tính phí) thì gọi lại không xin."""
+        manager = self.sdk.messages.stream(**self.request)
+        try:
+            stream = await manager.__aenter__()
+        except APIStatusError as err:
+            text = str(err.message).lower()
+            if err.status_code != 400 or "extra_headers" not in self.request or not ("display" in text or "beta" in text):
+                raise
+            logger.warning("Claude từ chối dòng suy nghĩ (HTTP 400); trả lời không có dòng suy nghĩ")
+            if self.client is not None:
+                self.client.titles = False
+            self.request.pop("extra_headers")
+            self.request["thinking"] = {"type": "adaptive"}
+            manager = self.sdk.messages.stream(**self.request)
+            stream = await manager.__aenter__()
+        try:
+            yield stream
+        finally:
+            await manager.__aexit__(None, None, None)
+
     async def _events(self):
         output: list[dict] = []
         usage = {"input_tokens": 0, "output_tokens": 0}
@@ -354,8 +387,7 @@ class ClaudeStream:
                     return
                 binding = ({"anthropic_prefix": prefix_digest(self.request["system"], self.request.get("tools"),
                                                                self.request["messages"])} if self.bind_prefix else {})
-                manager = self.sdk.messages.stream(**self.request)
-                async with manager as stream:
+                async with self._open() as stream:
                     self.stream = stream
                     stopped = False
                     tool_blocks: dict[int, str] = {}  # vị trí block -> id của tool_use đang viết
@@ -480,6 +512,7 @@ class ClaudeProvider(ResponsesProvider):
     # Tài liệu "Mid-conversation system messages": Haiku 5.5 nhận tin vai system trong messages, ngay sau một lượt user,
     # không cần header beta; phần đứng trước giữ nguyên nên cache và chữ ký suy nghĩ còn dùng được.
     runtime_role = "system"
+    thinking_summary = "titles"
 
     def __init__(self, slug: str, label: str):
         self.model = slug

@@ -23,18 +23,18 @@ test('dòng chờ báo thứ tự trong hàng, gọn một dòng trên mọi kh�
   await page.goto('/');
   await page.getByLabel('Nhắn cho Peto', { exact: true }).fill('Chào Peto');
   await page.getByRole('button', { name: 'Gửi', exact: true }).click();
-  await expect(page.getByText('Đang gửi và chờ máy chủ…')).toBeVisible();
+  await expect(page.getByText('Đang gửi và chờ máy chủ')).toBeVisible();
   await page.waitForFunction(() => 'pushChat' in window);
 
   await push({ type: 'queue', position: 3 });
-  const label = page.getByText('Peto đang bận, bạn đứng thứ 3…');
+  const label = page.getByText('Peto đang bận, bạn đứng thứ 3');
   await expect(label).toBeVisible();
   // Câu dài nhất vẫn nằm gọn một dòng trên điện thoại.
   expect(await label.evaluate(element => element.getBoundingClientRect().height)).toBeLessThan(30);
   await noPageOverflow(page);
   await page.screenshot({ path: testInfo.outputPath('queue.png') });
   await push({ type: 'queue', position: 1 });
-  await expect(page.getByText('Peto đang bận, sắp tới lượt bạn…')).toBeVisible();
+  await expect(page.getByText('Peto đang bận, sắp tới lượt bạn')).toBeVisible();
 
   await push({ type: 'meta', conversation_id: 'A', effort: 'low', message: { id: 10, role: 'user', content: 'Chào Peto' } });
   await expect(page.getByText(/Peto đang bận/)).toHaveCount(0);

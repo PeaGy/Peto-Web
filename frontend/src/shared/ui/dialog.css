@@ -21,7 +21,7 @@ button:focus-visible, a:focus-visible, .table-scroll:focus-visible {
   outline: 2px solid var(--accent); outline-offset: 3px;
 }
 :root[data-motion="reduced"] .work-shimmer { animation: none; color: var(--text); background: none; }
-:root[data-motion="reduced"] .work-timeline > li { animation: none; }
+:root[data-motion="reduced"] :is(.work-title, .work-box, .work-timeline > li) { animation: none; }
 :root[data-motion="reduced"] .work-chevron { transition: none; }
 :root[data-motion="reduced"] * { scroll-behavior: auto !important; }
 

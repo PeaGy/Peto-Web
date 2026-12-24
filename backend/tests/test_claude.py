@@ -48,6 +48,7 @@ def message_events(blocks, stop="end_turn", *, input_tokens=20, output_tokens=8,
 def sdk_with_responses(*responses, enforce_bindings=False):
     calls = []
     closed = []
+    betas = []
 
     class Body(httpx2.AsyncByteStream):
         def __init__(self, data):
@@ -74,6 +75,7 @@ def sdk_with_responses(*responses, enforce_bindings=False):
         assert request.headers["x-api-key"] == "khoa-gia"
         body = json.loads(request.content)
         calls.append(body)
+        betas.append(request.headers.get("anthropic-beta"))
         if enforce_bindings:
             for index, message in enumerate(body['messages']):
                 for block in message['content']:
@@ -91,6 +93,9 @@ def sdk_with_responses(*responses, enforce_bindings=False):
                     produced[block['data']] = origin
                 if (event.get('delta') or {}).get('type') == 'signature_delta':
                     produced[event['delta']['signature']] = origin
+        if isinstance(response, tuple):
+            return httpx2.Response(response[0], json={"type": "error", "error": {
+                "type": "invalid_request_error", "message": response[1]}})
         if isinstance(response, int):
             return httpx2.Response(response, json={"type": "error", "error": {
                 "type": "authentication_error" if response == 401 else "rate_limit_error",
@@ -99,6 +104,7 @@ def sdk_with_responses(*responses, enforce_bindings=False):
 
     http = httpx2.AsyncClient(transport=httpx2.MockTransport(handler))
     sdk = AsyncAnthropic(api_key="khoa-gia", max_retries=0, http_client=http)
+    sdk.betas = betas
     return sdk, calls, closed
 
 
@@ -507,3 +513,49 @@ async def test_agent_final_turn_keeps_tools_declared_but_forbids_calls(monkeypat
     assert request["tool_choice"] == {"type": "none"}
     assert [tool["name"] for tool in request["tools"]] == ["read_file"], "không kèm tìm web"
     assert request["thinking"] == {"type": "adaptive"}
+
+
+TITLES_BETA = "thinking-display-titles-2026-12-01"
+
+
+async def chat_chunks(monkeypatch, client, **options):
+    monkeypatch.setattr(config, "ANTHROPIC_API_KEY", "khoa-gia")
+    monkeypatch.setattr(ai, "AI_PROVIDER", "xai")
+    monkeypatch.setattr(ai, "_instances", {})
+    provider = ai.get_provider("haiku")
+    provider._client = client
+    return [chunk async for chunk in provider.stream(system_prompt="", messages=[ChatMessage("user", "chào")],
+                                                     web_search="off", **options)]
+
+
+async def test_chat_asks_haiku_for_thinking_titles(monkeypatch):
+    """Haiku 5.5 mặc định gửi khối suy nghĩ trống, nên khối "Đang làm" không có dòng nào (24/12/2026)."""
+    titles = {**THINKING, "thinking": "Xem lần ra mắt gần nhất.\nSo thứ hạng.\n"}
+    sdk, calls, _ = sdk_with_responses(message_events([titles, TEXT]), message_events([TEXT]))
+    async with sdk:
+        chunks = await chat_chunks(monkeypatch, claude.ClaudeClient(sdk))
+        assert calls[0]["thinking"] == {"type": "adaptive", "display": "titles"} and sdk.betas == [TITLES_BETA]
+        assert "extra_headers" not in calls[0]
+        assert [chunk.text for chunk in chunks if getattr(chunk, "kind", "") == "thinking"] == [titles["thinking"]]
+        # Đặt tên, tóm tắt: không ai xem suy nghĩ, không xin.
+        await chat_chunks(monkeypatch, claude.ClaudeClient(sdk), tools_enabled=False)
+    assert calls[1]["thinking"] == {"type": "adaptive"} and sdk.betas[1] is None
+
+
+async def test_refused_thinking_titles_do_not_break_the_turn(monkeypatch):
+    sdk, calls, _ = sdk_with_responses((400, "thinking.adaptive.display: Input should be 'summarized' or 'omitted'"),
+                                       message_events([TEXT]), message_events([TEXT]))
+    client = claude.ClaudeClient(sdk)
+    async with sdk:
+        for _ in range(2):
+            assert "Xong" in await chat_chunks(monkeypatch, client)
+    # Lượt sau không xin lại nữa: một lần bị từ chối là đủ.
+    assert [call["thinking"].get("display") for call in calls] == ["titles", None, None]
+
+
+async def test_other_bad_requests_are_not_sent_again(monkeypatch):
+    sdk, calls, _ = sdk_with_responses((400, "messages: roles must alternate"))
+    async with sdk:
+        with pytest.raises(ProviderError):
+            await chat_chunks(monkeypatch, claude.ClaudeClient(sdk))
+    assert len(calls) == 1
