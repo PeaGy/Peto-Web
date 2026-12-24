@@ -20,8 +20,9 @@ test('bước tìm cuộc cũ hiện danh sách và mở lại được cuộc �
   await page.goto('/chat/NOW');
   await page.getByRole('button', { name: 'Đã tìm trong cuộc trò chuyện cũ' }).click();
   const list = page.getByRole('list', { name: 'Cuộc trò chuyện cũ đã tìm thấy' });
+  await expect(list).toHaveCount(0);
+  await page.getByText('“excel”, “công thức”').click();
   await expect(list.getByRole('link')).toHaveCount(2);
-  await expect(page.getByText('“excel”, “công thức”')).toBeVisible();
   await noPageOverflow(page);
   await page.screenshot({ path: info.outputPath('past-chats.png') });
   await list.getByRole('link', { name: /Sửa bảng lương/ }).click();

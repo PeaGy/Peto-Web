@@ -79,6 +79,9 @@ class SourceActivity:
             result['truncated'] = True
         return result
 
+    def has_call(self, ident: str) -> bool:
+        return ident in self._calls
+
     def snapshot(self) -> dict | None:
         return deepcopy(self._payload())
 

@@ -296,3 +296,47 @@ async def test_branch_keeps_the_log_and_old_databases_gain_the_column(client, tm
     await db.init_db()
     async with aiosqlite.connect(path) as connection:
         assert await (await connection.execute('SELECT content, work FROM messages')).fetchone() == ('Tin cũ', '')
+
+
+def _last_step(events: str, step_id: str) -> dict:
+    import json
+    found = [json.loads(line[6:])['step'] for line in events.splitlines() if line.startswith('data: ') and '"step"' in line]
+    return [step for step in found if step['id'] == step_id][-1]
+
+
+def _call(ident, state, kind='search', operation='search'):
+    return {'call': {'id': ident, 'kind': kind, 'operation': operation, 'state': state, 'queries': [], 'source_urls': []}}
+
+
+def test_each_search_step_knows_its_own_calls():
+    """Hàng "Đã tìm trên web" hiện từ khóa và nguồn của chính nó, kể cả khi một lượt có hai lần tìm cách nhau (24/12/2026)."""
+    log = WorkLog()
+    # Claude: báo lần gọi trước khi bước mở.
+    log.source_activity(_call('a1', 'live'))
+    first = _last_step(log.search('searching'), 'search-1')
+    assert first['calls'] == ['a1']
+    log.search('completed')
+    assert log.source_activity(_call('a1', 'done')).count('"step"') == 0, 'cập nhật lần gọi cũ không gửi lại bước'
+    log.note('Mình tìm thêm.')
+    # Grok: bước mở trước, lần gọi báo lúc xong; mở trang nằm trong bước tìm.
+    log.search('searching')
+    log.source_activity(_call('b1', 'done'))
+    log.source_activity(_call('b2', 'done', 'page', 'open_page'))
+    log.search('completed')
+    late = log.source_activity(_call('b3', 'done'))
+    assert _last_step(late, 'search-3')['calls'] == ['b1', 'b2', 'b3']
+    # Đọc trang của Claude là bước riêng.
+    log.source_activity(_call('p1', 'live', 'page', 'fetch'))
+    log.page('fetching')
+    log.page('fetched')
+    steps = {step['id']: step.get('calls') for step in log.close(True)['steps']}
+    assert steps == {'search-1': ['a1'], 'note-2': None, 'search-3': ['b1', 'b2', 'b3'], 'page-4': ['p1']}
+
+
+def test_refused_edit_names_its_file():
+    log = WorkLog()
+    log.tool_start('Đang sửa tệp Excel…')
+    log.tool_result({'tool': 'edit_spreadsheet', 'ok': False, 'label': 'Sửa tệp bị từ chối, chưa ghi gì',
+                     'detail': 'luong.xlsx', 'problems': ['Thay đổi 1: sai ô']})
+    step = log.close(True)['steps'][0]
+    assert (step['state'], step['detail'], step['problems']) == ('failed', 'luong.xlsx', ['Thay đổi 1: sai ô'])

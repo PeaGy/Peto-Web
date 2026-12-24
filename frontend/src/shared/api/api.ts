@@ -114,6 +114,8 @@ export interface WorkStep {
   output?: string;
   /** Bước tìm cuộc trò chuyện cũ: các cuộc tìm thấy, mở lại được; ``at`` tính bằng giây. */
   chats?: { id: string; title: string; at: number | null }[];
+  /** Bước tìm web/đọc trang: id các lần tra cứu của bước này trong ``web.calls``. */
+  calls?: string[];
 }
 
 export interface WorkLog {

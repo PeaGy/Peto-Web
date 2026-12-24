@@ -96,7 +96,7 @@
 @media (hover: hover) and (pointer: fine) { .work-head:hover { color: var(--text); } }
 .work-head.static { cursor: default; }
 @media (hover: hover) and (pointer: fine) { .work-head.static:hover { color: var(--muted); } }
-.work-head:focus-visible, .work-line-toggle:focus-visible, .work-more summary:focus-visible, .work-code pre:focus-visible {
+.work-head:focus-visible, .work-code pre:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
   border-radius: 4px;
@@ -120,93 +120,78 @@
 
 .work-box {
   margin-top: 8px;
-  padding: 10px 14px;
   border: 1px solid var(--line);
   border-radius: 12px;
   font-size: 13.5px;
+  overflow: hidden;
   animation: work-enter 200ms var(--ease-out);
 }
 
 /* .bubble ol/li (chat.css) đặt lề cho danh sách trong câu trả lời; đây là khung riêng nên bỏ lề đó. */
-.bubble .work-timeline, .work-timeline {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
+.bubble .work-timeline, .work-timeline { list-style: none; margin: 0; padding: 0; }
 .bubble .work-timeline > li, .work-timeline > li { margin: 0; animation: work-enter 200ms var(--ease-out); }
-.work-line { line-height: 1.55; overflow-wrap: anywhere; }
-.work-line.stopped { color: var(--text); }
-.work-line-toggle {
-  display: inline;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.work-line-toggle .work-chevron { margin-left: 5px; vertical-align: -1px; }
-@media (hover: hover) and (pointer: fine) { .work-line-toggle:hover { color: var(--text); } }
-.work-row { display: flex; align-items: flex-start; gap: 8px; }
-.work-icon { display: grid; place-items: center; flex-shrink: 0; width: 14px; height: 1.55em; }
-.work-icon svg { width: 14px; height: 14px; }
-.work-label { min-width: 0; overflow-wrap: anywhere; line-height: 1.55; }
-.work-time { margin-left: auto; padding-left: 12px; font-variant-numeric: tabular-nums; font-size: 12.5px; line-height: 1.7; white-space: nowrap; }
-/* Phần thêm của một bước thẳng hàng với chữ của nó, sau biểu tượng. */
-.work-item > :not(.work-row) { margin-left: 22px; }
-.work-item.live .work-icon, .work-item.stopped .work-label { color: var(--text); }
-.work-item.failed .work-icon, .work-item.failed .work-label { color: var(--danger); }
-.work-sub { margin: 2px 0 0; font-size: 12.5px; }
-/* Bước tìm cuộc trò chuyện cũ (cách 1): mỗi cuộc tìm thấy là một dòng gọn mở lại được, tên rồi ngày (24/11/2026 chủ web
-   thấy các ô viền to làm nhật ký quá dài). */
-/* .bubble ul/li (chat.css) đặt lề cho danh sách trong câu trả lời; danh sách này nằm trong nhật ký nên bỏ lề đó. */
-.bubble .work-chats { display: grid; gap: 0; margin: 2px 0 0; padding: 0; list-style: none; }
+.work-timeline > li + li { border-top: 1px solid var(--line); }
+
+/* Một hàng: việc chữ mờ, đối tượng chữ sáng, chung một dòng; hẹp thì đối tượng cắt bằng "…", phần thêm xuống dòng dưới. */
+.work-row { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 38px; padding: 8px 14px; line-height: 1.55; }
+.work-row-toggle { border: 0; background: none; color: inherit; font: inherit; line-height: 1.55; text-align: left; cursor: pointer; touch-action: manipulation; }
+.work-row-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 12px; }
+@media (hover: hover) and (pointer: fine) { .work-row-toggle:hover, .work-row-toggle:hover .work-meta { color: var(--text); } }
+.work-main { display: flex; flex-wrap: wrap; column-gap: 8px; min-width: 0; }
+.work-what { display: flex; gap: 8px; min-width: 0; max-width: 100%; }
+.work-label { min-width: 0; overflow-wrap: anywhere; }
+.work-label:has(+ .work-subject) { flex-shrink: 0; max-width: 70%; }
+.work-subject { min-width: 0; overflow: hidden; color: var(--text); text-overflow: ellipsis; white-space: nowrap; }
+.work-meta { min-width: 0; overflow-wrap: anywhere; }
+.work-tag { flex-shrink: 0; color: var(--danger); }
+.work-time { flex-shrink: 0; order: 1; margin-left: auto; padding-left: 4px; font-size: 12.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.work-row .work-chevron { transform: rotate(-90deg); }
+.work-row .work-chevron.open { transform: none; }
+.work-item.stopped .work-label { color: var(--text); }
+.work-note { padding: 8px 14px; color: var(--text); line-height: 1.6; }
+.work-total { padding: 8px 14px; font-size: 12.5px; line-height: 1.55; }
+
+.work-body { padding: 0 14px 12px; animation: work-enter 200ms var(--ease-out); }
+.work-body p { margin: 0; line-height: 1.55; }
+.work-body > * + * { margin-top: 8px; }
+.work-thoughts { display: grid; gap: 6px; }
+/* Phần giải thích của một ý. */
+.work-body .work-thought { font-size: 13px; line-height: 1.6; white-space: pre-line; }
+.work-thoughts p + .work-thought { margin-top: 2px; padding-left: 12px; border-left: 2px solid var(--line); }
+
+/* Kết quả tìm web: biểu tượng, tên trang, tên miền. */
+.work-results { padding: 8px 6px; border-radius: 8px; background: var(--panel-2); }
+.work-results > p { padding: 0 6px 4px; overflow: hidden; font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; }
+.bubble .work-results ul, .work-results ul { margin: 0; padding: 0; list-style: none; }
+.bubble .work-results li { margin: 0; }
+.work-results a { display: grid; grid-template-columns: 16px minmax(0, 1fr) fit-content(38%); align-items: center; gap: 9px; min-height: 32px; padding: 4px 6px; border-radius: 6px; color: var(--text); text-decoration: none; }
+.work-result-icon { display: grid; place-items: center; width: 16px; height: 16px; border-radius: 3px; color: var(--muted); overflow: hidden; }
+.work-result-icon :is(img, svg) { width: 16px; height: 16px; object-fit: contain; }
+.work-result-title, .work-result-site { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.work-result-site { color: var(--muted); font-size: 12.5px; }
+.work-results-more { min-height: 32px; padding: 4px 6px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 12.5px; cursor: pointer; }
+.work-results a:focus-visible, .work-results-more:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 6px; }
+@media (hover: hover) and (pointer: fine) { .work-results a:hover { background: var(--panel-3); } .work-results-more:hover { color: var(--text); } }
+
+/* Bước tìm cuộc trò chuyện cũ: mỗi cuộc tìm thấy là một dòng gọn mở lại được, tên rồi ngày. */
+.bubble .work-chats, .work-chats { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
 .bubble .work-chats > li { margin: 0; }
-.work-chats a {
-  display: inline-flex; align-items: baseline; gap: 8px; max-width: 100%; padding: 2px 0;
-  color: var(--muted); font-size: 12.5px; text-decoration: none;
-}
+.work-chats a { display: inline-flex; align-items: baseline; gap: 8px; max-width: 100%; padding: 2px 0; color: var(--muted); font-size: 13px; text-decoration: none; }
 .work-chat-title { min-width: 0; overflow: hidden; color: var(--text); text-overflow: ellipsis; white-space: nowrap; }
-.work-chats .work-chat-title::before { content: '↳ ' / ''; color: var(--muted); }
-.work-chat-date { flex: none; }
+.work-chat-date { flex: none; font-size: 12.5px; }
 @media (hover: hover) and (pointer: fine) { .work-chats a:hover .work-chat-title { text-decoration: underline; } }
 .work-chats a:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.work-problems { margin: 6px 0 0; padding: 0 0 0 16px; color: var(--danger); font-size: 12.5px; line-height: 1.55; }
-.work-problems li + li { margin-top: 3px; }
-.work-more { margin-top: 4px; font-size: 12.5px; }
-.work-more summary { cursor: pointer; }
-.work-more ul { margin: 6px 0 0; padding-left: 16px; }
-.work-more li + li { margin-top: 4px; }
 
-/* Phần giải thích của một ý, chỉ hiện khi bấm. */
-.bubble .work-thought, .work-thought {
-  margin: 4px 0 2px;
-  padding-left: 12px;
-  border-left: 2px solid var(--line);
-  font-size: 13px;
-  line-height: 1.6;
-  white-space: pre-line;
-}
-/* Mã Peto đã chạy và chữ in ra: cùng kiểu viền trái như tóm tắt suy nghĩ, giữ dòng, cuộn ngang khi dài. */
-.work-code pre {
-  max-height: 240px;
-  overflow: auto;
-  margin: 6px 0 2px;
-  padding-left: 12px;
-  border-left: 2px solid var(--line);
-  white-space: pre;
-  overscroll-behavior: contain;
-}
+/* Lý do lỗi, mục chưa đọc được. */
+.bubble .work-problems, .work-problems { margin: 0; padding: 0; list-style: none; color: var(--text); font-size: 13px; line-height: 1.55; overflow-wrap: anywhere; }
+.bubble .work-problems > li { margin: 0; }
+.bubble .work-problems > li + li { margin-top: 4px; }
+
+/* Mã Peto đã chạy và chữ in ra: giữ dòng, cuộn ngang khi dài. */
+.work-code > p { font-size: 12.5px; }
+.work-code pre { max-height: 240px; overflow: auto; margin: 4px 0 8px; padding: 8px 12px; border-radius: 8px; background: var(--panel-2); white-space: pre; overscroll-behavior: contain; }
+.work-code pre:last-child { margin-bottom: 0; }
 .work-code pre code { font-family: Consolas, "Cascadia Code", monospace; font-size: 12.5px; line-height: 1.55; color: var(--text); }
-.work-code-label { margin: 8px 0 0; }
-
-/* Câu dẫn Peto nói giữa các bước: chữ thường, không biểu tượng. */
-.work-note { color: var(--text); font-size: 14px; line-height: 1.6; }
 
 @keyframes work-shimmer {
   0% { background-position: 100% 0; }

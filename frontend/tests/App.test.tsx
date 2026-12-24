@@ -1270,12 +1270,12 @@ describe('Sending and stopping', () => {
     expect(document.querySelector('.work-timeline')).toBeNull();
     // Lượt vừa xong thì nhật ký tự thu lại trong useEffect; bấm trước lúc đó thì lần bấm bị xóa mất.
     await act(async () => {});
-    fireEvent.click(screen.getByRole('button', {name: 'Checking the math'}));
+    fireEvent.click(screen.getByRole('button', {name: 'Đã tìm trên web'}));
     expect(screen.getByText('Đã suy nghĩ 4 giây, làm trong 8 giây')).toBeTruthy();
     expect(screen.queryByText('The user wants 2 + 2.')).toBeNull();
-    fireEvent.click(document.querySelector('.work-line-toggle')!);
+    fireEvent.click(screen.getByRole('button', {name: 'Checking the math'}));
     expect(screen.getByText('The user wants 2 + 2.')).toBeTruthy();
-    expect(screen.getByText('Đã tìm trên web · 3 nguồn')).toBeTruthy();
+    expect(screen.getByText('3 nguồn')).toBeTruthy();
   });
 
   it('mỗi lần tìm/đọc trong tệp là một bước riêng; không có bản chốt thì trình duyệt tự đóng nhật ký', async () => {
@@ -1292,9 +1292,9 @@ describe('Sending and stopping', () => {
     fireEvent.click(screen.getByRole('button', {name:'Gửi', exact:true}));
     await screen.findByText('Lỗi ở dòng 19.996.');
     await act(async () => {});
-    fireEvent.click(screen.getByRole('button', {name: 'Đã đọc app.log, dòng 19.990–20.000'}));
+    fireEvent.click(screen.getByRole('button', {name: 'Đã tra trong tệp'}));
     expect(screen.getByText('Đã tìm “ERROR” trong app.log: 2 dòng khớp')).toBeTruthy();
-    expect(screen.getAllByText('Đã đọc app.log, dòng 19.990–20.000')).toHaveLength(2);
+    expect(screen.getAllByText('Đã đọc app.log, dòng 19.990–20.000')).toHaveLength(1);
     expect(screen.queryByText('Đang tìm “ERROR” trong app.log…')).toBeNull();
     expect(screen.queryByText('Đang gửi và chờ máy chủ')).toBeNull();
   });
@@ -1333,13 +1333,14 @@ describe('Sending and stopping', () => {
     fireEvent.change(screen.getByLabelText('Nhắn cho Peto'), {target: {value: 'Đọc repo'}});
     fireEvent.click(screen.getByRole('button', {name: 'Gửi', exact: true}));
     fireEvent.click(await screen.findByRole('button', {name: 'Đang đọc GitHub · 10 mục đã đọc · 2 mục chưa đọc được'}));
-    expect(document.querySelectorAll('.work-more').length).toBe(1);
-    expect(document.querySelector('.work-more')?.hasAttribute('open')).toBe(false);
-    expect(document.querySelectorAll('.work-more li').length).toBe(1);
+    const step = document.querySelector('.work-row-toggle')!;
+    expect(step.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByText(issue)).toBeNull();
     await act(async () => reply.resolve());
     await screen.findByText('Đã khảo sát các tệp đọc được.');
     await act(async () => {});
-    fireEvent.click(screen.getByRole('button', {name: 'Đọc GitHub · 11 mục đã đọc · 2 mục chưa đọc được'}));
+    fireEvent.click(screen.getByRole('button', {name: 'Đã đọc GitHub'}));
+    fireEvent.click(screen.getByRole('button', {name: 'Đọc GitHub 11 mục đã đọc · 2 mục chưa đọc được 5 giây'}));
     expect(screen.getByText(issue)).toBeTruthy();
   });
 

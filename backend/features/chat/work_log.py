@@ -108,6 +108,8 @@ class Step:
     chats: list[dict] = field(default_factory=list)
     queries: list[str] = field(default_factory=list)
     reads: int = 0
+    # Bước tìm web/đọc trang: id các lần gọi trong ``work.web.calls`` thuộc bước này, để hàng hiện đúng từ khóa và nguồn.
+    calls: list[str] = field(default_factory=list)
 
     def public(self) -> dict:
         data = {'id': self.id, 'kind': self.kind, 'label': self.label, 'state': self.state, 'start': self.start}
@@ -125,6 +127,8 @@ class Step:
             data['output'] = self.output
         if self.chats:
             data['chats'] = self.chats
+        if self.calls:
+            data['calls'] = self.calls
         return data
 
 
@@ -143,6 +147,8 @@ class WorkLog:
         self.searches = 0
         self.pages_read = self.pages_failed = 0
         self.code_chars = 0
+        self.linked_calls: set[str] = set()
+        self.waiting_calls: list[str] = []
 
     def now(self) -> int:
         return max(0, round((self.clock() - self.started) * 1000))
@@ -255,7 +261,7 @@ class WorkLog:
         problems = [_clip(item, MAX_PROBLEM_CHARS) for item in (info.get('problems') or [info.get('error') or ''])
                     if str(item).strip()][:MAX_PROBLEMS]
         label = info.get('label') or ('Chưa sửa được tệp' if info.get('tool') in {'edit_spreadsheet', 'edit_document'} else 'Chưa tạo được tệp')
-        return self._finish(step, label, state='failed', problems=problems)
+        return self._finish(step, label, state='failed', problems=problems, detail=_clip(info.get('detail') or '', 200))
 
     def tool_end(self) -> str:
         step = self._live('tool')
@@ -348,9 +354,10 @@ class WorkLog:
         if last is not None and last.kind == 'search':
             self.searches += 1
             last.state, last.end, last.label = 'live', None, f'Đang tìm trên web · lần {self.searches}…'
+            last.calls = last.calls + self._take_calls()
             return self._event(last)
         self.searches = 1
-        return self._begin('search', 'Đang tìm trên web…')[1]
+        return self._begin('search', 'Đang tìm trên web…', calls=self._take_calls())[1]
 
     def page(self, status: str) -> str:
         """Claude mở link có trong hội thoại (web_fetch). Bước riêng, không gom vào "Đã tìm trên web": ngày 11/10/2026
@@ -362,9 +369,10 @@ class WorkLog:
             last = next((item for item in reversed(self.steps) if item.kind != 'think'), None)
             if last is not None and last.kind == 'page':
                 last.state, last.end, last.label = 'live', None, 'Đang đọc trang…'
+                last.calls = last.calls + self._take_calls()
                 return self._event(last)
             self.pages_read = self.pages_failed = 0
-            return self._begin('page', 'Đang đọc trang…')[1]
+            return self._begin('page', 'Đang đọc trang…', calls=self._take_calls())[1]
         if step is None:
             return ''
         if status == 'fetched':
@@ -424,7 +432,32 @@ class WorkLog:
     def source_activity(self, info: dict | None) -> str:
         """Display-only native search calls; separate from the compact timeline and model context."""
         web = self.web.update(info)
-        return sse({'type': 'source_activity', 'web': web}) if web else ''
+        return (sse({'type': 'source_activity', 'web': web}) if web else '') + self._link_call(info)
+
+    def _take_calls(self) -> list[str]:
+        calls, self.waiting_calls = self.waiting_calls, []
+        return calls
+
+    def _link_call(self, info: dict | None) -> str:
+        """Gắn một lần gọi mới vào bước của nó. Claude báo lần gọi ngay trước khi bước mở (chờ bước tới); Grok và GPT báo
+        lúc đã xong, có thể sau khi bước đóng. Grok mở trang ngay trong bước tìm web nên không có bước "page" riêng."""
+        call = info.get('call') if isinstance(info, dict) else None
+        ident = call.get('id') if isinstance(call, dict) else None
+        if not isinstance(ident, str) or ident in self.linked_calls or not self.web.has_call(ident):
+            return ''
+        kind, other = ('page', 'search') if call.get('kind') == 'page' else ('search', 'page')
+        self.linked_calls.add(ident)
+        step = self._live(kind)
+        if step is None and call.get('state') == 'live':
+            self.waiting_calls.append(ident)
+            return ''
+        step = step or self._live(other) or next(
+            (item for wanted in (kind, other) for item in reversed(self.steps) if item.kind == wanted), None)
+        if step is None:
+            self.waiting_calls.append(ident)
+            return ''
+        step.calls = [*step.calls, ident]
+        return self._event(step)
 
     def snapshot(self) -> dict:
         """Checkpoint không đóng bước đang chạy và không thay đổi nhật ký của luồng SSE."""

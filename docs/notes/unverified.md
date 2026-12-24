@@ -73,9 +73,11 @@ line once it has been tried, and record the result in the area's note file. Paid
 - [ ] Luna shows thinking lines. On 2026-12-24 at effort Cao it used 1034 reasoning tokens and OpenAI sent an empty summary;
   left as is by the owner — `chat.md`, same section.
 - [x] A new chat on Haiku is named by topic (checked 2026-12-24 on `f17a2d4`) — `chat.md`, "Chats on Haiku get a title".
-- [ ] After `agent-thinking-text` is deployed: a real Haiku task with several tool steps through `peto` or ph gets no 400,
-  keeps its thinking and shows titles; compare input tokens with before. Also whether Sol, Terra and Sonnet send thinking
-  text — `agent-gateway.md`, "Claude keeps its thinking between steps, and thinking text for every model".
+- [x] A real Haiku task with several tool steps through `peto` gets no 400, keeps its thinking and shows titles (checked
+  2026-12-24 on `fb2ab6d`) — `agent-gateway.md`, "Claude keeps its thinking between steps, and thinking text for every model".
+- [ ] Whether Sol, Terra and Sonnet send thinking text in Peto Agent, and how the ph app shows it — same section.
+- [ ] After `work-steps-like-claude` is deployed: a real search by Grok, Luna and Haiku shows its query and results in its own
+  row, also when one reply searches twice with a sentence in between — `chat.md`, "Tool steps as rows, like Claude".
 - [x] Deep research with real Grok (checked 2026-12-06 on `3cfce71`): plan in 9 s, run 2 min 18 s, report about 1,000
   words under the output cap, citations drawn, about 0.43 USD per run; the report did not compute the answer, traced to
   source numbering — `chat.md`, "Deep research tried live; cited sources numbered first".

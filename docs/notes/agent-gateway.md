@@ -6,7 +6,7 @@ Moved out of `CLAUDE.md` on 2026-11-12 (G0.2). Write new notes for this area her
 
 # Dated log (newest first)
 
-## Claude keeps its thinking between steps, and thinking text for every model (2026-12-24, not deployed)
+## Claude keeps its thinking between steps, and thinking text for every model (2026-12-24, deployed `fb2ab6d`)
 
 Branch `agent-thinking-text`. The owner asked whether the web's thinking text (`chat.md`, "Thinking block like Claude,
 and thinking text from Luna and Haiku") should reach Peto Agent. The CLI session answered yes and found the first bug.
@@ -28,7 +28,12 @@ and thinking text from Luna and Haiku") should reach Peto Agent. The CLI session
   showing Claude's plain lines there is the CLI session's part (1.0.2). Not looked at in the ph app.
 - Tests: `test_claude.py` (two tool steps rewritten like pi-ai, with the simulated signature check; changed history),
   `test_models.py` (request, separator, refusal). The `agent_haiku` entry of `unchanged_requests.json` gained
-  `display: "titles"`, nothing else. No real model was called.
+  `display: "titles"`, nothing else.
+- **Live, 2026-12-24**, through a `peto` 1.0.2 test build (the owner allowed one task per model):
+  - Haiku at high effort, 5 steps (read three files, edit one, answer): no 400, titles in steps 1 and 4, partly English.
+    Cache writes per step were 16662, 327, 249, 252 and 742 tokens. The two steps that follow thinking wrote more than
+    the others (327 and 742 against about 250), which fits the thinking being sent back. The log does not record requests.
+  - Luna at high effort: right answer, empty summary, no error.
 
 ## The agent is told when a usage limit is nearly used up (2026-12-24, not deployed)
 
