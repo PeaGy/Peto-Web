@@ -177,6 +177,8 @@ export interface Conversation {
   persona?: Persona;
   /** Mọi bản của cuộc trò chuyện này (tạo lại câu trả lời tách bản mới): thanh bên chỉ hiện một dòng cho cả nhóm. */
   version_ids?: string[];
+  /** Cuộc có tài liệu hay tệp, hoặc chỉ có ảnh: thanh bên hiện biểu tượng nhỏ. */
+  media?: 'document' | 'image' | null;
 }
 
 /** Dòng này là cuộc trò chuyện đang mở, kể cả khi đang xem một bản khác của nó (nút ‹ 1/2 › dưới câu trả lời). */
@@ -454,7 +456,7 @@ export async function listConversations(offset = 0, limit = 50, query = '', filt
 }
 
 export type ChatSelection = { model: string; effort: Effort };
-export type ConversationSettings = Partial<ChatSelection> & { project_id?: string | null; persona?: Persona; archived?: boolean; selection_notice?: string | null };
+export type ConversationSettings = Partial<ChatSelection> & { project_id?: string | null; persona?: Persona; archived?: boolean; title?: string; pinned?: boolean; selection_notice?: string | null };
 
 export async function getConversationSettings(id: string, signal?: AbortSignal): Promise<ConversationSettings> {
   return json(await fetch(`/api/conversations/${encodeURIComponent(id)}/settings`, { signal, cache: 'no-store' }));

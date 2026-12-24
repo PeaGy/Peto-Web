@@ -5,12 +5,15 @@ import ResetPasswordScreen from './ResetPasswordScreen';
 import { forgetEmailToken, forgetResetToken, takeEmailToken, takeResetToken } from './emailLink';
 import { forgetChatLogin, rememberChatLogin, rememberCompanionLogin, takeChatLogin } from './chatLoginReturn';
 import { BrowserRouter, useLocation, useNavigate } from 'react-router';
-import { AIRI_COMPANION_URL, appPath, appView, chatId, chatRoute, companionSettingsPage, legacyPath, openAiriCompanion, VIEW_PATHS, projectId, projectRoute } from './routes';
+import { AIRI_COMPANION_URL, appPath, appView, chatId, chatRoute, companionSettingsPage, imageRoute, legacyPath, libraryRoute, libraryTab, openAiriCompanion, VIEW_PATHS, projectId, projectRoute } from './routes';
 import Sidebar from './Sidebar';
 import { useSidebarKeyboard } from './useSidebarKeyboard';
 import { ChatReplyStatus } from '../features/chat/ChatReplyStatus';
 import { useProjects } from '../features/projects/useProjects';
 import ProjectsPage from '../features/projects/ProjectsPage';
+import LibraryPage from '../features/library/LibraryPage';
+import type { LibraryItem } from '../features/library/libraryApi';
+import { isPage } from '../features/documents/documentApi';
 import { projectActions, renderProjectDialogs, useProjectDialogs, type ProjectActionsContext } from '../features/projects/projectDialogs';
 import ProjectChatHeader from '../features/projects/ProjectChatHeader';
 import { ConversationTitleButton, ShareButton } from './ChatHeaderActions';
@@ -123,7 +126,7 @@ function AppContent() {
   const [settingsLink, setSettingsLink] = useState<SettingsSection | null>(takeSettingsLink);
 
   const conversationList = useConversationList();
-  const { conversations, hasMore, loadingList, listCount, resetList } = conversationList;
+  const { conversations, loadingList, resetList } = conversationList;
   const [activeProjectId, setActiveProjectId] = useState<string|null>(null);
   const activeProjectRef = useRef(activeProjectId);
   activeProjectRef.current = activeProjectId;
@@ -235,7 +238,8 @@ function AppContent() {
   const followPaused = useRef(false);
   const userScrolled = useRef(false);
   const messagesRef = useRef<HTMLDivElement>(null);
-  const pendingMessageFocus = useRef<{ conversationId: string; messageId: number } | null>(null);
+  /** Thứ cần mở sau khi tới cuộc trò chuyện (từ Thư viện): tin chứa tệp hay ảnh, một tài liệu, hoặc trang trống mới. */
+  const arrival = useRef<{ conversationId: string | null; messageId?: number; document?: Parameters<typeof panelActions.openDocument>[0] | 'new' } | null>(null);
   // Bấm ‹ › dưới câu trả lời (22/11/2026, như ChatGPT và Claude): chỉ câu trả lời đổi tại chỗ. Mỗi bản là một hội thoại
   // riêng chép cùng các tin phía trên, nên tải ngầm bản kia rồi thay tin nhắn, giữ mép trên câu trả lời đứng yên
   // (anchorTop: khoảng cách tới đỉnh khung tin nhắn) thay vì xóa trắng khung, hiện "Đang mở" rồi cuộn tới.
@@ -383,6 +387,8 @@ function AppContent() {
     }));
     setMessages([]);
     resetList();
+    setOpened(null);
+    arrival.current = null;
     setActiveProjectId(null); resetProjectDialogs(); setMetadataBusy(false);
     setSearchOpen(false);
     setConversationMenu(null);
@@ -451,7 +457,9 @@ function AppContent() {
     recovery, streaming, loadingConversation, editTarget, resolveEdit, navigate, refreshConversations, handleUnauthorized, authVersion,
     conversationIdRef, viewRef, setArchived, setActiveProjectId, setLegacyRoleplay, setMessages, setLoadFailed, setError });
 
-  const allConversations = [...conversations,...projectState.projects.flatMap(project => projectState.chats[project.id]?.items ?? [])];
+  /** Cuộc đang mở, theo máy chủ: cuộc cũ hơn 50 cuộc ở thanh bên (mở từ Thư viện, Tìm kiếm hay tải lại trang) vẫn có tên và menu. */
+  const [opened, setOpened] = useState<Conversation | null>(null);
+  const allConversations = [...conversations,...projectState.projects.flatMap(project => projectState.chats[project.id]?.items ?? []),...(opened ? [opened] : [])];
   // Hội thoại đang mở, nếu có trong danh sách (không có khi là chat mới hay hội thoại đã lưu trữ): thanh trên hiện tên và nút
   // Chia sẻ của nó.
   const openConversationItem = conversationId ? allConversations.find(item => isConversation(item, conversationId)) : undefined;
@@ -572,13 +580,21 @@ function AppContent() {
     return () => observer.disconnect();
   }, [streaming, replyCount]);
   useLayoutEffect(() => {
-    const pending = pendingMessageFocus.current;
-    if (!pending || loadingConversation || pending.conversationId !== conversationId) return;
+    const pending = arrival.current;
+    if (!pending?.messageId || view !== 'chat' || loadingConversation || pending.conversationId !== conversationId) return;
     if (messages.some(message => message.id === pending.messageId)) {
-      pendingMessageFocus.current = null;
+      arrival.current = null;
       jumpToMessage(pending.messageId);
     }
-  }, [messages, loadingConversation, conversationId, jumpToMessage]);
+  }, [messages, loadingConversation, conversationId, jumpToMessage, view]);
+  // Sau effect của useRightPanel (khai báo trước), nên khung vừa được dọn cho cuộc mới rồi mới mở tài liệu.
+  useEffect(() => {
+    const pending = arrival.current;
+    if (!pending?.document || view !== 'chat' || loadingConversation || pending.conversationId !== conversationId) return;
+    arrival.current = null;
+    if (pending.document === 'new') panelActions.newPage();
+    else panelActions.openDocument(pending.document);
+  }, [loadingConversation, conversationId, view, panelActions]);
 
   useEffect(() => {
     if (deleteTarget) deleteDialogRef.current?.showModal();
@@ -736,6 +752,24 @@ function AppContent() {
     navigate({ pathname: chatRoute(id), search: window.location.search });
   }
 
+  /** Mở một mục của Thư viện ở đúng cuộc chứa nó. Khác openConversation: phải đúng bản đó, vì bản khác của cuộc không có tài liệu này. */
+  function openFromLibrary(item: LibraryItem) {
+    const id = item.conversation_id;
+    if (!id || deleting || abortRef.current) return;
+    if (item.kind === 'chat') return void openConversation(id);
+    arrival.current = { conversationId: id, ...(item.kind === 'document'
+      ? { document: { id: item.id, title: item.title, format: item.format, style: item.style, ...(isPage(item) ? {} : { version: item.version }) } }
+      : { messageId: item.message_id }) };
+    navigate({ pathname: chatRoute(id), search: window.location.search });
+  }
+
+  function createFromLibrary(what: 'chat' | 'page' | 'image') {
+    if (what === 'image') return go('imagine');
+    if (deleting || abortRef.current) return;
+    newConversation();
+    if (what === 'page') arrival.current = { conversationId: null, document: 'new' };
+  }
+
   // Trang trống ở khung bên phải vừa lưu lần đầu khi chưa có hội thoại: máy chủ đã tạo một hội thoại chưa có tên cho nó.
   // Chuyển sang hội thoại đó tại chỗ, giữ khung đang mở và chữ đang gõ ở ô nhắn. Tin nhắn đầu tiên sẽ đặt tên; trước đó danh
   // sách gọi nó bằng tên tài liệu.
@@ -779,7 +813,7 @@ function AppContent() {
   }
 
   async function loadConversation(id: string) {
-    if (pendingMessageFocus.current?.conversationId !== id) pendingMessageFocus.current = null;
+    if (arrival.current?.conversationId !== id) arrival.current = null;
     // Đổi bản bằng ‹ ›: giữ khung tin nhắn đang hiện tới khi bản kia tải xong (variantSwap).
     const swap = variantSwap.current?.conversationId === id && !variantSwap.current.loaded ? variantSwap.current : null;
     if (!swap) variantSwap.current = null;
@@ -824,6 +858,8 @@ function AppContent() {
         setActiveProjectId(settings.project_id ?? null);
         setLegacyRoleplay(settings.persona === 'roleplay');
         setArchived(Boolean(settings.archived));
+        setOpened(settings.archived || settings.title === undefined ? null : { id, title: settings.title, pinned: settings.pinned, project_id: settings.project_id,
+          created_at: 0, updated_at: 0, message_count: 0 });
         chatSelection.restore(id, settings);
       });
       if (version !== loadVersion.current) return;
@@ -958,6 +994,7 @@ function AppContent() {
     try {
       await updateConversation(item.id, change);
       if (session !== authVersion.current) return;
+      setOpened(current => current && isConversation(item, current.id) ? change.archived ? null : { ...current, ...change } : current);
       if (isConversation(item, conversationIdRef.current) && change.archived !== undefined) {
         if (change.archived) newConversation();
         else setArchived(false);
@@ -1094,16 +1131,21 @@ function AppContent() {
         preloadSettings={preload(loadSettings)}
         setSidebarOpen={setSidebarOpen} onOpenScenes={openScenes} onOpenCharacters={openCharacters} onOpenPlayer={openPlayer}
         toggleAccountMenu={toggleAccountMenu}
-        history={{ conversations, conversationId, loadingList, hasMore, streaming, deleting,
+        history={{ conversations, conversationId, loadingList, streaming, deleting,
           onOpen: id => void openConversation(id), onMenu: (item, rect) => setConversationMenu({ item, ...menuPosition(rect) }),
           onPin: (item, pinned) => changeConversation(item, { pinned }),
-          onLoadMore: () => { listCount.current = conversations.length + 50; void refreshConversations(); },
+          onViewAll: () => { setSidebarOpen(false); navigate(libraryRoute('chats')); },
           onOpenArchive: () => { setSidebarOpen(false); setSettings({ open: true, section: 'luu-tru', page: true }); } }}
       />
       {view === 'projects' && <ProjectsPage state={projectState} projectId={projectId(location.pathname)} disabled={streaming || deleting || projectBusy}
         onOpen={id => navigate(projectRoute(id))} onList={replace => navigate(VIEW_PATHS.projects, { replace })} onCreate={openCreateProject}
         onNewChat={newProjectChat} onChat={id => void openConversation(id)}
         onMenu={(item, rect) => setProjectMenu({ item, ...menuPosition(rect) })} onConversationMenu={(item, rect) => setConversationMenu({ item, ...menuPosition(rect) })}
+        menuButton={<button type="button" className="menu-btn" aria-label="Mở menu" onClick={openSidebar}><SidebarIcon /></button>} />}
+      {view === 'library' && <LibraryPage tab={libraryTab(location.pathname) ?? 'recent'} conversations={conversations} loadingList={loadingList} disabled={streaming || deleting}
+        onTab={tab => navigate(libraryRoute(tab))} onOpen={openFromLibrary} onCreate={createFromLibrary} onUnauthorized={handleUnauthorized}
+        onOpenImagine={id => { setImageVisited(true); navigate(imageRoute(id, id)); }}
+        onConversationMenu={(item, rect) => setConversationMenu({ item, ...menuPosition(rect) })}
         menuButton={<button type="button" className="menu-btn" aria-label="Mở menu" onClick={openSidebar}><SidebarIcon /></button>} />}
 
       {/* Key nằm ở lớp bọc ngoài cùng để thêm một tab đã ghé không khiến tab bên cạnh bị dựng lại. */}

@@ -352,10 +352,13 @@ dislike it reduce it here, like Claude's Appearance → Motion.
 ### Left sidebar
 
 Like Claude's since 2026-12-25 ("Như Claude"). `app/Sidebar.tsx` is the frame, `app/SidebarHistory.tsx` the lists.
-- **Content**: Cuộc trò chuyện mới, Tìm kiếm (Ctrl+K), Dự án (`/projects`), Tạo ảnh, Companion; then "Đã ghim" (only when
+- **Content**: Cuộc trò chuyện mới, Tìm kiếm (Ctrl+K), Dự án (`/projects`), Thư viện (`/library`), Tạo ảnh, Companion; then "Đã ghim" (only when
   something is pinned) and "Gần đây". Both groups fold (`peto-sidebar-closed`). The filter button of Gần đây groups by day
   (`peto-sidebar-by-day`) and opens the archive. Navigation and lists scroll together.
-- **Gần đây lists every chat**, project chats too, with a small folder icon. The server's `unassigned` filter is still
+- **Gần đây lists the 50 latest chats**, project chats too, with a small folder icon. A chat with a document or file shows a
+  page icon, one with only pictures an image icon (`media` in `/api/conversations`). "Xem tất cả" opens `/library/chats`;
+  the sidebar no longer loads older chats. A chat outside the 50 still gets its name and menu in the header, because
+  `/messages` returns `title` and `pinned` (`opened` in `App.tsx`). The server's `unassigned` filter is still
   there but the web app no longer sends it.
 - **Loading** shows grey bars after 250ms, never "no chats yet". Long titles fade at the edge; hovering shows a card with
   the whole title and the update day (`data-tip-note`, see DESIGN.md "Tooltips").
@@ -369,7 +372,8 @@ Like Claude's since 2026-12-25 ("Như Claude"). `app/Sidebar.tsx` is the frame, 
   whatever is under the finger (the menu's backdrop, even "Xóa"), so `pressMenu` swallows that one click on `window`.
 - **Drag to pin** (`app/useConversationDrag.ts`, mouse only): dragging a row onto "Đã ghim" pins it, dragging a pinned row
   onto "Gần đây" unpins it. The target group appears while dragging and turns blue when a drop would count. The row stays
-  in its new place while the server answers. Escape, or releasing elsewhere, cancels. Off while a reply streams.
+  in its new place while the server answers. No name card shows while dragging (`TooltipLayer` checks
+  `html.conversation-dragging`). Escape, or releasing elsewhere, cancels. Off while a reply streams.
 - **Cuộc trò chuyện mới always starts a new chat**; from another view, click the open conversation to go back to it. While
   a reply streams it goes back to that chat instead.
 
@@ -378,6 +382,28 @@ Like Claude's since 2026-12-25 ("Như Claude"). `app/Sidebar.tsx` is the frame, 
 `features/projects/ProjectsPage.tsx`, `/projects` and `/projects/<id>` (declared in `core/static_files.py` too). The list
 shows each project with its chat count; a project shows its chats, "Cuộc trò chuyện mới" and `⋯`. An unknown id returns to
 the list. Chats of a project load when it is opened and stay cached (`useProjects.ensureChats`).
+
+### Library page (Thư viện)
+
+`features/library/`: `LibraryPage.tsx`, `useLibrary.ts` (loading), `libraryApi.ts`. It reuses the Projects page's `.hub-*`
+frame; its own classes start with `.lib-` because Tạo ảnh already owns `.library-*`.
+- **One path per tab**: `/library` (Gần đây), `/library/chats`, `/library/archived` (Trò chuyện filtered to archived),
+  `/library/documents`, `/library/images`. A new tab needs `libraryTab()` in `routes.ts` and `_APP_PATH` in
+  `core/static_files.py`.
+- **Data**: the two chat tabs use `/api/conversations`; the others use `GET /api/library?tab=recent|documents|images`
+  (`storage/library.py`): one UNION over chats, documents, sent files, sent images and Tạo ảnh results, newest first, 40 per
+  page, accent-insensitive search. Archived chats and their contents stay out. Tạo ảnh gives only finished originals, like
+  that page's own library.
+- **Copies count once.** "Thử lại" copies documents and files into the new branch with new ids but the same creation time,
+  so rows are grouped by branch group + creation time and the last edited copy wins. A document that exists only in an older
+  branch is still listed, and opens that exact branch.
+- **Small pictures**: `/api/library/thumbs/{image|imagine}/<id>` and `/thumbs/document/<id>/<version>` give a WebP of at most
+  480px, cached by the browser for a day, made on request (two at a time) and not stored.
+- **Opening**: `openFromLibrary` in `App.tsx` sets `arrival`, then navigates; when the chat has loaded, effects open the
+  document in the right panel or scroll to the message holding the file or image. "Trang mới" uses the same way.
+- Images open in the chat's image viewer over the page; its extra button goes to the chat or to Tạo ảnh.
+- Switching tabs shows what was loaded before and refreshes it; while typing, the old rows stay until the answer comes. A
+  change of the sidebar list (rename, pin, archive, delete) reloads the current tab.
 
 ### Right panel of Chat
 
@@ -409,6 +435,19 @@ One panel with tabs on the right of Chat (`features/panel/`, 2026-12-23) holds d
   its width and reading position.
 
 # Dated log (newest first)
+
+## Library page (2026-12-25, branch `library-page`)
+
+Second package of the sidebar work, after the owner's "Như Claude" choice. Behaviour: "Library page" above.
+- Added in the same package: small icons on chats with a document or image, "Xem tất cả", restoring an archived chat from its
+  `⋯` menu, and the header title of chats older than the 50 in the sidebar (missing before, also when opened by search).
+- Bug found on the live site and fixed: the name card of another row appeared while dragging a chat to pin it.
+- First version listed only the newest branch's documents. Reading `fork()` showed that a document made in an older branch
+  would vanish from the page, hence the grouping by creation time.
+- On phones the viewer's "Mở cuộc trò chuyện" button was centred with `transform`, which the pressed state in
+  `interactions.css` replaces, so it jumped away from the finger and the tap missed. Never place a button with `transform`.
+- Not built: deleting or renaming a document from the page (open it first), and previews of spreadsheets, uploaded files and
+  edited Word files, which show an icon.
 
 ## Left sidebar like Claude's, Projects page (2026-12-25, branch `sidebar-like-claude`)
 

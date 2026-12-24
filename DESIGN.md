@@ -209,7 +209,7 @@ padding inside cards and dialogs is 16–24px.
 | --- | --- |
 | Sidebar | 260px default, draggable 220–420px, collapsed = hidden; phones: the whole screen |
 | Sidebar toggle | centre 30px from the left, 28px from the top; the `.menu-btn` of each view sits at the same point |
-| Projects page | max 800px of content |
+| Projects and Library pages | max 800px of content; document covers min 188px wide, 134 high; picture tiles min 150px, square |
 | Message column | max 900px: `padding: 24px max(20px, calc((100% - 900px) / 2))`, 22px between messages |
 | Composer | `width: min(940px, 100%)` |
 | User bubble | `min(680px, 82%)`, 92% on phones |

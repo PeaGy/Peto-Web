@@ -11,6 +11,7 @@ src/
       characters/              Live2D, VRM, nhập model, biểu cảm, chuyển động
       speech/                  Giọng nói, micro, nhận diện tiếng nói, worklet
     imagine/                   Tạo ảnh và thư viện
+    library/                   Trang Thư viện: cuộc trò chuyện, tài liệu và ảnh của mọi nơi
     projects/                  Thư mục dự án, tên dự án trên chat, chuyển chat
     documents/                 Tài liệu, bản xem trước, chỉnh sửa, xuất tệp
     connectors/                Cài đặt kết nối GitHub, cấp quyền và quản lý repo

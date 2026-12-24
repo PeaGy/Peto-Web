@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import SidebarHistory, { groupByDay, updatedLabel, type SidebarHistoryProps } from '../src/app/SidebarHistory';
+import { groupByDay } from '../src/app/groupByDay';
+import SidebarHistory, { updatedLabel, type SidebarHistoryProps } from '../src/app/SidebarHistory';
 import type { Conversation } from '../src/shared/api/api';
 
 const at = (month: number, day: number, year = 2026) => new Date(year, month - 1, day, 9).getTime() / 1000;
@@ -10,14 +11,14 @@ beforeEach(() => { localStorage.clear(); vi.useFakeTimers({ now: new Date(2026, 
 afterEach(() => { vi.useRealTimers(); });
 
 function setup(props: Partial<SidebarHistoryProps> = {}) {
-  const all: SidebarHistoryProps = { conversations: [], conversationId: null, loadingList: false, hasMore: false, streaming: false, deleting: false,
-    onOpen: vi.fn(), onMenu: vi.fn(), onPin: vi.fn(async () => undefined), onLoadMore: vi.fn(), onOpenArchive: vi.fn(), ...props };
+  const all: SidebarHistoryProps = { conversations: [], conversationId: null, loadingList: false, streaming: false, deleting: false,
+    onOpen: vi.fn(), onMenu: vi.fn(), onPin: vi.fn(async () => undefined), onViewAll: vi.fn(), onOpenArchive: vi.fn(), ...props };
   const view = render(<SidebarHistory {...all} />);
   return { ...all, ...view, update: (next: Partial<SidebarHistoryProps>) => view.rerender(<SidebarHistory {...all} {...next} />) };
 }
 
 it('chia nhóm theo ngày: hôm nay, hôm qua, 7 ngày qua, rồi từng tháng', () => {
-  const groups = groupByDay([chat('a', at(12, 25)), chat('b', at(12, 24)), chat('c', at(12, 20)), chat('d', at(12, 2)), chat('e', at(11, 30)), chat('f', at(12, 30, 2025))]);
+  const groups = groupByDay([chat('a', at(12, 25)), chat('b', at(12, 24)), chat('c', at(12, 20)), chat('d', at(12, 2)), chat('e', at(11, 30)), chat('f', at(12, 30, 2025))], item => item.updated_at);
   expect(groups.map(group => [group.label, group.items.map(item => item.id).join()])).toEqual([
     ['Hôm nay', 'a'], ['Hôm qua', 'b'], ['7 ngày qua', 'c'], ['Tháng 12', 'd'], ['Tháng 11', 'e'], ['Tháng 12, 2025', 'f']]);
   expect(updatedLabel(at(12, 24))).toBe('Cập nhật hôm qua');
@@ -33,6 +34,17 @@ it('đang tải thì hiện khối xám chứ không báo trống; chỉ có nh�
   expect(within(screen.getByRole('navigation', { name: 'Gần đây' })).getByRole('button', { name: 'Cuộc b' })).toBeTruthy();
   update({ loadingList: false, conversations: [] });
   expect(screen.getByText('Chưa có cuộc trò chuyện nào.')).toBeTruthy();
+});
+
+it('cuộc có tài liệu hay ảnh có biểu tượng nhỏ; Xem tất cả mở Thư viện', () => {
+  const { onViewAll, update } = setup({ conversations: [chat('a', at(12, 25), { media: 'document' }), chat('b', at(12, 24), { media: 'image' }), chat('c', at(12, 24), { media: null })] });
+  expect(within(screen.getByRole('button', { name: /^Cuộc a/ })).getByRole('img', { name: 'Có tài liệu' })).toBeTruthy();
+  expect(within(screen.getByRole('button', { name: /^Cuộc b/ })).getByRole('img', { name: 'Có ảnh' })).toBeTruthy();
+  expect(within(screen.getByRole('button', { name: 'Cuộc c' })).queryByRole('img')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Xem tất cả' }));
+  expect(onViewAll).toHaveBeenCalledOnce();
+  update({ conversations: [] });
+  expect(screen.queryByRole('button', { name: 'Xem tất cả' })).toBeNull();
 });
 
 it('gập nhóm và nhớ cho lần sau', () => {

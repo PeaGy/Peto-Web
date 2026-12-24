@@ -2287,14 +2287,19 @@ describe('Bố cục màn hình trống', () => {
   });
 });
 
-it('loads conversations beyond the first 50', async () => {
+it('Xem tất cả mở Thư viện; cuộc cũ hơn 50 cuộc ở thanh bên mở được từ đó và vẫn có tên ở thanh trên', async () => {
   const first = Array.from({length:50}, (_, i) => conversation(i === 0 ? 'A' : `Chat ${i}`));
-  vi.mocked(api.listConversations).mockImplementation(async (offset = 0) => offset === 0
-    ? {conversations:first, has_more:true} : {conversations:[conversation('Hội thoại cũ')], has_more:false});
+  vi.mocked(api.listConversations).mockImplementation(async (offset = 0, limit = 50) => ({ has_more: false,
+    conversations: limit === 50 ? first : offset ? [] : [conversation('Hội thoại cũ')] }));
+  vi.mocked(api.getMessages).mockImplementation(async (_id, _signal, onSettings) => { onSettings?.({ title: 'Hội thoại cũ', pinned: false }); return [row('Nội dung cũ')]; });
   await openApp();
-  fireEvent.click(screen.getByRole('button', {name:'Xem hội thoại cũ hơn'}));
-  await screen.findByRole('button', {name:'Hội thoại cũ', exact:true});
-  expect(api.listConversations).toHaveBeenCalledWith(50, 50);
+  fireEvent.click(screen.getByRole('button', {name:'Xem tất cả'}));
+  const library = await screen.findByRole('main', { name: 'Thư viện' });
+  expect(window.location.pathname).toBe('/library/chats');
+  fireEvent.click(await within(library).findByRole('button', { name: /^Hội thoại cũ/ }));
+  await screen.findByText('Nội dung cũ');
+  expect(window.location.pathname).toBe(`/chat/${encodeURIComponent('Hội thoại cũ')}`);
+  expect(document.querySelector('.chat-tools')!.textContent).toContain('Hội thoại cũ');
 });
 
 describe('link dán vào ô nhắn', () => {

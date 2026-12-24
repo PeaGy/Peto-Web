@@ -34,6 +34,15 @@ it('hiện tên nút và phím tắt sau một nhịp chờ, ẩn ngay khi bấm
   expect(tip().hidden).toBe(true);
 });
 
+it('đang kéo một cuộc trò chuyện thì hàng bên dưới không hiện thẻ tên', () => {
+  const { tip, button } = setup();
+  document.documentElement.classList.add('conversation-dragging');
+  fireEvent.pointerOver(button('Thu gọn thanh bên'), { pointerType: 'mouse' });
+  act(() => { vi.advanceTimersByTime(1000); });
+  expect(tip().hidden).toBe(true);
+  document.documentElement.classList.remove('conversation-dragging');
+});
+
 it('rê sang nút bên cạnh thì đổi ngay không chờ, dùng chữ riêng của data-tip', () => {
   const { tip, button } = setup();
   fireEvent.pointerOver(button('Tìm kiếm hội thoại'), { pointerType: 'mouse' });
