@@ -15,8 +15,8 @@ Project instructions apply each turn; only explicitly selected files (up to 4, t
 the system context. No automatic history sharing across project chats. PDFs/DOCX/text are cached after upload; project
 files are SQLite BLOBs included in normal database backups. Limits: 50 projects per account, 20 files/64 MB per project,
 8 MB per file. Deleting a project preserves conversations and their existing attachments, returning chats to recents.
-Frontend `features/projects/` owns sidebar folder toggles, the top-left chat project name and move dialog. Recents
-fetch unassigned conversations; global search still covers all chats. There is no project overview or shared-file
+Frontend `features/projects/` owns the Projects page (`/projects`, since 2026-12-25), the top-left chat project name (a
+link to that page) and the move dialog. Recents list every chat, project chats with a folder icon. There is no shared-file
 picker; files are attached directly in chat. Legacy project instructions/files APIs and stored data are preserved.
 Projects currently apply to web chat only, not Companion/CLI.
 Chat archival uses `conversations.archived` (migrated to 0 for existing rows). Default lists/search/project counts
@@ -25,7 +25,7 @@ PATCH `archived` retains titles, pin state, project membership, messages, attach
 Settings -> archived conversations supports search, paging, read-only opening, restoration and confirmed permanent
 deletion. Restoring returns to the old project, or recents after project deletion. Chat sends/branches reject archived
 conversations before admission and recheck after waiting/reading files. Companion is never archived by this API.
-Sidebar preloads the first chat page per folder with three concurrent requests. Opening a folder reuses cached or
+The first chat page of a project loads when the project is opened; opening it again reuses cached or
 pending data; background refreshes retain existing rows. Writes refresh affected folders explicitly, including
 renaming/deleting chats in inactive projects. Cache and request guards reset at authentication scope changes.
 Provider spies patch `features.chat.service.get_provider`; history budget spies patch `features.chat.history`;

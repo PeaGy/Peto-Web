@@ -17,6 +17,7 @@ import { IMAGINE_STYLES, imagineStyle, type ImagineStyle } from "./imagineStyles
 import StudioIcon from "./studioIcons";
 import { LoadingIndicator } from '../../shared/ui/LoadingIndicator';
 import { COMPACT_QUERY } from "../companion/characters/characterView";
+import { SidebarIcon } from '../../app/navigationIcons';
 import { useLocation, useNavigate } from 'react-router';
 import { appPath, imageMatch, imageRoute } from '../../app/routes';
 
@@ -154,14 +155,10 @@ type ImageView = { job: ImagineJob; index: number; original?: boolean; sourceInd
 type SubmissionPreview = Pick<ImagineJob, 'prompt' | 'quality' | 'resolution' | 'aspect_ratio'> & { n: number; sourceUrl?: string };
 const jobCount = (job: ImagineJob) => Math.min(4, Math.max(1, job.n ?? job.images.length));
 
-export default function Imagine({ active, onUnauthorized, onOpenSidebar, onJobsChange, focusJobId, onFocusHandled, libraryRequest = 0 }: {
+export default function Imagine({ active, onUnauthorized, onOpenSidebar }: {
   active: boolean;
   onUnauthorized: () => void;
   onOpenSidebar: () => void;
-  onJobsChange?: (jobs: ImagineJob[]) => void;
-  focusJobId?: string | null;
-  onFocusHandled?: () => void;
-  libraryRequest?: number;
 }) {
   const location = useLocation();
   const navigate = useNavigate();
@@ -205,9 +202,6 @@ export default function Imagine({ active, onUnauthorized, onOpenSidebar, onJobsC
   // Chỉ có tác dụng trên điện thoại: thanh thu gọn mở ra khi đang nhập hoặc chỉnh tùy chọn.
   const [expanded, setExpanded] = useState(false);
   const [libraryOpen, setLibraryOpen] = useState(false);
-  useEffect(() => {
-    if (libraryRequest > 0) { closeImage(); setLibraryOpen(true); }
-  }, [libraryRequest]);
   const [likeError, setLikeError] = useState<string | null>(null);
   const [previewLikes, setPreviewLikes] = useState<Record<string, boolean>>({});
   const compact = useCompact();
@@ -367,15 +361,6 @@ export default function Imagine({ active, onUnauthorized, onOpenSidebar, onJobsC
     document.addEventListener("pointerdown", outside);
     return () => document.removeEventListener("pointerdown", outside);
   }, [expanded]);
-  // Cột trái ở App.tsx liệt kê danh sách này, nhưng Imagine vẫn giữ trạng thái gốc
-  // để lượt tạo ảnh đang chạy không mất khi người dùng sang tab trò chuyện.
-  useLayoutEffect(() => { onJobsChange?.(jobs.filter(job => !job.root_image_id)); }, [jobs, onJobsChange]);
-  useEffect(() => {
-    if (!active || loading || !focusJobId) return;
-    if (lightbox || libraryOpen) { closeImage(); setLibraryOpen(false); return; }
-    galleryRef.current?.querySelector(`[data-job-id="${focusJobId}"]`)?.scrollIntoView({ behavior: "smooth", block: "start" });
-    onFocusHandled?.();
-  }, [active, loading, focusJobId, onFocusHandled, lightbox, libraryOpen]);
   useEffect(() => writeStored(QUALITY_KEY, quality), [quality]);
   useEffect(() => writeStored(RES_KEY, resolution), [resolution]);
   useEffect(() => writeStored(RATIO_KEY, aspect), [aspect]);
@@ -769,7 +754,7 @@ export default function Imagine({ active, onUnauthorized, onOpenSidebar, onJobsC
 
   return <main className={'imagine' + (lightbox ? ' viewer-open' : '')} hidden={!active}>
       <button type="button" hidden={!!lightbox || libraryOpen} className="menu-btn studio-menu-btn" aria-label="Mở menu" onClick={onOpenSidebar}>
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
+        <SidebarIcon />
       </button>
 
     <div className="imagine-gallery" ref={galleryRef} hidden={!!lightbox || libraryOpen}>

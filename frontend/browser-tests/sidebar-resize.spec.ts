@@ -24,18 +24,18 @@ async function dragHandle(page: Page, handle: Locator, delta: number, whileDragg
   await page.mouse.up();
 }
 
-test('kéo mép sidebar, cuộn gần mép có khe, giữ chat và nhớ độ rộng khi F5/thu gọn', async ({ page }, info) => {
+test('kéo mép sidebar, giữ chỗ cuộn, giữ chat và nhớ độ rộng khi F5/thu gọn', async ({ page }, info) => {
   test.skip(info.project.name !== 'pc', 'Ngăn kéo mobile giữ kích thước hiện tại.');
   const state = await openLongSidebar(page);
-  const sidebar = page.locator('.sidebar'), history = page.locator('.sidebar-history');
+  const sidebar = page.locator('.sidebar'), history = page.locator('.sidebar-scroll');
   const handle = page.getByRole('separator', { name: 'Đổi độ rộng thanh bên' });
   const draft = page.getByLabel('Nhắn cho Peto', { exact: true });
   await draft.fill('Bản nháp không mất khi kéo thanh bên.');
   await history.evaluate(node => { node.scrollTop = 150; });
   await page.locator('.messages').evaluate(node => { node.scrollTop = 100; });
   const url = page.url(), length = await page.evaluate(() => window.history.length);
-  const originalGap = await sidebar.evaluate(node => node.getBoundingClientRect().right - node.querySelector('.sidebar-history')!.getBoundingClientRect().right);
-  expect(originalGap).toBeCloseTo(4, 0);
+  const originalGap = await sidebar.evaluate(node => node.getBoundingClientRect().right - node.querySelector('.sidebar-scroll')!.getBoundingClientRect().right);
+  expect(originalGap).toBeLessThanOrEqual(1);
   expect(await history.evaluate(node => node.scrollHeight > node.clientHeight)).toBe(true);
   await dragHandle(page, handle, 80, async () => {
     expect((await sidebar.boundingBox())!.width).toBe(340);
@@ -54,10 +54,8 @@ test('kéo mép sidebar, cuộn gần mép có khe, giữ chat và nhớ độ r
   await page.mouse.move(600, 100);
   await sidebar.screenshot({ path: info.outputPath('sidebar-resized.png') });
   await sidebar.getByRole('button', { name: 'Thu gọn thanh bên', exact: true }).click();
-  expect((await sidebar.boundingBox())!.width).toBe(64);
-  await expect(handle).toBeVisible();
-  await expect(handle).toHaveAttribute('aria-valuenow', '64');
-  await sidebar.getByRole('button', { name: 'Mở rộng thanh bên', exact: true }).click();
+  await expect(sidebar).toBeHidden();
+  await page.getByRole('button', { name: 'Mở danh sách hội thoại', exact: true }).click();
   expect((await sidebar.boundingBox())!.width).toBe(340);
   await page.reload();
   await expect(handle).toHaveAttribute('aria-valuenow', '340');
@@ -77,7 +75,8 @@ test('giới hạn độ rộng, đổi kích thước màn hình và trở lạ
   await dragHandle(page, handle, 1500);
   expect((await sidebar.boundingBox())!.width).toBe(420);
   await dragHandle(page, handle, -1500);
-  expect((await sidebar.boundingBox())!.width).toBe(64);
+  await expect(sidebar).toBeHidden();
+  await page.getByRole('button', { name: 'Mở danh sách hội thoại', exact: true }).click();
   await handle.focus();
   await page.keyboard.press('End');
   expect((await sidebar.boundingBox())!.width).toBe(420);
@@ -88,75 +87,66 @@ test('giới hạn độ rộng, đổi kích thước màn hình và trở lạ
   await page.setViewportSize({ width: 390, height: 844 });
   await openSidebar(page);
   await expect(handle).toBeHidden();
-  expect((await sidebar.boundingBox())!.width).toBe(280);
+  expect((await sidebar.boundingBox())!.width).toBe(390);
   await page.setViewportSize({ width: 1440, height: 900 });
   await expect(handle).toHaveAttribute('aria-valuenow', '420');
   expect((await sidebar.boundingBox())!.width).toBe(420);
   expect(await page.evaluate(() => document.documentElement.classList.contains('sidebar-resizing'))).toBe(false);
 });
 
-test('kéo liên tục tới collapsed và kéo ra, không nhảy tại ngưỡng và nhớ trạng thái qua F5', async ({ page }, info) => {
-  test.skip(info.project.name !== 'pc', 'Kéo rail trên desktop.');
+test('kéo nhỏ quá ngưỡng thì ẩn hẳn, kéo ngược ra trong cùng lần kéo thì hiện lại; nhớ trạng thái qua F5', async ({ page }, info) => {
+  test.skip(info.project.name !== 'pc', 'Kéo mép trên desktop.');
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await openLongSidebar(page);
   const sidebar = page.locator('.sidebar'), handle = page.getByRole('separator', { name: 'Đổi độ rộng thanh bên' });
+  const open = page.getByRole('button', { name: 'Mở danh sách hội thoại', exact: true });
   const draft = page.getByLabel('Nhắn cho Peto', { exact: true });
   await draft.fill('Bản nháp còn nguyên sau khi kéo thu gọn.');
   await dragHandle(page, handle, 80);
   const box = (await handle.boundingBox())!;
   const x = box.x + box.width / 2, y = box.y + box.height / 2;
   const url = page.url(), length = await page.evaluate(() => history.length);
+  const width = () => sidebar.evaluate(node => Math.round(node.getBoundingClientRect().width));
   await page.mouse.move(x, y);
   await page.mouse.down();
-  // Đi qua ngưỡng nhiều lần trong cùng lần kéo: width phải theo chuột cả khi nhãn đã ẩn.
-  for (const width of [260, 190, 128, 100, 170, 94, 64]) {
-    await page.mouse.move(x + width - 340, y);
-    await expect.poll(async () => Math.round((await sidebar.boundingBox())!.width)).toBe(width);
-    expect(await sidebar.evaluate(node => getComputedStyle(node).transitionDuration)).toBe('0s');
+  // Dừng ở 220 khi chưa tới ngưỡng, dưới 128 thì ẩn; đi qua ngưỡng nhiều lần trong cùng lần kéo đều đúng.
+  for (const [to, shown] of [[260, 260], [190, 220], [129, 220], [100, 0], [170, 220], [94, 0]]) {
+    await page.mouse.move(x + to - 340, y);
+    await expect.poll(width).toBe(shown);
     expect(await page.evaluate(() => localStorage.getItem('peto-sidebar-collapsed'))).toBe('0');
   }
   await page.mouse.up();
   await expect(sidebar).toHaveClass(/collapsed/);
-  await expect(handle).toBeVisible();
-  await expect(handle).toHaveAttribute('aria-valuenow', '64');
+  await expect(sidebar).toBeHidden();
   expect(await page.evaluate(() => localStorage.getItem('peto-sidebar-width'))).toBe('340');
   expect(await page.evaluate(() => localStorage.getItem('peto-sidebar-collapsed'))).toBe('1');
+  expect(await page.evaluate(() => document.documentElement.classList.contains('sidebar-resizing'))).toBe(false);
   await expect(draft).toHaveValue('Bản nháp còn nguyên sau khi kéo thu gọn.');
   expect(page.url()).toBe(url);
   expect(await page.evaluate(() => history.length)).toBe(length);
-  await sidebar.getByRole('button', { name: 'Mở rộng thanh bên', exact: true }).click();
-  await expect.poll(async () => Math.round((await sidebar.boundingBox())!.width)).toBe(340);
-  await dragHandle(page, handle, -276);
-  await expect(handle).toHaveAttribute('aria-valuenow', '64');
   await page.reload();
-  await expect(handle).toHaveAttribute('aria-valuenow', '64');
-  await expect(sidebar).toHaveClass(/collapsed/);
-  await dragHandle(page, handle, 276);
-  await expect(sidebar).not.toHaveClass(/collapsed/);
-  await expect(handle).toHaveAttribute('aria-valuenow', '340');
-  await expect.poll(() => page.evaluate(() => localStorage.getItem('peto-sidebar-collapsed'))).toBe('0');
   await expect(draft).toHaveValue('Bản nháp còn nguyên sau khi kéo thu gọn.');
+  await expect(sidebar).toBeHidden();
+  await open.click();
+  await expect.poll(width).toBe(340);
   await noPageOverflow(page);
   await handle.focus();
   await page.keyboard.press('Home');
-  await expect.poll(async () => Math.round((await sidebar.boundingBox())!.width)).toBe(64);
-  await page.keyboard.press('ArrowRight');
-  await expect.poll(async () => Math.round((await sidebar.boundingBox())!.width)).toBe(340);
+  await expect(sidebar).toBeHidden();
+  await expect(open).toBeFocused();
 });
 
-test('mobile giữ ngăn kéo và cuộn danh sách, thanh cuộn không dính mép', async ({ page }, info) => {
+test('mobile giữ ngăn kéo phủ kín và cuộn danh sách', async ({ page }, info) => {
   test.skip(info.project.name !== 'mobile', 'Kiểm tra ngăn kéo mobile.');
   await openLongSidebar(page);
-  const sidebar = page.locator('.sidebar'), history = page.locator('.sidebar-history');
+  const sidebar = page.locator('.sidebar'), history = page.locator('.sidebar-scroll');
   await expect(page.getByRole('separator', { name: 'Đổi độ rộng thanh bên' })).toBeHidden();
-  expect((await sidebar.boundingBox())!.width).toBe(280);
-  const gap = await sidebar.evaluate(node => node.getBoundingClientRect().right - node.querySelector('.sidebar-history')!.getBoundingClientRect().right);
-  expect(gap).toBeCloseTo(5, 0);
+  expect((await sidebar.boundingBox())!.width).toBe(page.viewportSize()!.width);
   await history.evaluate(node => { node.scrollTop = 200; });
   expect(await history.evaluate(node => node.scrollTop)).toBe(200);
   await noPageOverflow(page);
   await sidebar.screenshot({ path: info.outputPath('sidebar-mobile.png') });
-  await page.getByRole('button', { name: 'Đóng danh sách hội thoại' }).click({ position: { x: page.viewportSize()!.width - 12, y: 200 } });
+  await page.getByRole('button', { name: 'Đóng thanh bên' }).click();
   await expect(sidebar).toBeHidden();
   await expect(page.getByLabel('Nhắn cho Peto', { exact: true })).toBeVisible();
 });

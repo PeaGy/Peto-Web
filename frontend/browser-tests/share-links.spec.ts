@@ -42,7 +42,7 @@ test('nút Chia sẻ trên thanh trên: tạo link, chép link, kèm ảnh khi t
   await expect(menu.getByRole('button', { name: 'Đổi tên' })).toBeVisible();
   await expect(menu.getByRole('button', { name: 'Chia sẻ' })).toHaveCount(0);
   await page.keyboard.press('Escape');
-  if (isMobile) await page.getByRole('button', { name: 'Đóng danh sách hội thoại' }).click({ position: { x: page.viewportSize()!.width - 12, y: 200 } });
+  if (isMobile) await page.getByRole('button', { name: 'Đóng thanh bên' }).click();
 
   // Tên hội thoại trên thanh trên mở cùng menu đó, ngay dưới tên.
   const titleButton = page.locator('.chat-title-button');

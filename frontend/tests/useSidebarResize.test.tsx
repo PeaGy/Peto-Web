@@ -41,7 +41,7 @@ describe('độ rộng thanh bên', () => {
     pointer(node, 'pointermove', 2000);
     expect(screen.getByRole('status').textContent).toBe('420');
     pointer(node, 'pointermove', -1000);
-    expect(screen.getByRole('status').textContent).toBe('64');
+    expect(screen.getByRole('status').textContent).toBe('0');
     pointer(node, 'pointerup', -1000);
     expect(localStorage.getItem(SIDEBAR_WIDTH_KEY)).toBe('260');
     expect(document.documentElement.classList.contains('sidebar-resizing')).toBe(false);
@@ -64,7 +64,7 @@ describe('độ rộng thanh bên', () => {
     expect(localStorage.getItem(SIDEBAR_WIDTH_KEY)).toBe('280');
     rerender(<SidebarWidth collapsed />);
     fireEvent.keyDown(node, { key: 'Home' });
-    expect(screen.getByRole('status').textContent).toBe('64');
+    expect(screen.getByRole('status').textContent).toBe('0');
     expect(localStorage.getItem(SIDEBAR_WIDTH_KEY)).toBe('280');
     rerender(<SidebarWidth />);
     fireEvent.keyDown(node, { key: 'End' });
@@ -73,27 +73,28 @@ describe('độ rộng thanh bên', () => {
     expect(localStorage.getItem(SIDEBAR_WIDTH_KEY)).toBe('260');
   });
 
-  it('kéo qua ngưỡng không chốt sớm, thu gọn giữ độ rộng cũ và kéo rail ra mở lại', () => {
+  it('kéo qua ngưỡng không chốt sớm, thu gọn giữ độ rộng cũ và kéo ra mở lại', () => {
     localStorage.setItem(SIDEBAR_WIDTH_KEY, '340');
     const changed = vi.fn();
     render(<SidebarWidth onCollapsedChange={changed} />);
     const node = handle();
     pointer(node, 'pointerdown', 340);
     pointer(node, 'pointermove', 170);
-    expect(screen.getByRole('status').textContent).toBe('170');
+    // Chưa tới ngưỡng thì dừng ở độ rộng nhỏ nhất, qua ngưỡng thì ẩn hẳn.
+    expect(screen.getByRole('status').textContent).toBe('220');
     pointer(node, 'pointermove', 100);
-    expect(screen.getByRole('status').textContent).toBe('100');
+    expect(screen.getByRole('status').textContent).toBe('0');
     expect(changed).not.toHaveBeenCalled();
     pointer(node, 'pointermove', 180);
-    expect(screen.getByRole('status').textContent).toBe('180');
-    pointer(node, 'pointermove', 64);
-    pointer(node, 'pointerup', 64);
-    expect(screen.getByRole('status').textContent).toBe('64');
+    expect(screen.getByRole('status').textContent).toBe('220');
+    pointer(node, 'pointermove', -40);
+    pointer(node, 'pointerup', -40);
+    expect(screen.getByRole('status').textContent).toBe('0');
     expect(changed).toHaveBeenLastCalledWith(true);
     expect(localStorage.getItem(SIDEBAR_WIDTH_KEY)).toBe('340');
-    pointer(node, 'pointerdown', 64);
+    pointer(node, 'pointerdown', 0);
     pointer(node, 'pointermove', 170);
-    expect(screen.getByRole('status').textContent).toBe('170');
+    expect(screen.getByRole('status').textContent).toBe('220');
     pointer(node, 'pointerup', 170);
     expect(screen.getByRole('status').textContent).toBe('220');
     expect(changed).toHaveBeenLastCalledWith(false);

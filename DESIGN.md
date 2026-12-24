@@ -71,8 +71,8 @@ Rules:
   `document.documentElement.dataset.theme`.
 - **Input focus borders** are mixed with `color-mix(in srgb, var(--text) N%, var(--line))`: 24% for the composer, 30%
   for Settings inputs, 45% for an open Dropdown. A new input picks the value of its closest relative.
-- **Modal backdrops** are `rgba(0, 0, 0, 0.55)` (Settings) to `0.65` (confirm dialogs). The mobile sidebar backdrop
-  is `0.45`.
+- **Modal backdrops** are `rgba(0, 0, 0, 0.55)` (Settings) to `0.65` (confirm dialogs). The phone action sheet uses
+  `0.5`; the phone sidebar has no backdrop.
 
 ### Scoped palettes
 
@@ -128,11 +128,11 @@ Only these places may write hex directly. Any other new colour becomes a token.
 | --- | --- |
 | 11px | Tiny secondary lines: descriptions in the "+" menu and Imagine option menus, file sizes, the note under a document in the right panel |
 | 12px | Secondary lines, the note under the composer, the "Đã dừng" tag, copy buttons, Dropdown group labels |
-| 12.5px | Settings hints, per-step times in the work log |
-| 13px | Sidebar section labels ("Gần đây"), Settings row descriptions, empty hints |
+| 12.5px | Sidebar group labels ("Gần đây"), Settings hints, per-step times in the work log |
+| 13px | Settings row descriptions, empty hints |
 | 13.5px | Chips (effort), the work log, account name, the Save button, the composer Send/Stop pill (line height 16px) |
-| 14px | Conversation rows, menu items, Dropdown fields, Settings inputs, tables inside answers |
-| 14.5px | Sidebar navigation items, Settings row labels and group titles |
+| 14px | Sidebar navigation items, conversation rows, menu items, Dropdown fields, Settings inputs, tables inside answers |
+| 14.5px | Settings row labels and group titles |
 | 15px | Default UI text |
 | 16px | Answer and message text (`.bubble`, line height 1.7); every input on touch screens |
 | 19–20px | Settings titles, both the "Cài đặt" list heading and the page title (19); dialog titles (20) |
@@ -172,7 +172,7 @@ padding inside cards and dialogs is 16–24px.
 | 7–8px | Small in-row buttons (copy, edit), action-menu items, Dropdown options, conversation rows |
 | 9–10px | Settings navigation items (9); icon buttons, inputs, secondary buttons, error notices, attachments in the composer (10) |
 | 11px | Segmented control frame |
-| 12px | Sent images and file cards in messages, code blocks, tables, web source cards, Dropdown lists, **all action menus**, sidebar navigation items |
+| 12px | Sent images and file cards in messages, code blocks, tables, web source cards, Dropdown lists, **all action menus** |
 | 14px | User bubble |
 | 16px | Composer option menus, Admin cards |
 | 18px | Composer, Settings dialog, confirm dialogs |
@@ -187,7 +187,7 @@ padding inside cards and dialogs is 16–24px.
 | Icon button `.icon-btn`, `.menu-btn` | 36×36, radius 10, `--line` border, `--panel-2` background |
 | Small in-row buttons (edit message, conversation actions) | 32×32 (36×36 on touch) |
 | Close button `.dialog-close` / `.settings-close` | 32×32 / 34×34, radius 9 |
-| Sidebar navigation item | 42 high, radius 12 |
+| Sidebar navigation item | 36 high, radius 10; conversation rows 34 (both 44 on phones) |
 | Effort chip | 34 high, radius `999px` |
 | Composer mic | 34×34 round, 1px `--line` border; listening: italic "Đang nghe…" placeholder, 18-bar wave (2×16, `--muted`; 10 bars on phones), ✕ and ✓ 34×34 radius 10 on `--panel-2` |
 | Dictation chevron | 18×34 next to the mic; its menu reuses `.effort-options`, right-aligned, 300 wide |
@@ -207,8 +207,9 @@ padding inside cards and dialogs is 16–24px.
 
 | Area | Value |
 | --- | --- |
-| Sidebar | 260px default, draggable 220–420px, collapsed 64px; phones `min(280px, 86vw)` |
-| Sidebar icon axis | 32px from the left edge (centre of the 64px rail); collapsing only narrows the width, icons stay put |
+| Sidebar | 260px default, draggable 220–420px, collapsed = hidden; phones: the whole screen |
+| Sidebar toggle | centre 30px from the left, 28px from the top; the `.menu-btn` of each view sits at the same point |
+| Projects page | max 800px of content |
 | Message column | max 900px: `padding: 24px max(20px, calc((100% - 900px) / 2))`, 22px between messages |
 | Composer | `width: min(940px, 100%)` |
 | User bubble | `min(680px, 82%)`, 92% on phones |
@@ -309,7 +310,8 @@ Never `ease-in` for UI. Never `transition: all`: list the exact properties.
 | Notices above the composer (error with "Thử lại", reply recovery) | 180ms, 4px up |
 | A formula still being written (`.math-growing`, opacity 0.55) becoming solid | 160ms opacity |
 | Sidebar resize | 240ms |
-| Phones: sidebar drawer opens / closes | 260 / 220ms, `--ease-drawer`; backdrop 180ms |
+| Phones: sidebar drawer opens / closes | 260 / 220ms, `--ease-drawer` |
+| Phones: action menu slides up from the bottom | 260ms, `--ease-drawer`; backdrop 180ms |
 | Phones: Settings rises / page pushes in / page pops out | 260 / 300 / 240ms |
 
 Stay under 300ms except page transitions on phones.
@@ -366,7 +368,7 @@ Before writing a new component, find the same kind below and copy its sizes.
 | Transparent | No background, `--muted` text, `--panel-2` on hover (copy buttons, in-row buttons) |
 
 Icon-only buttons need an `aria-label` and a tooltip (`data-tip`, below). Nearby buttons need distinct accessible
-names ("Sao chép" vs "Sao chép câu trả lời"). The sidebar's search and collapse buttons are both 36×36, radius 10.
+names ("Sao chép" vs "Sao chép câu trả lời"). The sidebar's collapse button is 36×36, radius 10.
 
 ### Tooltips
 
@@ -380,8 +382,9 @@ second. Use the shared tooltip (`shared/ui/TooltipLayer.tsx`, mounted once in `A
 | `data-tip-kbd="Ctrl+K"` | Shortcut shown in `--tooltip-muted` after the text; `Ctrl+` becomes `⌘` on Mac. Add `aria-keyshortcuts` too |
 | `data-tip-side="right"` | Preferred side (`bottom` by default); flips when there is no room |
 
-- Look: `--tooltip-bg` box, radius 8, padding `6px 10px`, 13px weight 500, 8px from the button. Sidebar buttons and
-  the collapsed rail use `right`; most others keep `bottom`.
+- `data-tip-note` adds a faint second line and turns the tooltip into a card (conversation title + update day).
+- Look: `--tooltip-bg` box, radius 8, padding `6px 10px`, 13px weight 500, 8px from the button. Conversation rows
+  use `right`; most others keep `bottom`.
 - Behaviour: appears after 450ms of mouse/pen hover, or on keyboard focus; moving to a neighbouring button within
   300ms switches instantly without animation. Hidden on touch, on press (until the pointer leaves), on scroll, Esc,
   blur, and while the button's own menu is open (`aria-haspopup` + `aria-expanded="true"`). Rendered as a
@@ -499,9 +502,8 @@ below their label while switches stay on the right.
 
 ### Scroll areas and lists
 
-- Sidebar lists fade over their last 20px:
-  `mask-image: linear-gradient(to bottom, #000 calc(100% - 20px), transparent)` with `padding-bottom: 20px`, so a
-  half-cut row never sits on the account row.
+- The sidebar scrolls under its header: a thin line appears there once scrolled, and one separates the account row.
+  Titles too long for a row fade over the last 18px instead of ending in `…`.
 - Scrollbars have one global style in `base.css` (10px, rounded thumb). Peto Media Player is the owner-approved
   exception: scoped 8px rounded burgundy/cream scrollbars, including its floating menus (2026-10-22).
 
@@ -538,7 +540,8 @@ below their label while switches stay on the right.
 
 ## 11. Phones
 
-- Below 720px the sidebar is a drawer with a backdrop, the composer docks at the bottom (never centred), and the Send
+- Below 720px the sidebar is a drawer over the whole screen, row menus slide up from the bottom (also on long press), the
+  composer docks at the bottom (never centred), and the Send
   button shrinks to a 36×36 arrow.
 - Inputs use 16px text on touch screens: below 16px iOS zooms the page and never zooms back. **Never** fix it with
   `maximum-scale=1`, which blocks people who need to zoom to read.

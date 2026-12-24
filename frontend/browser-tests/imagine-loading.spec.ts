@@ -42,7 +42,7 @@ test('Tạo ảnh chỉ dùng Loading chính xuyên suốt tải module và thư
     const initialLoads = loads;
     if (!await page.locator('.sidebar').isVisible()) await page.getByRole('button', { name: 'Mở menu', exact: true }).click();
     await expect(page.locator('.sidebar')).toBeVisible();
-    await page.getByRole('button', { name: 'Trò chuyện', exact: true }).click();
+    await page.getByRole('button', { name: 'Cuộc trò chuyện mới', exact: true }).click();
     await openSidebar(page); await page.getByRole('button', { name: 'Tạo ảnh', exact: true }).click();
     await expect(prompt).toBeVisible(); await expect(loading).toHaveCount(0);
     expect(loads).toBe(initialLoads);

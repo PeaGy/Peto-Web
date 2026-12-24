@@ -1,6 +1,6 @@
-import { FolderIcon } from './ProjectSidebar';
+import { FolderIcon } from './FolderIcon';
 
-export default function ProjectChatHeader({name}:{name?:string}) {
+export default function ProjectChatHeader({name,onOpen}:{name?:string; onOpen:()=>void}) {
   const title=name || 'Dự án';
-  return <div className="project-chat-name" title={title} aria-label={`Dự án hiện tại: ${title}`}><FolderIcon/><span>{title}</span></div>;
+  return <button type="button" className="project-chat-name" data-tip="Mở dự án" aria-label={`Mở dự án ${title}`} onClick={onOpen}><FolderIcon/><span>{title}</span></button>;
 }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { MenuIcon } from '../../app/navigationIcons';
+import { SidebarIcon } from '../../app/navigationIcons';
 import { UnauthorizedError } from '../../shared/api/api';
 import { LoadingIndicator } from '../../shared/ui/LoadingIndicator';
 import { Segmented } from '../settings/settingsUi';
@@ -123,7 +123,7 @@ export default function AdminDashboard({ onUnauthorized, onForbidden, onOpenSide
   }, []);
 
   const head = <header className="adm-head">
-    <button type="button" className="menu-btn" aria-label="Mở menu" onClick={onOpenSidebar}><MenuIcon /></button>
+    <button type="button" className="menu-btn" aria-label="Mở menu" onClick={onOpenSidebar}><SidebarIcon /></button>
     <div className="adm-title"><h1>Tổng quan vận hành</h1>{data && <Coverage data={data} />}</div>
     <Segmented label="Khoảng thời gian" value={range} options={RANGES} onChange={choose} />
   </header>;

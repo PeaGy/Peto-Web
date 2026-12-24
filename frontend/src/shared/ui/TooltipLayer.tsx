@@ -9,12 +9,14 @@ import './tooltip.css';
  * dùng chữ đó.
  * `data-tip-kbd="Ctrl+K"` thêm phím tắt; `data-tip-side="right"` chọn phía (mặc định bên dưới, tự lật khi hết chỗ).
  * Đặt `data-tip-overflow` lên nhãn con để chỉ hiện toàn bộ nhãn khi chữ bị cắt.
+ * `data-tip-note` thêm một dòng nhạt bên dưới (ngày cập nhật của một cuộc trò chuyện); có nó thì luôn hiện, kể cả khi
+ * nhãn không bị cắt.
  * Chỉ hiện khi rê chuột hoặc bút (không hiện khi chạm), hoặc khi focus bằng bàn phím. Bấm, cuộn, Esc thì ẩn.
  * Một lớp duy nhất gắn ở App nghe sự kiện cho cả trang, nên nút mới chỉ cần thuộc tính, không cần bọc component.
  */
 
 type Side = 'top' | 'bottom' | 'left' | 'right';
-interface Tip { target: HTMLElement; text: string; kbd: string; side: Side; instant: boolean }
+interface Tip { target: HTMLElement; text: string; note: string; kbd: string; side: Side; instant: boolean }
 
 const SHOW_DELAY = 450;
 /** Vừa có tooltip khác trong khoảng này thì hiện ngay, không chờ và không chạy hiệu ứng (rê dọc một hàng nút). */
@@ -31,20 +33,21 @@ function tipTarget(node: EventTarget | null): HTMLElement | null {
 
 function readTip(target: HTMLElement, instant: boolean): Tip | null {
   const label = target.querySelector<HTMLElement>('[data-tip-overflow]');
-  if (label && label.scrollWidth <= label.clientWidth) return null;
+  const note = target.dataset.tipNote ?? '';
+  if (label && !note && label.scrollWidth <= label.clientWidth) return null;
   // `data-tip` không có giá trị trong JSX thành "true": dùng nhãn bị cắt hoặc aria-label của nút.
   const own = target.dataset.tip;
   const text = (own && own !== 'true' ? own : label?.textContent ?? target.getAttribute('aria-label') ?? '').trim();
   if (!text) return null;
   const side = target.dataset.tipSide as Side | undefined;
   const kbd = (target.dataset.tipKbd ?? '').replace(/Ctrl\+/g, MAC ? '⌘' : 'Ctrl+');
-  return { target, text, kbd, side: side && SIDES.includes(side) ? side : 'bottom', instant };
+  return { target, text, note, kbd, side: side && SIDES.includes(side) ? side : 'bottom', instant };
 }
 
 /** Nút bị tắt, đang mở menu của chính nó, hay nằm trong vùng inert thì không cần tooltip. */
 function usable(target: HTMLElement) {
   return target.isConnected && !target.matches(':disabled, [aria-haspopup]:not([aria-haspopup="false"])[aria-expanded="true"]')
-    && !target.closest('[inert]');
+    && !target.closest('[inert]') && getComputedStyle(target).visibility !== 'hidden';
 }
 
 function place(node: HTMLElement, target: HTMLElement, preferred: Side) {
@@ -172,7 +175,7 @@ export default function TooltipLayer() {
     return () => cancelAnimationFrame(frame);
   }, [tip]);
 
-  return <div ref={ref} className={tip?.instant ? 'app-tooltip instant' : 'app-tooltip'} role="tooltip" popover="manual" hidden>
-    {tip && <><span>{tip.text}</span>{tip.kbd && <kbd>{tip.kbd}</kbd>}</>}
+  return <div ref={ref} className={['app-tooltip', tip?.instant && 'instant', tip?.note && 'card'].filter(Boolean).join(' ')} role="tooltip" popover="manual" hidden>
+    {tip && <><span>{tip.text}</span>{tip.kbd && <kbd>{tip.kbd}</kbd>}{tip.note && <small>{tip.note}</small>}</>}
   </div>;
 }

@@ -948,8 +948,12 @@ test('desktop giữ sidebar thật và bố cục Grok khi mở hoặc thu gọn
   await expect(viewer.getByRole('link', { name: 'Tải ảnh xuống' })).toHaveAttribute('href', '/api/imagine/images/portrait?download=1');
   await viewer.getByRole('button', { name: 'Thiết lập tỉ lệ ảnh' }).click();
   await expect(viewer.getByLabel('Tỉ lệ ảnh chỉnh sửa')).toBeVisible();
-  await sidebar.getByRole('button', { name: 'Mở rộng thanh bên', exact: true }).click();
-  await sidebar.getByRole('button', { name: 'Thư viện', exact: true }).click();
+  await viewer.getByRole('button', { name: 'Quay lại', exact: true }).click();
+  await expect(viewer).not.toBeVisible();
+  // Đang thu gọn: mỗi trang có nút mở lại thanh bên.
+  await page.getByRole('button', { name: 'Mở menu', exact: true }).click();
+  await expect(sidebar).toBeVisible();
+  await page.getByRole('button', { name: 'Thư viện', exact: true }).click();
   const library = page.getByRole('dialog', { name: 'Thư viện ảnh' });
   await expect(library).toBeVisible();
   await expect(viewer).not.toBeVisible();
@@ -1002,7 +1006,7 @@ test('thư viện desktop giữ sidebar, font dự án và các lớp Escape sau
   await setup(page);
   await page.goto('/#imagine');
   const sidebar = page.locator('.sidebar');
-  await sidebar.getByRole('button', { name: 'Thư viện', exact: true }).click();
+  await page.getByRole('button', { name: 'Thư viện', exact: true }).click();
   const library = page.getByRole('dialog', { name: 'Thư viện ảnh' });
   await expect(library).toBeVisible();
   await expect(library.evaluate(element => element.matches(':modal'))).resolves.toBe(false);

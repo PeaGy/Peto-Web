@@ -40,10 +40,13 @@ async function projectsFixture(page:Page) {
   return state;
 }
 
-async function expandFolder(page:Page,name:string) {
-  const folder=page.getByRole('button',{name,exact:true});
-  if(await folder.getAttribute('aria-expanded')==='false') await folder.click();
-  return folder;
+/** Thanh bên → Dự án → bấm một dự án. */
+async function openProject(page:Page,name:string) {
+  await openSidebar(page);
+  await page.locator('.app-nav').getByRole('button',{name:'Dự án',exact:true}).click();
+  await page.locator('.hub-list').getByRole('button',{name:new RegExp(`^${name}`)}).click();
+  await expect(page.getByRole('heading',{name,exact:true})).toBeVisible();
+  return page.getByRole('main',{name:`Dự án ${name}`});
 }
 
 test('ô nhắn điện thoại giữ một hàng thao tác và mở đúng dự án từ bảng dưới', async ({ page }, info) => {
@@ -89,36 +92,13 @@ test('ô nhắn điện thoại giữ một hàng thao tác và mở đúng dự
   await expect(page.getByRole('dialog', { name: 'Tạo dự án' })).toBeVisible();
 });
 
-test('thu gọn mục Dự án trống kéo Gần đây lên và vẫn cho tạo dự án',async({page})=>{
-  const state=await projectsFixture(page);state.projects=[];
-  // Bộ chọn dự án ở ô nhắn cũng có dòng "Chưa có dự án." (21/11/2026): chỉ xét dòng ở thanh bên.
-  const empty=page.locator('.sidebar').getByText('Chưa có dự án.',{exact:true});
-  await page.goto('/');await expect(page.getByLabel('Nhắn cho Peto',{exact:true})).toBeVisible();await openSidebar(page);
-  await expect(empty).toBeVisible();
-  const recent=page.getByRole('heading',{name:'Gần đây',exact:true});
-  const before=await recent.boundingBox();
-  const section=page.getByRole('button',{name:'Dự án',exact:true});
-  await section.click();
-  await expect(section).toHaveAttribute('aria-expanded','false');
-  await expect(empty).toBeHidden();
-  const after=await recent.boundingBox();
-  expect(after!.y).toBeLessThan(before!.y-20);
-  await expect(page.getByRole('button',{name:title,exact:true})).toBeVisible();
-  await noPageOverflow(page);
-  await expect(page.locator('.sidebar')).toHaveScreenshot('projects-collapsed.png');
-  await section.click();
-  await expect(empty).toBeVisible();
-  await section.click();
-  await page.getByRole('button',{name:'Tạo dự án',exact:true}).click();
-  await expect(page.getByRole('dialog',{name:'Tạo dự án'})).toBeVisible();
-  await expect(section).toHaveAttribute('aria-expanded','true');
-});
-
 test('chuyển chat khi chưa có dự án: tạo ngay và thử lại không tạo trùng',async({page})=>{
   const state=await projectsFixture(page);state.projects=[];state.moveFailures=1;
   await page.goto('/');await expect(page.getByLabel('Nhắn cho Peto',{exact:true})).toBeVisible();await openSidebar(page);
   await page.getByRole('button',{name:title,exact:true}).click();await openSidebar(page);
-  await page.locator('.conversation-list .conv').first().hover();
+  const row=page.locator('.conversation-list .conv').first();
+  await expect(row.locator('.folder-icon')).toHaveCount(0);
+  await row.hover();
   await page.getByRole('button',{name:`Tùy chọn ${title}`,exact:true}).click();
   await page.getByRole('button',{name:'Chuyển vào dự án',exact:true}).click();
   const dialog=page.getByRole('dialog',{name:'Chuyển hội thoại vào dự án'});
@@ -131,19 +111,19 @@ test('chuyển chat khi chưa có dự án: tạo ngay và thử lại không t�
   await dialog.getByRole('button',{name:'Chuyển',exact:true}).click();
   await expect(dialog).toHaveCount(0);await expect.poll(()=>state.assigned).toBe('NEW');
   expect(state.creates).toBe(1);
-  await expect(page.locator('.conversation-list .conv')).toHaveCount(0);
-  await expandFolder(page,'Dự án đầu tiên');
-  await expect(page.locator('.project-chats').getByRole('button',{name:title,exact:true})).toBeVisible();
+  // Vẫn nằm trong Gần đây, thêm biểu tượng thư mục; và có mặt trong trang của dự án.
+  await expect(row.locator('.folder-icon')).toHaveCount(1);
+  const main=await openProject(page,'Dự án đầu tiên');
+  await expect(main.getByRole('button',{name:new RegExp(`^${title}`)})).toBeVisible();
 });
 
-test('folder chỉ đóng mở chat, tên dự án ở góc trái và tệp gửi bằng đính kèm',async({page},info)=>{
+test('trong một dự án: tên dự án ở góc trái bấm về trang dự án, tệp gửi bằng đính kèm',async({page})=>{
   const state=await projectsFixture(page);state.assigned='P';
-  await page.goto('/');await expect(page.getByLabel('Nhắn cho Peto',{exact:true})).toBeVisible();await openSidebar(page);
-  const folder=await expandFolder(page,'Báo cáo phần mềm');
+  await page.goto('/');await expect(page.getByLabel('Nhắn cho Peto',{exact:true})).toBeVisible();
   await expect(page.locator('.project-chat-name')).toHaveCount(0);
-  await expect(page.getByText('Tài liệu cho lượt này')).toHaveCount(0);
-  await expect(page.getByLabel('Peto nên trả lời và làm việc thế nào trong dự án này?')).toHaveCount(0);
-  await page.locator('.project-chats').getByRole('button',{name:title,exact:true}).click();
+  const main=await openProject(page,'Báo cáo phần mềm');
+  await main.getByRole('button',{name:new RegExp(`^${title}`)}).click();
+  await expect(page).toHaveURL(/\/chat\/A$/);
   await expect(page.locator('.project-chat-name')).toHaveText('Báo cáo phần mềm');
   await expect(page.locator('.table-scroll')).toBeVisible();
   const bounds=await page.locator('.project-chat-name').boundingBox();
@@ -154,17 +134,10 @@ test('folder chỉ đóng mở chat, tên dự án ở góc trái và tệp gử
   expect(panel!.x).toBeGreaterThan(bounds!.x+bounds!.width);
   await noPageOverflow(page);
   await expect(page).toHaveScreenshot('project-chat.png');
-  await openSidebar(page);
-  await page.locator('.project-row').hover();
-  await expect(page.getByRole('button',{name:'Chat mới trong dự án Báo cáo phần mềm'})).toBeVisible();
-  await expect(page).toHaveScreenshot('project-sidebar.png');
-  await folder.click();
-  await expect(folder).toHaveAttribute('aria-expanded','false');
-  await expect(page.locator('.project-chats')).toHaveCount(0);
-  // Gập thư mục không mở màn hình khác hoặc xóa hội thoại đang xem.
-  await expect(page.locator('.project-chat-name')).toHaveText('Báo cáo phần mềm');
-  await folder.click();
-  await page.locator('.project-chats').getByRole('button',{name:title,exact:true}).click();
+  await page.locator('.project-chat-name').click();
+  await expect(page).toHaveURL(/\/projects\/P$/);
+  await expect(main.getByRole('button',{name:new RegExp(`^${title}`)})).toBeVisible();
+  await page.goBack();
   await page.locator('.composer input[type=file]').setInputFiles('browser-tests/yeu-cau.txt');
   await expect(page.getByRole('button',{name:'Gỡ yeu-cau.txt'})).toBeVisible();
   await page.getByLabel('Nhắn cho Peto',{exact:true}).fill('Tóm tắt yêu cầu');
@@ -173,11 +146,9 @@ test('folder chỉ đóng mở chat, tên dự án ở góc trái và tệp gử
   expect(state.sent?.project_file_ids).toBeUndefined();
   expect(state.sent?.attachments).toEqual([expect.objectContaining({name:'yeu-cau.txt'})]);
   await expect(page.getByText('Câu trả lời đã được lưu đầy đủ.')).toBeVisible();
-  await openSidebar(page);
-  if(info.project.name==='mobile') await expect(page.locator('.project-row .conv-hover-actions button')).toHaveCount(2);
 });
 
-test('tải sẵn chat khi F5, mở lại folder không tải trùng hoặc thêm dòng đang tải',async({page})=>{
+test('không tải trước dự án nào; mở dự án mới tải, mở lại dùng ngay dữ liệu đã có',async({page})=>{
   const state=await projectsFixture(page);state.assigned='P';
   let loads=0,release!:()=>void;
   const ready=new Promise<void>(resolve=>{release=resolve;});
@@ -186,52 +157,45 @@ test('tải sẵn chat khi F5, mở lại folder không tải trùng hoặc thê
     loads++;await ready;return route.fallback();
   });
   await page.goto('/');await expect(page.getByLabel('Nhắn cho Peto',{exact:true})).toBeVisible();await openSidebar(page);
-  await expect.poll(()=>loads).toBe(1);
-  const folder=await expandFolder(page,'Báo cáo phần mềm');
-  await expect(page.getByRole('status',{name:'Đang tải hội thoại dự án'})).toBeVisible();
-  await folder.click();await folder.click();
-  expect(loads).toBe(1);
+  await expect(page.locator('.conversation-list .conv')).toHaveCount(1);
+  expect(loads).toBe(0);
+  const main=await openProject(page,'Báo cáo phần mềm');
+  await expect(main.getByRole('status',{name:'Đang tải dự án'})).toBeVisible();
   release();
-  await expect(page.locator('.project-chats').getByRole('button',{name:title,exact:true})).toBeVisible();
-  await expect(page.locator('.project-sidebar [role=status]')).toHaveCount(0);
-  await folder.click();await folder.click();
+  const chat=main.getByRole('button',{name:new RegExp(`^${title}`)});
+  await expect(chat).toBeVisible();
+  await expect(main.getByRole('status')).toHaveCount(0);
+  await main.getByRole('button',{name:'Dự án',exact:true}).click();
+  await page.locator('.hub-list').getByRole('button',{name:/^Báo cáo phần mềm/}).click();
+  await expect(chat).toBeVisible();
   expect(loads).toBe(1);
-  await page.reload();await expect(page.getByLabel('Nhắn cho Peto',{exact:true})).toBeVisible();
-  await expect.poll(()=>loads).toBe(2);
-  await openSidebar(page);await expandFolder(page,'Báo cáo phần mềm');
-  await page.locator('.project-chats').getByRole('button',{name:title,exact:true}).click();
-  await expect(page.locator('.table-scroll')).toBeVisible();
-  await openSidebar(page);
-  await expect(page.locator('.project-sidebar [role=status]')).toHaveCount(0);
-  expect(loads).toBe(2);
 });
 
-test('đổi tên và xóa chat trong folder khác vẫn cập nhật danh sách đã tải sẵn',async({page})=>{
+test('đổi tên và xóa chat ngay trên trang dự án',async({page})=>{
   const state=await projectsFixture(page);state.assigned='P';
-  await page.goto('/');await expect(page.getByLabel('Nhắn cho Peto',{exact:true})).toBeVisible();await openSidebar(page);
-  await expandFolder(page,'Báo cáo phần mềm');
-  const chats=page.locator('.project-chats');
-  await chats.getByRole('button',{name:title,exact:true}).hover();
-  await chats.getByRole('button',{name:`Tùy chọn ${title}`,exact:true}).click();
+  await page.goto('/projects/P');
+  const main=page.getByRole('main',{name:'Dự án Báo cáo phần mềm'});
+  await main.getByRole('button',{name:new RegExp(`^${title}`)}).hover();
+  await main.getByRole('button',{name:`Tùy chọn ${title}`,exact:true}).click();
   await page.getByRole('button',{name:'Đổi tên',exact:true}).click();
   const rename=page.getByRole('dialog',{name:'Đổi tên hội thoại'});
   await rename.getByRole('textbox').fill('Chat đã đổi tên');await rename.getByRole('button',{name:'Lưu',exact:true}).click();
-  await expect(chats.getByRole('button',{name:'Chat đã đổi tên',exact:true})).toBeVisible();
-  await expect(page.locator('.project-sidebar [role=status]')).toHaveCount(0);
-  await chats.getByRole('button',{name:'Chat đã đổi tên',exact:true}).hover();
-  await chats.getByRole('button',{name:'Tùy chọn Chat đã đổi tên',exact:true}).click();
+  await expect(main.getByRole('button',{name:/^Chat đã đổi tên/})).toBeVisible();
+  await main.getByRole('button',{name:/^Chat đã đổi tên/}).hover();
+  await main.getByRole('button',{name:'Tùy chọn Chat đã đổi tên',exact:true}).click();
   await page.getByRole('button',{name:'Xóa hội thoại',exact:true}).click();
   await page.getByRole('dialog',{name:'Xóa hội thoại này?'}).getByRole('button',{name:'Xóa hội thoại',exact:true}).click();
-  await expect(chats.getByText('Chưa có hội thoại.',{exact:true})).toBeVisible();
-  await expect(chats.getByRole('button',{name:'Chat đã đổi tên',exact:true})).toHaveCount(0);
+  await expect(main.getByText('Chưa có cuộc trò chuyện nào trong dự án này.')).toBeVisible();
   expect(state.deleted).toBe(true);
-  await expect(page.locator('.project-chat-name')).toHaveCount(0);
+  await expect(page).toHaveURL(/\/projects\/P$/);
 });
 
-test('tạo chat trong folder, đổi tên và xóa dự án vẫn giữ hội thoại đang xem',async({page})=>{
+test('tạo dự án, đổi tên, xóa dự án vẫn giữ hội thoại',async({page})=>{
   const state=await projectsFixture(page);
-  await page.goto('/');await expect(page.getByLabel('Nhắn cho Peto',{exact:true})).toBeVisible();await openSidebar(page);
-  await page.getByRole('button',{name:'Tạo dự án',exact:true}).click();
+  await page.goto('/projects');
+  await expect(page.locator('.hub-list .hub-row')).toHaveCount(1);
+  await expect(page).toHaveScreenshot('projects-page.png');
+  await page.getByRole('button',{name:'Dự án mới',exact:true}).click();
   const create=page.getByRole('dialog',{name:'Tạo dự án'});
   await create.getByRole('textbox').fill('Bài tập mới');await create.getByRole('button',{name:'Lưu',exact:true}).click();
   await expect(page.locator('.project-chat-name')).toHaveText('Bài tập mới');
@@ -243,28 +207,17 @@ test('tạo chat trong folder, đổi tên và xóa dự án vẫn giữ hội t
   await move.getByRole('combobox',{name:'Nơi lưu hội thoại'}).click();await move.getByRole('option',{name:'Bài tập mới',exact:true}).click();
   await move.getByRole('button',{name:'Chuyển',exact:true}).click();
   await expect(move).toHaveCount(0);await expect.poll(()=>state.assigned).toBe('NEW');
-  await expandFolder(page,'Bài tập mới');
-  await page.locator('.project-chats').getByRole('button',{name:title,exact:true}).click();
-  await expect(page.locator('.table-scroll')).toBeVisible();
-  await openSidebar(page);
-  await page.getByRole('button',{name:'Bài tập mới',exact:true}).hover();
+  await openProject(page,'Bài tập mới');
   await page.getByRole('button',{name:'Tùy chọn dự án Bài tập mới'}).click();
   await page.getByRole('button',{name:'Đổi tên dự án',exact:true}).click();
   const rename=page.getByRole('dialog',{name:'Đổi tên dự án'});
   await rename.getByRole('textbox').fill('Bài tập đã đổi');await rename.getByRole('button',{name:'Lưu',exact:true}).click();
-  await expect(rename).toHaveCount(0);await expect(page.locator('.project-chat-name')).toHaveText('Bài tập đã đổi');
-  await page.getByRole('button',{name:'Bài tập đã đổi',exact:true}).hover();
+  await expect(rename).toHaveCount(0);await expect(page.getByRole('heading',{name:'Bài tập đã đổi',exact:true})).toBeVisible();
   await page.getByRole('button',{name:'Tùy chọn dự án Bài tập đã đổi'}).click();
   await page.getByRole('button',{name:'Xóa dự án',exact:true}).click();
   await page.getByRole('dialog',{name:'Xóa dự án này?'}).getByRole('button',{name:'Xóa',exact:true}).click();
   await expect.poll(()=>state.assigned).toBeNull();
-  await expect(page.locator('.project-chat-name')).toHaveCount(0);
-  await expect(page.locator('.table-scroll')).toBeAttached();
+  await expect(page.locator('.hub-list').getByRole('button',{name:/^Bài tập đã đổi/})).toHaveCount(0);
+  await openSidebar(page);
   await expect(page.locator('.conversation-list').getByRole('button',{name:title,exact:true})).toBeVisible();
-  await expect(page.getByRole('button',{name:'Bài tập đã đổi',exact:true})).toHaveCount(0);
-  await page.getByRole('button',{name:'Báo cáo phần mềm',exact:true}).hover();
-  await page.getByRole('button',{name:'Chat mới trong dự án Báo cáo phần mềm'}).click();
-  await expect(page.locator('.project-chat-name')).toHaveText('Báo cáo phần mềm');
-  await expect(page.locator('.table-scroll')).toHaveCount(0);
-  await expect(page.getByLabel('Nhắn cho Peto',{exact:true})).toBeVisible();
 });

@@ -117,7 +117,7 @@ for (const baseline of [true, false]) {
     await page.screenshot({ path: info.outputPath('stage.png') });
     if (!await page.locator('.sidebar').isVisible()) await page.getByRole('button', { name: 'Mở menu', exact: true }).click();
     await expect(page.locator('.sidebar')).toBeVisible();
-    await page.getByRole('button', { name: 'Trò chuyện', exact: true }).click();
+    await page.getByRole('button', { name: 'Cuộc trò chuyện mới', exact: true }).click();
     await expect(page.locator('.character-canvas canvas')).toHaveCount(0);
     expect(errors).toEqual([]);
   });

@@ -1,8 +1,8 @@
 import { Suspense, type Dispatch, type ReactNode, type RefObject, type SetStateAction } from 'react';
 import type { Location, NavigateFunction } from 'react-router';
-import { FolderIcon } from '../features/projects/ProjectSidebar';
+import { FolderIcon } from '../features/projects/FolderIcon';
 import { SettingsIcon } from '../features/settings/settingsUi';
-import { isConversation, type AppInfo, type AuthState, type Conversation, type ImagineJob } from '../shared/api/api';
+import { isConversation, type AppInfo, type AuthState, type Conversation } from '../shared/api/api';
 import { MarkdownIcon, PrintIcon } from '../features/chat/messageUtilityIcons';
 import { EditIcon } from '../shared/ui/EditIcon';
 import LazyBoundary from '../shared/ui/LazyBoundary';
@@ -31,11 +31,7 @@ export type FeatureViewsContext = Pick<Shell, 'companionVisited' | 'localVoice' 
   appInfo: AppInfo | null;
   companionSettingsView: CompanionSettingsPage | null;
   handleUnauthorized: () => void;
-  setSidebarOpen: SetState<boolean>;
-  setImagineJobs: SetState<ImagineJob[]>;
-  imagineLibraryRequest: number;
-  focusJobId: string | null;
-  clearFocusJob: () => void;
+  openSidebar: () => void;
   location: Location;
   navigate: NavigateFunction;
   leaveAdmin: () => void;
@@ -74,8 +70,7 @@ export type ConversationDialogsContext = {
 };
 
 export function renderFeatureViews(ctx: FeatureViewsContext) {
-  const { imageVisited, view, auth, handleUnauthorized, setSidebarOpen, setImagineJobs, imagineLibraryRequest,
-    focusJobId, clearFocusJob, companionVisited, companionSettingsView, appInfo, localVoice, sceneRequest,
+  const { imageVisited, view, auth, handleUnauthorized, openSidebar, companionVisited, companionSettingsView, appInfo, localVoice, sceneRequest,
     playerRequest, characterMotion, characters, characterIds, openCharacters, openHearingSettings,
     openCompanionSettings, openCompanionCards, location, navigate, changeCharacterMotion, leaveAdmin } = ctx;
   return <>
@@ -86,11 +81,7 @@ export function renderFeatureViews(ctx: FeatureViewsContext) {
       key={`imagine-${auth.user?.id}`}
       active={view === "imagine"}
       onUnauthorized={handleUnauthorized}
-      onOpenSidebar={() => setSidebarOpen(true)}
-      onJobsChange={setImagineJobs}
-      libraryRequest={imagineLibraryRequest}
-      focusJobId={focusJobId}
-      onFocusHandled={clearFocusJob}
+      onOpenSidebar={openSidebar}
     />
     </Suspense>
     </LazyBoundary>
@@ -114,7 +105,7 @@ export function renderFeatureViews(ctx: FeatureViewsContext) {
       onCharacterPreview={characters.savePreview}
       onOpenCharacters={openCharacters}
       onUnauthorized={handleUnauthorized}
-      onOpenSidebar={() => setSidebarOpen(true)}
+      onOpenSidebar={openSidebar}
       onOpenHearingSettings={openHearingSettings}
       onOpenSettings={openCompanionSettings}
       onOpenCards={openCompanionCards}
@@ -148,7 +139,7 @@ export function renderFeatureViews(ctx: FeatureViewsContext) {
   {view === 'admin' && auth.user?.is_owner && (
     <LazyBoundary key={`admin-${auth.user?.id}`}>
     <Suspense fallback={<LoadingIndicator variant="screen" label="Loading" />}>
-    <AdminDashboard onUnauthorized={handleUnauthorized} onForbidden={leaveAdmin} onOpenSidebar={() => setSidebarOpen(true)} />
+    <AdminDashboard onUnauthorized={handleUnauthorized} onForbidden={leaveAdmin} onOpenSidebar={openSidebar} />
     </Suspense>
     </LazyBoundary>
   )}

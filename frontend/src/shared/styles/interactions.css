@@ -30,7 +30,7 @@ label,
 :where(button, .login-button) { transition: transform 160ms var(--ease-out); }
 
 :where(button, .login-button):active:not(
-  :disabled, .nav-item, .conv-open, .account, .popup-menu > :is(button, a), .settings-nav-item, .work-head, .work-row-toggle, .sidebar-backdrop,
+  :disabled, .nav-item, .conv-open, .account, .popup-menu > :is(button, a), .settings-nav-item, .work-head, .work-row-toggle,
   .composer-options > button, .effort-option, .jump-latest, .memory-row-main
 ) { transform: scale(0.97); }
 

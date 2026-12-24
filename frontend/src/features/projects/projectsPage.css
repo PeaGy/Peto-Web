@@ -1,0 +1,39 @@
+/* Trang Dự án (25/12/2026), theo Claude: cột giữa rộng 800px, tên trang lớn, hàng cao có vạch mảnh ngăn nhau. */
+.hub { position: relative; flex: 1; min-width: 0; min-height: 0; overflow-y: auto; }
+.hub > .menu-btn { position: absolute; top: 8px; left: 10px; width: 40px; height: 40px; border: 0; background: none; color: var(--muted); }
+.hub-body { box-sizing: border-box; max-width: 864px; margin: 0 auto; padding: 44px 32px 60px; animation: hub-in 160ms ease-out; }
+@keyframes hub-in { from { opacity: 0; } }
+.hub-back { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 6px -8px; padding: 6px 10px 6px 6px; border: 0; border-radius: 9px; background: none; color: var(--muted); font: inherit; font-size: 13.5px; cursor: pointer; }
+.hub-head { display: flex; align-items: center; gap: 8px; min-height: 40px; }
+.hub-head h1 { min-width: 0; margin: 0; overflow: hidden; font-size: 26px; font-weight: 650; letter-spacing: -0.01em; text-overflow: ellipsis; white-space: nowrap; }
+.hub-primary { flex: none; height: 36px; margin-left: auto; padding: 0 14px; border: 0; border-radius: 10px; background: var(--accent); color: var(--on-accent); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.hub-primary:disabled { opacity: 0.6; cursor: default; }
+.hub-more { display: grid; flex: none; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 9px; background: none; color: var(--muted); font: inherit; cursor: pointer; }
+.hub-list { margin: 20px 0 0; padding: 0; list-style: none; }
+.hub-row { position: relative; display: flex; align-items: center; margin: 0 -12px; padding-right: 8px; border-radius: 12px; }
+.hub-row + .hub-row::before { content: ""; position: absolute; inset: 0 12px auto; height: 1px; background: var(--line); }
+.hub-open { display: flex; flex: 1; align-items: center; gap: 14px; min-width: 0; min-height: 62px; padding: 9px 12px; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.hub-open .folder-icon { flex: none; color: var(--muted); }
+.hub-open > span { display: grid; min-width: 0; }
+.hub-open :is(strong, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hub-open strong { font-size: 14.5px; font-weight: 500; }
+.hub-open small { margin-top: 1px; color: var(--muted); font-size: 12.5px; }
+.hub-row .hub-more { opacity: 0; }
+.hub-row:focus-within .hub-more { opacity: 1; }
+.hub-empty, .hub-error { margin: 26px 0 0; color: var(--muted); font-size: 14px; line-height: 1.6; }
+.hub-error { color: var(--danger); }
+.hub-error button { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
+.hub-pending { margin-top: 20px; }
+.hub-body .sidebar-more { width: auto; margin: 10px 0 0 -11px; }
+.hub :is(.hub-back, .hub-more, .hub-open, .hub-primary):focus-visible { outline: 2px solid var(--muted); outline-offset: -2px; }
+@media (hover: hover) and (pointer: fine) {
+  .hub-row:hover { background: var(--panel-2); }
+  .hub-row:hover::before, .hub-row:hover + .hub-row::before { opacity: 0; }
+  .hub-row:hover .hub-more { opacity: 1; }
+  .hub-back:hover, .hub-more:hover { background: var(--panel-2); color: var(--text); }
+  .hub-primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 86%, var(--bg)); }
+}
+/* Cùng nền với khung chat trên máy tính (desktopComposer.css). */
+@media (min-width: 721px) { .hub { background: var(--panel); } }
+@media (hover: none), (pointer: coarse) { .hub-row .hub-more { opacity: 1; } .hub-more { width: 40px; height: 40px; } }
+@media (max-width: 720px) { .hub-body { padding: 60px 16px 40px; } .hub-head h1 { font-size: 22px; } }

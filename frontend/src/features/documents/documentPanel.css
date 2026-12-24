@@ -91,6 +91,8 @@
 
 @media (min-width: 721px) {
   .chat > .chat-tools { padding: 8px 18px; }
+  /* Thanh bên ẩn: nút mở đứng đúng chỗ nút thu gọn vừa đứng. */
+  .app.sidebar-hidden .chat > .chat-tools { padding-left: 10px; }
   .chat > .messages {
     padding-inline: max(20px, calc((100% - 900px) / 2));
   }

@@ -237,16 +237,25 @@ describe('bản nháp Chat riêng', () => {
     await select('A'); expect(input().value).toBe('');
   });
 
+  /** Từ thanh bên vào trang Dự án, mở một dự án rồi bấm Cuộc trò chuyện mới. */
+  async function newProjectChat(name: string) {
+    fireEvent.click(screen.getByRole('button', { name: 'Dự án', exact: true }));
+    const list = await screen.findByRole('main', { name: 'Dự án' });
+    fireEvent.click(await within(list).findByRole('button', { name: new RegExp(`^${name}\\d* ?`) }));
+    fireEvent.click(within(await screen.findByRole('main', { name: `Dự án ${name}` })).getByRole('button', { name: 'Cuộc trò chuyện mới' }));
+    await screen.findByLabelText('Nhắn cho Peto');
+  }
+
   it('chat mới trong các dự án có nháp riêng và F5 giữ đúng projectId khi gửi', async () => {
     vi.mocked(projectApi.listProjects).mockResolvedValue(['P', 'Q'].map(id => ({ id, name: id, created_at: 0, updated_at: 0 })));
     vi.mocked(api.listConversations).mockImplementation(async (_offset, _limit, _query, filter) =>
       ({ conversations: filter?.projectId ? [] : [conversation('A'), conversation('B')], has_more: false }));
     await openApp(); type('Nháp thường');
-    fireEvent.click(await screen.findByRole('button', { name: 'Chat mới trong dự án P' }));
+    await newProjectChat('P');
     expect(input().value).toBe(''); type('Nháp P');
-    fireEvent.click(screen.getByRole('button', { name: 'Chat mới trong dự án Q' }));
+    await newProjectChat('Q');
     expect(input().value).toBe(''); type('Nháp Q');
-    fireEvent.click(screen.getByRole('button', { name: 'Chat mới trong dự án P' }));
+    await newProjectChat('P');
     expect(input().value).toBe('Nháp P');
     const length = history.length;
     cleanup(); await openApp();
@@ -314,9 +323,13 @@ describe('bản nháp Chat riêng', () => {
     await screen.findByText('Tin chưa được nhận');
     fireEvent.click(screen.getByRole('button', { name: 'Tạo ảnh', exact: true }));
     await screen.findByLabelText('Bức ảnh bạn muốn tạo');
-    fireEvent.click(screen.getByRole('button', { name: 'Trò chuyện', exact: true }));
+    act(() => history.back());
+    expect(await screen.findByText('Tin chưa được nhận')).toBeTruthy();
     expect(input().value).toBe('Nháp bị từ chối');
-    expect(screen.getByText('Tin chưa được nhận')).toBeTruthy();
+    // Mở cuộc mới thì lỗi cũ hết, chữ chưa gửi vẫn còn.
+    fireEvent.click(within(document.querySelector('aside')!).getByRole('button', { name: 'Tạo ảnh', exact: true }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cuộc trò chuyện mới', exact: true }));
+    expect(input().value).toBe('Nháp bị từ chối');
     expect(api.sendMessage).toHaveBeenCalledOnce();
   });
 
@@ -327,8 +340,9 @@ describe('bản nháp Chat riêng', () => {
     const deleted = deferred<void>();
     vi.spyOn(projectApi, 'deleteProject').mockImplementation(() => deleted.promise);
     await openApp(); type('Nháp thường cần giữ');
-    fireEvent.click(await screen.findByRole('button', { name: 'Chat mới trong dự án P' })); type('Nháp P');
-    fireEvent.click(screen.getByRole('button', { name: 'Tùy chọn dự án P' }));
+    await newProjectChat('P'); type('Nháp P');
+    fireEvent.click(screen.getByRole('button', { name: 'Mở dự án P' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Tùy chọn dự án P' }));
     fireEvent.click(screen.getByRole('button', { name: 'Xóa dự án' }));
     fireEvent.click(within(screen.getByRole('dialog', { name: 'Xóa dự án này?' })).getByRole('button', { name: 'Xóa' }));
     act(() => {
@@ -340,7 +354,7 @@ describe('bản nháp Chat riêng', () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Xóa dự án này?' })).toBeNull());
     expect(window.location.pathname).toBe('/imagine');
     expect(sessionStorage.getItem(draftStorageKey(null, 'P'))).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Trò chuyện', exact: true }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cuộc trò chuyện mới', exact: true }));
     expect(input().value).toBe('Nháp thường cần giữ');
   });
 
@@ -352,10 +366,11 @@ describe('bản nháp Chat riêng', () => {
     let callbacks!: Parameters<typeof api.sendMessage>[1];
     vi.mocked(api.sendMessage).mockImplementation(async (_payload, handlers) => { callbacks = handlers; await done.promise; });
     await openApp(); type('Nháp thường'); await select('A');
-    fireEvent.click(await screen.findByRole('button', { name: 'Chat mới trong dự án P' })); type('Tin dự án');
+    await newProjectChat('P'); type('Tin dự án');
     fireEvent.click(screen.getByRole('button', { name: 'Gửi', exact: true }));
     await waitFor(() => expect(api.sendMessage).toHaveBeenCalledOnce());
-    act(() => history.go(-2));
+    // Qua trang Dự án: danh sách, dự án P, chat mới, cộng với cuộc A.
+    act(() => history.go(-4));
     await waitFor(() => expect(input().value).toBe('Nháp thường'));
     act(() => {
       callbacks.onMeta?.('C', 'low', { id: 10, role: 'user', content: 'Tin dự án' });
@@ -441,7 +456,7 @@ it('ID đến muộn ở Imagine không kéo về Chat; quay lại tiếp tục 
   await screen.findByLabelText('Bức ảnh bạn muốn tạo');
   await act(async () => meta.resolve());
   expect(window.location.pathname).toBe('/imagine');
-  fireEvent.click(screen.getByRole('button', { name: 'Trò chuyện', exact: true }));
+  fireEvent.click(screen.getByRole('button', { name: 'Cuộc trò chuyện mới', exact: true }));
   await screen.findByText(written('Phần đang nhận'));
   expect(window.location.pathname).toBe('/chat/C');
   expect(api.getMessages).not.toHaveBeenCalled();
@@ -500,7 +515,7 @@ it('Back rồi Forward trước khi có ID vẫn giữ tin đầu đang chờ m�
   await openApp();
   fireEvent.click(screen.getByRole('button', { name: 'A', exact: true }));
   await screen.findByText('Lịch sử trước đó');
-  fireEvent.click(screen.getByRole('button', { name: 'Trò chuyện', exact: true }));
+  fireEvent.click(screen.getByRole('button', { name: 'Cuộc trò chuyện mới', exact: true }));
   await waitFor(() => expect(window.location.pathname).toBe('/'));
   fireEvent.change(screen.getByLabelText('Nhắn cho Peto'), { target: { value: 'Tin đầu chờ ID' } });
   fireEvent.click(screen.getByRole('button', { name: 'Gửi', exact: true }));
@@ -1042,7 +1057,7 @@ it('keeps image generation alive while navigating to chat and back', async () =>
   // Lúc yêu cầu còn đang gửi, ô ảnh chờ đã hiện sẵn với đúng số ảnh.
   await screen.findByText('Đang gửi yêu cầu…');
   expect(screen.getByRole('button', { name: 'Ảnh 1 đang tạo' })).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Trò chuyện', exact: true }));
+  fireEvent.click(screen.getByRole('button', { name: 'Cuộc trò chuyện mới', exact: true }));
   const chat = screen.getByLabelText('Nhắn cho Peto');
   chat.focus();
   await act(async () => generated.resolve({ id: 'image-job', prompt: 'Mèo tím', quality: 'low', resolution: '1k', aspect_ratio: 'auto', created_at: null,
@@ -1061,54 +1076,11 @@ it('giữ ảnh gốc và yêu cầu chỉnh sửa khi chuyển sang chat rồi 
   fireEvent.change(screen.getByLabelText('Chọn ảnh để sửa'), { target: { files: [new File(['anh-gia'], 'anh-goc.png', { type: 'image/png' })] } });
   const prompt = await screen.findByLabelText('Bạn muốn sửa gì trong ảnh?');
   fireEvent.change(prompt, { target: { value: 'Đổi nền xanh' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Trò chuyện', exact: true }));
+  fireEvent.click(screen.getByRole('button', { name: 'Cuộc trò chuyện mới', exact: true }));
   fireEvent.click(screen.getByRole('button', { name: 'Tạo ảnh', exact: true }));
   expect((screen.getByLabelText('Bạn muốn sửa gì trong ảnh?') as HTMLTextAreaElement).value).toBe('Đổi nền xanh');
   expect(screen.getByRole('img', { name: 'Ảnh gốc để chỉnh sửa' })).toBeTruthy();
   expect(api.createImagineJob).not.toHaveBeenCalled();
-});
-
-it('liệt kê lượt tạo ảnh ở cột trái và cuộn tới lượt được chọn', async () => {
-  const job = (id: string, prompt: string): api.ImagineJob => ({ id, prompt, quality: 'low', resolution: '1k',
-    aspect_ratio: 'auto', created_at: null, images: [{ id: id + '-1', mime: 'image/png', url: '/api/imagine/images/' + id }] });
-  vi.mocked(api.listImagineJobs).mockResolvedValue([job('j1', 'Ngôi nhà bên hồ'), job('j2', 'Mèo trên mặt trăng')]);
-  await openApp();
-  fireEvent.click(screen.getByRole('button', { name: 'Tạo ảnh', exact: true }));
-  const list = await screen.findByRole('navigation', { name: 'Thư viện' });
-  await within(list).findByRole('button', { name: 'Ngôi nhà bên hồ' });
-  expect(within(list).getAllByRole('button').map((item) => item.getAttribute('aria-label')))
-    .toEqual(['Ngôi nhà bên hồ', 'Mèo trên mặt trăng']);
-  expect([...list.querySelectorAll('img')].map((item) => item.getAttribute('src')))
-    .toEqual(['/api/imagine/images/j1', '/api/imagine/images/j2']);
-
-  const scrolled = vi.mocked(Element.prototype.scrollIntoView);
-  scrolled.mockClear();
-  fireEvent.click(within(list).getByRole('button', { name: 'Mèo trên mặt trăng' }));
-  await waitFor(() => expect(scrolled).toHaveBeenCalled());
-  expect(scrolled.mock.instances[0]).toBe(document.querySelector('[data-job-id="j2"]'));
-});
-
-it('báo cột trái trống khi chưa có ảnh nào', async () => {
-  await openApp();
-  fireEvent.click(screen.getByRole('button', { name: 'Tạo ảnh', exact: true }));
-  const list = await screen.findByRole('navigation', { name: 'Thư viện' });
-  expect(within(list).getByText('Chưa có ảnh nào. Ảnh bạn tạo sẽ hiện ở đây.')).toBeTruthy();
-  expect(within(list).queryAllByRole('button')).toHaveLength(0);
-  expect(screen.queryByRole('button', { name: 'Từ thư viện' })).toBeNull();
-  fireEvent.click(within(document.querySelector('aside')!).getByRole('button', { name: 'Thư viện', exact: true }));
-  expect(await screen.findByRole('dialog', { name: 'Thư viện ảnh', exact: true })).toBeTruthy();
-});
-
-it('thêm lượt vừa tạo vào cột trái', async () => {
-  vi.mocked(api.createImagineJob).mockResolvedValue({ id: 'moi', prompt: 'Mèo tím', quality: 'low', resolution: '1k',
-    aspect_ratio: 'auto', created_at: null, images: [{ id: 'anh-1', mime: 'image/png', url: '/api/imagine/images/anh-1' }] });
-  await openApp();
-  fireEvent.click(screen.getByRole('button', { name: 'Tạo ảnh', exact: true }));
-  await screen.findByRole('heading', { name: /Bạn tưởng tượng/ });
-  fireEvent.change(screen.getByLabelText('Bức ảnh bạn muốn tạo'), { target: { value: 'Mèo tím' } });
-  fireEvent.submit(screen.getByLabelText('Bức ảnh bạn muốn tạo').closest('form')!);
-  const list = await screen.findByRole('navigation', { name: 'Thư viện' });
-  await waitFor(() => expect(within(list).getByRole('button', { name: 'Mèo tím' })).toBeTruthy());
 });
 
 describe('Conversation navigation', () => {
@@ -1130,7 +1102,7 @@ describe('Conversation navigation', () => {
     vi.mocked(api.getMessages).mockReturnValue(a.promise);
     await openApp();
     fireEvent.click(screen.getByRole('button', { name: 'A', exact: true }));
-    fireEvent.click(screen.getByRole('button', { name: 'Trò chuyện', exact: true }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cuộc trò chuyện mới', exact: true }));
     await act(async () => a.resolve([row('Nội dung cũ')]));
     expect(screen.queryByText('Nội dung cũ')).toBeNull();
     expect(screen.getByRole('heading', { level: 1, name: /Demo/ })).toBeTruthy();
@@ -1874,7 +1846,6 @@ describe('Màn hình đăng nhập', () => {
     render(<App />);
     await screen.findByRole('button', { name: 'A', exact: true });
     // Không có ảnh đại diện thì rơi về chữ cái đầu, không phải <img src="">.
-    expect(screen.getByText('@pear-dev · GitHub')).toBeTruthy();
     expect(document.querySelector('img.account-avatar')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Tài khoản · Pear Dev' }));
     fireEvent.click(await screen.findByRole('menuitem', { name: /Pear Dev/ }));
@@ -1893,9 +1864,7 @@ describe('Thanh bên', () => {
     expect(sidebar.classList.contains('collapsed')).toBe(true);
     expect(localStorage.getItem('peto-sidebar-collapsed')).toBe('1');
 
-    const expand = screen.getByRole('button', { name: 'Mở rộng thanh bên' });
-    expect(expand.getAttribute('aria-expanded')).toBe('false');
-    fireEvent.click(expand);
+    fireEvent.click(screen.getByRole('button', { name: 'Mở danh sách hội thoại' }));
     expect(sidebar.classList.contains('collapsed')).toBe(false);
     expect(localStorage.getItem('peto-sidebar-collapsed')).toBe('0');
   });
@@ -1904,8 +1873,8 @@ describe('Thanh bên', () => {
     localStorage.setItem('peto-sidebar-collapsed', '1');
     await openApp();
     expect(document.querySelector('.sidebar')!.classList.contains('collapsed')).toBe(true);
-    // Thu gọn chỉ là chuyện hiển thị: tên mục vẫn còn cho trình đọc màn hình.
-    expect(screen.getByRole('button', { name: 'Tạo ảnh', exact: true })).toBeTruthy();
+    expect(document.querySelector('.app')!.classList.contains('sidebar-hidden')).toBe(true);
+    expect(screen.getByRole('button', { name: 'Mở danh sách hội thoại' })).toBeTruthy();
   });
 
   it('có nhãn Gần đây ngay trên lịch sử trò chuyện', async () => {
@@ -1914,17 +1883,18 @@ describe('Thanh bên', () => {
     expect(screen.getByRole('navigation', { name: 'Gần đây' })).toBeTruthy();
   });
 
-  it('từ Tạo ảnh quay về thì giữ cuộc đang mở, bấm lại mới mở cuộc mới', async () => {
+  it('từ Tạo ảnh bấm cuộc đang mở để quay về, bấm Cuộc trò chuyện mới thì mở cuộc mới', async () => {
     vi.mocked(api.getMessages).mockResolvedValue([row('Nội dung A')]);
     await openApp();
     fireEvent.click(screen.getByRole('button', { name: 'A', exact: true }));
     await screen.findByText('Nội dung A');
 
     fireEvent.click(screen.getByRole('button', { name: 'Tạo ảnh', exact: true }));
-    fireEvent.click(screen.getByRole('button', { name: 'Trò chuyện', exact: true }));
-    expect(screen.getByText('Nội dung A')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'A', exact: true }));
+    expect(await screen.findByText('Nội dung A')).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Trò chuyện', exact: true }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tạo ảnh', exact: true }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cuộc trò chuyện mới', exact: true }));
     expect(screen.queryByText('Nội dung A')).toBeNull();
     expect(screen.getByRole('heading', { level: 1, name: /Demo/ })).toBeTruthy();
   });
@@ -1978,9 +1948,9 @@ describe('Chọn mức suy nghĩ', () => {
 describe('Menu tài khoản và hộp Cài đặt', () => {
   const account = () => screen.getByRole('button', { name: 'Tài khoản · Demo' });
 
-  it('ô tài khoản gọn: tên và @tên người dùng, bấm vào mở menu chứ không mở thẳng Cài đặt', async () => {
+  it('ô tài khoản gọn một dòng, @tên người dùng nằm trong menu; bấm vào mở menu chứ không mở thẳng Cài đặt', async () => {
     await openApp();
-    expect(account().textContent).toContain('@demo');
+    expect(account().textContent).toBe('DDemo');
     expect(account().getAttribute('aria-expanded')).toBe('false');
     fireEvent.click(account());
     const menu = within(await screen.findByRole('menu', { name: 'Tài khoản' }));
@@ -1999,7 +1969,6 @@ describe('Menu tài khoản và hộp Cài đặt', () => {
     await openApp();
     const button = screen.getByRole('button', { name: 'Tài khoản · Demo · Owner' });
     expect(button.querySelector('.account-title')!.textContent).toBe('Demo· Owner');
-    expect(button.textContent).toContain('@demo');
   });
 
   it('chủ web mở Quản trị từ menu; trang có URL riêng /admin', async () => {
@@ -2051,15 +2020,6 @@ describe('Menu tài khoản và hộp Cài đặt', () => {
     expect(account().getAttribute('aria-expanded')).toBe('false');
     // Menu mờ đi rồi mới gỡ; jsdom không chạy hiệu ứng nên đợi lượt gỡ dự phòng.
     await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
-  });
-
-  it('tài khoản Google ghi "Google" thay cho tên người dùng trùng tên hiển thị', async () => {
-    vi.mocked(api.getAuthState).mockResolvedValue({ authenticated: true, login_configured: true,
-      providers: { discord: true, google: true, github: true },
-      user: { id: 'acc-222', provider: 'google', username: 'Demo', display_name: 'Demo', avatar_url: '' } });
-    await openApp();
-    expect(account().textContent).toContain('Google');
-    expect(account().textContent).not.toContain('@Demo');
   });
 
   it('mỗi lần một mục: đổi mục thì đổi tiêu đề, chữ đang gõ ở Cá nhân hóa vẫn còn khi quay lại', async () => {
@@ -2334,7 +2294,7 @@ it('loads conversations beyond the first 50', async () => {
   await openApp();
   fireEvent.click(screen.getByRole('button', {name:'Xem hội thoại cũ hơn'}));
   await screen.findByRole('button', {name:'Hội thoại cũ', exact:true});
-  expect(api.listConversations).toHaveBeenCalledWith(50, 50, '', {unassigned:true});
+  expect(api.listConversations).toHaveBeenCalledWith(50, 50);
 });
 
 describe('link dán vào ô nhắn', () => {
@@ -2387,12 +2347,13 @@ describe('link dán vào ô nhắn', () => {
 describe('banner tải danh sách hội thoại', () => {
   const LIST_ERROR = 'Không tải được danh sách hội thoại. Thử tải lại nhé.';
   const page = { conversations: [conversation('A'), conversation('B')], has_more: false };
-  const unassigned = (filter?: { unassigned?: boolean }) => Boolean(filter?.unassigned);
+  // Danh sách chung; danh sách của từng dự án có projectId.
+  const main = (filter?: { projectId?: string }) => !filter?.projectId;
 
   it('một lần tải hỏng thoáng qua thì thử lại im lặng, không hiện banner', async () => {
     let failures = 1;
     vi.mocked(api.listConversations).mockImplementation(async (_offset, _limit, _query, filter) => {
-      if (unassigned(filter) && failures-- > 0) throw new TypeError('Failed to fetch');
+      if (main(filter) && failures-- > 0) throw new TypeError('Failed to fetch');
       return page;
     });
     render(<App />);
@@ -2403,7 +2364,7 @@ describe('banner tải danh sách hội thoại', () => {
   it('hỏng cả lần thử lại mới báo, và lần tải được sau đó tự tắt banner', async () => {
     let failures = 2;
     vi.mocked(api.listConversations).mockImplementation(async (_offset, _limit, _query, filter) => {
-      if (unassigned(filter) && failures-- > 0) throw new TypeError('Failed to fetch');
+      if (main(filter) && failures-- > 0) throw new TypeError('Failed to fetch');
       return page;
     });
     vi.mocked(api.sendMessage).mockImplementation(async (_payload, handlers) => { handlers.onDone?.(); });
@@ -2593,16 +2554,16 @@ describe('Chọn model', () => {
 
 it('Ctrl+K mở tìm hội thoại như Grok, nút tìm ghi phím tắt đó', async () => {
   await openApp();
-  const search = screen.getByRole('button', { name: 'Tìm kiếm hội thoại' });
-  expect(search.getAttribute('data-tip-kbd')).toBe('Ctrl+K');
-  expect(search.getAttribute('title')).toBeNull();
+  const search = screen.getByRole('button', { name: 'Tìm kiếm', exact: true });
+  expect(search.getAttribute('aria-keyshortcuts')).toBe('Control+K');
+  expect(search.querySelector('kbd')!.textContent).toBe('Ctrl+K');
   fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
   expect(await screen.findByRole('searchbox', { name: 'Tìm trong lịch sử chat' })).toBeTruthy();
 });
 
 it('tìm nội dung lịch sử qua máy chủ, đổi tên và ghim', async () => {
   await openApp();
-  fireEvent.click(screen.getByRole('button',{name:'Tìm kiếm hội thoại'}));
+  fireEvent.click(screen.getByRole('button',{name:'Tìm kiếm',exact:true}));
   fireEvent.change(screen.getByRole('searchbox', {name:'Tìm trong lịch sử chat'}), {target:{value:'nội dung cũ'}});
   await waitFor(() => expect(api.listConversations).toHaveBeenCalledWith(0,50,'nội dung cũ',undefined,expect.any(AbortSignal)));
   fireEvent.click(screen.getByRole('button',{name:'Đóng tìm kiếm'}));

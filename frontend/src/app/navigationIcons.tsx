@@ -1,23 +1,5 @@
 
 
-export function MenuIcon() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-/** Bút trên tờ giấy: như Grok, mục Trò chuyện cũng là nơi mở cuộc mới. */
-export function ComposeIcon() {
-  return (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path d="M12 4H7a3 3 0 0 0-3 3v10a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
-      <path d="m17.5 3.5 3 3L12 15l-3.5.5.5-3.5 8.5-8.5Z" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
 export function ImageIcon() {
   return (
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -45,6 +27,13 @@ export function SidebarIcon() {
     </svg>
   );
 }
+
+const LINE = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
+export function PlusIcon() { return <svg width="19" height="19" viewBox="0 0 24 24" {...LINE} aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>; }
+export function CloseIcon() { return <svg width="20" height="20" viewBox="0 0 24 24" {...LINE} aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>; }
+export function ChevronIcon() { return <svg className="chevron" width="11" height="11" viewBox="0 0 12 12" {...LINE} strokeWidth={1.4} aria-hidden="true"><path d="m4 2 4 4-4 4"/></svg>; }
+export function FilterIcon() { return <svg width="17" height="17" viewBox="0 0 24 24" {...LINE} aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4"/></svg>; }
+export function CheckIcon() { return <svg width="15" height="15" viewBox="0 0 24 24" {...LINE} strokeWidth={2.2} aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>; }
 
 export function PinIcon() { return <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden="true"><path className="pin-head" d="m14 3 7 7-4 1-4 5-5-5 5-4z"/><path d="m10.5 13.5-7 7"/></svg>; }
 export function SearchIcon() { return <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>; }

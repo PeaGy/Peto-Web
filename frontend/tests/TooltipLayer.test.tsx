@@ -81,3 +81,13 @@ it('chỉ hiện tiêu đề hội thoại khi nhãn bị cắt', () => {
   expect(tip.hidden).toBe(false);
   expect(tip.textContent).toBe(title);
 });
+
+it('data-tip-note thêm dòng phụ và luôn hiện dù tên không bị cắt', () => {
+  render(<><button type="button" data-tip data-tip-note="Cập nhật hôm qua"><span data-tip-overflow>Tên ngắn</span></button><TooltipLayer /></>);
+  fireEvent.pointerOver(screen.getByRole('button'), { pointerType: 'mouse' });
+  act(() => { vi.advanceTimersByTime(450); });
+  const tip = screen.getByRole('tooltip', { hidden: true });
+  expect(tip.hidden).toBe(false);
+  expect(tip.textContent).toBe('Tên ngắnCập nhật hôm qua');
+  expect(tip.className).toContain('card');
+});
