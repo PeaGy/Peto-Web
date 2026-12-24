@@ -35,6 +35,7 @@
     }
    ],
    "thinking": {
+    "display": "titles",
     "type": "adaptive"
    },
    "tools": [
@@ -111,6 +112,7 @@
     }
    ],
    "thinking": {
+    "display": "titles",
     "type": "adaptive"
    },
    "tools": [

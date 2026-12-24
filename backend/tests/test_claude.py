@@ -133,7 +133,7 @@ async def test_agent_native_api_efforts_and_usage(monkeypatch, model, effort):
     assert request["system"] == [{"type": "text", "text": "chỉ dẫn", "cache_control": {"type": "ephemeral"}}]
     assert request["messages"] == [{"role": "user", "content": [{"type": "text", "text": "chào"}]}]
     assert request["output_config"] == {"effort": effort}
-    assert request["thinking"] == {"type": "adaptive"}
+    assert request["thinking"] == {"type": "adaptive", "display": "titles"}
     assert request["max_tokens"] == config.ANTHROPIC_AGENT_MAX_OUTPUT_TOKENS
     assert request["tools"][0]["input_schema"] == SCHEMA["parameters"]
     assert "reasoning" not in request and "store" not in request
@@ -512,7 +512,7 @@ async def test_agent_final_turn_keeps_tools_declared_but_forbids_calls(monkeypat
     request = calls[0]
     assert request["tool_choice"] == {"type": "none"}
     assert [tool["name"] for tool in request["tools"]] == ["read_file"], "không kèm tìm web"
-    assert request["thinking"] == {"type": "adaptive"}
+    assert request["thinking"] == {"type": "adaptive", "display": "titles"}
 
 
 TITLES_BETA = "thinking-display-titles-2026-12-01"
@@ -583,3 +583,66 @@ async def test_a_question_goes_to_claude_without_an_extra_message(monkeypatch):
     async with sdk:
         await chat_chunks(monkeypatch, claude.ClaudeClient(sdk))
     assert [message["role"] for message in calls[0]["messages"]] == ["user"]
+
+
+def as_the_app_sends_back(output: list[dict]) -> list[dict]:
+    """Viết lại item như pi-ai 1.3.0 (convertResponsesMessages): item suy luận giữ nguyên, item khác dựng lại."""
+    sent = []
+    for index, item in enumerate(json.loads(json.dumps(list(output)))):
+        if item["type"] == "message":
+            item = {"type": "message", "role": "assistant", "status": "completed", "id": f"msg_pi_{index}",
+                    "content": [{"type": "output_text", "text": item["content"][0]["text"], "annotations": []}]}
+        elif item["type"] == "function_call":
+            item = {"type": "function_call", "call_id": item["call_id"], "name": item["name"],
+                    "arguments": json.dumps(json.loads(item["arguments"]), ensure_ascii=False, separators=(",", ":"))}
+        sent.append(item)
+    return sent
+
+
+async def test_claude_keeps_its_thinking_between_steps_of_the_app(monkeypatch):
+    """Hai bước công cụ qua Peto Harness: khối suy nghĩ có chữ phải quay lại Claude nguyên vẹn ở cả hai bước sau."""
+    from ai import agent
+
+    def think(number):
+        return {**THINKING, "thinking": f"Đọc tệp {number}.\n", "signature": f"chu-ky-{number}"}
+
+    def call(number):
+        return {"type": "tool_use", "id": f"toolu_{number}", "name": "read_file",
+                "input": {"path": f"tệp {number}.md", "lines": [1, 20]}}
+
+    turns = [[think(1), TEXT, call(1)], [think(2), call(2)], [TEXT]]
+    sdk, calls, _ = sdk_with_responses(*(message_events(turn, "tool_use") for turn in turns[:2]), message_events(turns[2]),
+                                       enforce_bindings=True)
+    monkeypatch.setattr(agent, "AI_PROVIDER", "xai")
+    monkeypatch.setattr(config, "ANTHROPIC_API_KEY", "khoa-gia")
+    monkeypatch.setattr(agent, "_claude_client", claude.ClaudeClient(sdk, cache_history="always", bind_thinking=True))
+    items, thinking = [USER], []
+    async with sdk:
+        for number in (1, 2, 3):
+            events = [event async for event in agent.agent_step(instructions="chỉ dẫn", input_items=items, tools=[SCHEMA],
+                                                                effort="low", model="haiku")]
+            thinking += [event.text for event in events if event.kind == "thinking"]
+            items = [*items, *as_the_app_sends_back(events[-1].output),
+                     {"type": "function_call_output", "call_id": f"toolu_{number}", "output": "xong"}]
+    assert thinking == ["Đọc tệp 1.\n", "Đọc tệp 2.\n"] and sdk.betas == [TITLES_BETA] * 3
+    assert claude._without_cache_marks(calls[2]["messages"][1]["content"]) == turns[0]
+    assert claude._without_cache_marks(calls[2]["messages"][3]["content"]) == turns[1]
+    assert claude._without_cache_marks(calls[1]["messages"][1]["content"]) == turns[0]
+
+
+@pytest.mark.parametrize("change", [
+    {"arguments": '{"path":"khac.md"}'}, {"arguments": "{"}, {"name": "write_file"}, {"call_id": "toolu_khac"}])
+def test_changed_history_never_brings_the_old_thinking_back(change):
+    native = [THINKING, TEXT, {"type": "tool_use", "id": "toolu_1", "name": "read_file", "input": {"path": "a.md"}}]
+    group = {"type": "reasoning", "anthropic_model": "claude-haiku-5-5", "anthropic_content": native}
+    message, call = as_the_app_sends_back(claude._portable_output(native))
+    kept = claude.build_messages([USER, group, message, call], "claude-haiku-5-5")
+    assert kept[1]["content"] == native
+    edited = {**message, "content": [{"type": "output_text", "text": "Chữ khác"}]}
+    assert THINKING not in claude.build_messages([USER, group, edited, call], "claude-haiku-5-5")[1]["content"]
+    try:
+        changed = claude.build_messages([USER, group, message, {**call, **change}], "claude-haiku-5-5")
+    except ProviderError:
+        assert change == {"arguments": "{"}
+    else:
+        assert THINKING not in changed[1]["content"]

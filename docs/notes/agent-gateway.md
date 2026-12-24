@@ -6,6 +6,30 @@ Moved out of `CLAUDE.md` on 2026-11-12 (G0.2). Write new notes for this area her
 
 # Dated log (newest first)
 
+## Claude keeps its thinking between steps, and thinking text for every model (2026-12-24, not deployed)
+
+Branch `agent-thinking-text`. The owner asked whether the web's thinking text (`chat.md`, "Thinking block like Claude,
+and thinking text from Luna and Haiku") should reach Peto Agent. The CLI session answered yes and found the first bug.
+
+- **Claude lost its thinking without any error.** `build_messages` (`ai/claude.py`) restores a turn's original blocks,
+  thinking included, only when the items after the reasoning item are the ones the server returned, and it compared them
+  with `==`. pi-ai (ph and `peto`) rebuilds those items: it adds `status` and `id` to messages, empties `annotations`
+  and rewrites tool arguments with `JSON.stringify` (no spaces). So nearly every step through `/api/agent/v1` dropped
+  the thinking block, and the old Python CLI (`/api/agent/step`, items returned as they were) did not. `_same_item` now
+  compares meaning: role and text for a message; `call_id`, name and parsed arguments for a call. A real change still
+  drops the thinking, and the `anthropic_prefix` check is unchanged, so a signature is only sent with its own prefix.
+  Expect some more input tokens per Claude step.
+- **Thinking text is now requested** in `_responses_step(summary=…)`: `"titles"` for Haiku and Sonnet, `"auto"` for
+  Luna, Terra and Sol (not at effort `none`), nothing for Grok, which sends its own. If OpenAI answers 400/403 naming
+  the summary, the step is sent again without it (web search kept) and that model is not asked again until a restart
+  (`_no_summary`); `ClaudeClient` already had the same fallback. OpenAI's summary parts are separated by a blank line.
+- An empty summary is a normal step. Luna often returns none (see `chat.md`); do not treat it as an error.
+- What the apps show: `peto` keeps thinking hidden behind Ctrl+O, and its status line reads only `**bold**` headings;
+  showing Claude's plain lines there is the CLI session's part (1.0.2). Not looked at in the ph app.
+- Tests: `test_claude.py` (two tool steps rewritten like pi-ai, with the simulated signature check; changed history),
+  `test_models.py` (request, separator, refusal). The `agent_haiku` entry of `unchanged_requests.json` gained
+  `display: "titles"`, nothing else. No real model was called.
+
 ## The agent is told when a usage limit is nearly used up (2026-12-24, not deployed)
 
 The gateway checks the limits before every step, so a long job could stop halfway through an edit, and the model never
