@@ -8,7 +8,6 @@ import pytest
 import storage as db
 from ai.mock import MockProvider
 from conftest import TEST_OWNER, read_events
-from ai import xai
 from features.chat import service as chat_service
 from features.documents import page_ask
 from storage import chat_quotes, page_suggestions
@@ -186,45 +185,73 @@ def grok(monkeypatch, streams):
     return requests
 
 
-async def test_a_promise_without_the_tool_gets_one_reminder_and_the_suggestion_lands(client, monkeypatch):
-    """24/12/2026, bản thật: Grok nghĩ xong bản viết lại, viết "để mình sửa…" rồi dừng, trang không có gợi ý nào."""
+async def stored_reply(client, item):
+    return (await client.get(f"/api/conversations/{item['conversation_id']}/messages")).json()['messages'][-1]
+
+
+def asked_for(request) -> str:
+    """Lời nhắn của lần gọi lại: khối runtime cuối cùng."""
+    return request['input'][-1]['content'][-1]['text']
+
+
+async def test_a_promise_without_the_tool_still_puts_the_new_text_on_the_page(client, monkeypatch):
+    """24/12/2026, bản thật: Grok viết "để mình sửa…" rồi dừng. Nhắc bằng lời nó bỏ qua, ép tool_choice nó viết mãi không dừng,
+    nên lần gọi lại chỉ xin chữ mới và máy chủ tự để gợi ý."""
     item = await page(client)
-    edit = call('suggest_page_edit', json.dumps({'edits': [{'place': 'selection', 'find': '', 'replacement': 'Đoạn này đã mượt hơn.'}]}))
-    requests = grok(monkeypatch, [said(PROMISE), FakeStream([started(edit), done(edit)]), said('Bạn xem trên trang nhé.')])
+    requests = grok(monkeypatch, [said(PROMISE), said('<page_text>Đoạn này "đã" mượt hơn.\n\nCâu thứ hai.</page_text>')])
     events = await ask(client, item, 'Viết lại đoạn này cho tự nhiên hơn', quote(item))
-    assert len(requests) == 3
-    reminder = {'role': 'user', 'content': [{'type': 'input_text', 'text': xai.PAGE_FORCE}]}
-    assert reminder in requests[1]['input'] and reminder not in requests[0]['input']
-    # Nhắc bằng lời thì Grok vẫn bỏ qua (thử trên bản thật): lần gọi lại chỉ có đúng công cụ này và phải gọi.
-    assert requests[1]['tool_choice'] == 'required' and [tool['name'] for tool in requests[1]['tools']] == ['suggest_page_edit']
-    assert all('tool_choice' not in request and len(request['tools']) > 1 for request in (requests[0], requests[2]))
-    assert any(event['type'] == 'page_suggestion' for event in events)
+    assert len(requests) == 2
+    assert requests[1]['tools'] == [] and 'tool_choice' not in requests[1] and requests[1]['max_output_tokens'] < 4000
+    assert '<page_text>' in asked_for(requests[1]) and 'XONG' not in asked_for(requests[1])
+    assert next(event for event in events if event['type'] == 'page_suggestion')['document_id'] == item['id']
     suggestion, = await waiting(client, item)
-    assert suggestion['replacement'] == 'Đoạn này đã mượt hơn.'
-    stored = (await client.get(f"/api/conversations/{item['conversation_id']}/messages")).json()['messages'][-1]
-    assert stored['content'] == 'Bạn xem trên trang nhé.'
+    assert suggestion['original'] == 'Đoạn cần viết lại nằm ở đây.' and suggestion['replacement'] == 'Đoạn này "đã" mượt hơn.\n\nCâu thứ hai.'
+    reply = await stored_reply(client, item)
+    assert reply['content'] == f'{PROMISE}\n\n{page_ask.LOOK_AT_PAGE}' and reply['status'] == 'complete'
+    assert any(step['label'] == 'Đã để gợi ý trên trang' for step in reply['work']['steps'])
+    assert all('page_text' not in event.get('text', '') for event in events if event['type'] == 'delta')
 
 
-async def test_a_reminder_that_was_not_needed_leaves_the_answer_alone(client, monkeypatch):
+async def test_a_false_done_becomes_true_or_is_corrected(client, monkeypatch):
+    """24/12/2026, bản thật: "sửa cho nghe người hơn rồi đó, bấm Nhận đi" mà trang không có gì."""
+    false_done = 'Peto sửa cho nghe người hơn rồi đó~ ♡ Bấm Nhận đi.'
+    item = await page(client)
+    grok(monkeypatch, [said(false_done), said('<page_text>Bản mới.</page_text>')])
+    await ask(client, item, 'Nghe tự nhiên hơn được không?', quote(item))
+    assert (await stored_reply(client, item))['content'] == false_done and len(await waiting(client, item)) == 1
+    # Không có chữ mới, hay lần gọi lại bị lỗi giữa chừng: câu trả lời giữ lại và nói thật.
+    cut = FakeStream([SimpleNamespace(type='response.incomplete')])
+    for second in (said('Xong rồi mà.'), cut):
+        other = await page(client)
+        grok(monkeypatch, [said(false_done), second])
+        await ask(client, other, 'Viết lại đoạn này', quote(other))
+        reply = await stored_reply(client, other)
+        assert reply['content'] == f'{false_done}\n\n{page_ask.NOTHING_ON_PAGE}' and reply['status'] == 'complete'
+        assert await waiting(client, other) == []
+
+
+async def test_without_a_selection_the_second_call_names_the_place(client, monkeypatch):
+    item = await page(client)
+    whole = quote(item, '', markdown='', before='', after='')
+    edits = {'edits': [{'place': 'blocks', 'find': 'Mở đầu của bài.', 'replacement': 'Mở đầu mới.'}, {'place': 'end', 'find': '', 'replacement': 'Kết bài.'}]}
+    requests = grok(monkeypatch, [said('Để Peto thêm phần kết nha.'), said(f'<page_edits>{json.dumps(edits, ensure_ascii=False)}</page_edits>')])
+    await ask(client, item, 'Viết lại mở đầu và thêm phần kết', whole)
+    assert '<page_edits>' in asked_for(requests[1])
+    assert [(row['original'], row['replacement']) for row in await waiting(client, item)] == [('Mở đầu của bài.', 'Mở đầu mới.'), ('', 'Kết bài.')]
+    # JSON hỏng hay chỗ sửa không có trên trang: bị từ chối và nói thật.
+    for bad in ('<page_edits>{"edits": [</page_edits>', '<page_edits>{"edits":[{"place":"blocks","find":"Không có.","replacement":"x"}]}</page_edits>'):
+        other = await page(client)
+        grok(monkeypatch, [said('Để Peto sửa nha.'), said(bad)])
+        await ask(client, other, 'Viết lại mở đầu', quote(other, '', markdown='', before='', after=''))
+        assert (await stored_reply(client, other))['content'].endswith(page_ask.NOTHING_ON_PAGE) and await waiting(client, other) == []
+
+
+async def test_a_question_keeps_its_answer(client, monkeypatch):
     item = await page(client)
     requests = grok(monkeypatch, [said('Đoạn này không cần sửa gì.'), said('XONG')])
     await ask(client, item, 'Đoạn này có cần sửa gì không?', quote(item))
-    stored = (await client.get(f"/api/conversations/{item['conversation_id']}/messages")).json()['messages'][-1]
-    assert len(requests) == 2 and stored['content'] == 'Đoạn này không cần sửa gì.' and await waiting(client, item) == []
-    assert 'tool_choice' not in requests[1]
-    assert requests[1]['input'][-1] == {'role': 'user', 'content': [{'type': 'input_text', 'text': xai.PAGE_FOLLOW_UP}]}
-
-
-async def test_a_false_done_never_stands_alone(client, monkeypatch):
-    """24/12/2026, bản thật: "sửa cho nghe người hơn rồi đó, bấm Nhận đi" mà trang không có gì. Bắt buộc rồi vẫn không gọi: nói thật."""
-    item = await page(client)
-    false_done = 'Peto sửa cho nghe người hơn rồi đó~ ♡ Bấm Nhận đi.'
-    requests = grok(monkeypatch, [said(false_done), said('Xong rồi mà.')])
-    # Lời nhờ là câu hỏi, nhưng câu trả lời nói đã sửa nên vẫn bị bắt buộc.
-    await ask(client, item, 'Nghe tự nhiên hơn được không?', quote(item))
-    stored = (await client.get(f"/api/conversations/{item['conversation_id']}/messages")).json()['messages'][-1]
-    assert len(requests) == 2 and requests[1]['tool_choice'] == 'required'
-    assert stored['content'] == f'{false_done}\n\n{page_ask.NOTHING_ON_PAGE}' and await waiting(client, item) == []
+    assert len(requests) == 2 and 'XONG' in asked_for(requests[1])
+    assert (await stored_reply(client, item))['content'] == 'Đoạn này không cần sửa gì.' and await waiting(client, item) == []
 
 
 async def test_no_reminder_for_a_question_or_away_from_the_page(client, monkeypatch):

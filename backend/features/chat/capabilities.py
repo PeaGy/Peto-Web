@@ -46,9 +46,9 @@ class ToolPlan:
 
 def select(*, documents, files, history, github_state, github_reason, search_enabled, web_search,
            tools_enabled, finalizing, required_search, search_fallback=False, code_reason='provider_unsupported',
-           past_chats=None, required_page=False):
+           past_chats=None, page_text=False):
     """``code_reason`` None nghĩa là dịch vụ của vòng này chạy mã được; không thì là lý do không có (Luna, Haiku:
-    provider_unsupported; công tắc máy chủ tắt: server_disabled). ``required_page``: vòng chỉ có công cụ để gợi ý lên trang."""
+    provider_unsupported; công tắc máy chủ tắt: server_disabled). ``page_text``: vòng Grok chỉ viết chữ cho trang, không có công cụ nào."""
     def entry(name, schemas, enabled, state='unavailable', reason='no_scoped_source'):
         return Capability(name, tuple(schemas), 'available' if enabled else state,
                           'request_scope' if enabled else reason)
@@ -76,7 +76,7 @@ def select(*, documents, files, history, github_state, github_reason, search_ena
     for item in items:
         reason = ('side_call' if not tools_enabled else 'finalizing' if finalizing else
                   'required_web_first' if required_search and item.name != 'web' else
-                  'required_page_edit' if required_page and item.name != 'suggest_page_edit' else '')
+                  'page_text_only' if page_text else '')
         selected.append(Capability(item.name, item.schemas, 'disabled', reason, item.evidence)
                         if item.state == 'available' and reason else item)
     return ToolPlan(tuple(selected))
