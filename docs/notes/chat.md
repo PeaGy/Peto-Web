@@ -468,7 +468,8 @@ summary ticker, and a phase bar sized by time spent.
     a chevron when there is something to open. Rows start closed. `rowText` splits the server's label, so old replies get the
     same look. Only a step of 5 s or more shows its own time.
   - **Search row:** its first query, "và 1 từ khóa khác" for more, and the source count. It opens to the results per query:
-    favicon, title, domain; ten first, then "Xem thêm N nguồn". `step.calls` (server, `WorkLog._link_call`) says which
+    favicon, name, domain; ten first, then "Xem thêm N nguồn". Grok sends no page titles, only the domain (1,920 of 1,920
+    stored sources), so `sourceName` (`SourceIcon.tsx`) then names a source from the rest of its address, here and in the sources panel. `step.calls` (server, `WorkLog._link_call`) says which
     entries of `work.web.calls` belong to the step; without it (replies saved before 2026-12-24) they go to the last search
     step. Sources of no call are listed under "Nguồn khác"; sources from GitHub and other tools are left out. The source button
     under the reply waits for the first word, since the row already says that a search is running.
@@ -699,6 +700,12 @@ with `--rates`, USD) ceiling before running, and adds per-model time-to-first-te
 `backend/evals/README.md`, "Bộ `chat-core`".
 
 # Dated log (newest first)
+
+## Sources without a title are named from their address (2026-12-24, branch `source-names`)
+
+Found while checking `75d76af` on the live site: every result of a Grok search showed its domain twice. See "Search row" under
+"Work log". That check also confirmed on old chats: closed blocks, short headers, real favicons, a stopped turn, and no overflow
+at 375 px. A real turn has not been sent yet. Tests: `sourceName.test.ts`.
 
 ## Work block shaped like Grok, words fade in (2026-12-24, branch `work-block-like-grok`)
 

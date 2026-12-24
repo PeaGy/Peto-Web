@@ -9,6 +9,24 @@ export function GlobeIcon() {
 
 export function sourceHost(url: string) { return new URL(url).hostname.replace(/^www\./, ''); }
 
+/**
+ * Tên để đọc của một nguồn. Grok không gửi tiêu đề trang, tên chỉ là tên miền (1.920 trên 1.920 nguồn đã lưu tới 24/12/2026),
+ * mà tên miền đã hiện ở cạnh; khi đó lấy phần còn lại của địa chỉ: tên bài nếu đọc được ra chữ, không thì cả đường dẫn.
+ */
+export function sourceName({ url, title }: { url: string; title: string }) {
+  const page = new URL(url);
+  if (title !== page.hostname && title !== sourceHost(url) && title !== url) return title;
+  let path = page.pathname;
+  try { path = decodeURIComponent(path); } catch { /* địa chỉ mã hóa hỏng: giữ nguyên */ }
+  const parts = path.split('/').filter(Boolean);
+  const last = parts.at(-1);
+  if (!last) return 'Trang chủ';
+  const words = last.replace(/\.(?:s?html?|php|aspx?)$/i, '').split(/[-_\s]+/).filter(Boolean);
+  if (words.length < 4) return parts.join(' › ');
+  const name = words.join(' ');
+  return name.charAt(0).toLocaleUpperCase('vi') + name.slice(1);
+}
+
 export function faviconUrl(url: string): string | undefined {
   if (!safeSourceUrl(url)) return;
   const host = sourceHost(url);
