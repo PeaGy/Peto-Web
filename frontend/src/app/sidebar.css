@@ -102,7 +102,8 @@
 .conv-title { flex: 1; min-width: 0; overflow: hidden; mask-image: linear-gradient(to right, #000 calc(100% - 18px), transparent); }
 .conv-title::after { content: ""; display: inline-block; width: 18px; }
 .conv-persona { flex: none; color: var(--muted); font-size: 12px; }
-.conv-open .folder-icon { flex: none; width: 15px; height: 15px; color: var(--muted); }
+.conv-open .folder-icon, .conv-media svg { flex: none; display: block; width: 15px; height: 15px; color: var(--muted); }
+.conv-media { flex: none; }
 
 /* Chỗ đang tải: hiện sau 250ms rồi thở nhẹ, như khối xám của Cài đặt. */
 .conv-skeleton span { display: flex; align-items: center; box-sizing: border-box; height: 35px; padding: 0 11px; opacity: 0; animation: conv-skeleton-in 160ms ease-out 250ms forwards; }

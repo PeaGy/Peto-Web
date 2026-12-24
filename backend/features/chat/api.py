@@ -136,6 +136,7 @@ async def get_messages(
     if not companion:
         rows = await chat_lineage.decorate(owner, conversation_id, rows)
     return {"messages": [_public_message(row, companion) for row in rows], 'project_id': settings.get('project_id'), 'persona': settings['persona'], 'archived': settings['archived'],
+            'title': settings['title'], 'pinned': settings['pinned'],
             **conversation_actions.public_selection(owner, settings)}
 
 

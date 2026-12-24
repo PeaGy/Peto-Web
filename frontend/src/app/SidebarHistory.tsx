@@ -1,12 +1,14 @@
 import { useId, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { FolderIcon } from '../features/projects/FolderIcon';
+import { DocumentIcon } from '../features/documents/DocumentIcon';
 import { SettingsIcon } from '../features/settings/settingsUi';
 import { dayLabel } from '../features/settings/settingsDates';
 import { isConversation, type Conversation } from '../shared/api/api';
 import { pressMenu } from '../shared/ui/pressMenu';
 import ConversationMenu from './ConversationMenu';
-import { CheckIcon, ChevronIcon, FilterIcon, PinIcon } from './navigationIcons';
+import { groupByDay } from './groupByDay';
+import { CheckIcon, ChevronIcon, FilterIcon, ImageIcon, PinIcon } from './navigationIcons';
 import { useConversationDrag } from './useConversationDrag';
 
 // Phần cuộn của thanh bên (25/12/2026, theo Claude): nhóm Đã ghim và Gần đây, bấm tên nhóm để gập lại, khối xám lúc tải.
@@ -23,31 +25,16 @@ export function updatedLabel(seconds: number) {
   return `Cập nhật ${day.charAt(0).toLowerCase()}${day.slice(1)}`;
 }
 
-/** Chia danh sách (đã xếp mới trước) thành Hôm nay, Hôm qua, 7 ngày qua, rồi từng tháng. */
-export function groupByDay(items: Conversation[], now = Date.now() / 1000) {
-  const midnight = new Date(now * 1000).setHours(0, 0, 0, 0) / 1000;
-  const groups: { label: string; items: Conversation[] }[] = [];
-  for (const item of items) {
-    const at = new Date(item.updated_at * 1000);
-    const month = `Tháng ${at.getMonth() + 1}${at.getFullYear() === new Date(now * 1000).getFullYear() ? '' : `, ${at.getFullYear()}`}`;
-    const label = item.updated_at >= midnight ? 'Hôm nay' : dayLabel(item.updated_at, now) === 'Hôm qua' ? 'Hôm qua'
-      : item.updated_at >= midnight - 7 * 86_400 ? '7 ngày qua' : month;
-    if (groups.at(-1)?.label !== label) groups.push({ label, items: [] });
-    groups.at(-1)!.items.push(item);
-  }
-  return groups;
-}
-
 export type SidebarHistoryProps = {
-  conversations: Conversation[]; conversationId: string | null; loadingList: boolean; hasMore: boolean;
+  conversations: Conversation[]; conversationId: string | null; loadingList: boolean;
   streaming: boolean; deleting: boolean;
   onOpen: (id: string) => void; onMenu: (item: Conversation, rect: DOMRect) => void;
   onPin: (item: Conversation, pinned: boolean) => Promise<void>;
-  onLoadMore: () => void; onOpenArchive: () => void;
+  onViewAll: () => void; onOpenArchive: () => void;
 };
 
 export default function SidebarHistory(props: SidebarHistoryProps) {
-  const { conversations, conversationId, loadingList, hasMore, streaming, deleting, onOpen, onMenu, onPin, onLoadMore, onOpenArchive } = props;
+  const { conversations, conversationId, loadingList, streaming, deleting, onOpen, onMenu, onPin, onViewAll, onOpenArchive } = props;
   const [closed, setClosed] = useState(() => new Set(read(CLOSED_KEY).split(',').filter(Boolean)));
   const [byDay, setByDay] = useState(() => read(GROUP_KEY) === '1');
   const [filter, setFilter] = useState<{ left: number; top: number } | null>(null);
@@ -78,6 +65,7 @@ export default function SidebarHistory(props: SidebarHistoryProps) {
         disabled={deleting || streaming && !active} onClick={() => onOpen(item.id)}>
         <span className="conv-title" data-tip-overflow>{title}</span>
         {item.persona === 'roleplay' && <span className="conv-persona">· Nhập vai</span>}
+        {item.media && <span className="conv-media" role="img" aria-label={item.media === 'image' ? 'Có ảnh' : 'Có tài liệu'}>{item.media === 'image' ? <ImageIcon /> : <DocumentIcon />}</span>}
         {item.project_id && <FolderIcon />}
       </button>
       <div className="conv-hover-actions">
@@ -97,10 +85,10 @@ export default function SidebarHistory(props: SidebarHistoryProps) {
       action={<button type="button" className="sidebar-filter" aria-label="Tùy chọn mục Gần đây" data-tip aria-haspopup="menu" aria-expanded={Boolean(filter)}
         onClick={event => { const box = event.currentTarget.getBoundingClientRect(); setFilter({ left: Math.max(8, Math.min(box.left, window.innerWidth - 204)), top: box.bottom + 6 }); }}><FilterIcon /></button>}>
       {!conversations.length && (loadingList ? <Skeleton /> : <p className="empty-hint">Chưa có cuộc trò chuyện nào.</p>)}
-      {byDay ? groupByDay(recent).map(group => <div key={group.label} role="group" aria-label={group.label}>
+      {byDay ? groupByDay(recent, item => item.updated_at).map(group => <div key={group.label} role="group" aria-label={group.label}>
         <p className="conv-day" aria-hidden="true">{group.label}</p>{group.items.map(row)}
       </div>) : recent.map(row)}
-      {hasMore && <button className="sidebar-more" disabled={loadingList || streaming} onClick={onLoadMore}>Xem hội thoại cũ hơn</button>}
+      {conversations.length > 0 && <button type="button" className="sidebar-more" onClick={onViewAll}>Xem tất cả</button>}
     </Section>
     {filter && <ConversationMenu label="Tùy chọn mục Gần đây" left={filter.left} top={filter.top} onClose={() => setFilter(null)}>
       <button aria-pressed={byDay} onClick={() => { write(GROUP_KEY, byDay ? '0' : '1'); setByDay(!byDay); setFilter(null); }}>

@@ -163,7 +163,7 @@ export function renderConversationDialogs(ctx: ConversationDialogsContext, proje
     <button onClick={() => {setRenameTarget(conversationMenu.item);setRenameText(conversationMenu.item.title);setConversationMenu(null);}}><EditIcon />Đổi tên</button>
     <button disabled={metadataBusy} onClick={() => {void changeConversation(conversationMenu.item,{pinned:!conversationMenu.item.pinned});setConversationMenu(null);}}><PinIcon />{conversationMenu.item.pinned ? 'Bỏ ghim' : 'Ghim'}</button>
     <button disabled={metadataBusy} onClick={()=>{setMoveTarget(conversationMenu.item);setProjectError('');setConversationMenu(null);void refreshProjects();}}><FolderIcon/>Chuyển vào dự án</button>
-    <button disabled={metadataBusy || streaming || deleting} onClick={() => {void changeConversation(conversationMenu.item, {archived:true}); setConversationMenu(null);}}><SettingsIcon name="archive"/>Lưu trữ</button>
+    <button disabled={metadataBusy || streaming || deleting} onClick={() => {void changeConversation(conversationMenu.item, {archived:!conversationMenu.item.archived}); setConversationMenu(null);}}><SettingsIcon name="archive"/>{conversationMenu.item.archived ? 'Khôi phục' : 'Lưu trữ'}</button>
     <div className="popup-menu-sep" role="separator" />
     {/* Xuất cả hội thoại (28/11/2026): Markdown cho mọi hội thoại; bản in chỉ cho hội thoại đang mở. */}
     <button disabled={menuOpen && streaming} onClick={() => exportConversation(conversationMenu.item, 'markdown')}><MarkdownIcon />Tải Markdown</button>

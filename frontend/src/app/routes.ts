@@ -1,7 +1,8 @@
 import { matchPath, type Location } from 'react-router';
 import type { AppView } from './preferences';
+import type { LibraryTab } from '../features/library/libraryApi';
 
-export const VIEW_PATHS: Record<AppView, string> = { chat: '/', companion: '/companion', imagine: '/imagine', projects: '/projects', admin: '/admin' };
+export const VIEW_PATHS: Record<AppView, string> = { chat: '/', companion: '/companion', imagine: '/imagine', projects: '/projects', library: '/library', admin: '/admin' };
 const IMAGE_PATTERN = '/imagine/:rootId/:imageId';
 const PROJECT_PATTERN = '/projects/:projectId';
 const CHAT_PATTERN = '/chat/:conversationId';
@@ -32,6 +33,15 @@ export function projectRoute(id: string) { return `/projects/${encodeURIComponen
 /** Mã dự án của trang /projects/<mã>; null ở trang danh sách dự án và mọi trang khác. */
 export function projectId(pathname: string): string | null {
   return matchPath(PROJECT_PATTERN, pathname)?.params.projectId ?? null;
+}
+
+/** Mỗi thẻ của Thư viện một đường dẫn; khớp _APP_PATH trong backend/core/static_files.py. */
+export function libraryRoute(tab: LibraryTab) { return tab === 'recent' ? VIEW_PATHS.library : `${VIEW_PATHS.library}/${tab}`; }
+
+export function libraryTab(pathname: string): LibraryTab | null {
+  const tab = matchPath('/library/:tab?', pathname)?.params.tab;
+  if (tab === undefined) return matchPath('/library', pathname) ? 'recent' : null;
+  return tab === 'chats' || tab === 'archived' || tab === 'documents' || tab === 'images' ? tab : null;
 }
 
 export function imageRoute(rootId: string, imageId: string) {
@@ -128,6 +138,7 @@ export function appView(pathname: string): AppView {
   if (matchPath('/companion', pathname) || companionSettingsPage(pathname)) return 'companion';
   if (matchPath('/imagine', pathname) || imageMatch(pathname)) return 'imagine';
   if (matchPath('/projects', pathname) || projectId(pathname)) return 'projects';
+  if (libraryTab(pathname)) return 'library';
   if (matchPath('/admin', pathname)) return 'admin';
   return 'chat';
 }

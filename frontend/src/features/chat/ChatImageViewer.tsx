@@ -17,8 +17,10 @@ function ViewerIcon({ name }: { name: 'image' | 'download' | 'close' | 'previous
   </svg>;
 }
 
-export default function ChatImageViewer({ images, index, onIndexChange, onClose }: {
+export default function ChatImageViewer({ images, index, onIndexChange, onClose, action }: {
   images: ChatAttachment[]; index: number; onIndexChange: (index: number) => void; onClose: () => void;
+  /** Nút thêm của nơi mở ảnh, như "Mở cuộc trò chuyện" ở Thư viện. */
+  action?: { label: string; run: () => void };
 }) {
   const file = images[index];
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -147,6 +149,7 @@ export default function ChatImageViewer({ images, index, onIndexChange, onClose 
         {images.length > 1 && <small>{index + 1}/{images.length}</small>}
       </div>
       <div className="chat-image-controls">
+        {action && <button type="button" className="chat-image-action" onClick={action.run}>{action.label}</button>}
         <ImageZoomMenu scale={view.scale} fit={view.fit} disabled={!ready} onZoom={zoom} onFit={fit} />
         <a className="chat-image-control" href={file.url} download={file.name} data-tip aria-label="Tải ảnh xuống"><ViewerIcon name="download" /></a>
         <button type="button" className="chat-image-control" data-tip aria-label="Đóng ảnh" onClick={onClose}><ViewerIcon name="close" /></button>

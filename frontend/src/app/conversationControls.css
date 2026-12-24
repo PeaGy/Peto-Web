@@ -17,11 +17,11 @@
 /* Nút ⋯ hiện thì chữ lùi lại nhường chỗ, biểu tượng dự án tạm ẩn. Hàng đang mở luôn có nút ⋯. */
 .conv:is(:focus-within,.active) .conv-hover-actions { opacity:1; pointer-events:auto; }
 .conv:is(:focus-within,.active) .conv-open { padding-right:34px; }
-.conv:is(:focus-within,.active) .folder-icon { display:none; }
+.conv:is(:focus-within,.active) :is(.folder-icon,.conv-media) { display:none; }
 @media (hover: hover) and (pointer: fine) {
   .conv:hover .conv-hover-actions { opacity:1; pointer-events:auto; }
   .conv:hover .conv-open { padding-right:34px; }
-  .conv:hover .folder-icon { display:none; }
+  .conv:hover :is(.folder-icon,.conv-media) { display:none; }
   .conv-hover-actions button:hover { background:var(--row-on); }
 }
 /* Nền, viền, bóng và mục lấy từ .popup-menu (shared/ui/menu.css). */
@@ -48,7 +48,7 @@
 .history-result:focus-visible { background:var(--panel-2); }
 @media (hover: hover) and (pointer: fine) { .history-result:hover { background:var(--panel-2); } }
 .history-result span:last-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-@media (hover:none), (pointer:coarse) { .user-message-actions,.conv-hover-actions { opacity:1; pointer-events:auto; } .conv .conv-open { padding-right:44px; } .conv .folder-icon { display:none; } .user-message-actions button,.conv-hover-actions button { width:36px; height:36px; } }
+@media (hover:none), (pointer:coarse) { .user-message-actions,.conv-hover-actions { opacity:1; pointer-events:auto; } .conv .conv-open { padding-right:44px; } .conv .folder-icon { display:none; } .conv .conv-media { display:block; } .user-message-actions button,.conv-hover-actions button { width:36px; height:36px; } }
 @media (max-width:720px) {
   .conv-hover-actions { opacity:1; pointer-events:auto; }
   .conv .conv-open { padding-right:44px; }

@@ -5,7 +5,7 @@ import type { AccountMenuPlace } from './AccountMenu';
 import type { AppView } from './preferences';
 import { AccountAvatar } from './accountUi';
 import SidebarHistory, { type SidebarHistoryProps } from './SidebarHistory';
-import { CloseIcon, CompanionIcon, ImageIcon, PlusIcon, SearchIcon, SidebarIcon } from './navigationIcons';
+import { CloseIcon, CompanionIcon, ImageIcon, LibraryIcon, PlusIcon, SearchIcon, SidebarIcon } from './navigationIcons';
 import { FolderIcon } from '../features/projects/FolderIcon';
 import { PlayerIcon } from '../shared/ui/PlayerIcon';
 
@@ -59,6 +59,9 @@ export default function Sidebar({
             </button>
             <button type="button" className={item(view === 'projects')} aria-current={view === 'projects' ? 'page' : undefined} onClick={() => go('projects')}>
               <FolderIcon /><span>Dự án</span>
+            </button>
+            <button type="button" className={item(view === 'library')} aria-current={view === 'library' ? 'page' : undefined} onClick={() => go('library')}>
+              <LibraryIcon /><span>Thư viện</span>
             </button>
             <button type="button" className={item(view === 'imagine')} aria-current={view === 'imagine' ? 'page' : undefined}
               onClick={() => go('imagine')} onPointerEnter={preloadImagine} onFocus={preloadImagine}>

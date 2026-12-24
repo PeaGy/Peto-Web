@@ -4,5 +4,7 @@
 @media (pointer: coarse) {
   .dismiss-error, .composer-plus, .effort-trigger, .dictation-mic, .dictation-action, .dictation-more, .studio-chip, .studio-options-toggle { min-height: 44px; min-width: 44px; }
   .effort-option { min-height: 44px; }
+  .lib-tabs button, .lib-filter, .lib-create { min-height: 44px; }
+  .lib-create { min-width: 44px; }
 }
 

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from 'react';
 import { UnauthorizedError, listConversations, type Conversation } from '../shared/api/api';
 
-// Danh sách hội thoại ở thanh bên (kể cả các cuộc trong dự án, từ 25/12/2026): tải, tải thêm, và hỏi lại tiêu đề lúc Peto đang đặt tên.
+// Danh sách hội thoại ở thanh bên (kể cả các cuộc trong dự án, từ 25/12/2026): tải, và hỏi lại tiêu đề lúc Peto đang đặt tên.
 // Tách khỏi App.tsx (G3.3, 13/11/2026); thân các hàm giữ nguyên.
 
 // Tải danh sách hội thoại hỏng thì thử lại một lần sau chừng này mili giây rồi mới báo. Ngày 21/10/2026 một lần tải sau
@@ -12,18 +12,14 @@ const LIST_RETRY_MS = 2000;
 /** Trạng thái danh sách. `resetList` dùng khi phiên đăng nhập hết hạn. */
 export function useConversationList() {
   const [conversations, setConversations] = useState<Conversation[]>([]);
-  const [hasMore, setHasMore] = useState(false);
   const [loadingList, setLoadingList] = useState(true);
   const listVersion = useRef(0);
-  const listCount = useRef(50);
   const resetList = useCallback(() => {
     listVersion.current += 1;
     setConversations([]);
     setLoadingList(true);
-    setHasMore(false);
-    listCount.current = 50;
   }, []);
-  return { conversations, setConversations, hasMore, loadingList, listCount, listVersion, setHasMore, setLoadingList, resetList };
+  return { conversations, setConversations, loadingList, listVersion, setLoadingList, resetList };
 }
 
 type ListState = ReturnType<typeof useConversationList>;
@@ -35,24 +31,14 @@ export function useRefreshConversations(list: ListState, options: {
   activeProjectRef: RefObject<string | null>;
   setError: Dispatch<SetStateAction<string | null>>;
 }) {
-  const { listVersion, listCount, setConversations, setHasMore, setLoadingList } = list;
+  const { listVersion, setConversations, setLoadingList } = list;
   const { handleUnauthorized, refreshProjects, refreshProjectChats, activeProjectRef, setError } = options;
   const refreshConversations = useCallback(async () => {
     const version = ++listVersion.current;
     setLoadingList(true);
     try {
-      const load = async () => {
-        const all: Conversation[] = [];
-        let more = true;
-        while (more && all.length < listCount.current) {
-          const page = await listConversations(all.length, 50);
-          if (version !== listVersion.current) return null;
-          all.push(...page.conversations);
-          more = page.has_more;
-          if (!page.conversations.length) break;
-        }
-        return { all, more };
-      };
+      // 50 cuộc gần nhất; cuộc cũ hơn xem ở Thư viện ("Xem tất cả").
+      const load = async () => (await listConversations(0, 50)).conversations;
       let loaded;
       try {
         loaded = await load();
@@ -63,9 +49,8 @@ export function useRefreshConversations(list: ListState, options: {
         if (version !== listVersion.current) return;
         loaded = await load();
       }
-      if (!loaded) return;
-      setConversations(loaded.all);
-      setHasMore(loaded.more);
+      if (version !== listVersion.current) return;
+      setConversations(loaded);
       // Lần tải trước hỏng nhưng lần này được: tắt banner của chính lỗi đó, không đụng lỗi khác.
       setError(previous => previous === LIST_ERROR ? null : previous);
       void refreshProjects();

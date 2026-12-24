@@ -36,5 +36,6 @@ export function FilterIcon() { return <svg width="17" height="17" viewBox="0 0 2
 export function CheckIcon() { return <svg width="15" height="15" viewBox="0 0 24 24" {...LINE} strokeWidth={2.2} aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>; }
 
 export function PinIcon() { return <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden="true"><path className="pin-head" d="m14 3 7 7-4 1-4 5-5-5 5-4z"/><path d="m10.5 13.5-7 7"/></svg>; }
+export function LibraryIcon() { return <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="4" width="4.8" height="16" rx="1.2"/><rect x="7.8" y="4" width="4.8" height="16" rx="1.2"/><path d="m14.4 5.4 3.1-.8a1.1 1.1 0 0 1 1.3.8l3 11.9a1.1 1.1 0 0 1-.8 1.3l-2.6.7a1.1 1.1 0 0 1-1.3-.8L13.8 6.6a1 1 0 0 1 .6-1.2Z"/></svg>; }
 export function SearchIcon() { return <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>; }
 

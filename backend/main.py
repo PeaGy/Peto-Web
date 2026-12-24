@@ -33,6 +33,7 @@ from features.chat import api as chat_api
 from features.chat import sharing as chat_sharing
 from features.companion import api as companion_api
 from features.projects import api as project_api
+from features.library import api as library_api
 from features.connectors import api as connector_api
 from features.admin import api as admin_api
 from features.usage import api as usage_api
@@ -79,6 +80,7 @@ app.include_router(docs_api.router)
 app.include_router(chat_api.router)
 app.include_router(chat_sharing.router)
 app.include_router(project_api.router)
+app.include_router(library_api.router)
 app.include_router(connector_api.router)
 app.include_router(companion_api.router)
 app.include_router(admin_api.router)

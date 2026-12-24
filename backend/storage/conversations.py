@@ -21,6 +21,21 @@ SHOWN_TITLE = f"""COALESCE(NULLIF(c.title, ''), (
        AND v.version = (SELECT MAX(version) FROM chat_document_versions WHERE document_id = d.id)
      ORDER BY d.created_at LIMIT 1), '')"""
 
+# Mỗi nhóm phiên bản chỉ hiện bản sửa gần nhất (danh sách ở thanh bên và Thư viện). Đặt sau điều kiện chọn ``c``.
+LATEST_VERSION = """(c.branch_group = '' OR NOT EXISTS (
+                 SELECT 1 FROM conversations n
+                  WHERE n.owner = c.owner AND n.mode = 'chat' AND n.archived = c.archived
+                    AND n.branch_group = c.branch_group
+                    AND (n.updated_at > c.updated_at OR (n.updated_at = c.updated_at AND n.id > c.id))))"""
+
+
+async def register_search(db) -> None:
+    """Hàm SQL ``search_fold``: bỏ dấu và chữ hoa để tìm "do an" ra "Đồ án"."""
+    def fold(value):
+        return ''.join(c for c in unicodedata.normalize('NFD', value.casefold().replace('đ', 'd')) if unicodedata.category(c) != 'Mn')
+    await db.create_function('search_fold', 1, fold, deterministic=True)
+
+
 async def create_conversation(owner: str, title: str = "", mode: str = "chat", persona: str = "assistant", project_id: str | None = None,
                               card_id: str | None = None) -> str:
     """``card_id``: thẻ nhân vật của mạch Companion (storage/cards.py); mạch giữ thẻ đó dù sau này đổi thẻ đang dùng."""
@@ -63,12 +78,12 @@ async def conversation_settings(owner: str, conversation_id: str) -> dict | None
     của owner."""
     async with db_connection.connect() as db:
         cursor = await db.execute(
-            "SELECT mode, persona, project_id, archived, model, effort, card_id FROM conversations WHERE id = ? AND owner = ?",
+            f"SELECT mode, persona, project_id, archived, model, effort, card_id, {SHOWN_TITLE}, pinned FROM conversations c WHERE id = ? AND owner = ?",
             (conversation_id, owner),
         )
         row = await cursor.fetchone()
         return {"mode": row[0], "persona": row[1], "project_id": row[2], "archived": bool(row[3]), "model": row[4], "effort": row[5],
-                "card_id": row[6]} if row else None
+                "card_id": row[6], "title": row[7], "pinned": bool(row[8])} if row else None
 
 
 async def set_chat_selection(owner: str, conversation_id: str, model: str, effort: str) -> None:
@@ -112,18 +127,20 @@ async def list_conversations(owner: str, limit: int = 50, offset: int = 0, query
     """Hội thoại của tab Trò chuyện; mạch Companion không hiện ở thanh bên.
 
     Mỗi nhóm phiên bản chỉ hiện một dòng như ChatGPT và Claude: bản sửa gần nhất (22/11/2026: bấm "Thử lại" ba lần thành
-    ba dòng trùng tên). ``version_ids`` là mã mọi bản cùng trạng thái lưu trữ, để trang biết bản đang mở thuộc dòng nào.
+    ba dòng trùng tên). ``media``: cuộc có tài liệu hay tệp là "document", chỉ có ảnh là "image".
+    ``version_ids`` là mã mọi bản cùng trạng thái lưu trữ, để trang biết bản đang mở thuộc dòng nào.
     """
     async with db_connection.connect() as db:
         db.row_factory = aiosqlite.Row
-        def fold(value):
-            return ''.join(c for c in unicodedata.normalize('NFD', value.casefold().replace('đ', 'd')) if unicodedata.category(c) != 'Mn')
-        await db.create_function('search_fold', 1, fold, deterministic=True)
+        await register_search(db)
         cursor = await db.execute(
             f"""
             SELECT c.id, {SHOWN_TITLE} AS title, c.created_at, c.updated_at, c.persona, c.title_state, c.title_attempts, c.pinned, c.project_id, c.archived,
                    (SELECT COUNT(*) FROM messages m
                      WHERE m.conversation_id = c.id) AS message_count,
+                   CASE WHEN EXISTS (SELECT 1 FROM chat_documents d WHERE d.owner = c.owner AND d.conversation_id = c.id)
+                          OR EXISTS (SELECT 1 FROM attachments f WHERE f.conversation_id = c.id AND f.kind <> 'image') THEN 'document'
+                        WHEN EXISTS (SELECT 1 FROM attachments f WHERE f.conversation_id = c.id) THEN 'image' END AS media,
                    CASE WHEN c.branch_group = '' THEN c.id ELSE (
                      SELECT group_concat(v.id) FROM conversations v
                       WHERE v.owner = c.owner AND v.mode = 'chat' AND v.archived = c.archived
@@ -131,11 +148,7 @@ async def list_conversations(owner: str, limit: int = 50, offset: int = 0, query
               FROM conversations c
              WHERE c.owner = ? AND c.mode = 'chat' AND c.archived = ?
                AND (? IS NULL OR c.project_id=?) AND (?=0 OR c.project_id IS NULL)
-               AND (c.branch_group = '' OR NOT EXISTS (
-                 SELECT 1 FROM conversations n
-                  WHERE n.owner = c.owner AND n.mode = 'chat' AND n.archived = c.archived
-                    AND n.branch_group = c.branch_group
-                    AND (n.updated_at > c.updated_at OR (n.updated_at = c.updated_at AND n.id > c.id))))
+               AND {LATEST_VERSION}
                AND (? = '' OR instr(search_fold({SHOWN_TITLE}), search_fold(?)) > 0 OR EXISTS (
                  SELECT 1 FROM messages s WHERE s.conversation_id=c.id AND instr(search_fold(s.content), search_fold(?)) > 0))
              ORDER BY c.pinned DESC, c.updated_at DESC, c.id DESC

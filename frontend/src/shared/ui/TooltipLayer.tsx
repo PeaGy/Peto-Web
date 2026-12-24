@@ -44,9 +44,10 @@ function readTip(target: HTMLElement, instant: boolean): Tip | null {
   return { target, text, note, kbd, side: side && SIDES.includes(side) ? side : 'bottom', instant };
 }
 
-/** Nút bị tắt, đang mở menu của chính nó, hay nằm trong vùng inert thì không cần tooltip. */
+/** Nút bị tắt, đang mở menu của chính nó, hay nằm trong vùng inert thì không cần tooltip. Đang kéo một cuộc trò chuyện để ghim
+ * (useConversationDrag) thì các hàng bên dưới cũng không hiện thẻ tên. */
 function usable(target: HTMLElement) {
-  return target.isConnected && !target.matches(':disabled, [aria-haspopup]:not([aria-haspopup="false"])[aria-expanded="true"]')
+  return target.isConnected && !document.documentElement.classList.contains('conversation-dragging') && !target.matches(':disabled, [aria-haspopup]:not([aria-haspopup="false"])[aria-expanded="true"]')
     && !target.closest('[inert]') && getComputedStyle(target).visibility !== 'hidden';
 }
 
