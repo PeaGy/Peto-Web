@@ -36,6 +36,11 @@ WEB_FETCH_TOOL = {"type": "web_fetch_20250910", "name": "web_fetch", "max_uses":
 # đổi việc suy nghĩ, chữ ký hay tiền; cần header beta này, thiếu thì API trả 400.
 TITLES_HEADERS = {"anthropic-beta": "thinking-display-titles-2026-12-01"}
 
+# Claude từ đời 4.6 trả 400 khi tin cuối là của trợ lý. Lượt đặt tên gửi nguyên các lượt đầu, kết thúc bằng câu trả lời của
+# Peto, nên cuộc trò chuyện dùng Haiku không bao giờ có tên (thấy 24/12/2026, log có từ 23/11). Thêm một tin nhờ làm theo
+# system prompt; chỉ chạm vào yêu cầu vốn chắc chắn bị từ chối.
+CLOSING_REQUEST = "Now follow the system instructions for the conversation above."
+
 
 def _citation(value: dict) -> dict | None:
     if value.get("type") == "web_search_result_location" and value.get("url"):
@@ -313,6 +318,8 @@ class ClaudeClient:
             messages = build_messages(items, kwargs["model"], replay_thinking=web_request_context.get() is None)
             if self.cache_history == "always" or _in_tool_loop(messages):
                 mark_history(messages)
+        if messages and messages[-1]["role"] == "assistant":
+            messages.append({"role": "user", "content": [{"type": "text", "text": CLOSING_REQUEST}]})
         request = {"model": kwargs["model"], "system": system,
                    "messages": messages,
                    "max_tokens": kwargs["max_output_tokens"]}

@@ -559,3 +559,27 @@ async def test_other_bad_requests_are_not_sent_again(monkeypatch):
         with pytest.raises(ProviderError):
             await chat_chunks(monkeypatch, claude.ClaudeClient(sdk))
     assert len(calls) == 1
+
+
+async def test_haiku_names_a_chat_whose_last_message_is_the_reply(monkeypatch):
+    """Claude mới từ chối yêu cầu kết thúc bằng tin của trợ lý, mà lượt đặt tên gửi cả câu trả lời của Peto."""
+    from features.chat import titles
+
+    sdk, calls, _ = sdk_with_responses(message_events([{"type": "text", "text": "Giảm giá liên tiếp"}]))
+    monkeypatch.setattr(config, "ANTHROPIC_API_KEY", "khoa-gia")
+    monkeypatch.setattr(ai, "AI_PROVIDER", "xai")
+    monkeypatch.setattr(ai, "_instances", {})
+    ai.get_provider("haiku")._client = claude.ClaudeClient(sdk)
+    async with sdk:
+        title = await titles.suggest_title("Giảm 20% rồi 15%?", model="haiku", context=[
+            ChatMessage("user", "Giảm 20% rồi 15%?"), ChatMessage("assistant", "Tổng cộng giảm 32%.")])
+    assert title == "Giảm giá liên tiếp"
+    assert [(message["role"], message["content"][0]["text"]) for message in calls[0]["messages"]] == [
+        ("user", "Giảm 20% rồi 15%?"), ("assistant", "Tổng cộng giảm 32%."), ("user", claude.CLOSING_REQUEST)]
+
+
+async def test_a_question_goes_to_claude_without_an_extra_message(monkeypatch):
+    sdk, calls, _ = sdk_with_responses(message_events([TEXT]))
+    async with sdk:
+        await chat_chunks(monkeypatch, claude.ClaudeClient(sdk))
+    assert [message["role"] for message in calls[0]["messages"]] == ["user"]
