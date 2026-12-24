@@ -444,6 +444,8 @@ Second package of the sidebar work, after the owner's "Như Claude" choice. Beha
 - Bug found on the live site and fixed: the name card of another row appeared while dragging a chat to pin it.
 - First version listed only the newest branch's documents. Reading `fork()` showed that a document made in an older branch
   would vanish from the page, hence the grouping by creation time.
+- On phones the viewer's "Mở cuộc trò chuyện" button was centred with `transform`, which the pressed state in
+  `interactions.css` replaces, so it jumped away from the finger and the tap missed. Never place a button with `transform`.
 - Not built: deleting or renaming a document from the page (open it first), and previews of spreadsheets, uploaded files and
   edited Word files, which show an icon.
 

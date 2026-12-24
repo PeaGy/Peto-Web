@@ -83,6 +83,18 @@ test('đi qua các thẻ, tìm, và mở một trang viết ở đúng cuộc tr
   await expect(page).toHaveURL(/\/library\/documents$/);
 });
 
+test('từ ảnh đang xem sang đúng cuộc trò chuyện', async ({ page }) => {
+  await libraryFixture(page);
+  await page.goto('/library/images');
+  await page.locator('.lib-picture').first().click();
+  const viewer = page.getByRole('dialog', { name: 'Xem ảnh đính kèm' });
+  await expect(viewer.locator('.chat-image-stage.ready')).toBeVisible();
+  await viewer.getByRole('button', { name: 'Mở cuộc trò chuyện' }).click();
+  await expect(page).toHaveURL(/\/chat\/A$/);
+  await expect(viewer).toHaveCount(0);
+  await expect(page.getByText('Giúp tôi so sánh giá')).toBeVisible();
+});
+
 test('cuộc đã lưu trữ: lọc rồi khôi phục từ menu', async ({ page }) => {
   const state = await libraryFixture(page);
   await page.goto('/library/chats');

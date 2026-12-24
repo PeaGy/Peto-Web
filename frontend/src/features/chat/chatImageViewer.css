@@ -118,6 +118,7 @@
 @media (max-width: 720px) {
   .chat-image-toolbar { gap: 8px; }
   .chat-image-title > svg { display: none; }
-  /* Thanh trên không đủ chỗ cho nút có chữ: đặt nó ở giữa mép dưới. */
-  .chat-image-action { position: absolute; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); left: 50%; z-index: 1; transform: translateX(-50%); }
+  /* Thanh trên không đủ chỗ cho nút có chữ: đặt nó ở giữa mép dưới. Căn bằng margin, không bằng transform: lúc đang bấm,
+     interactions.css đổi transform của mọi nút, nút sẽ nhảy khỏi ngón tay. */
+  .chat-image-action { position: absolute; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); right: 0; left: 0; z-index: 1; width: fit-content; margin: 0 auto; }
 }
