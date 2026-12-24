@@ -17,6 +17,7 @@ import DocumentView, { DocumentFormatIcon, documentFilename } from '../documents
 import NewTabView, { WRITE_FOR_ME } from './NewTabView';
 import { UnauthorizedError } from '../../shared/api/api';
 import { activeTab, type DocumentTab, type PanelState, type PanelTab } from './panelTabs';
+import { PageAskBox, type PageAsking } from './PageAskBox';
 import { MIN_PANEL_WIDTH, usePanelResize } from './usePanelResize';
 import type { RightPanelActions } from './useRightPanel';
 import './rightPanel.css';
@@ -57,13 +58,15 @@ function useNarrow() {
 
 /** Khung bên phải của Trò chuyện, theo khung của Claude: các thẻ ở trên, nội dung một thẻ ở dưới, kéo mép trái để đổi độ
  * rộng. Màn từ 1100px trở xuống thì khung phủ kín, riêng Nguồn vẫn là bảng trồi lên từ đáy như trước. */
-export default function RightPanel({ panel: live, actions, visible, conversationId, projectId = null, refreshKey, diagrams, sourcesOf, onCloseSources, onStart, onConversation, onDocumentsChanged, onUnauthorized }: {
+export default function RightPanel({ panel: live, actions, visible, conversationId, projectId = null, refreshKey, diagrams, sourcesOf, onCloseSources, onStart, asking: ask, onConversation, onDocumentsChanged, onUnauthorized }: {
   panel: PanelState; actions: RightPanelActions;
   /** Tab Trò chuyện đang hiện. */
   visible: boolean; conversationId: string | null; projectId?: string | null; refreshKey: number; diagrams: string[];
   sourcesOf: (index: number) => { sources?: WebSource[]; web?: WebActivity } | null;
   onCloseSources: () => void;
   onStart?: (text: string) => void;
+  /** "Hỏi Peto" về trang đang mở; không có thì hội thoại chỉ còn để xem. */
+  asking?: PageAsking;
   /** Trang trống vừa lưu lần đầu khi chưa có hội thoại: máy chủ đã tạo hội thoại này. */
   onConversation?: (id: string) => void;
   /** Tên hay danh sách tài liệu vừa đổi: cuộc trò chuyện chưa có tin nhắn được gọi bằng tên tài liệu. */
@@ -91,6 +94,13 @@ export default function RightPanel({ panel: live, actions, visible, conversation
   const panel = closing ? last.current : live;
   const active = activeTab(panel);
   const sourcesOnly = panel.tabs.length > 0 && panel.tabs.every(tab => tab.kind === 'sources');
+  // Màn hẹp: hỏi ngay trong trang. ``turn`` là trang có lượt vừa gửi từ đây; Peto để gợi ý lên trang rồi thì ô hỏi tự đi.
+  const [turn, setTurn] = useState<string | null>(null);
+  const page = narrow && active?.kind === 'document' ? active.id : null;
+  const askHere = Boolean(ask && page && (ask.quote?.page.id === page || turn === page && (ask.busy || ask.suggested !== page && !(ask.reply?.stopped && !ask.reply.content))));
+  // Lượt xong với gợi ý trên trang, hay khung đã đóng: ô này hết việc, đừng hiện lượt gửi từ ô nhắn sau đó.
+  const settled = !open || Boolean(turn && !ask?.busy && ask?.suggested === turn);
+  useEffect(() => { if (settled) setTurn(null); }, [settled]);
   const { width, now, handleProps } = usePanelResize(sourcesOnly ? 'sources' : 'files');
 
   useEffect(() => {
@@ -168,13 +178,14 @@ export default function RightPanel({ panel: live, actions, visible, conversation
       onVersion={version => actions.updateDocument(tab.key, { version })}
       onInfo={item => actions.updateDocument(tab.key, { title: item.title, format: item.format, style: item.style })}
       onCreated={item => { actions.updateDocument(tab.key, { id: item.id }); if (!conversationId) onConversation?.(item.conversation_id); }}
-      onTitled={onDocumentsChanged} onAskPeto={onStart && (() => { actions.closeTab(tab.key); start(WRITE_FOR_ME); })} onUnauthorized={onUnauthorized} />;
+      onTitled={onDocumentsChanged} onAskPeto={onStart && (() => { actions.closeTab(tab.key); start(WRITE_FOR_ME); })}
+      onAsk={ask && (quote => { setTurn(null); if (!narrow && panel.expanded) actions.expand(); ask.onAsk(quote); })} askingId={ask?.quote?.page.id} onUnauthorized={onUnauthorized} />;
   }
 
   return <>
     {sheet && <SourcesPanel key={sheet.index} {...sourcesOf(sheet.index)} onClose={onCloseSources} />}
     <dialog ref={element} id="right-panel" tabIndex={-1} role={narrow ? 'dialog' : 'complementary'} aria-label="Khung bên phải" aria-modal={narrow && open ? true : undefined}
-      className={`right-panel${closing ? ' closing' : ''}${sourcesOnly ? ' sources-only' : ''}`}
+      className={`right-panel${closing ? ' closing' : ''}${sourcesOnly ? ' sources-only' : ''}${askHere ? ' asking-page' : ''}`}
       style={width ? { ['--panel-width' as string]: `${width}px` } : undefined}
       onCancel={event => { event.preventDefault(); actions.close(); }}
       onKeyDown={event => { if (!narrow && event.key === 'Escape' && !event.defaultPrevented) { event.preventDefault(); actions.close(); } }}>
@@ -215,6 +226,8 @@ export default function RightPanel({ panel: live, actions, visible, conversation
           {content(tab, mounted && tab.key === active?.key)}
         </div>)}
       </div>
+      {ask && askHere && <PageAskBox asking={ask} sent={turn === page} onSend={() => { setTurn(page); ask.onSubmit(); }} onDone={() => setTurn(null)}
+        onOpenChat={() => { setTurn(null); actions.close(); }} onOpenDocument={actions.openDocument} />}
       {!narrow && !panel.expanded && <div {...handleProps} className="panel-resize-handle" role="separator" aria-orientation="vertical" aria-label="Đổi độ rộng khung bên phải"
         aria-valuemin={MIN_PANEL_WIDTH} aria-valuemax={now?.max} aria-valuenow={now?.value ?? width ?? undefined} tabIndex={0} />}
     </dialog>

@@ -21,7 +21,7 @@ export function drawMath(target: HTMLElement, latex: string, display: boolean) {
 }
 const plus = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
 
-class MathView implements NodeView {
+export class MathView implements NodeView {
   dom: HTMLElement;
   constructor(private node: Node) {
     this.dom = document.createElement(node.isInline ? 'span' : 'div');
@@ -32,7 +32,7 @@ class MathView implements NodeView {
   update(node: Node) { if (node.type !== this.node.type) return false; if (node.attrs.latex !== this.node.attrs.latex) { this.node = node; this.draw(); } this.node = node; return true; }
   ignoreMutation() { return true; }
 }
-class FigureView implements NodeView {
+export class FigureView implements NodeView {
   dom = document.createElement('figure');
   private stop: () => void;
   constructor(private node: Node, private images: ChatImages) { this.dom.className = 'page-figure'; this.stop = images.watch(() => this.draw()); this.draw(); }
@@ -52,7 +52,7 @@ class FigureView implements NodeView {
   ignoreMutation() { return true; }
   destroy() { this.stop(); }
 }
-class TocView implements NodeView {
+export class TocView implements NodeView {
   dom = document.createElement('div');
   constructor() { this.dom.className = 'page-toc'; this.dom.textContent = 'Mục lục. Peto tự điền các đề mục và số trang khi tải Word hoặc PDF.'; }
   ignoreMutation() { return true; }

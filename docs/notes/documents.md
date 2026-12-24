@@ -309,6 +309,31 @@ A written document (Word or PDF by Peto, or a blank page of the user) opens in t
   bottom bar, which scrolls sideways and stays above the keyboard.
 - Left out by agreement: comments, sharing, suggesting mode, text colour, line spacing, paragraph alignment, emoji.
 
+### Asking Peto about the page ("Hỏi Peto")
+
+The button at the end of the bottom bar and of the selection bubble puts the selected passage, or the whole document when
+nothing is selected, into the composer as a quote (2026-12-24).
+- **The quote** (`storage/chat_quotes.py`, `chatDrafts.PageQuote`) is `{message_id: null, text, page: {id, title, markdown,
+  before, after, inline}}`, up to 8,000 characters. `inline` means part of one paragraph; anything wider is taken as whole
+  blocks, whole list items or the whole table (`askedPart` in `pageSuggest.ts`). `before`/`after` are up to 80 characters
+  around it, to tell equal passages apart. The page is saved first, because Peto reads it from the server.
+- **What Peto gets** (`features/documents/page_ask.py`): the page's Markdown is attached to the latest user message only when
+  this turn or the user turn before it asked about a page, or suggestions are pending. The tool `suggest_page_edit` stays
+  available for the rest of a chat that has asked about a page. Tools, instructions and old history are unchanged otherwise.
+- **`suggest_page_edit` never edits the document.** Each edit replaces the selection, whole blocks quoted word for word, a
+  pending suggestion ("G1") or adds at the end; an empty replacement removes the part. Rows live in `page_suggestions`
+  (at most 40 pending per page), so they survive a reload and show on other devices.
+- **On the page** (`pageSuggest.ts`, a ProseMirror plugin) the old text is struck through and the new text follows with "Nhận"
+  and "Bỏ". These are decorations: a suggestion is never part of the saved content. Its place follows edits; if the passage is
+  gone, a notice offers to copy or drop the new version. "Nhận" is one undo step and goes through the normal autosave, then
+  `POST /api/documents/{id}/suggestions` records it. If that request fails the page keeps the decision and sends it again.
+- **1100px and below** the panel covers the composer, so the question is asked in a box under the page
+  (`features/panel/PageAskBox.tsx`). It edits the same draft as the composer. It shows progress, then goes away when Peto left
+  a suggestion on that page, or shows the answer with "Xem trong trò chuyện".
+- The quote on a sent message opens the document.
+- Mock provider: `__goiy__` rewrites the selection (or adds at the end), `__goiy__:ngan` rewrites G1, `__goiy__:khoi` replaces
+  the first non-heading block.
+
 ### Diagrams in chat (Mermaid)
 
 The second step of the document roadmap. On 2026-09-30 the owner picked "Thẻ bên phải" from mockups: a ```mermaid block
@@ -616,6 +641,17 @@ chat answer into Word, which broke overlines into "xˉ".
 - **Tests:** `backend/tests/test_word_edit.py`, frontend `DocumentArtifactCard.test.tsx` and `RightPanel.test.tsx`.
 
 # Dated log (newest first)
+
+## Asking Peto about a passage on the page (2026-12-24, branch `ask-peto`)
+
+Third and last package of the "Như Claude" right panel. claude.ai sends the user back to the chat on "Ask Claude" and needs
+the request typed there; the owner wanted narrow screens to stay on the page. Current behaviour is in "Asking Peto about the
+page" above.
+- New table `page_suggestions`, `GET`/`POST /api/documents/{id}/suggestions`, chat event `page_suggestion`.
+- Found while trying it: after "Nhận" the keyboard focus was lost, so Ctrl+Z did nothing (focus now returns to the page, except
+  on touch screens, where it would open the keyboard); removing half a sentence left two spaces.
+- Only the mock provider was used; no real model has called the tool yet (`unverified.md`).
+- Tests: `test_page_ask.py`, `pageSuggest`, `PageTab`, `quotedFollowup`, `chatDrafts`, `browser-tests/document-page.spec.ts`.
 
 ## Chats that hold only a page can be found again (2026-12-23, branch `page-chat-title`)
 

@@ -83,6 +83,7 @@ interface ComposerProps {
   quote?: QuotedSource;
   onRemoveQuote?: () => void;
   onJumpQuote?: (messageId: number) => void;
+  onOpenPage?: (documentId: string) => void;
   /** Tin đã gửi, mới nhất trước, cho phím ↑ (sentHistory.ts). Là hàm vì chỉ cần tính lúc bấm phím. */
   sentTexts?: () => string[];
 }
@@ -98,7 +99,7 @@ export default function Composer({
   draft, onDraftChange, files, onAddFiles, onRemoveFile,
   streaming, stopping, canSend, onSubmit, onStop,
   effort, efforts, onEffortChange, webSearch, onToggleWeb, menuDisabled, research = false, onResearchChange,
-  model, models, onModelChange, formRef, boxRef, textareaRef, fileRef, contextKey, quote, onRemoveQuote, onJumpQuote, projectPicker, sentTexts,
+  model, models, onModelChange, formRef, boxRef, textareaRef, fileRef, contextKey, quote, onRemoveQuote, onJumpQuote, onOpenPage, projectPicker, sentTexts,
 }: ComposerProps) {
   const compact = useCompact();
   // Nháp gồm chữ đang gõ và các link đã dán (draftLinks.ts); ô chữ chỉ hiện phần chữ, link hiện thành thẻ.
@@ -144,7 +145,7 @@ export default function Composer({
       }}
     >
       <div className="composer" ref={boxRef}>
-        {quote && <QuoteExcerpt quote={quote} onJump={onJumpQuote} onRemove={onRemoveQuote} />}
+        {quote && <QuoteExcerpt quote={quote} onJump={onJumpQuote} onOpenPage={onOpenPage} onRemove={onRemoveQuote} />}
         {(files.length > 0 || links.length > 0) && (
           <AttachmentRail count={files.length + links.length}>
             {links.map((url) => (
@@ -187,7 +188,7 @@ export default function Composer({
           readOnly={Boolean(dictation.interim)}
           rows={1}
           className={listening ? 'dictation-listening' : undefined}
-          placeholder={listening ? (dictation.phase === 'starting' ? 'Đang mở micro…' : 'Đang nghe…') : 'Nhắn cho Peto…'}
+          placeholder={listening ? (dictation.phase === 'starting' ? 'Đang mở micro…' : 'Đang nghe…') : quote?.page ? `Nhờ Peto làm gì với ${quote.text ? 'đoạn này' : 'tài liệu này'}?` : 'Nhắn cho Peto…'}
           aria-label="Nhắn cho Peto"
           enterKeyHint="send"
           onChange={(event) => {

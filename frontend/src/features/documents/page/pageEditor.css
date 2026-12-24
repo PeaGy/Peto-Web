@@ -125,6 +125,29 @@ button.page-cover { cursor: pointer; transition: background-color 150ms ease; }
 .page-pictures button[aria-pressed="true"] { border-color: var(--accent); }
 .page-pictures img { display: block; width: 100%; height: 100%; object-fit: cover; }
 
+/* "Hỏi Peto" (24/12/2026): nút ở cuối thanh và bong bóng, đoạn đang hỏi được tô nhẹ, gợi ý của Peto nằm ngay tại chỗ. */
+:is(.page-bar, .page-bubble) .page-ask-peto { gap: 6px; padding: 0 12px; background: var(--panel-3); }
+.page-bar .page-ask-peto { position: sticky; right: 0; }
+.page-asked { background: color-mix(in srgb, var(--text) 13%, transparent); border-radius: 3px; }
+.page-doc { --page-del: color-mix(in srgb, var(--danger) 18%, transparent); --page-add: color-mix(in srgb, #2ea56b 24%, transparent); }
+.page-old { background: var(--page-del); text-decoration: line-through; text-decoration-thickness: 1px; border-radius: 3px; }
+:is(.page-math, .page-figure, .page-table).page-old { opacity: 0.55; } .page-old th { background: none; }
+.page-suggest { white-space: normal; animation: panel-fade 200ms ease-out; }
+div.page-suggest { margin: 4px 0 18px; }
+li.page-suggest { list-style: none; margin-left: -26px; }
+.page-doc > ul > .page-suggest > .page-new > ul { list-style: disc; }
+.page-old + .page-suggest.inline .page-new { margin-left: 4px; }
+.page-suggest .page-new { background: var(--page-add); border-radius: 3px; text-decoration: none; }
+.page-suggest div.page-new { padding: 8px 12px; border-radius: 10px; }
+.page-suggest div.page-new > :first-child { margin-top: 0; } .page-suggest div.page-new > :last-child { margin-bottom: 0; }
+.page-gone { color: var(--muted); font-size: 13.5px; }
+.page-suggest-actions { display: inline-flex; gap: 4px; margin: 6px 0; font-size: 13px; line-height: 1; vertical-align: middle; }
+.page-suggest-actions[hidden] { display: none; }
+.page-suggest.inline .page-suggest-actions, .page-gone + .page-suggest-actions { margin: 0 4px 0 8px; }
+.page-suggest-actions button { min-height: 30px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); color: var(--text); font: inherit; font-weight: 400; cursor: pointer; transition: transform 100ms ease-out; }
+.page-suggest-actions button.accept { border-color: transparent; background: var(--accent); color: var(--on-accent); }
+.page-suggest-actions button:active { transform: scale(0.96); }
+
 /* Lời báo dưới hàng công cụ: bản cũ, có bản mới, lỗi. */
 .page-word > p { margin: 14px 0 4px; color: var(--muted); font-size: 12px; text-align: center; }
 .page-word .artifact-page { aspect-ratio: 210 / 297; margin-bottom: 16px; }
@@ -149,6 +172,7 @@ button.page-cover { cursor: pointer; transition: background-color 150ms ease; }
 @media (pointer: coarse) {
   .page-bar-format { display: flex; }
   :is(.page-bar, .page-bubble) button { min-width: 40px; height: 40px; }
+  .page-suggest-actions button { min-height: 40px; padding: 0 16px; }
   .page-menu [role^="menuitem"], .page-menu [role="option"], .page-box form > button { min-height: 44px; }
   .page-table-add { width: 32px; height: 32px; }
   .page-table-add.row { bottom: -36px; } .page-table-add.column { display: none; }

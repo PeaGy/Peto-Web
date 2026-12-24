@@ -7,6 +7,7 @@ from shared.chat_history_tools import SCHEMA as HISTORY_SCHEMA
 from shared.past_chat_tools import SCHEMAS as PAST_CHAT_SCHEMAS
 from features.documents.tools import (SCHEMA as DOCUMENT_SCHEMA, PRESENTATION_SCHEMA, SPREADSHEET_SCHEMA,
                                       EDIT_SCHEMA, WORD_EDIT_SCHEMA)
+from features.documents.page_ask import SCHEMA as PAGE_SCHEMA
 from features.connectors.tools import SCHEMAS as GITHUB_SCHEMAS
 from features.companion import player_tools
 
@@ -57,6 +58,7 @@ def select(*, documents, files, history, github_state, github_reason, search_ena
         entry('create_files', [DOCUMENT_SCHEMA, PRESENTATION_SCHEMA, SPREADSHEET_SCHEMA], documents is not None),
         entry('edit_spreadsheet', [EDIT_SCHEMA], bool(documents and documents.workbooks)),
         entry('edit_document', [WORD_EDIT_SCHEMA], bool(documents and getattr(documents, 'word_files', None))),
+        entry('suggest_page_edit', [PAGE_SCHEMA], bool(documents and getattr(documents, 'page', None)), reason='no_open_page'),
         Capability('read_files', tuple(files.schemas()) if files and files.schemas() else (SEARCH_SCHEMA, READ_SCHEMA),
                    'available' if files and files.schemas() else 'unavailable',
                    'source_access_only' if files and files.schemas() else 'no_scoped_source',

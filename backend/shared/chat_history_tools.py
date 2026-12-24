@@ -80,7 +80,7 @@ class ChatHistory:
                                'files': [{'name': f['filename'][:250], 'kind': f['kind']} for f in files],
                                'artifacts': [{'name': a['filename'][:250]} for a in artifacts[:4]
                                              if isinstance(a, dict) and isinstance(a.get('filename'), str)]})
-                if row['role'] == 'user' and (quote := chat_quotes.normalize(row['quoted_source'])):
+                if row['role'] == 'user' and (quote := chat_quotes.brief(row['quoted_source'])):
                     result[-1]['quoted_source'] = quote
                 room -= len(text)
                 next_id, next_character = (row['id'], began + len(text)) if began + len(text) < row['total'] else (row['id'] + 1, 0)

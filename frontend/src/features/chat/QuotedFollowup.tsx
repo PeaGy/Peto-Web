@@ -1,13 +1,14 @@
 import { useEffect, useState, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import type { QuotedSource } from '../../shared/api/api';
-import type { DraftQuote } from './chatDrafts';
+import { safePageQuote, type DraftQuote } from './chatDrafts';
 import './quotedFollowup.css';
 
 export const MAX_QUOTE_CHARS = 2000;
 
 export function safeQuotedSource(value: unknown): QuotedSource | undefined {
   if (!value || typeof value !== 'object') return;
+  if ((value as Partial<QuotedSource>).page) return safePageQuote(value);
   const quote = value as Partial<QuotedSource>;
   if (typeof quote.text !== 'string' || !quote.text.trim() || quote.text.length > MAX_QUOTE_CHARS) return;
   if (quote.message_id !== null && (!Number.isSafeInteger(quote.message_id) || quote.message_id! <= 0)) return;
@@ -31,15 +32,18 @@ export function selectedQuote(container: HTMLElement, selection: Selection | nul
   return { quote: { message_id: id, text: text.slice(0, MAX_QUOTE_CHARS + 1) }, rect, tooLong: text.length > MAX_QUOTE_CHARS };
 }
 
-export function QuoteExcerpt({ quote: value, onJump, onRemove }: {
-  quote: QuotedSource; onJump?: (messageId: number) => void; onRemove?: () => void;
+export function QuoteExcerpt({ quote: value, onJump, onOpenPage, onRemove }: {
+  quote: QuotedSource; onJump?: (messageId: number) => void; onOpenPage?: (documentId: string) => void; onRemove?: () => void;
 }) {
   const quote = safeQuotedSource(value);
   if (!quote) return null;
+  const { page } = quote;
   const canJump = Boolean(quote.message_id && !quote.unavailable && onJump);
-  const text = <><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M5 5v14M9 7h10M9 12h8M9 17h6" /></svg><span>{quote.text}</span></>;
+  const text = <><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M5 5v14M9 7h10M9 12h8M9 17h6" /></svg><span>{page && <strong>{quote.text ? (onRemove ? 'Đoạn đang chọn' : 'Đoạn đã chọn') : 'Cả tài liệu'} · {page.title}</strong>}{quote.text}</span></>;
   return <div className="quoted-source">
-    {canJump ? <button type="button" className="quoted-source-jump" aria-label="Về tin nhắn được trích dẫn" title={quote.text}
+    {page ? (onOpenPage ? <button type="button" className="quoted-source-jump" aria-label={`Mở ${page.title} ở khung bên phải`} title={quote.text || page.title} onClick={() => onOpenPage(page.id)}>{text}</button>
+      : <div className="quoted-source-jump unavailable" title={quote.text || page.title}>{text}</div>)
+    : canJump ? <button type="button" className="quoted-source-jump" aria-label="Về tin nhắn được trích dẫn" title={quote.text}
       onClick={() => onJump?.(quote.message_id!)}>{text}</button>
       : <div className="quoted-source-jump unavailable" title={quote.unavailable ? 'Tin nhắn gốc không còn trong hội thoại này' : quote.text}>{text}</div>}
     {onRemove && <button type="button" className="quoted-source-remove" aria-label="Gỡ đoạn trích" onClick={onRemove}>

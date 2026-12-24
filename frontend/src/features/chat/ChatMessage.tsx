@@ -81,13 +81,13 @@ function UserMessageCopy({ text }: { text: string }) {
 }
 
 
-export const ChatMessage = memo(function ChatMessage({ message, live, writing, onPreview, onRetry, onRegenerate, variants, onJumpQuote, onOpenSources, sourceIndex = 0, sourcesExpanded, actionsDisabled, editor, researchLabel }: {
+export const ChatMessage = memo(function ChatMessage({ message, live, writing, onPreview, onRetry, onRegenerate, variants, onJumpQuote, onOpenPage, onOpenSources, sourceIndex = 0, sourcesExpanded, actionsDisabled, editor, researchLabel }: {
   message: Message; live: boolean; writing: boolean;
   /** Tin của người dùng mở một lượt Nghiên cứu sâu: nhãn xanh trước câu hỏi, như ChatGPT. */
   researchLabel?: boolean;
   actionsDisabled?: boolean; editor?: ReactNode; onRetry?: () => void;
   onRegenerate?: (messageId: number) => void; variants?: ResponseVariants;
-  onJumpQuote?: (messageId: number) => void;
+  onJumpQuote?: (messageId: number) => void; onOpenPage?: (documentId: string) => void;
   onOpenSources?: (index: number) => void; sourceIndex?: number; sourcesExpanded?: boolean;
   onPreview: (item: { id: string; version: number }) => void;
 }) {
@@ -155,7 +155,7 @@ export const ChatMessage = memo(function ChatMessage({ message, live, writing, o
               ) : message.role === "assistant" && message.work ? (
                 <WorkTimeline work={message.work} live={live} startedAt={message.workStartedAt} answering={Boolean(message.content)} />
               ) : null}
-              {user && message.quoted_source && <QuoteExcerpt quote={message.quoted_source} onJump={onJumpQuote} />}
+              {user && message.quoted_source && <QuoteExcerpt quote={message.quoted_source} onJump={onJumpQuote} onOpenPage={onOpenPage} />}
               {user && researchLabel && <div className="research-label"><ResearchIcon size={15} />Nghiên cứu sâu</div>}
               {editor || (reportArtifact ? <ResearchReport artifact={reportArtifact} onOpen={onPreview}>{content}</ResearchReport> : content)}
               {message.role === "assistant" && <WebSources sources={message.sources} web={message.work?.web}

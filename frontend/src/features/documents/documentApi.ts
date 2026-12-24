@@ -102,3 +102,7 @@ export function slideNotes(document: SavedDocument): string[] {
     return [];
   }
 }
+/** Gợi ý Peto để trên trang, còn chờ Nhận hoặc Bỏ (backend/features/documents/page_ask.py). */
+export interface PageSuggestion { id: string; original: string; replacement: string; quote: { text: string; before: string; after: string; inline: boolean } | null }
+export const getSuggestions = (id: string, signal?: AbortSignal) => json<{ suggestions: PageSuggestion[] }>(`${path(id)}/suggestions`, { signal });
+export const decideSuggestions = (id: string, ids: string[], state: 'accepted' | 'dropped') => json<{ suggestions: PageSuggestion[] }>(`${path(id)}/suggestions`, send('POST', { ids, state }));

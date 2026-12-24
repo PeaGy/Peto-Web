@@ -1,16 +1,30 @@
+import type { QuotedPage } from '../../shared/api/api';
 import type { DraftFile } from './files';
 
 export const CHAT_DRAFT_PREFIX = 'peto.chat-draft.v1:';
 export type NewChatContext = { ownerId: string; projectId: string | null };
 export type DraftScope = { ownerId: string; conversationId: string | null; projectId: string | null };
-export type DraftQuote = { message_id: number; text: string };
+/** Trang đang hỏi ("Hỏi Peto"); xem backend/storage/chat_quotes.py. ``text`` trống là hỏi về cả tài liệu. */
+export type PageQuote = { message_id: null; text: string; page: QuotedPage };
+export type DraftQuote = { message_id: number; text: string } | PageQuote;
+const sameQuote = (a?: DraftQuote, b?: DraftQuote) => JSON.stringify(a) === JSON.stringify(b);
 export type EditDraft = { messageId: number; text: string; requestId?: string; conflict?: true };
 type Draft = { text: string; files: DraftFile[]; revision: number; quote?: DraftQuote; edits: EditDraft[] };
 export type DraftSnapshot = { key: string; revision: number; fileIds: string[]; quote?: DraftQuote };
 
+export const MAX_PAGE_QUOTE = 8000;
+export function safePageQuote(value: unknown): PageQuote | undefined {
+  const { text, page } = value as Partial<PageQuote>;
+  if (typeof text !== 'string' || text.length > MAX_PAGE_QUOTE || !page || typeof page !== 'object') return;
+  const { id, title, markdown, before, after, inline } = page as Partial<QuotedPage>;
+  if (typeof id !== 'string' || !id || typeof title !== 'string' || typeof markdown !== 'string' || typeof before !== 'string' || typeof after !== 'string'
+    || typeof inline !== 'boolean' || Boolean(text.trim()) !== Boolean(markdown.trim())) return;
+  return { message_id: null, text, page: { id, title, markdown, before, after, inline } };
+}
 function safeQuote(value: unknown): DraftQuote | undefined {
   if (!value || typeof value !== 'object') return;
-  const quote = value as Partial<DraftQuote>;
+  if ((value as Partial<PageQuote>).page) return safePageQuote(value);
+  const quote = value as { message_id?: number; text?: string };
   if (Number.isSafeInteger(quote.message_id) && quote.message_id! > 0 && typeof quote.text === 'string'
     && quote.text.trim() && quote.text.length <= 2000) return { message_id: quote.message_id!, text: quote.text };
 }
@@ -91,7 +105,7 @@ export class ChatDraftStore {
 
   setQuote(key: string, value: DraftQuote | null) {
     const quote = safeQuote(value), draft = this.get(key);
-    if (draft.quote?.message_id === quote?.message_id && draft.quote?.text === quote?.text) return;
+    if (sameQuote(draft.quote, quote)) return;
     draft.quote = quote;
     draft.revision++;
     this.dirty.add(key);
@@ -128,7 +142,7 @@ export class ChatDraftStore {
       draft.revision++;
       this.dirty.add(snapshot.key);
     }
-    if (snapshot.quote && draft.quote?.message_id === snapshot.quote.message_id && draft.quote.text === snapshot.quote.text) {
+    if (snapshot.quote && sameQuote(draft.quote, snapshot.quote)) {
       draft.quote = undefined;
       this.dirty.add(snapshot.key);
     }

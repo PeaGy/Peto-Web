@@ -59,13 +59,14 @@ class StreamChunk:
     công cụ (chữ đó là câu dẫn); ``tool_result`` là kết quả gọn của một công cụ tạo/sửa tệp trong ``info``.
     ``code`` là dịch vụ AI chạy mã trong sandbox của nó (Peto/xAI): ``running``, rồi ``done`` với mã, chữ in ra và mã
     thoát trong ``info`` (ai/xai.code_result).
+    ``page_suggestion`` là Peto vừa để gợi ý trên trang có mã ở ``text`` (features/documents/page_ask.py).
     ``player_command`` là yêu cầu gửi riêng tới trình duyệt của lượt Companion; provider chờ kết quả đọc lại trước khi
     tiếp tục. Không lưu sự kiện này trong lịch sử hoặc phát lại khi khôi phục lượt chat.
     """
 
     # "text" | "thinking" | "search" | "sources" | "document_status" | "artifact" | "replace" | "file_lookup"
     # | "file_lookup_done" | "connector_lookup" | "connector_lookup_done" | "pulse" | "round" | "tool" | "note"
-    # | "tool_result" | "page" | "code"
+    # | "tool_result" | "page" | "code" | "page_suggestion"
     kind: str
     text: str = ""
     sources: tuple[dict, ...] = field(default_factory=tuple)

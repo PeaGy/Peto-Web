@@ -144,7 +144,7 @@ export function useLiveChat(options: {
     }
     if (turn.partial) return;
     turn.assistant = applyLiveEvent(turn.assistant, event as ChatEvent);
-    if (event.type === 'artifact' && visible(turn)) latest.current.onDocument();
+    if ((event.type === 'artifact' || event.type === 'page_suggestion') && visible(turn)) latest.current.onDocument();
     render(turn);
   }, [finish, loadBase, render, visible]);
 
