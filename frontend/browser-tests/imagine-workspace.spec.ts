@@ -194,6 +194,8 @@ test('mobile: menu trượt lên, kéo xuống đóng và bàn phím chuyển tr
   await viewer.getByRole('button', { name: 'Đóng tùy chọn ảnh', exact: true }).tap({ position: { x: 20, y: 70 } });
   await expect(sheet).not.toBeVisible();
   await page.emulateMedia({ reducedMotion: 'no-preference' });
+  // App chỉ biết máy thôi giảm chuyển động ở khung hình sau; bấm trước lúc đó thì ảnh không trượt (GitHub chạy chậm hỏng 24/12/2026).
+  await expect(page.locator('html')).toHaveAttribute('data-motion', 'full');
   const movement = await viewer.getByRole('button', { name: 'Chỉnh sửa ảnh', exact: true }).evaluate(async button => {
     const picture = document.querySelector<HTMLElement>('.workspace-picture')!;
     const before = picture.getBoundingClientRect(); (button as HTMLButtonElement).click();
