@@ -123,7 +123,7 @@ async def spans(owner, conversation_id, before, cursor_id=0, cursor_offset=0, *,
             offset = cursor_offset if row['id'] == cursor_id else 0
             if row['id'] == cursor_id and offset >= row['total']:
                 continue
-            quote = chat_quotes.normalize(row['quoted_source']) if row['role'] == 'user' else None
+            quote = chat_quotes.brief(row['quoted_source']) if row['role'] == 'user' else None
             cost = len(quote['text']) if quote else 0
             if left <= cost:
                 break
@@ -164,7 +164,7 @@ async def save(owner, conversation_id, project_id, previous, batch, before, data
                 ,quoted_source FROM messages WHERE id=? AND conversation_id=?''',
                                           (part['start'], len(part['text']), owner, part['id'], conversation_id))).fetchone()
             if (not row or tuple(row[:5]) != (part['text'], part['total'], part['role'], part['status'], part['turn_state'])
-                    or (chat_quotes.normalize(row[5]) if part['role'] == 'user' else None) != part.get('quoted_source')):
+                    or (chat_quotes.brief(row[5]) if part['role'] == 'user' else None) != part.get('quoted_source')):
                 return False
         cursor = batch[-1]
         envelope = {'summary': data, 'sources': [{'message_id': p['id'], 'start': p['start'], 'end': p['end']} for p in batch],

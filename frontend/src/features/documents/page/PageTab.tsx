@@ -3,7 +3,8 @@ import { UnauthorizedError } from '../../../shared/api/api';
 import { PanelMenu } from '../../panel/PanelMenu';
 import { PageImage } from '../DocumentArtifactCard';
 import { DownloadMenu } from '../DownloadMenu';
-import { getChatImages, getDocument, getPages, newPage, savePage, type SavedDocument } from '../documentApi';
+import { decideSuggestions, getChatImages, getDocument, getPages, getSuggestions, newPage, savePage, type PageSuggestion, type SavedDocument } from '../documentApi';
+import { MAX_PAGE_QUOTE as MAX_PART, type PageQuote } from '../../chat/chatDrafts';
 import PageEditor, { UNTITLED, type PageEditorHandle } from './PageEditor';
 import { PageIcon, type PageIconName } from './pageIcons';
 import { ChatImages } from './pageNodeViews';
@@ -24,7 +25,7 @@ export function when(seconds: number, now = new Date()) {
 
 /** Thẻ của một tài liệu viết bằng chữ (Peto viết hoặc người dùng tự viết): gõ thẳng lên trang, tự lưu, xem bản Word, lịch sử
  * phiên bản. ``initial`` là null khi đây là trang trống chưa có trên máy chủ; trang chỉ được tạo khi có chữ đầu tiên. */
-export default function PageTab({ initial, version, conversationId, projectId, visible, refreshKey, editable, onVersion, onInfo, onCreated, onTitled, onAskPeto, onUnauthorized, ref }: {
+export default function PageTab({ initial, version, conversationId, projectId, visible, refreshKey, editable, onVersion, onInfo, onCreated, onTitled, onAskPeto, onAsk, askingId, onUnauthorized, ref }: {
   initial: SavedDocument | null; version?: number; conversationId: string | null; projectId: string | null;
   visible: boolean; refreshKey: number;
   /** false: hội thoại chỉ còn để xem. */
@@ -32,7 +33,9 @@ export default function PageTab({ initial, version, conversationId, projectId, v
   onVersion: (version: number | undefined) => void; onInfo: (item: Pick<SavedDocument, 'title' | 'format' | 'style'>) => void;
   onCreated: (item: SavedDocument) => void;
   /** Tên mới đã lưu xong trên máy chủ. */
-  onTitled?: () => void; onAskPeto?: () => void; onUnauthorized: () => void; ref?: Ref<DocumentHandle>;
+  onTitled?: () => void; onAskPeto?: () => void;
+  /** "Hỏi Peto": đưa đoạn đang chọn (hay cả tài liệu) vào ô nhắn. ``askingId`` là trang đang nằm trong ô nhắn. */
+  onAsk?: (quote: PageQuote) => void; askingId?: string | null; onUnauthorized: () => void; ref?: Ref<DocumentHandle>;
 }) {
   const [live, setLive] = useState(initial);
   /** Nội dung đưa vào trang soạn. Chỉ đổi khi phải thay cả trang (Peto vừa viết bản mới, khôi phục bản cũ), không đổi khi tự lưu. */
@@ -45,8 +48,8 @@ export default function PageTab({ initial, version, conversationId, projectId, v
   const [images] = useState(() => new ChatImages());
   const editor = useRef<PageEditorHandle>(null);
   const saver = useRef<PageSaver | null>(null);
-  const now = useRef({ conversationId, projectId, live, onInfo, onCreated, onTitled, onUnauthorized });
-  now.current = { conversationId, projectId, live, onInfo, onCreated, onTitled, onUnauthorized };
+  const now = useRef({ conversationId, projectId, live, onInfo, onCreated, onTitled, onAsk, onUnauthorized });
+  now.current = { conversationId, projectId, live, onInfo, onCreated, onTitled, onAsk, onUnauthorized };
 
   const fail = useCallback((problem: unknown, fallback: string) => {
     if (problem instanceof UnauthorizedError) now.current.onUnauthorized(); else setError(reason(problem, fallback));
@@ -133,6 +136,32 @@ export default function PageTab({ initial, version, conversationId, projectId, v
     return () => controller.abort();
   }, [pinned, liveId, fail]);
 
+  // Gợi ý Peto để trên trang. Tải khi mở và mỗi lần Peto trả lời xong; đã bấm mà chưa báo được máy chủ thì báo lại lần sau.
+  const [suggestions, setSuggestions] = useState<PageSuggestion[]>();
+  const settled = useRef(new Map<string, boolean>());
+  const settle = useCallback(async () => {
+    const id = now.current.live?.id;
+    for (const accept of [true, false]) {
+      const ids = [...settled.current].filter(entry => entry[1] === accept).map(entry => entry[0]);
+      if (!id || !ids.length) continue;
+      await decideSuggestions(id, ids, accept ? 'accepted' : 'dropped');
+      ids.forEach(item => settled.current.delete(item));
+    }
+  }, []);
+  useEffect(() => {
+    if (!visible || !liveId) return;
+    const controller = new AbortController();
+    void settle().catch(() => {}).then(() => getSuggestions(liveId, controller.signal)).then(result => {
+      if (!controller.signal.aborted) setSuggestions(result.suggestions.filter(item => !settled.current.has(item.id)));
+    }).catch(problem => { if (!controller.signal.aborted && problem instanceof UnauthorizedError) now.current.onUnauthorized(); });
+    return () => controller.abort();
+  }, [visible, liveId, refreshKey, settle]);
+  const onDecide = useCallback((ids: string[], accept: boolean) => {
+    ids.forEach(id => settled.current.set(id, accept));
+    setSuggestions(list => list?.filter(item => !ids.includes(item.id)));
+    void settle().catch(problem => { if (problem instanceof UnauthorizedError) now.current.onUnauthorized(); });
+  }, [settle]);
+
   const flush = useCallback(async () => await saver.current?.flush() ?? true, []);
   const ready = useCallback(async () => await flush() ? now.current.live : null, [flush]);
   useImperativeHandle(ref, () => ({
@@ -152,6 +181,20 @@ export default function PageTab({ initial, version, conversationId, projectId, v
   }
   async function takeTheirs() {
     try { replace(await getDocument(saver.current!.base!.id)); } catch (problem) { fail(problem, 'Chưa mở được bản mới.'); }
+  }
+
+  const asking = useRef(false);
+  async function ask() {
+    if (asking.current) return;
+    const part = editor.current!.ask();
+    setError('');
+    if (part && (part.text.length > MAX_PART || part.markdown.length > MAX_PART * 2)) { setError(`Đoạn chọn dài quá ${MAX_PART.toLocaleString('vi-VN')} ký tự. Chọn ngắn hơn, hoặc bỏ chọn để hỏi về cả tài liệu.`); return; }
+    asking.current = true;
+    // Peto đọc trang từ máy chủ, nên lưu phần vừa gõ trước.
+    const document = await ready();
+    asking.current = false;
+    if (!document) { if (!now.current.live) onAskPeto?.(); else setError('Còn phần chưa lưu nên Peto chưa đọc được trang. Bạn thử lại sau ít giây nhé.'); return; }
+    now.current.onAsk?.({ message_id: null, text: part?.text ?? '', page: { id: document.id, title: document.title, markdown: part?.markdown ?? '', before: part?.before ?? '', after: part?.after ?? '', inline: part?.inline ?? false } });
   }
 
   const shown = pinned === null ? live : old;
@@ -180,6 +223,7 @@ export default function PageTab({ initial, version, conversationId, projectId, v
       <div className="page-layer" hidden={history || pinned !== null || current === 'word'}>
         <PageEditor key={seed.key} ref={editor} content={seed.content} title={seed.title} editable={editable && current === 'edit'} focusTitle={!initial && !live} images={images}
           onChange={() => saver.current?.change()} onTitle={title => onInfo({ title, format: live?.format, style: live?.style })}
+          suggestions={suggestions} deciding={editable} onDecide={onDecide} glow={Boolean(live && askingId === live.id)} onAsk={onAsk ? () => void ask() : undefined}
           footer={onAskPeto && !live && <button type="button" className="page-ask" onClick={onAskPeto}>Nhờ Peto viết giúp trong chat</button>} />
       </div>
       {!history && pinned !== null && current !== 'word' && (old ? <PageEditor key={`old-${old.version}`} content={old.content} title={old.title} editable={false} images={images} onChange={() => {}} />

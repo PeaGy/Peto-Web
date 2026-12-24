@@ -361,6 +361,8 @@ One panel with tabs on the right of Chat (`features/panel/`, 2026-12-23) holds d
 - **Width** (`usePanelResize`): 58% by default, or `min(33.333vw, 480px)` with only sources; each remembers its own width
   (`peto-panel-width`, `peto-sources-width`). The panel keeps 380px and leaves the chat 360px; CSS clamps, so a small
   window does not lose the saved width. Arrow keys 20px (Shift 60), Home/End, double-click resets.
+- **"Hỏi Peto"** on a written document un-widens the panel and focuses the composer; on narrow screens it opens a box under the
+  page instead (`documents.md`, "Asking Peto about the page").
 - **Widening** covers the chat with a negative left margin instead of hiding it with `display: none`, so the chat keeps
   its width and reading position.
 

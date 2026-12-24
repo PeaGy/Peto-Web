@@ -38,6 +38,7 @@ COMPOSE = {
     'edit_spreadsheet': 'Đang soạn lệnh sửa tệp Excel…',
     'edit_document': 'Đang soạn phần sửa tệp Word…',
     'create_document': 'Đang soạn tài liệu…',
+    'suggest_page_edit': 'Đang viết gợi ý sửa trang…',
     'create_presentation': 'Đang soạn slide…',
     'create_spreadsheet': 'Đang soạn bảng tính…',
 }

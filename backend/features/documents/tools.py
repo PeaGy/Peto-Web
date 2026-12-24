@@ -153,6 +153,12 @@ class DocumentSession:
         # Sửa tiếp cùng tệp thì bản mới kể cả các thay đổi trước và thay thẻ cũ: một lượt chỉ để lại một thẻ cho mỗi tệp.
         self._turn_edits: dict[str, dict] = {}
         self.edits = 0
+        # Trang người dùng đang hỏi (page_ask.open_page); phía chat đặt sau khi tạo phiên.
+        self.page = None
+
+    async def suggest(self, arguments: str):
+        """Công cụ suggest_page_edit: để gợi ý lên trang đang hỏi, chờ người dùng Nhận hoặc Bỏ."""
+        return await self.page.suggest(arguments)
 
     async def create(self, arguments: str):
         try:

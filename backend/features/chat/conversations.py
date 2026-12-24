@@ -172,6 +172,20 @@ async def retry_in_place(owner, conversation_id, message_id, text, quoted_source
         return message_id
 
 
+async def _copy_page(connection, owner, source_id, target_id, page_id, document_ids, now):
+    """Trang người dùng đã hỏi trong đoạn được chép: mang theo bản họ đang viết, để hỏi tiếp được ở hội thoại mới."""
+    if not await (await connection.execute('SELECT 1 FROM chat_documents WHERE id=? AND owner=? AND conversation_id=?',
+                                           (page_id, owner, source_id))).fetchone():
+        return
+    if page_id not in document_ids:
+        document_ids[page_id] = uuid.uuid4().hex
+        await connection.execute('INSERT INTO chat_documents VALUES(?,?,?,?)', (document_ids[page_id], owner, target_id, now))
+    await connection.execute('''INSERT OR IGNORE INTO chat_document_versions(document_id,version,title,content,created_at,style,hand,revision,updated_at)
+        SELECT ?,version,title,content,created_at,style,hand,revision,updated_at FROM chat_document_versions WHERE document_id=?''', (document_ids[page_id], page_id))
+    await connection.execute('''INSERT OR IGNORE INTO document_assets(document_id,version,format,pages,docx,pdf,preview,pptx,xlsx)
+        SELECT ?,version,format,pages,docx,pdf,preview,pptx,xlsx FROM document_assets WHERE document_id=?''', (document_ids[page_id], page_id))
+
+
 async def fork(owner, conversation_id, message_id, text, quoted_source=chat_quotes.UNSET):
     """Copy only the selected prefix, including independent attachments and document versions.
 
@@ -232,7 +246,10 @@ async def fork(owner, conversation_id, message_id, text, quoted_source=chat_quot
                             SELECT ?,version,format,pages,docx,pdf,preview,pptx,xlsx
                             FROM document_assets WHERE document_id=? AND version<=?''', (new_doc,old_id,artifact['version']))
                         artifact['id'] = new_doc
-                quote = chat_quotes.rebind(target_quote if row['id'] == message_id else row['quoted_source'], message_ids)
+                quote = chat_quotes.normalize(target_quote if row['id'] == message_id else row['quoted_source'])
+                if quote and 'page' in quote:
+                    await _copy_page(connection, owner, conversation_id, new_id, quote['page']['id'], document_ids, now)
+                quote = chat_quotes.rebind(quote, message_ids, document_ids)
                 cursor = await connection.execute('''INSERT INTO messages(conversation_id,role,content,created_at,status,sources,artifacts,work,provider,quote_id,quoted_source)
                     VALUES(?,?,?,?,?,?,?,?,?,?,?)''', (new_id,row['role'],text if row['id']==message_id else row['content'],row['created_at'],row['status'],row['sources'],json.dumps(artifacts),row['work'],row['provider'],message_ids.get(row['quote_id']),chat_quotes.encode(quote)))
                 message_ids[row['id']] = cursor.lastrowid

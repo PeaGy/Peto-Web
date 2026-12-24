@@ -658,6 +658,29 @@ class MockProvider(ChatProvider):
             else:
                 yield 'Chưa sửa được tệp: ' + result['error']
             return
+        # "__goiy__" (Hỏi Peto trên trang): thay đoạn đang chọn, hay viết thêm vào cuối trang khi hỏi cả tài liệu.
+        # "__goiy__:ngan" viết lại gợi ý đang chờ, "__goiy__:khoi" thay khối đầu của trang.
+        suggest = re.search(r'__goiy__(?::(ngan|khoi))?', last_user)
+        if session and suggest:
+            if not session.page:
+                yield 'Hội thoại chưa hỏi từ trang nào.'
+                return
+            page, kind = session.page, suggest.group(1)
+            place = {'ngan': 'suggestion', 'khoi': 'blocks'}.get(kind) or ('selection' if page.quote and page.quote['text'].strip() else 'end')
+            find = 'G1' if kind == 'ngan' else next((part for part in page.content.split('\n\n') if part.strip() and not part.startswith('#')), '') if kind == 'khoi' else ''
+            text = 'Bản **ngắn hơn** của Peto.' if kind == 'ngan' else 'Đoạn này do **Peto** viết lại, có $x^2 + 1$.'
+            if place == 'selection' and page.quote['page']['markdown'].lstrip().startswith('- '):
+                text = '- Mục Peto viết lại\n- Thêm một mục nữa'
+            yield StreamChunk('tool', 'suggest_page_edit')
+            yield StreamChunk('document_status', 'Đang để gợi ý trên trang…')
+            result = await session.suggest(json.dumps({'edits': [{'place': place, 'find': find, 'replacement': text}]}, ensure_ascii=False))
+            if result.get('ok'):
+                yield StreamChunk('page_suggestion', page.id)
+            yield _tool_result('suggest_page_edit', result)
+            yield StreamChunk('document_status', '')
+            yield StreamChunk('round')
+            yield 'Mình để bản viết lại ngay trên trang rồi. Bạn bấm Nhận hoặc Bỏ nha.' if result.get('ok') else 'Chưa để được gợi ý: ' + result['error']
+            return
         # "__suaword__": chèn lời giải mẫu (một đoạn có công thức và một bảng) sau đoạn đầu của tệp Word mới nhất trong hội
         # thoại bằng edit_document, để chạy thử thẻ và bản xem tệp Word đã sửa.
         if session and '__suaword__' in last_user:

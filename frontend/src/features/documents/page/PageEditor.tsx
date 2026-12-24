@@ -15,11 +15,18 @@ import { closePage, openPage, readBody } from './pageMarkdown';
 import { nodeViews, type ChatImages } from './pageNodeViews';
 import { safeLink, schema } from './pageSchema';
 import type { PageDraft } from './pageSaver';
+import { askedPart, change, decide, reveal, suggestKey, suggestPlugin, type PagePart, type Suggestion } from './pageSuggest';
+import { useKeyboardLift } from '../../panel/useKeyboardLift';
+import { isReducedMotion } from '../../../shared/motion';
 import './pageEditor.css';
 
 const { nodes: N, marks: M } = schema;
 export const UNTITLED = 'Chưa đặt tên';
-export interface PageEditorHandle { read: () => PageDraft; rename: (title: string) => void }
+export interface PageEditorHandle {
+  read: () => PageDraft; rename: (title: string) => void;
+  /** Đoạn đang chọn, hoặc null khi không chọn gì. Trang nhớ chỗ đó để đặt gợi ý vào đúng nơi. */
+  ask: () => PagePart | null;
+}
 interface Item { key: string; name: string; hint?: string; words?: string; icon: PageIconName; run: () => void }
 type Menu = { kind: 'insert' | 'list' | 'style' | 'table' | 'count'; anchor: HTMLElement; side: 'up' | 'down'; focus: boolean } | null;
 /** Chữ dán vào trông như Markdown thì dựng lại định dạng; chữ thường thì mỗi dòng một đoạn như mọi trình soạn thảo. */
@@ -27,11 +34,16 @@ const MARKDOWN = /^(#{1,6} |[-*+] |\d+[.)] |> |```|\|.*\|)|\*\*[^*\n]+\*\*|\$[^$
 
 /** Trang soạn thẳng: ô tên, trang bìa, nội dung và thanh công cụ nổi dưới đáy. Trang không tự biết cách lưu: báo onChange
  * rồi nơi dùng gọi ``read`` để lấy tên và nội dung Markdown. */
-export default function PageEditor({ content, title, editable, focusTitle, images, onChange, onTitle, footer, ref }: {
+export default function PageEditor({ content, title, editable, focusTitle, images, onChange, onTitle, footer, suggestions = NONE, deciding = false, glow = false, onDecide, onAsk, ref }: {
   content: string; title: string; editable: boolean; focusTitle?: boolean; images: ChatImages;
   onChange: () => void; onTitle?: (title: string) => void;
   /** Hiện dưới trang khi trang còn trống. */
-  footer?: ReactNode; ref?: Ref<PageEditorHandle>;
+  footer?: ReactNode;
+  /** Gợi ý của Peto còn chờ; ``deciding``: người dùng được bấm Nhận, Bỏ (kể cả khi trang đang ở chế độ Chỉ xem). */
+  suggestions?: Suggestion[]; deciding?: boolean; onDecide?: (ids: string[], accept: boolean) => void;
+  /** Đoạn vừa hỏi đang nằm trong ô nhắn: tô nhẹ để biết Peto sẽ đọc chỗ nào. */
+  glow?: boolean;
+  onAsk?: () => void; ref?: Ref<PageEditorHandle>;
 }) {
   const page = useState(() => openPage(content, title))[0];
   const [cover, setCover] = useState(page.cover);
@@ -49,8 +61,8 @@ export default function PageEditor({ content, title, editable, focusTitle, image
   const root = useRef<HTMLDivElement>(null);
   const titleField = useRef<HTMLTextAreaElement>(null);
   const view = useRef<EditorView | null>(null);
-  const live = useRef({ name, cover, editable, onChange });
-  live.current = { name, cover, editable, onChange };
+  const live = useRef({ name, cover, editable, onChange, deciding, onDecide });
+  live.current = { name, cover, editable, onChange, deciding, onDecide };
   /** Nội dung lúc trang bị gỡ, để bộ tự lưu còn gửi nốt được. */
   const closed = useRef<Node | null>(null);
   const slashEvents = useRef<(event: KeyboardEvent) => boolean>(() => false);
@@ -67,14 +79,28 @@ export default function PageEditor({ content, title, editable, focusTitle, image
   const rename = useCallback((next: string) => {
     live.current.name = next; setName(next); onTitle?.(next.trim() || UNTITLED); live.current.onChange();
   }, [onTitle]);
-  useImperativeHandle(ref, () => ({ read, rename }), [read, rename]);
+  const ask = useCallback(() => {
+    const editor = view.current, part = editor && askedPart(editor.state);
+    if (!editor) return null;
+    editor.dispatch(change(editor.state, { asked: part && { from: part.from, to: part.to, text: part.text } }));
+    if (!part) return null;
+    const { from: _from, to: _to, ...rest } = part;
+    return rest;
+  }, []);
+  useImperativeHandle(ref, () => ({ read, rename, ask }), [read, rename, ask]);
+  const settle = useCallback((ids: string[], accept: boolean) => {
+    const editor = view.current, done = editor ? decide(editor, ids, accept) : [];
+    // Nút vừa bấm đã mất: đưa con trỏ về trang để Ctrl+Z dùng được ngay. Màn cảm ứng thì thôi, kẻo bật bàn phím.
+    if (editor?.editable && !window.matchMedia?.('(pointer: coarse)')?.matches) editor.focus();
+    if (done.length) live.current.onDecide?.(done, accept);
+  }, []);
 
   useLayoutEffect(() => {
     const editor = new EditorView(host.current!, {
-      state: EditorState.create({ doc: page.doc, plugins: pagePlugins({
+      state: EditorState.create({ doc: page.doc, plugins: [suggestPlugin({ images, deciding: () => live.current.deciding, onDecide: (id, accept) => settle([id], accept) }), ...pagePlugins({
         onSlashKey: event => slashEvents.current(event),
         onLeaveTop: () => { titleField.current?.focus(); titleField.current?.setSelectionRange(9999, 9999); },
-      }) }),
+      })] }),
       nodeViews: nodeViews(images),
       editable: () => live.current.editable,
       attributes: { class: 'page-doc', role: 'textbox', 'aria-multiline': 'true', 'aria-label': 'Nội dung tài liệu', spellcheck: 'false' },
@@ -105,7 +131,27 @@ export default function PageEditor({ content, title, editable, focusTitle, image
     view.current = editor;
     return () => { closed.current = editor.state.doc; view.current = null; editor.destroy(); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { view.current?.setProps({ editable: () => live.current.editable }); }, [editable]);
+  useEffect(() => { view.current?.setProps({ editable: () => live.current.editable }); }, [editable, deciding]);
+  // Gợi ý mới tới thì cuộn tới nó; lần đầu mở trang thì để người dùng ở đầu trang.
+  const known = useRef<Set<string> | null>(null);
+  useEffect(() => {
+    const editor = view.current;
+    if (!editor) return;
+    editor.dispatch(change(editor.state, { items: suggestions }));
+    const fresh = known.current && suggestions.find(item => !known.current!.has(item.id));
+    if (suggestions !== NONE) known.current = new Set(suggestions.map(item => item.id));
+    if (fresh) requestAnimationFrame(() => { if (view.current) reveal(view.current, fresh.id, !isReducedMotion()); });
+  }, [suggestions]);
+  useEffect(() => {
+    const editor = view.current;
+    if (!editor) return;
+    editor.dispatch(change(editor.state, { glow }));
+    if (!glow) return;
+    // Ô hỏi và bàn phím điện thoại trồi lên có thể che mất đoạn đang hỏi.
+    const show = () => editor.dom.querySelector('.page-asked')?.scrollIntoView?.({ block: 'nearest', behavior: isReducedMotion() ? 'instant' : 'smooth' });
+    const timers = [80, 450].map(delay => window.setTimeout(show, delay));
+    return () => timers.forEach(timer => window.clearTimeout(timer));
+  }, [glow]);
   useEffect(() => { if (focusTitle) titleField.current?.focus({ preventScroll: true }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const done = () => setSelecting(false);
@@ -134,15 +180,7 @@ export default function PageEditor({ content, title, editable, focusTitle, image
     observer.observe(field);
     return () => { cancelAnimationFrame(frame); observer.disconnect(); };
   }, [name]);
-  // Bàn phím điện thoại che đáy trang: nâng thanh công cụ lên trên bàn phím.
-  useEffect(() => {
-    const viewport = window.visualViewport;
-    if (!viewport) return;
-    const lift = () => root.current?.style.setProperty('--page-keyboard', `${Math.max(0, Math.round(window.innerHeight - viewport.height - viewport.offsetTop))}px`);
-    lift();
-    viewport.addEventListener('resize', lift); viewport.addEventListener('scroll', lift);
-    return () => { viewport.removeEventListener('resize', lift); viewport.removeEventListener('scroll', lift); };
-  }, []);
+  useKeyboardLift(root);
 
   const state = view.current?.state ?? null;
   const run = (command: Command) => { const editor = view.current; if (!editor) return; command(editor.state, editor.dispatch, editor); editor.focus(); };
@@ -214,10 +252,13 @@ export default function PageEditor({ content, title, editable, focusTitle, image
     {button('Code', 'code', () => run(toggle('code')), { active: markActive(state, M.code) })}
     {button('Liên kết', 'link', () => setLinking(true), { active: markActive(state, M.link), disabled: state.selection.empty && !markActive(state, M.link) })}
   </>;
+  const askButton = onAsk && <button type="button" className="page-ask-peto" onMouseDown={event => event.preventDefault()} onClick={onAsk}><PageIcon name="ask" size={17} />Hỏi Peto</button>;
+  const waiting = state ? suggestKey.getState(state)?.placed ?? [] : [];
   const words = menu?.kind === 'count' && state ? countWords(state.doc) : null;
   const empty = Boolean(state && !name && !cover && state.doc.childCount === 1 && !state.doc.firstChild!.content.size && state.doc.firstChild!.type === N.paragraph);
 
   return <div className={`page-editor${editable ? '' : ' locked'}`} ref={root}>
+    {waiting.length > 0 && <SuggestionBar waiting={waiting} deciding={deciding} onDecide={settle} onReveal={id => { if (view.current) reveal(view.current, id, !isReducedMotion()); }} />}
     <div className="page-scroll" onClick={event => {
       // Bấm vào khoảng trống dưới trang: viết tiếp ở cuối, kể cả khi khối cuối là bảng hay ảnh.
       const editor = view.current;
@@ -259,6 +300,7 @@ export default function PageEditor({ content, title, editable, focusTitle, image
       {button('Công thức', 'math', () => run(state.selection.$from.parent.content.size || inTable ? insertInlineMath : insertBlock(N.math_block.create())))}
       {button('Chèn', 'plus', opener('insert'), { menu: 'insert', tip: 'Chèn, hoặc gõ / trên trang' })}
       {button('Số từ', 'dots', opener('count'))}
+      {askButton && <><i />{askButton}</>}
     </div>}
     {menu && state && <FloatingMenu key={menu.kind} anchor={menu.anchor} side={menu.side} focus={menu.focus} onClose={() => setMenu(null)}
       label={{ insert: 'Chèn', list: 'Danh sách', style: 'Kiểu chữ', table: 'Bảng', count: 'Số từ' }[menu.kind]}>
@@ -278,7 +320,7 @@ export default function PageEditor({ content, title, editable, focusTitle, image
       {found.map((item, index) => <button key={item.key} type="button" role="option" aria-selected={index === slashAt} tabIndex={-1}
         ref={index === slashAt ? element => element?.scrollIntoView?.({ block: 'nearest' }) : undefined} onMouseMove={() => { if (index !== slashAt) setSlashAt(index); }} onClick={item.run}><PageIcon name={item.icon} /><span>{item.name}</span></button>)}
     </Floating>}
-    {bubble && <Floating anchor={around} side="up" keep className="page-bubble" role="toolbar" label="Định dạng chữ đang chọn">{format('down')}</Floating>}
+    {bubble && <Floating anchor={around} side="up" keep className="page-bubble" role="toolbar" label="Định dạng chữ đang chọn">{format('down')}{askButton && <><i />{askButton}</>}</Floating>}
     {editable && linking && state && <LinkBox anchor={around} href={currentLink(state)} onClose={() => { setLinking(false); view.current?.focus(); }} onSave={href => run(setLink(href))} />}
     {editable && box && chosen && (chosen.type === N.math_block || chosen.type === N.math_inline) && <MathBox key={selection!.from} anchor={around} latex={chosen.attrs.latex}
       onChange={latex => { const editor = view.current!, at = editor.state.selection.from; const tr = editor.state.tr.setNodeAttribute(at, 'latex', latex); editor.dispatch(tr.setSelection(NodeSelection.create(tr.doc, at)).setMeta(OPEN_NODE, true)); }}
@@ -287,6 +329,23 @@ export default function PageEditor({ content, title, editable, focusTitle, image
       onChange={attrs => { const editor = view.current!, at = editor.state.selection.from; const tr = editor.state.tr.setNodeMarkup(at, null, { ...editor.state.doc.nodeAt(at)!.attrs, ...attrs }); editor.dispatch(tr.setSelection(NodeSelection.create(tr.doc, at)).setMeta(OPEN_NODE, true)); }}
       onDone={() => leaveNode(view.current!)} onRemove={() => run(removeNode)} />}
   </div>;
+}
+
+const NONE: Suggestion[] = [];
+type Waiting = NonNullable<ReturnType<typeof suggestKey.getState>>['placed'];
+/** Dòng trên trang khi Peto để gợi ý: đi tới từng gợi ý, và Nhận hay Bỏ một lượt khi có nhiều. */
+function SuggestionBar({ waiting, deciding, onDecide, onReveal }: { waiting: Waiting; deciding: boolean; onDecide: (ids: string[], accept: boolean) => void; onReveal: (id: string) => void }) {
+  const [at, setAt] = useState(-1), [copied, setCopied] = useState('');
+  const here = waiting.filter(entry => !entry.lost), lost = waiting.find(entry => entry.lost);
+  const next = () => { const index = (at + 1) % here.length; setAt(index); onReveal(here[index].item.id); };
+  return <>
+    {here.length > 0 && <div className="page-notice page-suggest-bar"><p role="status">{here.length > 1 ? `Peto để ${here.length} gợi ý trên trang` : 'Peto để một gợi ý trên trang'}</p>
+      <button type="button" onClick={next}>{here.length > 1 ? 'Xem lần lượt' : 'Xem'}</button>
+      {deciding && here.length > 1 && <><button type="button" onClick={() => onDecide(here.map(entry => entry.item.id), true)}>Nhận hết</button><button type="button" onClick={() => onDecide(here.map(entry => entry.item.id), false)}>Bỏ hết</button></>}</div>}
+    {lost && <div className="page-notice"><p>Đoạn Peto viết lại đã đổi hoặc không còn trên trang, nên gợi ý chưa đặt vào được.</p>
+      <button type="button" onClick={() => void navigator.clipboard?.writeText(lost.item.replacement).then(() => setCopied(lost.item.id), () => {})}>{copied === lost.item.id ? 'Đã chép' : 'Chép bản viết lại'}</button>
+      {deciding && <button type="button" onClick={() => onDecide([lost.item.id], false)}>Bỏ</button>}</div>}
+  </>;
 }
 
 const removeNode: Command = (state, dispatch) => { dispatch?.(state.tr.deleteSelection().scrollIntoView()); return true; };

@@ -70,6 +70,7 @@ export type ChatTurnContext = Pick<Drafts, 'draft' | 'draftFiles' | 'editDrafts'
   setRetryAvailable: SetState<boolean>;
   setShowJump: SetState<boolean>;
   closeSources: () => void;
+  onPageSuggestion?: (documentId: string) => void;
   setStopping: SetState<boolean>;
   setStreaming: SetState<boolean>;
 };
@@ -261,6 +262,11 @@ export async function sendChatTurn(ctx: ChatTurnContext, revision?: ChatRevision
           if (controller.signal.aborted) return;
           updateReply(last => withArtifact(last, artifact));
           if (isSelectedReply(reply)) setDocumentRefresh(value => value + 1);
+        },
+        onPageSuggestion: (documentId) => {
+          if (controller.signal.aborted || !isSelectedReply(reply)) return;
+          setDocumentRefresh(value => value + 1);
+          ctx.onPageSuggestion?.(documentId);
         },
         onError: (message, status) => {
           if (session !== authVersion.current) return;

@@ -1,7 +1,7 @@
 """Create/version documents and export user-reviewed drafts."""
 import io
 import zipfile
-from typing import Literal
+from typing import Annotated, Literal
 from urllib.parse import quote
 import anyio
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -9,7 +9,7 @@ from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field
 from features.accounts.auth import current_owner
 import storage as db
-from storage import documents as store
+from storage import documents as store, page_suggestions
 from features.documents.export import MAX_CONTENT, UNTITLED, clean_text, image_numbers, parse_blocks
 from features.documents.jobs import (EXPORT_WAIT, PREVIEW_WAIT, HandPages, RenderBusy, build_presentation, build_spreadsheet, export_file,
                                      page_count, prepare_spreadsheet, render_page, render_queue)
@@ -54,6 +54,11 @@ class SavedPage(Page):
     base_version: int = Field(ge=1)
     base_revision: int = Field(ge=0)
     new_version: bool = False
+
+
+class Decision(BaseModel):
+    ids: list[Annotated[str, Field(max_length=64)]] = Field(min_length=1, max_length=page_suggestions.MAX_PENDING)
+    state: Literal['accepted', 'dropped']
 
 
 class Rename(BaseModel):
@@ -125,6 +130,18 @@ async def rename(document_id: str, change: Rename, owner: str = Depends(current_
     title = ' '.join(clean_text(change.title).split())
     if not title: raise HTTPException(400, 'Hãy nhập tên tài liệu.')
     return await store.rename(owner, document_id, title)
+
+
+@router.get('/{document_id}/suggestions')
+async def suggestions(document_id: str, owner: str = Depends(current_owner)):
+    """Gợi ý Peto để trên trang, còn chờ người dùng Nhận hoặc Bỏ."""
+    return {'suggestions': await page_suggestions.pending(owner, document_id)}
+
+
+@router.post('/{document_id}/suggestions')
+async def decide(document_id: str, decision: Decision, owner: str = Depends(current_owner)):
+    """Trang tự ghép gợi ý được nhận vào nội dung rồi tự lưu; ở đây chỉ ghi là đã quyết."""
+    return {'suggestions': await page_suggestions.decide(owner, document_id, decision.ids, decision.state)}
 
 
 @router.post('/{document_id}/copy')

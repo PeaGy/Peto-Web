@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import aiosqlite
 from storage.documents import init_tables as init_document_tables
+from storage.page_suggestions import init_tables as init_page_suggestion_tables
 from storage.projects import init_tables as init_project_tables
 from storage.connectors import init_tables as init_connector_tables
 from storage.deleted_accounts import init_tables as init_deleted_account_tables
@@ -485,6 +486,7 @@ async def init_db() -> None:
             """
         )
         await init_document_tables(db)
+        await init_page_suggestion_tables(db)
         await init_project_tables(db)
         await init_connector_tables(db)
         await init_deleted_account_tables(db)

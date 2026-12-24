@@ -19,6 +19,22 @@ function source(role = 'assistant', id = '7', streaming = false) {
   document.body.append(container); return container;
 }
 
+const pageQuote = { message_id: null, text: 'Đoạn trên trang', page: { id: 'D1', title: 'Báo cáo', markdown: 'Đoạn **trên** trang', before: 'a', after: '', inline: true } };
+it('đoạn chọn trên trang: hiện tên tài liệu, bấm thì mở tài liệu; hỏi cả tài liệu thì không cần đoạn trích', () => {
+  const open = vi.fn(), remove = vi.fn();
+  const { rerender } = render(<QuoteExcerpt quote={pageQuote} onOpenPage={open} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Mở Báo cáo ở khung bên phải' }));
+  expect(open).toHaveBeenCalledWith('D1');
+  expect(screen.getByText('Đoạn đã chọn · Báo cáo')).toBeTruthy();
+  rerender(<QuoteExcerpt quote={{ ...pageQuote, text: '', page: { ...pageQuote.page, markdown: '' } }} onRemove={remove} />);
+  expect(screen.getByText('Cả tài liệu · Báo cáo')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Gỡ đoạn trích' }));
+  expect(remove).toHaveBeenCalled();
+  expect(safeQuotedSource({ ...pageQuote, text: 'x'.repeat(8001) })).toBeUndefined();
+  expect(safeQuotedSource({ ...pageQuote, page: { ...pageQuote.page, markdown: '' } })).toBeUndefined();
+  expect(safeQuotedSource({ ...pageQuote, page: { ...pageQuote.page, inline: undefined } })).toBeUndefined();
+});
+
 describe('selection scope', () => {
   it('returns exact trimmed text and stored ID only inside one complete assistant response', () => {
     const container = source();

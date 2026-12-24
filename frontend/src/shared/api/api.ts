@@ -60,7 +60,9 @@ export interface OutgoingAttachment {
 export interface EmotionCue { emotion: string; offset: number }
 
 /** A bounded user-selected excerpt; source IDs are scoped and validated by the server. */
-export interface QuotedSource { message_id: number | null; text: string; unavailable?: boolean }
+export interface QuotedSource { message_id: number | null; text: string; unavailable?: boolean; page?: QuotedPage }
+/** Trang trong khung bên phải mà người dùng đang hỏi: ``markdown`` là đoạn chọn, ``before``/``after`` là vài chữ hai bên để tìm lại chỗ. */
+export interface QuotedPage { id: string; title: string; markdown: string; before: string; after: string; inline: boolean }
 export interface ReplyVariant { conversation_id: string; message_id: number; model?: string; effort?: string }
 export interface ReplyVariants { index: number; choices: ReplyVariant[] }
 
@@ -196,6 +198,7 @@ export type ChatEvent =
   | { type: "sources"; sources: WebSource[] }
   | { type: 'source_activity'; web: WebActivity }
   | { type: 'artifact'; artifact: DocumentArtifact }
+  | { type: 'page_suggestion'; document_id: string }
   | { type: 'document_status'; text: string }
   | { type: "file_lookup"; text: string; live: boolean }
   | { type: "connector_lookup"; text: string; live: boolean }
@@ -227,6 +230,8 @@ export interface ChatHandlers {
   onSources?: (sources: WebSource[]) => void;
   onSourceActivity?: (web: WebActivity) => void;
   onArtifact?: (artifact: DocumentArtifact) => void;
+  /** Peto vừa để gợi ý lên trang này ("Hỏi Peto" ở khung bên phải), chờ người dùng Nhận hoặc Bỏ. */
+  onPageSuggestion?: (documentId: string) => void;
   onDocumentStatus?: (text: string) => void;
   /** Peto tìm hoặc đọc thêm trong tệp đã gửi: live khi đang làm, rồi một lần nữa với kết quả. */
   onFileLookup?: (text: string, live: boolean) => void;
@@ -1009,7 +1014,7 @@ export async function sendMessage(
     playerControl?: boolean | 1 | 2 | 3 | 4 | 5;
     /** Chỉ Companion: tin trong mạch mà tin này trả lời (Reply như AIRI). */
     quoteId?: number;
-    quotedSource?: { message_id: number; text: string } | null;
+    quotedSource?: Pick<QuotedSource, 'message_id' | 'text' | 'page'> | null;
     /** Nghiên cứu sâu: lập kế hoạch, chờ duyệt rồi tra web nhiều bước (chỉ tab Trò chuyện). */
     research?: boolean;
   },
@@ -1125,6 +1130,8 @@ export async function dispatchChatEvent(event: ChatEvent, handlers: ChatHandlers
     if (web) handlers.onSourceActivity?.(web);
   } else if (event.type === 'artifact') {
     handlers.onArtifact?.(event.artifact);
+  } else if (event.type === 'page_suggestion') {
+    handlers.onPageSuggestion?.(event.document_id);
   } else if (event.type === 'document_status') {
     handlers.onDocumentStatus?.(event.text);
   } else if (event.type === "file_lookup") {

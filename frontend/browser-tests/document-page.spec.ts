@@ -17,10 +17,12 @@ $$T = \\sum_{i=1}^{n} p_i$$
 * gạch một
 * gạch hai
 `;
+interface Suggested { id: string; original: string; replacement: string; quote: { text: string; before: string; after: string; inline: boolean } | null }
 interface Saved { title: string; content: string; base_version?: number; conversation_id?: string | null }
 /** Máy chủ giả nhớ các phiên bản, từ chối bản cũ hơn như máy chủ thật. */
 async function prepare(page: Page) {
   const versions = [{ title: 'Báo cáo thư viện', content: first, hand: 0 }], sent: Saved[] = [];
+  let suggestions: Suggested[] = []; const decided: { ids: string[]; state: string }[] = [];
   let revision = 0;
   const item = (version = versions.length) => ({ id: 'D1', conversation_id: 'A', version, created_at: 1, format: null, pages: null, style: 'report', revision, ...versions[version - 1],
     versions: versions.map((entry, index) => ({ version: index + 1, title: entry.title, created_at: 1, hand: entry.hand })).reverse() });
@@ -28,6 +30,10 @@ async function prepare(page: Page) {
   await page.route('**/api/documents**', route => {
     const request = route.request(), url = new URL(request.url());
     if (url.pathname.endsWith('/images')) return route.fulfill({ json: { images: [] } });
+    if (url.pathname.endsWith('/suggestions')) {
+      if (request.method() === 'POST') { const body = request.postDataJSON() as typeof decided[number]; decided.push(body); suggestions = suggestions.filter(entry => !body.ids.includes(entry.id)); }
+      return route.fulfill({ json: { suggestions } });
+    }
     if (url.pathname.endsWith('/page')) {
       const body = request.postDataJSON() as Saved; sent.push(body);
       if (body.base_version !== versions.length) return route.fulfill({ status: 409, json: { detail: 'Tài liệu vừa có bản mới.' } });
@@ -44,8 +50,28 @@ async function prepare(page: Page) {
     if (url.pathname.endsWith('/D1')) return route.fulfill({ json: item(Number(url.searchParams.get('version')) || undefined) });
     return route.fulfill({ json: { documents: [item()] } });
   });
-  return { versions, sent };
+  return { versions, sent, decided, suggest: (...items: Suggested[]) => { suggestions = items; } };
 }
+interface Asked { message: string; quoted_source: { text: string; page: { id: string; markdown: string; before: string; after: string; inline: boolean } } }
+/** Một lượt chat giả; ``run`` chạy trước khi trả lời, như lúc Peto để gợi ý. */
+async function answer(page: Page, text: string, run?: (asked: Asked) => void, conversation = 'A') {
+  const asked: Asked[] = [];
+  await page.route('**/api/chat', route => {
+    const body = route.request().postDataJSON() as Asked; asked.push(body); run?.(body);
+    const events = [{ type: 'meta', conversation_id: conversation, effort: 'low', message: { id: 901, role: 'user', content: body.message, quoted_source: body.quoted_source } },
+      ...(run ? [{ type: 'page_suggestion', document_id: 'D1' }] : []), { type: 'delta', text }, { type: 'done', message_id: 902 }];
+    return route.fulfill({ contentType: 'text/event-stream', body: events.map(event => `data: ${JSON.stringify(event)}\n\n`).join('') });
+  });
+  return asked;
+}
+const pick = (page: Page, text: string) => body(page).evaluate((root, words) => {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) {
+    const node = walker.currentNode as Text, at = node.data.indexOf(words);
+    if (at < 0) continue;
+    (root as HTMLElement).focus(); getSelection()!.setBaseAndExtent(node, at, node, at + words.length); return;
+  }
+}, text);
 const panel = (page: Page) => page.locator('.right-panel');
 const body = (page: Page) => page.getByRole('textbox', { name: 'Nội dung tài liệu' });
 async function openDocument(page: Page) {
@@ -194,4 +220,73 @@ test('chọn ảnh của cuộc trò chuyện để chèn vào trang', async ({ 
   await expect(box).toHaveCount(0);
   await expect(page.locator('.page-figure img')).toBeVisible();
   await expect.poll(() => versions.at(-1)!.content).toContain('![Màn hình chính](anh-2)');
+});
+
+test('bôi đen rồi Hỏi Peto: đoạn chọn vào ô hỏi, gợi ý hiện tại chỗ, Nhận thì mới vào tài liệu và hoàn tác được', async ({ page, isMobile }, info) => {
+  const { versions, suggest, decided } = await openDocument(page);
+  const asked = await answer(page, 'Mình để bản viết lại trên trang rồi.', ({ quoted_source }) =>
+    suggest({ id: 'S1', original: '', replacement: 'Bài này nói về **sách**', quote: { ...quoted_source.page, text: quoted_source.text } }));
+  await pick(page, 'Mở đầu của bài');
+  await expect.poll(() => page.evaluate(() => getSelection()!.toString())).toBe('Mở đầu của bài');
+  await page.getByRole('button', { name: 'Hỏi Peto' }).last().click();
+  const box = page.getByRole('textbox', { name: isMobile ? 'Nhờ Peto' : 'Nhắn cho Peto', exact: true });
+  await expect(box).toBeFocused();
+  await expect(box).toHaveAttribute('placeholder', 'Nhờ Peto làm gì với đoạn này?');
+  await expect(page.locator('.page-asked')).toHaveText('Mở đầu của bài');
+  await page.screenshot({ path: info.outputPath('ask.png') });
+  await noPageOverflow(page);
+  await box.fill('viết lại'); await page.keyboard.press('Enter');
+  const suggestion = page.getByRole('group', { name: 'Gợi ý của Peto' });
+  await expect(suggestion).toBeInViewport({ ratio: 1 });
+  expect(asked[0]).toMatchObject({ message: 'viết lại', quoted_source: { message_id: null, text: 'Mở đầu của bài', page: { id: 'D1', markdown: 'Mở đầu của bài', inline: true } } });
+  await expect(page.locator('.page-old')).toHaveText('Mở đầu của bài');
+  await expect(page.locator('.page-askbox')).toHaveCount(0);
+  await page.screenshot({ path: info.outputPath('suggestion.png') });
+  expect(versions).toHaveLength(1);
+  await suggestion.getByRole('button', { name: 'Nhận' }).click();
+  await expect.poll(() => versions.at(-1)!.content).toContain('Bài này nói về **sách** với **chữ đậm**');
+  expect(decided).toEqual([{ ids: ['S1'], state: 'accepted' }]);
+  await expect(suggestion).toHaveCount(0);
+  if (isMobile) await body(page).focus();
+  await page.keyboard.press('Control+z');
+  await expect.poll(() => versions.at(-1)!.content).toContain('Mở đầu của bài với');
+  if (isMobile) await panel(page).getByRole('button', { name: 'Đóng khung bên phải' }).click();
+  const chip = page.getByRole('button', { name: 'Mở Báo cáo thư viện ở khung bên phải' });
+  await chip.click();
+  await expect(panel(page).getByRole('tab', { name: 'Báo cáo thư viện.docx', selected: true })).toBeVisible();
+});
+
+test('màn hẹp hỏi cả tài liệu mà Peto chỉ trả lời: đọc ngay trong trang, xem tiếp trong trò chuyện', async ({ page, isMobile }, info) => {
+  test.skip(!isMobile, 'Màn rộng thì câu trả lời nằm ở trò chuyện bên cạnh.');
+  await openDocument(page);
+  const asked = await answer(page, 'Bài này nói về **giá mượn sách**.');
+  await page.getByRole('button', { name: 'Hỏi Peto' }).click();
+  await expect(page.locator('.page-askbox')).toContainText('Cả tài liệu · Báo cáo thư viện');
+  await expect(page.getByRole('toolbar', { name: 'Công cụ soạn thảo' })).toBeHidden();
+  await page.keyboard.type('bài nói gì'); await page.locator('.page-askbox').getByRole('button', { name: 'Gửi' }).click();
+  await expect(page.getByRole('region', { name: 'Peto trả lời' })).toContainText('giá mượn sách');
+  expect(asked[0].quoted_source).toMatchObject({ text: '', page: { markdown: '' } });
+  await page.screenshot({ path: info.outputPath('answer.png') });
+  await page.getByRole('button', { name: 'Xem trong trò chuyện' }).click();
+  await expect(panel(page)).toBeHidden();
+  await expect(page.getByText('giá mượn sách').last()).toBeVisible();
+});
+
+test('trang mới chưa có hội thoại: Hỏi Peto lưu trang, rồi đoạn hỏi nằm đúng ô nhắn của hội thoại vừa có', async ({ page, isMobile }) => {
+  await prepare(page);
+  await page.route('**/api/conversations/B/messages', route => route.fulfill({ json: { messages: [] } }));
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Mở khung bên phải', exact: true }).click();
+  await panel(page).getByRole('button', { name: /Tài liệu/ }).click();
+  await expect(page.getByRole('textbox', { name: 'Tên tài liệu' })).toBeFocused();
+  await page.keyboard.type('Kế hoạch'); await page.keyboard.press('Enter'); await page.keyboard.type('Việc đầu tiên');
+  await page.getByRole('button', { name: 'Hỏi Peto' }).click();
+  await expect(page).toHaveURL(/\/chat\/B$/);
+  const form = page.locator(isMobile ? '.page-askbox' : '.chat .composer');
+  await expect(form).toContainText('Cả tài liệu · Kế hoạch');
+  const box = page.getByRole('textbox', { name: isMobile ? 'Nhờ Peto' : 'Nhắn cho Peto', exact: true });
+  await expect(box).toBeFocused();
+  await form.getByRole('button', { name: 'Gỡ đoạn trích' }).click();
+  await expect(page.getByText('Cả tài liệu · Kế hoạch')).toHaveCount(0);
+  await expect(page.getByRole('toolbar', { name: 'Công cụ soạn thảo' })).toBeVisible();
 });

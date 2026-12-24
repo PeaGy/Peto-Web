@@ -28,7 +28,7 @@ from features.research import run as research_run
 from storage import research as research_storage
 from features.chat import context as chat_context, context_budget, request_context, client_environment
 from shared import chat_history_tools, past_chat_tools
-from features.documents import reader as document_reader
+from features.documents import page_ask, reader as document_reader
 from features.companion import emotion_tags
 from features.documents.tools import DocumentSession, asks_edit, current_session as document_session_context
 from features.connectors.tools import GitHubSession, current_session as github_session_context, tool_access as github_access
@@ -498,6 +498,8 @@ class _ChatTurn:
         if chunk.kind == 'artifact':
             self.last_artifact = chunk.artifact
             return sse({'type': 'artifact', 'artifact': chunk.artifact})
+        if chunk.kind == 'page_suggestion':
+            return sse({'type': 'page_suggestion', 'document_id': chunk.text})
         if chunk.kind == 'document_status':
             if log:
                 steps = log.tool_start(chunk.text) if chunk.text else log.tool_end()
@@ -718,6 +720,13 @@ class _ChatTurn:
         self.document_session = DocumentSession(s.owner, self.conversation_id, tool_rows) if s.mode == 'chat' else None
         if self.document_session:
             self.document_session.edit_request = asks_edit(s.text)
+            page = self.document_session.page = await page_ask.open_page(s.owner, self.conversation_id, self.rows)
+            if page and page.fresh:
+                # Chữ của trang chỉ đi theo tin mới nhất, như tài liệu dự án: lịch sử cũ không phình theo mỗi lần hỏi.
+                asked = next((row for row in self.rows if row['id'] == self.message_id), None)
+                if asked is not None:
+                    asked['attachments'] = [*(asked.get('attachments') or []), page.attachment()]
+                self.runtime_guides = '\n\n'.join(part for part in (self.runtime_guides.strip(), page.guide()) if part)
         if self.project_prompt:
             self.system_prompt += '\n\n' + self.project_prompt
         # Tệp trong lịch sử vừa đọc (đã lọc theo chủ tài khoản trong SQL): Peto tìm/đọc thêm được khi cần.
@@ -806,6 +815,8 @@ class _ChatTurn:
                 yield tail
         if self.document_session and self.document_session.created and not ''.join(self.collected).strip():
             yield self.chunk_event(StreamChunk('text', 'Đã tạo xong tài liệu. Bạn xem trước hoặc tải tệp bên dưới nhé.'))
+        elif self.document_session and self.document_session.page and self.document_session.page.changed and not ''.join(self.collected).strip():
+            yield self.chunk_event(StreamChunk('text', 'Mình để gợi ý ngay trên trang rồi. Bạn bấm Nhận hoặc Bỏ nhé.'))
         # Một câu trả lời Companion chỉ có ghi chú riêng thì người dùng không thấy gì: coi như chưa trả lời.
         self.complete = bool(_visible("".join(self.collected), s.mode).strip())
         # Tab Trò chuyện: dịch vụ AI chạy xong bình thường (lỗi thật đều đã raise ở trên) mà không viết chữ nào là

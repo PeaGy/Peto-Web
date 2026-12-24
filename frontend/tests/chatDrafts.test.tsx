@@ -201,6 +201,20 @@ it('lưu quote riêng với chữ, phục hồi qua reload và giữ scope hội
   expect(JSON.parse(sessionStorage.getItem(key())!)).toEqual({ text: 'Câu hỏi của tôi' });
 });
 
+it('đoạn chọn trên trang nằm trong nháp, qua tải lại vẫn còn; gửi xong thì chỉ gỡ đúng đoạn đã gửi', () => {
+  const page = { id: 'D1', title: 'Báo cáo', markdown: '**a**', before: '', after: 'b', inline: true };
+  const quote = { message_id: null, text: 'a', page }, store = new ChatDraftStore();
+  store.setQuote(key(), quote); store.flush();
+  const restored = new ChatDraftStore();
+  expect(restored.get(key()).quote).toEqual(quote);
+  const sent = restored.snapshot(key());
+  restored.setQuote(key(), { ...quote, page: { ...page, after: 'chỗ khác' } });
+  restored.accept(sent);
+  expect(restored.get(key()).quote).toMatchObject({ page: { after: 'chỗ khác' } });
+  restored.accept(restored.snapshot(key()));
+  expect(restored.get(key()).quote).toBeUndefined();
+});
+
 it('nháp chỉ có quote cũng được lưu; không hồi sinh ID/đoạn trích lỗi từ storage', () => {
   const store = new ChatDraftStore(), quote = { message_id: 7, text: 'Chỉ quote' };
   store.setQuote(key(), quote); store.flush();

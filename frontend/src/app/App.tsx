@@ -60,7 +60,7 @@ import { sentTexts } from '../features/chat/sentHistory';
 import { useLiveChat } from '../features/chat/useLiveChat';
 import { QuoteSelection } from '../features/chat/QuotedFollowup';
 import { validReplyVariants } from '../features/chat/replyVariants';
-import type { DraftQuote } from '../features/chat/chatDrafts';
+import type { DraftQuote, PageQuote } from '../features/chat/chatDrafts';
 import TooltipLayer from '../shared/ui/TooltipLayer';
 import {
   UnauthorizedError,
@@ -292,6 +292,17 @@ function AppContent() {
     setDraftQuote(quote);
     textareaRef.current?.focus({ preventScroll: true });
   }, [setDraftQuote]);
+  // "Hỏi Peto" trên trang ở khung bên phải. Trang trống vừa lưu thì hội thoại của nó cũng vừa có: đợi bản nháp chuyển sang hội
+  // thoại đó rồi mới đặt trích dẫn, không thì nó nằm lại ở bản nháp cũ.
+  const [asked, setAsked] = useState<PageQuote | null>(null);
+  const [suggestedPage, setSuggestedPage] = useState<string | null>(null);
+  useEffect(() => {
+    if (!asked || draftConversationId !== conversationIdRef.current) return;
+    setAsked(null);
+    setDraftQuote(asked);
+    textareaRef.current?.focus({ preventScroll: true });
+  }, [asked, draftConversationId, setDraftQuote]);
+  const openQuotedPage = useCallback((id: string) => panelActions.openDocument({ id }), [panelActions]);
   const cancelEdit = () => {
     const id = editTarget?.id;
     setEditTarget(null);
@@ -916,8 +927,9 @@ function AppContent() {
     setDocumentRefresh, setEditTarget, setError, setMessages, setNotice, setRetryAvailable, setShowJump,
     closeSources, setStopping, setStreaming, snapshotDraft, stopTicketRef, textareaRef, viewRef, webSearch, ownRequests,
     liveResync: live.resync, research: research && chosenModel === 'peto', clearResearch: () => setResearch(false),
+    onPageSuggestion: setSuggestedPage,
   };
-  const submit = (revision?: ChatRevision) => sendChatTurn(turn, revision);
+  const submit = (revision?: ChatRevision) => { setSuggestedPage(null); return sendChatTurn(turn, revision); };
   // Dừng trong lượt Nghiên cứu sâu: lúc chờ duyệt là Hủy kế hoạch, lúc đang tra là Dừng để Peto viết bản ngắn; còn lại
   // dừng lượt như thường.
   const stop = () => {
@@ -1183,7 +1195,7 @@ function AppContent() {
           {messages.map((message, index) => (
             <ChatMessage key={index} message={message}
               researchLabel={message.role === 'user' && Boolean(messages[index + 1]?.work?.research)}
-              onRegenerate={regenerateAnswer} variants={replyControls(message)} onJumpQuote={jumpToMessage}
+              onRegenerate={regenerateAnswer} variants={replyControls(message)} onJumpQuote={jumpToMessage} onOpenPage={openQuotedPage}
               sourcesExpanded={sourcesIndex === index} onOpenSources={openSources} sourceIndex={index}
               actionsDisabled={readOnly || streaming || loadingConversation || loadFailed}
               editor={editTarget?.id === message.id && editTarget ? <form className="inline-message-editor" onSubmit={e => {e.preventDefault(); void submit({target:editTarget,text:editText,inlineEdit:true});}}>
@@ -1249,7 +1261,7 @@ function AppContent() {
             disabled={streaming || deleting || projectBusy} onSelect={id => id ? newProjectChat(id) : newConversation()} onCreate={openCreateProject} />}
           contextKey={JSON.stringify([auth.user?.id, draftConversationId, rootContext.projectId])}
           sentTexts={() => sentTexts(messages)}
-          quote={draftQuote} onRemoveQuote={() => setDraftQuote(null)} onJumpQuote={jumpToMessage}
+          quote={draftQuote} onRemoveQuote={() => setDraftQuote(null)} onJumpQuote={jumpToMessage} onOpenPage={openQuotedPage}
           draft={draft}
           onDraftChange={setDraft}
           files={draftFiles}
@@ -1281,7 +1293,10 @@ function AppContent() {
       <RightPanel key={panelSession} panel={rightPanel} actions={panelActions} visible={view === 'chat'}
         conversationId={conversationId} refreshKey={documentRefresh} diagrams={diagramCodes} onCloseSources={closeSources}
         sourcesOf={index => messages[index]?.role === 'assistant' ? { sources: messages[index].sources, web: messages[index].work?.web } : null}
-        projectId={activeProjectId} onStart={readOnly ? undefined : startFromPanel} onConversation={adoptConversation} onDocumentsChanged={documentsChanged} onUnauthorized={handleUnauthorized} />
+        projectId={activeProjectId} onStart={readOnly ? undefined : startFromPanel}
+        asking={readOnly ? undefined : { quote: draftQuote && 'page' in draftQuote ? draftQuote : null, draft, files: draftFiles.length, onAsk: setAsked, onRemoveQuote: () => setDraftQuote(null),
+          onDraftChange: setDraft, canSend, busy: replyVisible, stopping: replyStopping, onSubmit: () => void submit(), onStop: stop, reply: messages.at(-1), suggested: suggestedPage, error }}
+        onConversation={adoptConversation} onDocumentsChanged={documentsChanged} onUnauthorized={handleUnauthorized} />
       </ChatFileDropZone>
       </DiagramContext.Provider>
       {accountMenu && (

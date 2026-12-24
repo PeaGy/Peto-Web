@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 from typing import Literal, Annotated
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from fastapi import HTTPException
 from ai import models as ai_models
+from storage import chat_quotes
 
 
 class AttachmentIn(BaseModel):
@@ -22,24 +23,44 @@ class ProviderChoiceIn(BaseModel):
     endpoint: str | None = Field(default=None, max_length=200)
 
 
+def _unbroken(value):
+    if isinstance(value, str) and any(0xD800 <= ord(c) <= 0xDFFF for c in value):
+        # FastAPI's default validation response echoes invalid input, which itself cannot encode to UTF-8.
+        raise HTTPException(400, 'Đoạn trích chứa ký tự không hợp lệ.')
+    return value
+
+
+class QuotedPageIn(BaseModel):
+    """Trang người dùng đang hỏi ("Hỏi Peto" trong khung bên phải); xem ``storage.chat_quotes``."""
+    model_config = ConfigDict(extra='forbid')
+    id: str = Field(min_length=1, max_length=64)
+    title: str = Field(max_length=200)
+    markdown: str = Field('', max_length=chat_quotes.PAGE_LIMIT * 2)
+    before: str = Field('', max_length=chat_quotes.CONTEXT_LIMIT)
+    after: str = Field('', max_length=chat_quotes.CONTEXT_LIMIT)
+    inline: bool = Field(False, strict=True)
+
+    @field_validator('id', 'title', 'markdown', 'before', 'after', mode='before')
+    @classmethod
+    def valid_unicode(cls, value):
+        return _unbroken(value)
+
+
 class QuotedSourceIn(BaseModel):
-    message_id: int = Field(gt=0, le=9223372036854775807, strict=True)
-    text: str = Field(min_length=1, max_length=2000, strict=True)
+    message_id: int | None = Field(default=None, gt=0, le=9223372036854775807, strict=True)
+    text: str = Field(max_length=chat_quotes.PAGE_LIMIT, strict=True)
+    page: QuotedPageIn | None = None
+
+    @model_validator(mode='after')
+    def one_source(self):
+        if chat_quotes.normalize(self.model_dump()) is None or (self.message_id is None) != (self.page is not None):
+            raise ValueError('Đoạn trích không hợp lệ.')
+        return self
 
     @field_validator('text', mode='before')
     @classmethod
     def valid_unicode(cls, value):
-        if isinstance(value, str) and any(0xD800 <= ord(c) <= 0xDFFF for c in value):
-            # FastAPI's default validation response echoes invalid input, which itself cannot encode to UTF-8.
-            raise HTTPException(400, 'Đoạn trích chứa ký tự không hợp lệ.')
-        return value
-
-    @field_validator('text')
-    @classmethod
-    def valid_excerpt(cls, value):
-        if not value.strip() or '\x00' in value or any(0xD800 <= ord(c) <= 0xDFFF for c in value):
-            raise ValueError('Đoạn trích không hợp lệ.')
-        return value
+        return _unbroken(value)
 
 
 REQUEST_ID_PATTERN = r'^[a-zA-Z0-9-]{16,64}$'

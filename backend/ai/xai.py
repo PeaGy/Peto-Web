@@ -57,6 +57,7 @@ DOCUMENT_TOOLS = {
     'create_spreadsheet': ('Đang tính bảng tính…', 'tabulate'),
     'edit_spreadsheet': ('Đang sửa tệp Excel…', 'edit'),
     'edit_document': ('Đang sửa tệp Word…', 'revise'),
+    'suggest_page_edit': ('Đang để gợi ý trên trang…', 'suggest'),
 }
 
 _TEXT_TYPE = {"user": "input_text", "assistant": "output_text"}
@@ -901,8 +902,10 @@ class _ResponsesRun:
             result = await getattr(document_session, run)(call.get('arguments', ''))
             # "_ui" là chữ cho nhật ký "Đang làm" (kết quả gọn, các lỗi từng dòng), không gửi cho mô hình.
             ui = result.pop('_ui', None) or {}
-            if result.get('ok'):
+            if result.get('artifact'):
                 yield StreamChunk('artifact', artifact=result['artifact'])
+            if result.get('ok') and call['name'] == 'suggest_page_edit':
+                yield StreamChunk('page_suggestion', document_session.page.id)
             yield StreamChunk('tool_result', info={'tool': call['name'], 'ok': bool(result.get('ok')),
                                                    'error': result.get('error'), **ui})
             yield StreamChunk('document_status', '')

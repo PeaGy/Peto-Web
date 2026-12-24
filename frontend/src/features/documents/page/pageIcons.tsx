@@ -6,6 +6,7 @@ const PATHS = {
   toc: 'M4 6h10M4 12h10M4 18h10M18 6h2M18 12h2M18 18h2', cover: 'M6 3h12v18H6zM9 8h6M9 11.500h6M10.500 17h3', text: 'M5 6h14M12 6v13M9.500 19h5', undo: 'M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3', redo: 'm15 14 5-5-5-5M20 9H10a6 6 0 0 0 0 12h3',
   check: 'm5 12.500 4.500 4.500L19 7.500', pen: 'm4 20 1-4L16.500 4.500a2.100 2.100 0 0 1 3 3L8 19zM14 7l3 3', eye: 'M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12Zm9.500 2.800a2.800 2.800 0 1 0 0-5.600 2.800 2.800 0 0 0 0 5.600Z',
   page: 'M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M8 13h8M8 17h6', trash: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13', copy: 'M9 9h11v11H9zM5 15H4V4h11v1', history: 'M4 12a8 8 0 1 0 2.500-5.800L4 8.500M4 4v4.500h4.500M12 8v4.500l3 1.700', left: 'M4 6h16M4 12h10M4 18h13', center: 'M4 6h16M7 12h10M5.500 18h13', right: 'M4 6h16M10 12h10M7 18h13',
+  ask: 'M5 5h14v11h-7.500L7 20v-4H5zM12 7.800l.9 2 2 .9-2 .9-.9 2-.9-2-2-.9 2-.9z',
 } as const;
 export type PageIconName = keyof typeof PATHS;
 export function PageIcon({ name, size = 18 }: { name: PageIconName; size?: number }) {

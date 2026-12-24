@@ -310,3 +310,6 @@ line once it has been tried, and record the result in the area's note file. Paid
 - [ ] Page editor on a real phone: typing Vietnamese with the phone's keyboard (Telex, suggestions), the bottom bar above
   the keyboard, and selecting text. Only Chromium at phone size was used — `documents.md`, "Writing on the page".
 - [ ] Typing Vietnamese on Windows with UniKey in the page editor, especially right after `/`, `**` and in the title.
+- [ ] A real model calling `suggest_page_edit` (Grok, Luna, Haiku): does it use the tool for "viết lại đoạn này", keep the list or
+  formula form, change only the selection, and only answer when asked a question? Only the mock was used. Also the "Hỏi Peto"
+  box above a real phone keyboard — `documents.md`, "Asking Peto about the page".

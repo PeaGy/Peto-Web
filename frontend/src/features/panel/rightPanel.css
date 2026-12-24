@@ -160,3 +160,16 @@ html.panel-resizing, html.panel-resizing * { cursor: col-resize !important; user
 .page-notice button { min-height: 32px; padding: 0 12px; border: 1px solid var(--line); border-radius: 9px; background: none; color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
 .page-notice button:disabled { opacity: 0.5; cursor: default; }
 @media (hover: hover) and (pointer: fine) { .page-notice button:hover:not(:disabled) { background: var(--panel-2); } }
+
+/* Màn hẹp: ô hỏi Peto nằm ngay dưới trang, thay chỗ thanh công cụ. */
+.right-panel.asking-page .page-bar { display: none; }
+.page-askbox { flex: none; box-sizing: border-box; width: min(720px, 100%); margin: 0 auto var(--page-keyboard, 0px); padding: 8px 12px calc(12px + env(safe-area-inset-bottom)); animation: page-askbox-in 200ms var(--ease-out); }
+.page-askbox-card { padding: 10px 12px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); }
+.page-askbox-row { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.page-askbox-row > span { flex: 1; min-width: 0; padding-left: 8px; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.page-askbox-row > button:not(.send) { min-height: 40px; padding: 0 14px; border: 1px solid var(--line); border-radius: 10px; background: none; color: var(--text); font: inherit; font-size: 13.5px; cursor: pointer; }
+.page-askbox .composer .send { width: 40px; height: 40px; padding: 0; justify-content: center; }
+.page-askbox-answer { max-height: 38dvh; overflow-y: auto; overscroll-behavior: contain; margin-bottom: 8px; }
+.page-askbox-answer > p { margin: 4px 0; }
+@keyframes page-askbox-in { from { opacity: 0; transform: translateY(12px); } }
+:root[data-motion="reduced"] .page-askbox { animation-name: panel-fade; }
