@@ -255,6 +255,59 @@ async def test_agent_steps_on_terra_go_to_openai(monkeypatch):
         async for _ in agent.agent_step(instructions="", input_items=[], tools=[], model="luna"):
             pass
 
+
+def agent_on_openai(monkeypatch, create):
+    from ai import agent
+
+    monkeypatch.setattr(agent, "AI_PROVIDER", "xai")
+    monkeypatch.setattr(agent, "OPENAI_API_KEY", "khoa-thu")
+    monkeypatch.setattr(agent, "_no_summary", set())
+    monkeypatch.setattr(agent, "_openai_client", SimpleNamespace(responses=SimpleNamespace(create=create)))
+
+    async def step(model="sol", effort="low", **options):
+        return [event async for event in agent.agent_step(
+            instructions="chỉ dẫn", input_items=[{"role": "user", "content": "chào"}], tools=[], effort=effort,
+            model=model, **options)]
+    return step
+
+
+async def test_agent_asks_openai_for_thinking_text_and_separates_its_parts(monkeypatch):
+    part = SimpleNamespace(type="response.reasoning_summary_part.added")
+    words = [SimpleNamespace(type="response.reasoning_summary_text.delta", delta=text) for text in ("**Xem ngày**", "**So bảng**")]
+    asked = []
+
+    async def create(**kwargs):
+        asked.append(kwargs["reasoning"])
+        return FakeStream([part, words[0], part, words[1], *completed("Xong")])
+
+    step = agent_on_openai(monkeypatch, create)
+    events = await step()
+    assert "".join(event.text for event in events if event.kind == "thinking") == "**Xem ngày**\n\n**So bảng**"
+    await step(model="luna", effort="none")
+    assert asked == [{"effort": "low", "summary": "auto"}, {"effort": "none"}]
+
+
+async def test_agent_goes_on_without_thinking_text_when_openai_refuses_it(monkeypatch):
+    import httpx
+    from openai import BadRequestError
+
+    asked = []
+
+    async def create(**kwargs):
+        asked.append((kwargs["model"], kwargs["reasoning"].get("summary"), len(kwargs["tools"])))
+        if "summary" in kwargs["reasoning"] and kwargs["model"] == "gpt-6.2-sol":
+            raise BadRequestError("Your organization must be verified to generate reasoning summaries.", body=None,
+                                  response=httpx.Response(400, request=httpx.Request("POST", "https://example.test")))
+        return FakeStream(completed("Xong"))
+
+    step = agent_on_openai(monkeypatch, create)
+    for model in ("sol", "sol", "terra"):
+        assert (await step(model, web_search=True))[-1].kind == "done"
+    # Chỉ gọi lại một lần, vẫn còn tìm web; lần sau thôi xin. Model khác vẫn được xin.
+    assert asked == [("gpt-6.2-sol", "auto", 1), ("gpt-6.2-sol", None, 1), ("gpt-6.2-sol", None, 1),
+                     ("gpt-6.1-terra", "auto", 1)]
+
+
 @pytest.mark.parametrize('effort', ['none', 'xhigh', 'max'])
 async def test_web_extended_effort_only_for_openai(client, effort):
     events = await read_events(await client.post('/api/chat', json={'message': 'chào', 'model': 'luna', 'effort': effort}))

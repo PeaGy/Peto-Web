@@ -694,6 +694,7 @@ their name. `titles.maybe_generate` sends the first turns, which end with Peto's
 request whose last message is the assistant's (no prefill). `ClaudeClient.create` now adds a short user message
 (`CLOSING_REQUEST`) when the last one is the assistant's. Only requests that were certain to fail change; Peto and Luna
 are untouched. A chat still named by its question gets a title on its next reply, up to three attempts in total.
+Checked live on 2026-12-24 (`f17a2d4`): "Tán xạ ánh sáng làm trời xanh và hoàng hôn đỏ".
 
 ## Thinking block like Claude, and thinking text from Luna and Haiku (2026-12-24, branch `thinking-like-claude`)
 
@@ -713,8 +714,8 @@ effort is not `none`:
 - **Refusals never break a turn.** A 400 that names the summary (OpenAI) or the display/beta (Anthropic) is sent again
   without it and not asked for again until the server restarts; one warning is logged. Other 400s are not resent. A
   400 is rejected before any billing, so this is not a retry of a paid turn.
-- Companion's own-key Claude does not ask. Peto Agent (`ai/agent.py`, also used by Peto Harness) does not ask either, so
-  Luna and Haiku still show no thinking there.
+- Companion's own-key Claude does not ask. Peto Agent (`ai/agent.py`, also used by Peto Harness) asks since the branch
+  `agent-thinking-text`: `agent-gateway.md`, "Claude keeps its thinking between steps, and thinking text for every model".
 - Tests: `test_claude.py` and `test_models.py` (request shape, fallback, separate parts), `WorkTimeline.test.tsx`,
   `browser-tests/work-block.spec.ts` (PC and mobile).
 
@@ -722,6 +723,9 @@ effort is not `none`:
 - Haiku: two titles ("Working out the discount on a sale price.", "Checking the total discount against the example
   prices."), in English for a Vietnamese question; 2 s of thinking, 5 s in all.
 - Luna: OpenAI accepted `summary: "auto"`, but the turn had 0 reasoning tokens, so there was nothing to show.
+- Luna again at effort Cao on `f17a2d4` (the 12-coin puzzle): 1034 reasoning tokens, no refusal, still no summary text.
+  A post on OpenAI's forum reports the same for `gpt-6-luna` (15 of 20 replies, even with `detailed`); no answer from
+  OpenAI was found. The owner decided to leave it: the lines appear whenever OpenAI sends them.
 - Grok's stored turns: mostly Vietnamese lines, some English, some speaking of the user in the third person.
 
 ## Tetris indicator: no white edges, game over fades (2026-12-11, branch `tetris-edges`)

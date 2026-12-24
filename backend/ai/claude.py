@@ -87,6 +87,37 @@ def _portable_output(content: list[dict]) -> list[dict]:
     return output
 
 
+def _message_text(item: dict) -> str:
+    content = item.get("content")
+    if isinstance(content, str):
+        return content
+    return "".join(str(part.get("text") or "") for part in content if isinstance(part, dict)) if isinstance(content, list) else ""
+
+
+def _same_item(item: dict, original: dict) -> bool:
+    """Item ứng dụng gửi lại có đúng là item đã trả không, so theo nghĩa.
+
+    pi-ai (Peto Harness và lệnh ``peto``) dựng lại item của lượt trước: thêm ``status`` và ``id`` vào tin, bỏ
+    ``annotations``, viết lại đối số công cụ bằng JSON.stringify (không có dấu cách). So từng chữ thì hầu như không khớp,
+    và Claude mất phần đã nghĩ giữa các bước công cụ mà không có lỗi nào (24/12/2026).
+    """
+    if item == original:
+        return True
+    kind = original["type"]
+    if item.get("type", "message") != kind:
+        return False
+    if kind == "message":
+        return item.get("role") == original["role"] and _message_text(item) == _message_text(original)
+    if kind == "function_call":
+        try:
+            arguments = json.loads(item.get("arguments") or "{}")
+        except (ValueError, TypeError):
+            return False
+        return (item.get("call_id"), item.get("name"), arguments) == (
+            original["call_id"], original["name"], json.loads(original["arguments"]))
+    return False
+
+
 def _activity_item(item: dict, inputs: dict[str, dict]) -> dict:
     """Display-only enrichment; never change native replay's portable output equality."""
     action = dict(item.get('action') or {})
@@ -149,7 +180,8 @@ def build_messages(items: list[dict], model: str, *, replay_thinking: bool = Tru
             if (item.get("anthropic_model") == model and isinstance(content, list) and content
                     and all(isinstance(block, dict) and block.get("type") in NATIVE_BLOCK_TYPES for block in content)):
                 normalized = _portable_output(content)
-                if items[index:index + len(normalized)] == normalized:
+                following = items[index:index + len(normalized)]
+                if len(following) == len(normalized) and all(map(_same_item, following, normalized)):
                     # Haiku 5.5 ràng buộc chữ ký vào prefix (system, tools, tin phía trước). Prefix đã đổi thì bỏ cả
                     # block suy nghĩ, không sửa chữ/chữ ký. Giữ nguyên các block công cụ và kết quả khác.
                     replay = replay_thinking if prefix is None else (

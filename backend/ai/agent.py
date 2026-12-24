@@ -92,6 +92,8 @@ _client = None
 _auth = None
 _openai_client = None
 _claude_client = None
+# Model OpenAI đã từ chối gửi tóm tắt suy nghĩ: thôi xin tới khi máy chủ khởi động lại, như ai/gpt.py.
+_no_summary: set[str] = set()
 
 
 def _dump(item) -> dict:
@@ -198,6 +200,7 @@ async def _openai_step(instructions: str, items: list[dict], tools: list[dict], 
         rate_message=f"{info.label} đang bị OpenAI giới hạn lượt hoặc đã hết hạn mức. Gõ /model peto để làm tiếp, "
                      "hoặc thử lại sau nhé.",
         web_search=web_search, tool_choice=tool_choice,
+        summary="auto" if effort != "none" and info.slug not in _no_summary else None,
     ):
         yield event
 
@@ -218,6 +221,7 @@ async def _claude_step(instructions: str, items: list[dict], tools: list[dict], 
         _claude_client, "Anthropic", MODELS[model].slug, min(max_output_tokens or config.ANTHROPIC_AGENT_MAX_OUTPUT_TOKENS, config.ANTHROPIC_AGENT_MAX_OUTPUT_TOKENS),
         instructions, items, tools, effort, auth_message="Khóa Claude không dùng được.",
         rate_message="Claude đang giới hạn lượt.", web_search=web_search, tool_choice=tool_choice,
+        summary="titles",
     ):
         yield event
 
@@ -225,8 +229,12 @@ async def _claude_step(instructions: str, items: list[dict], tools: list[dict], 
 async def _responses_step(client, service: str, model: str, max_output_tokens: int, instructions: str,
                           items: list[dict], tools: list[dict], effort: str, *, auth_message: str,
                           rate_message: str, web_search: bool = False,
-                          tool_choice: str | None = None, cache_key: str | None = None) -> AsyncIterator[AgentEvent]:
+                          tool_choice: str | None = None, cache_key: str | None = None,
+                          summary: str | None = None) -> AsyncIterator[AgentEvent]:
     """Một lần gọi Responses API. xAI và OpenAI chỉ khác client, tên model và lời báo lỗi.
+
+    ``summary``: cách xin chữ suy nghĩ. Grok tự gửi nên không xin; OpenAI cần "auto"; Claude cần "titles" (ClaudeClient
+    tự gọi lại khi bị từ chối). Tóm tắt trống vẫn là bước bình thường: Luna hay trả trống dù có suy nghĩ.
 
     Lỗi tạm thời (giới hạn lượt, mất kết nối, lỗi 5xx, luồng đứt) mang ``retryable``: CLI 0.25.0 tự thử lại khi máy
     chủ báo bước đã được hoàn lại.
@@ -235,6 +243,7 @@ async def _responses_step(client, service: str, model: str, max_output_tokens: i
 
     stream = None
     produced = False
+    thought = ""  # đoạn suy nghĩ gần nhất đã gửi, để ngăn các phần tóm tắt
     calls: dict[str, str] = {}  # id item (hoặc call_id) -> call_id của lời gọi công cụ đang viết
     try:
         stream = await client.responses.create(
@@ -244,7 +253,7 @@ async def _responses_step(client, service: str, model: str, max_output_tokens: i
             # Tìm web là công cụ sẵn có của dịch vụ AI, chạy bên đó; công cụ tệp và lệnh vẫn chạy trên máy người dùng.
             tools=[*tools, *([{"type": "web_search"}] if web_search else [])],
             max_output_tokens=max_output_tokens,
-            reasoning={"effort": effort},
+            reasoning={"effort": effort, **({"summary": summary} if summary else {})},
             include=["reasoning.encrypted_content"],
             store=False,
             stream=True,
@@ -262,10 +271,16 @@ async def _responses_step(client, service: str, model: str, max_output_tokens: i
                 if call_id and (delta := getattr(event, "delta", "")):
                     signal_at = perf_counter()
                     yield AgentEvent("tool_delta", delta, item={"call_id": call_id})
+            elif event_type == "response.reasoning_summary_part.added":
+                # Các phần tóm tắt không có dấu ngăn: thêm đoạn mới để ý sau không dính ý trước (như ai/xai.py).
+                if thought and not thought.endswith("\n"):
+                    thought = "\n\n"
+                    yield AgentEvent("thinking", thought)
             elif event_type == "response.reasoning_summary_text.delta":
                 if delta := getattr(event, "delta", ""):
                     produced = True
                     signal_at = perf_counter()
+                    thought = delta
                     yield AgentEvent("thinking", delta)
             elif event_type == "response.output_text.delta":
                 if delta := getattr(event, "delta", ""):
@@ -338,12 +353,21 @@ async def _responses_step(client, service: str, model: str, max_output_tokens: i
         logger.warning("%s trả lỗi HTTP %s ở bước agent: %s", service, err.status_code, _clip(err.message))
         if err.status_code in {400, 413} and _context_overflow(err):
             raise ProviderError("Ngữ cảnh vượt giới hạn model; cần tóm tắt trước khi tiếp tục.", code="context_overflow") from err
+        # OpenAI có thể đòi xác minh tổ chức mới cho tóm tắt suy nghĩ (HTTP 400, chưa tính phí): gọi lại không xin.
+        if summary and service == "OpenAI" and not produced and err.status_code in {400, 403} and "summar" in str(err.message).lower():
+            logger.warning("OpenAI từ chối tóm tắt suy nghĩ của %s ở bước agent; gọi lại không xin.", model)
+            _no_summary.add(model)
+            async for event in _responses_step(client, service, model, max_output_tokens, instructions, items, tools,
+                                               effort, auth_message=auth_message, rate_message=rate_message,
+                                               web_search=web_search, tool_choice=tool_choice, cache_key=cache_key):
+                yield event
+            return
         # Dịch vụ không nhận công cụ tìm web thì làm tiếp không tìm web, thay vì hỏng cả bước.
         if web_search and not produced and err.status_code in {400, 403}:
             logger.warning("%s không nhận công cụ tìm web ở bước agent; gọi lại không kèm tìm web.", service)
             async for event in _responses_step(client, service, model, max_output_tokens, instructions, items, tools,
                                                effort, auth_message=auth_message, rate_message=rate_message,
-                                               web_search=False, tool_choice=tool_choice):
+                                               web_search=False, tool_choice=tool_choice, summary=summary):
                 yield event
             return
         if err.status_code == 400:
