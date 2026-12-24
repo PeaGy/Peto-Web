@@ -104,9 +104,9 @@ test('tiến trình GitHub gọn và mở được chi tiết tệp chưa đọc
   await page.getByLabel('Nhắn cho Peto', {exact: true}).fill('Khảo sát repo của tôi');
   await page.getByRole('button', {name: 'Gửi', exact: true}).click();
   await expect(page.getByText('Đã khảo sát các tệp đọc được.')).toBeVisible();
-  await page.getByRole('button', {name: 'Đã đọc GitHub'}).click();
-  // Một hàng GitHub và dòng thời gian tổng; bước suy nghĩ không có chữ thì không có hàng.
-  await expect(page.locator('.work-timeline > li')).toHaveCount(2);
+  await page.getByRole('button', {name: 'Đã suy nghĩ 9 giây'}).click();
+  // Chỉ có một hàng GitHub; bước suy nghĩ không có chữ thì không có hàng.
+  await expect(page.locator('.work-timeline > li')).toHaveCount(1);
   await expect(page.getByText(issue)).not.toBeVisible();
   await page.getByRole('button', {name: 'Đọc GitHub 11 mục đã đọc · 1 mục chưa đọc được'}).click();
   await expect(page.getByText(issue)).toBeVisible();

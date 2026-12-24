@@ -448,7 +448,7 @@ After the browser specs below were fixed, CI run 50986172106 passed all four bro
 one unit test; another had failed the same way on 2026-12-10. Both acted between a React commit and its `useEffect`:
 - Login steps focus their first field in an effect, and the test read `document.activeElement` as soon as the heading
   appeared. It now uses `waitFor`.
-- When a turn ends, `WorkTimeline` resets the open state in an effect. A click before that effect was undone by it. The
+- When a turn ends, `WorkTimeline` resets the open state in an effect (no longer since 2026-12-24). A click before that effect was undone by it. The
   three tests that click "Đã làm trong…" now flush effects first (`await act(async () => {})`). Repeated 60 times on a
   busy PC, the old test failed and the new one passed.
 

@@ -33,28 +33,27 @@ describe('cài đặt chỉ báo', () => {
   });
 
   it('Tetris đổi kiểu theo việc Peto đang làm', () => {
-    expect(tetrisMode(undefined, false)).toBe('autoplay');
-    expect(tetrisMode('think', false)).toBe('autoplay');
-    expect(tetrisMode('wait', false)).toBe('autoplay');
-    expect(tetrisMode('search', false)).toBe('rain');
-    expect(tetrisMode('page', false)).toBe('next');
-    expect(tetrisMode('read', false)).toBe('next');
-    expect(tetrisMode('code', false)).toBe('stack');
-    expect(tetrisMode('search', true)).toBe('stack');
+    expect(tetrisMode(undefined)).toBe('autoplay');
+    expect(tetrisMode('think')).toBe('autoplay');
+    expect(tetrisMode('wait')).toBe('autoplay');
+    expect(tetrisMode('search')).toBe('rain');
+    expect(tetrisMode('page')).toBe('next');
+    expect(tetrisMode('read')).toBe('next');
+    expect(tetrisMode('code')).toBe('stack');
   });
 });
 
 describe('dòng Đang làm', () => {
-  it('lượt đang chạy: chỉ báo đứng đầu dòng và đổi ngay khi Cài đặt đổi; xong lượt thì chỉ còn chữ và mũi tên', () => {
+  it('lượt đang chạy: chỉ báo đứng đầu hàng đang chạy và đổi ngay khi Cài đặt đổi; xong lượt thì chỉ còn chữ và mũi tên', () => {
     const { container, rerender } = render(<WorkTimeline work={work} live startedAt={performance.now()} answering={false} />);
-    const head = container.querySelector('.work-head')!;
-    let indicator = head.querySelector<HTMLCanvasElement>('.work-indicator')!;
+    const row = container.querySelector('.work-row')!;
+    let indicator = row.querySelector<HTMLCanvasElement>('.work-indicator')!;
     expect(indicator.dataset.indicator).toBe('machine-love-1');
     expect(indicator.style.width).toBe('20px');
-    expect(head.firstElementChild).toBe(indicator);
+    expect(row.firstElementChild!.firstElementChild).toBe(indicator);
 
     act(() => { setIndicator('tetris'); setIndicatorSize(24); });
-    indicator = head.querySelector<HTMLCanvasElement>('.work-indicator')!;
+    indicator = row.querySelector<HTMLCanvasElement>('.work-indicator')!;
     expect(indicator.dataset.indicator).toBe('tetris');
     expect(indicator.dataset.mode).toBe('rain');
     expect(indicator.style.width).toBe('24px');
@@ -67,7 +66,7 @@ describe('dòng Đang làm', () => {
 
   it('chưa có bước nào (đang chờ máy chủ) vẫn có chỉ báo', () => {
     const { container } = render(<WorkTimeline work={{ ms: 0, steps: [] }} live startedAt={performance.now()} answering={false} />);
-    expect(container.querySelector('.work-head.static .work-indicator')).not.toBeNull();
+    expect(container.querySelector('.work-row .work-indicator')).not.toBeNull();
   });
 
   it('tab khác đổi cài đặt: tab này vẽ lại theo', () => {

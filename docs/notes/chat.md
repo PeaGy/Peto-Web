@@ -347,8 +347,8 @@ server send `: ping` comments.
 On 2026-10-05 the owner asked for a timer beside "thinking" and a more useful thinking block, pointing at Claude.ai's
 "Worked for 5m 12s". They picked "Dòng thời gian" from three live variants; the others were one status line with a
 summary ticker, and a phase bar sized by time spent.
-- **Live indicator** (2026-11-27). While a turn runs, a small animated canvas stands at the start of the head line, including the
-  static head shown before the first step. The chevron returns when the turn ends. The user picks it under Cài đặt →
+- **Live indicator** (2026-11-27). While a turn runs, a small animated canvas takes the icon's place in the last live row, also
+  before the first step. It is gone while the answer is written and after the turn. The user picks it under Cài đặt →
   Giao diện (`frontend.md`, "Live work indicator setting"). Code: `features/chat/indicator/`.
   - **Machine Love - 1 / 2** (`petoMark.ts`, sprite in `petoSprite.ts`): the owner's Peto pixel art (two poses, 30×31
     cells) alternating every 250ms, like their GIF. 1 keeps the colours; 2 draws the ink in `--text`, so it is black on
@@ -362,7 +362,7 @@ summary ticker, and a phase bar sized by time spent.
     | think or wait | autoplay |
     | search | rain |
     | read, page, lookup, github or chats | next |
-    | compose, tool, code, or the answer streaming | stack |
+    | compose, tool or code | stack |
 
     Only full rows flash rainbow. When autoplay loses (no room for the next piece on the 6×6 board) the blocks fade out
     over 0.6 s, then the board starts again (it used to turn the whole board rainbow, which looked like a clear). The
@@ -450,36 +450,37 @@ summary ticker, and a phase bar sized by time spent.
     "Nhắc tìm web: lần gọi nhắc vẫn không tra" is logged. Both cases log "Nhắc tìm web: …" at INFO.
   - Tests: `tests/test_search_promise.py` (detector, prompt, forced search, no search after the nudge, no nudge for
     long or plain answers, search off, after a real search, end-to-end chat with the stored answer and source).
-- **UI** (`WorkTimeline.tsx` for the line and the box, `WorkRows.tsx` for the rows, `workText.ts` for their text; never a `workLog.ts` beside a `WorkLog.tsx`: the `LocalVoice` problem below).
-  - **One line, like Claude** (the owner picked "Như Claude" on 2026-12-24, over the opened timeline of 2026-10-05 and
-    over Peto Harness's tool-category titles). The block is one line with a chevron. A click opens a bordered box.
-  - **While running** the line says what Peto is thinking or doing, with the live indicator and the clock (`liveTitle`):
-    the latest thought whose first sentence is complete, else "Đang suy nghĩ"; a step's own label; a search with its
-    query ("Đang tìm trên web: …"); "Đang đọc 8 nguồn" while thinking right after a search; "Đang trả lời" once there is
-    text and nothing else to name. The box stays closed until the user opens it.
-  - **Finished:** a turn that used tools says what was done, once each ("Đã tìm trên web, chạy mã, sửa tệp",
-    `toolSummary`; uploads and failed steps do not count). Without tools the line keeps the last thought without its
-    "Đang" (`headline`: "Đang so bảng." → "So bảng"). If every tool failed it is the failure's own label; with nothing
-    else, "Đã làm trong 5 giây". The box ends with "Đã suy nghĩ 5 giây, làm trong 8 giây".
-  - **Nothing to show** (only think or wait steps without text): plain text, not a button.
-  - **Rows** (since 2026-12-24, from two claude.ai screenshots of the owner). One row per step, hairlines between them, no
-    icons: the action in muted text, its object in `--text`, extras in muted text (they wrap below on narrow screens),
-    then a chevron when there is something to open. All rows start closed. `rowText` splits the server's label, so old
-    replies get the same look. Only a step of 5 s or more shows its own time.
-  - **Search row:** its first query ("và 1 từ khóa khác" for more). It opens to the results per query: favicon, title,
-    domain; ten first, then "Xem thêm N nguồn". `step.calls` (server, `WorkLog._link_call`) says which entries of
-    `work.web.calls` belong to the step; without it (replies saved before 2026-12-24) they go to the last search step.
-    Sources of no call are listed under "Nguồn khác"; sources from GitHub and other tools are left out.
-  - **Thinking row:** the thoughts of one think step share a row named after the latest one. It opens to all of them with
-    their explanations. `thoughts` splits the text per provider: Claude's titles are lines already, GPT sends
-    `**heading**` plus a paragraph, Grok sends paragraphs whose first sentence says what it is doing (30 days of real
-    turns: median 59 characters, 2 paragraphs per step).
-  - **Failures:** a short red tag ("Bị từ chối", "Chưa được", "Lỗi") on the row; the reasons open on click. Unlike
-    Claude, they are already open when the turn stopped without an answer. The tool's hint line to the model ("Sửa công
-    thức, hoặc bọc IFERROR…") is not shown as a refusal. A refused edit names its file (`_ui.detail`).
-  - **Notes** are rows of plain text in `--text`.
-  - **Open or closed:** the box closes when the turn ends, even if the user opened it meanwhile. A turn that stopped
-    before any text is open, and its line reads "Đã dừng sau …", with "Đã dừng khi …" on the unfinished step.
+- **UI** (`WorkTimeline.tsx` for the three states, `WorkRows.tsx` for the rows, `workText.ts` for their text; never a `workLog.ts`
+  beside a `WorkLog.tsx`: the `LocalVoice` problem below). Shape of grok.com, words of Claude, chosen by the owner on 2026-12-24.
+  - **Only thinking so far:** one row with the live indicator: "Đang suy nghĩ" or a short thought. No header.
+  - **Working** (any step besides think, wait and note): "Đang làm · 5 giây", a hairline, one row per task, always open and not
+    collapsible. Finished thinking steps are left out. The last live row carries the indicator; between two steps a
+    "Đang suy nghĩ" row stands in. Right after a search it says "Đang đọc 8 nguồn". While the answer is written the tasks stay.
+  - **Finished:** closed to "Đã suy nghĩ 7 giây" and the hairline; a click shows every step, thoughts included. The time runs to
+    the end of the last step, so writing is not counted (like "Thought for 9s"). "Đã làm trong …" when the model sent no
+    thinking step. A turn that only thought closes as soon as the answer starts.
+  - **Nothing to show** (think or wait steps without text): no block at all.
+  - **The header never carries a thought**, so it is always short. A thought names a row only up to 50 characters
+    (`SHORT_THOUGHT`: 37% of the thoughts in 862 real turns); the newest short one wins, else "Đang/Đã suy nghĩ". Opening the
+    row shows all of them. `thoughts` splits the text per provider: Claude's titles are lines already, GPT sends `**heading**`
+    plus a paragraph, Grok sends paragraphs whose first sentence says what it is doing.
+  - **Rows:** icon, action in muted text, object in `--text`, extras in muted text (they wrap below on narrow screens), then
+    a chevron when there is something to open. Rows start closed. `rowText` splits the server's label, so old replies get the
+    same look. Only a step of 5 s or more shows its own time.
+  - **Search row:** its first query, "và 1 từ khóa khác" for more, and the source count. It opens to the results per query:
+    favicon, title, domain; ten first, then "Xem thêm N nguồn". `step.calls` (server, `WorkLog._link_call`) says which
+    entries of `work.web.calls` belong to the step; without it (replies saved before 2026-12-24) they go to the last search
+    step. Sources of no call are listed under "Nguồn khác"; sources from GitHub and other tools are left out. The source button
+    under the reply waits for the first word, since the row already says that a search is running.
+  - **Failures:** a short red tag ("Bị từ chối", "Chưa được", "Lỗi") on the row; the reasons open on click. When every tool of
+    the turn failed, the header carries the failure in red too (`failedLabel`). A refused edit names its file (`_ui.detail`).
+    The tool's hint line to the model ("Sửa công thức, hoặc bọc IFERROR…") is not shown as a refusal.
+  - **Stopped before any text:** open, reasons included, "Đã dừng sau …" on top and "Đã dừng khi …" on the unfinished step.
+- **Words fade in** while the answer is written (`fadeWords.ts`, 2026-12-24, like grok.com): a rehype plugin puts each word in a
+  `span.fade-word`. React keeps the spans of older words, so only new ones animate (opacity, 400 ms). Not in code, formulas or
+  citations; only the last two blocks, and none over 4,000 characters (a 200-item list cost 5 times more to draw). A
+  finished reply has no spans. In tests, text that is still being written must be matched on its paragraph, not with a plain
+  `getByText`.
   - **No final `work` event** (Stop, lost connection): `closeWork` closes the steps on the client clock.
   - **Stopped turns** (2026-10-08, the owner asked for Grok's look). After Stop, once the server has accepted the
     message, the bubble always stays, even when empty. Explicit Stop now persists `stopped` through backend turn state,
@@ -698,6 +699,20 @@ with `--rates`, USD) ceiling before running, and adds per-model time-to-first-te
 `backend/evals/README.md`, "Bộ `chat-core`".
 
 # Dated log (newest first)
+
+## Work block shaped like Grok, words fade in (2026-12-24, branch `work-block-like-grok`)
+
+The one-line block of the same day put Grok's own thoughts in its header, and those are often long. The owner recorded
+grok.com and liked its answer: the header is only "Working for 3s" / "Thought for 9s", tasks stack open under it while it works,
+and it closes when done. They picked a mix from a live mockup: Grok's shape, Claude's search row with its results. The rules are
+under "Work log".
+
+- Not copied: Grok rotates generic lines ("Planning next moves", "Weighing the options") that do not say what happens. Grok
+  leaves nothing after an answer without tools; ours keeps "Đã suy nghĩ …" when there are thoughts to read.
+- Lost on purpose: the header no longer lists the tools used ("Đã tìm trên web, chạy mã").
+- Closing the block does not move the text being read further down (browser test, Chromium). Safari was not tried.
+- Only the frontend changed. Tests: `WorkTimeline.test.tsx`, `fadeWords.test.tsx`, `App.test.tsx`, browser specs `work-block`,
+  `work-indicator`, `connectors`, `past-chats`. No real model was called.
 
 ## Tool steps as rows, like Claude (2026-12-24, branch `work-steps-like-claude`)
 

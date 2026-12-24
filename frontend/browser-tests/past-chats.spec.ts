@@ -18,7 +18,7 @@ test('bước tìm cuộc cũ hiện danh sách và mở lại được cuộc �
   await page.route('**/api/conversations/*/messages*', route => route.fulfill({ json: {
     messages: histories[new URL(route.request().url()).pathname.split('/').at(-2)!] ?? [] } }));
   await page.goto('/chat/NOW');
-  await page.getByRole('button', { name: 'Đã tìm trong cuộc trò chuyện cũ' }).click();
+  await page.getByRole('button', { name: 'Đã suy nghĩ 5 giây' }).click();
   const list = page.getByRole('list', { name: 'Cuộc trò chuyện cũ đã tìm thấy' });
   await expect(list).toHaveCount(0);
   await page.getByText('“excel”, “công thức”').click();

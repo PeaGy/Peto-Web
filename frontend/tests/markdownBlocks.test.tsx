@@ -16,7 +16,8 @@ describe('câu trả lời đang chạy chia khối', () => {
       const { container, unmount } = render(<ChatMessage message={{ role: 'assistant', content: text }} live={writing}
         writing={writing} onPreview={() => {}} />);
       const out = container.querySelector('[data-message-content]')!.innerHTML.replace(/>\s+</g, '><')
-        .replace(/_r_[a-z0-9]+_/g, 'id'); // useId khác nhau giữa hai lần vẽ riêng
+        .replace(/_r_[a-z0-9]+_/g, 'id') // useId khác nhau giữa hai lần vẽ riêng
+        .replace(/<span class="fade-word">([^<]*)<\/span>/g, '$1'); // từ đang hiện dần (fadeWords.ts)
       unmount();
       return out;
     };

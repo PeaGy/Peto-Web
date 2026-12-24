@@ -27,6 +27,7 @@ import UserPlainText from './UserPlainText';
 import UserMessageFold from './UserMessageFold';
 import { useStreamingText } from './useStreamingText';
 import { splitMarkdownBlocks } from '../../shared/markdown/markdownBlocks';
+import { FADE_LIMIT, rehypeFadeWords } from './fadeWords';
 import { healStreamingMarkdown } from './healStreamingMarkdown';
 import { NEW_TAB } from '../../shared/ui/newTab';
 
@@ -118,7 +119,11 @@ export const ChatMessage = memo(function ChatMessage({ message, live, writing, o
   }), [remarkPlugins, sources]);
   const runtime = useMemo(() => ({ sources, writing, user }), [sources, writing, user]);
   // Khối cuối có công thức tạm: sau KaTeX, công thức cuối của khối mang lớp `math-growing` (hiện mờ tới khi xong).
+  // Hai khối cuối của câu trả lời đang chạy có chữ hiện dần (fadeWords.ts); khối áp chót giữ thêm một nhịp để từ cuối của
+  // nó kịp hiện hết.
+  const fadingPlugins = useMemo(() => [...rehypePlugins, rehypeFadeWords] as MarkdownPlugins, [rehypePlugins]);
   const growingPlugins = useMemo(() => [...rehypePlugins, rehypeGrowingFormula] as MarkdownPlugins, [rehypePlugins]);
+  const growingFadingPlugins = useMemo(() => [...growingPlugins, rehypeFadeWords] as MarkdownPlugins, [growingPlugins]);
   // Câu trả lời chia khối (28/11/2026, ý từ vercel/streamdown): mỗi khối giữ nguyên khi chữ của nó không đổi, nên mảnh chữ
   // mới chỉ dựng lại khối cuối, và lúc xong lượt cũng chỉ khối cuối đổi. Tin nhắn vẽ lại vì đồng hồ "Đang làm" hay mảnh
   // chữ đang chờ thì React bỏ qua cả phần Markdown.
@@ -130,12 +135,14 @@ export const ChatMessage = memo(function ChatMessage({ message, live, writing, o
     return <MarkdownRuntime.Provider value={runtime}>
       {blocks.map((block, index) => {
         const live = writing && index === blocks.length - 1;
+        const fading = writing && index >= blocks.length - 2 && block.length <= FADE_LIMIT;
+        const growing = live && formula.growing;
         return <MarkdownBlock key={index} text={live ? healStreamingMarkdown(block) : block}
           remarkPlugins={live ? citationPlugins.live : citationPlugins.done}
-          rehypePlugins={live && formula.growing ? growingPlugins : rehypePlugins} />;
+          rehypePlugins={growing ? (fading ? growingFadingPlugins : growingPlugins) : fading ? fadingPlugins : rehypePlugins} />;
       })}
     </MarkdownRuntime.Provider>;
-  }, [user, runtime, citationPlugins, rehypePlugins, growingPlugins, formula.growing, text, writing]);
+  }, [user, runtime, citationPlugins, rehypePlugins, growingPlugins, growingFadingPlugins, fadingPlugins, formula.growing, text, writing]);
   const content = message.content ? <div ref={contentRef} className={`message-markdown${hasUserAttachments ? ' user-message-text' : ''}`} data-message-content>
     {user ? <UserMessageFold text={message.content}><UserPlainText text={message.content} /></UserMessageFold>
       : assistantMarkdown}
@@ -158,7 +165,8 @@ export const ChatMessage = memo(function ChatMessage({ message, live, writing, o
               {user && message.quoted_source && <QuoteExcerpt quote={message.quoted_source} onJump={onJumpQuote} onOpenPage={onOpenPage} />}
               {user && researchLabel && <div className="research-label"><ResearchIcon size={15} />Nghiên cứu sâu</div>}
               {editor || (reportArtifact ? <ResearchReport artifact={reportArtifact} onOpen={onPreview}>{content}</ResearchReport> : content)}
-              {message.role === "assistant" && <WebSources sources={message.sources} web={message.work?.web}
+              {/* Chưa viết chữ nào thì hàng tìm web của khối trên đã cho biết. */}
+              {message.role === "assistant" && (!live || message.content || research) && <WebSources sources={message.sources} web={message.work?.web}
                 onOpen={() => onOpenSources?.(sourceIndex)} expanded={sourcesExpanded} />}
               {message.artifacts?.filter(artifact => artifact !== reportArtifact).map(artifact => <DocumentArtifactCard key={`${artifact.id}-${artifact.version}`} artifact={artifact} onOpen={onPreview} />)}
               {silent && <p className="message-status message-silent">Peto không viết gì cho lượt này.</p>}
