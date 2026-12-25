@@ -142,7 +142,8 @@ it('menu thẻ: đổi tên, tạo bản sao, xóa có hỏi lại', async () =>
   menu('Tạo bản sao');
   expect(await screen.findByRole('tab', { name: 'Tên khác (bản sao).docx', selected: true })).toBeTruthy();
   vi.mocked(api.deleteDocument).mockResolvedValue(undefined as never);
-  await screen.findByDisplayValue('Tên khác');
+  // Thẻ gốc vẫn được giữ (ẩn) và cùng tên, nên chỉ tìm trang đang hiện.
+  expect((await name()).value).toBe('Tên khác');
   menu('Xóa');
   expect(api.deleteDocument).not.toHaveBeenCalled();
   await act(async () => { fireEvent.click(within(screen.getByRole('dialog', { name: /^Xóa/ })).getByRole('button', { name: /^Xóa/ })); });
