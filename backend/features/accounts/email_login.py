@@ -1,35 +1,35 @@
-"""Đăng nhập hoặc tạo tài khoản bằng email và mật khẩu, theo đúng các trang của AIRI (chủ web gửi mẫu ngày 19/11/2026).
+"""Đăng nhập hoặc tạo tài khoản bằng một lá thư, không mật khẩu, như Claude (chủ web chọn ngày 25/12/2026, thay cho luồng
+email và mật khẩu kiểu AIRI của ngày 19/11/2026).
 
-- ``POST /check``: gõ email rồi bấm Tiếp tục. Email chưa có tài khoản thì trang "Tạo tài khoản"; có rồi thì "Chào mừng
-  trở lại" (ô mật khẩu), hoặc báo tài khoản chưa có mật khẩu (tài khoản Google/GitHub đã gộp email, hay tài khoản email
-  của bản trước). Như AIRI, việc này cho biết một email đã có tài khoản hay chưa; giới hạn theo IP làm chậm việc dò.
-- ``POST /signup``: tạo tài khoản: máy chủ băm mật khẩu ngay (scrypt) và gửi thư xác nhận email qua Resend; tài khoản
-  chỉ có khi đường dẫn trong thư được bấm (``POST /link``). Trang "Kiểm tra hộp thư" hỏi ``POST /status`` và tự tiếp
-  tục; mở thư trên máy khác thì trang mở từ thư hỏi "Xác nhận đăng nhập" trước, vì thư có thể do người lạ gõ email
-  của bạn tạo ra.
-- ``POST /password``: đăng nhập bằng email và mật khẩu.
-- ``POST /reset`` và ``POST /reset/confirm``: quên mật khẩu: thư có đường dẫn ``/#reset_token=…``, trang đặt mật khẩu
-  mới. Trả lời như nhau dù email có tài khoản hay không ("Nếu … khớp với một tài khoản").
+- ``POST /send``: gõ email rồi bấm "Tiếp tục bằng email": máy chủ gửi thư có một nút. Trả lời như nhau dù email đã có tài
+  khoản hay chưa.
+- ``POST /link``: trang mở từ nút đó gửi token lên. Mở ở đúng trình duyệt đã gõ email (nhận ra bằng cookie yêu cầu) thì
+  vào luôn. Mở ở máy hay trình duyệt khác thì chưa ai được vào: trang hiện mã 6 số để nhập ở nơi đang chờ, hoặc "Đăng
+  nhập ở đây" cho riêng trình duyệt vừa mở thư.
+- ``POST /code``: nơi đang chờ gửi mã 6 số. Mã chỉ đúng với cookie yêu cầu của chính nơi đó, chỉ dùng được sau khi thư đã
+  được mở ở nơi khác, và thư hết dùng được sau ``CODE_TRIES`` lần sai. Vì vậy kẻ gõ email của người khác rồi ngồi chờ
+  không vào được: chủ hộp thư có lỡ bấm nút cũng chỉ thấy mã.
+- ``POST /status``: trang "Kiểm tra email của bạn" hỏi thư đã được mở chưa và tự tiếp tục.
 
-Token nằm sau dấu ``#`` nên không tới máy chủ, Cloudflare hay nhật ký truy cập lúc tải trang; trình quét thư chỉ tải trang
-(GET) nên không dùng mất token. Không lưu địa chỉ email đầy đủ: chỉ dấu băm và phần trước @ làm tên. Mật khẩu chỉ lưu
-dấu băm scrypt. Tài khoản email không bao giờ có Discord ID.
+Tài khoản chỉ có khi thư được dùng. Token nằm sau dấu ``#`` nên không tới máy chủ, Cloudflare hay nhật ký truy cập lúc tải
+trang; trình quét thư chỉ tải trang (GET) nên không dùng mất token. Không lưu địa chỉ email đầy đủ: chỉ dấu băm và phần
+trước @ làm tên. Mã 6 số suy ra từ token, máy chủ chỉ giữ dấu băm của nó cùng mã yêu cầu. Tài khoản email không bao giờ có
+Discord ID.
 """
 
 from __future__ import annotations
 
-import asyncio
-import base64
 import hashlib
-import hmac
 import ipaddress
 import logging
 import re
 import secrets
 import time
 from collections import deque
+from datetime import datetime
 from html import escape as html_escape
 from urllib.parse import urlsplit
+from zoneinfo import ZoneInfo
 
 import httpx
 from fastapi import APIRouter, Cookie, HTTPException, Request
@@ -52,15 +52,12 @@ RESEND_COOLDOWN = 60
 SENDS_PER_EMAIL_HOUR = 5
 SENDS_PER_IP_HOUR = 10
 LINKS_PER_IP_HOUR = 30
-CHECKS_PER_IP_HOUR = 60
-# Sai mật khẩu: tối đa bấy nhiêu lần mỗi 15 phút cho một email, và cho một IP (mọi email cộng lại).
-FAILS_PER_EMAIL = 10
-FAILS_PER_IP = 30
-FAIL_WINDOW = 15 * 60
-PASSWORD_MIN = 8
-PASSWORD_MAX = 256
-SCRYPT_N, SCRYPT_R, SCRYPT_P = 2 ** 14, 8, 1
+CODES_PER_IP_HOUR = 30
+# Nhập sai mã bấy nhiêu lần thì thư đó hết dùng được.
+CODE_TRIES = 5
 KEEP_LINKS = 24 * 60 * 60
+# Quả lê vẫy tay trong thư; tệp nằm ở frontend/public nên thư tải nó từ chính tên miền của Peto.
+MAIL_PICTURE = "/account-assets/mail-pear.gif"
 REQUEST_COOKIE = "peto_email_request"
 REQUEST_COOKIE_PATH = "/api/auth/email"
 
@@ -77,26 +74,13 @@ class EmailBody(BaseModel):
     email: str = ""
 
 
-class SignupBody(BaseModel):
-    email: str = ""
-    password: str = ""
-    display_name: str = ""
-
-
-class PasswordBody(BaseModel):
-    email: str = ""
-    password: str = ""
-
-
-class ResetConfirmBody(BaseModel):
-    token: str = ""
-    password: str = ""
-
-
 class LinkBody(BaseModel):
     token: str = ""
-    confirm: bool = False
-    deny: bool = False
+    here: bool = False
+
+
+class CodeBody(BaseModel):
+    code: str = ""
 
 
 class EmailError(Exception):
@@ -140,7 +124,7 @@ def display_name(address: str) -> str:
 
 
 def device_label(user_agent: str) -> str:
-    """Tên thiết bị đang chờ, cho trang xác nhận ("Chrome trên Windows"). Chỉ lưu nhãn này, không lưu User-Agent."""
+    """Tên thiết bị đang chờ, cho trang hiện mã ("Chrome trên Windows"). Chỉ lưu nhãn này, không lưu User-Agent."""
     ua = user_agent or ""
     browser = next((name for pattern, name in (
         ("Edg/", "Edge"), ("OPR/", "Opera"), ("Firefox/", "Firefox"), ("CriOS/", "Chrome"), ("Chrome/", "Chrome"),
@@ -221,76 +205,43 @@ def link_origin(request: Request) -> str | None:
     return allowed[0] if allowed else None
 
 
-def _mail(title: str, intro: str, button: str, link: str, footer: str) -> tuple[str, str]:
-    """Thư gọn như của AIRI: tiêu đề, một câu, một nút, đường dẫn dự phòng, một dòng cuối."""
-    text = f"{title}\n\n{intro}\n{link}\n\n{footer}\n\nPeto"
-    safe = html_escape(link, quote=True)
+def _message(origin: str, token: str) -> tuple[str, str, str]:
+    """Thư đăng nhập (tiêu đề, bản chữ, bản HTML): tên Peto, quả lê vẫy tay, một câu, một nút, một dòng cuối. Tiêu đề kèm
+    giờ gửi để hộp thư không gộp các thư vào một cuộc trao đổi, khiến người ta bấm nhầm thư cũ. Bảng và style viết thẳng
+    trong thẻ vì Outlook bỏ qua CSS thường."""
+    link = f"{origin}/#email_token={token}"
+    sent = datetime.now(ZoneInfo(config.DEFAULT_TIMEZONE)).strftime("%H:%M %d/%m")
+    intro = f"Bấm nút dưới đây để vào Peto. Đường dẫn dùng được một lần, trong {LINK_TTL // 60} phút."
+    footer = "Nếu bạn không yêu cầu thư này, cứ bỏ qua: không ai vào được tài khoản của bạn."
+    text = f"Đăng nhập Peto\n\n{intro}\n{link}\n\n{footer}\n\nPeto"
+    safe, picture = html_escape(link, quote=True), html_escape(f"{origin}{MAIL_PICTURE}", quote=True)
     html = (
-        '<div style="font-family:Segoe UI,Arial,sans-serif;max-width:440px;margin:0 auto;padding:24px;color:#0d0d0d">'
-        f'<h1 style="margin:0 0 12px;font-size:20px">{html_escape(title)}</h1>'
-        f'<p style="margin:0 0 18px;font-size:14px;line-height:1.5">{html_escape(intro)}</p>'
-        f'<a href="{safe}" style="display:inline-block;padding:11px 18px;border-radius:8px;background:#0d0d0d;'
-        f'color:#ffffff;font-size:14px;font-weight:600;text-decoration:none">{html_escape(button)}</a>'
-        '<p style="margin:22px 0 6px;font-size:12px;color:#6b6b6b">Nút không bấm được thì chép đường dẫn này vào trình '
-        f'duyệt:<br><a href="{safe}" style="color:#2563eb;word-break:break-all">{safe}</a></p>'
-        f'<p style="margin:16px 0 0;font-size:12px;color:#6b6b6b">{html_escape(footer)}</p></div>'
+        '<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8">'
+        '<meta name="viewport" content="width=device-width,initial-scale=1">'
+        '<meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light">'
+        '<title>Đăng nhập Peto</title></head>'
+        '<body style="margin:0;padding:0;background:#ffffff">'
+        '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff"><tr>'
+        '<td align="center" style="padding:32px 20px;font-family:Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#0d0d0d">'
+        '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:400px">'
+        '<tr><td align="center" style="font-size:18px;font-weight:600">Peto</td></tr>'
+        f'<tr><td align="center" style="padding:12px 0 4px"><img src="{picture}" width="140" height="140" alt="" '
+        'style="display:block;border:0;width:140px;height:140px"></td></tr>'
+        '<tr><td align="center"><h1 style="margin:0;font-size:24px;line-height:1.3">Đăng nhập Peto</h1></td></tr>'
+        f'<tr><td align="center" style="padding:10px 0 22px;font-size:15px;line-height:1.55;color:#5c5c5c">{intro}</td></tr>'
+        '<tr><td align="center"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>'
+        '<td align="center" bgcolor="#0d0d0d" style="border-radius:12px">'
+        f'<a href="{safe}" style="display:inline-block;padding:13px 30px;border-radius:12px;color:#ffffff;font-size:15px;'
+        'font-weight:600;text-decoration:none">Đăng nhập</a></td></tr></table></td></tr>'
+        f'<tr><td align="center" style="padding:26px 0 0;font-size:13px;line-height:1.55;color:#7a7a7a">{footer}</td></tr>'
+        '</table></td></tr></table></body></html>'
     )
-    return text, html
+    return f"Đường dẫn đăng nhập Peto | {sent}", text, html
 
 
-def _signup_message(link: str) -> tuple[str, str, str]:
-    text, html = _mail("Xác nhận email của bạn",
-                       "Chào mừng bạn đến với Peto. Bấm nút dưới đây để xác nhận đây là email của bạn.",
-                       "Xác nhận email", link,
-                       f"Đường dẫn dùng được một lần, trong {LINK_TTL // 60} phút. Nếu bạn không tạo tài khoản, cứ bỏ "
-                       "qua thư này.")
-    return "Xác nhận email cho Peto", text, html
-
-
-def _reset_message(link: str) -> tuple[str, str, str]:
-    text, html = _mail("Đặt lại mật khẩu",
-                       "Peto vừa nhận yêu cầu đặt lại mật khẩu cho tài khoản của bạn.",
-                       "Đặt lại mật khẩu", link,
-                       f"Đường dẫn dùng được một lần, trong {LINK_TTL // 60} phút. Nếu bạn không yêu cầu, cứ bỏ qua thư "
-                       "này: mật khẩu của bạn không đổi.")
-    return "Đặt lại mật khẩu Peto", text, html
-
-
-# --- Mật khẩu ------------------------------------------------------------------------------------------------------
-
-
-def _scrypt(password: str, salt: bytes) -> bytes:
-    return hashlib.scrypt(password.encode("utf-8"), salt=salt, n=SCRYPT_N, r=SCRYPT_R, p=SCRYPT_P, dklen=32,
-                          maxmem=64 * 1024 * 1024)
-
-
-async def hash_password(password: str) -> str:
-    """Dấu băm scrypt (thư viện chuẩn của Python, không thêm gói): ``scrypt$n$r$p$muối$băm``. Chạy ngoài vòng sự kiện."""
-    salt = secrets.token_bytes(16)
-    digest = await asyncio.to_thread(_scrypt, password, salt)
-    return f"scrypt${SCRYPT_N}${SCRYPT_R}${SCRYPT_P}${base64.b64encode(salt).decode()}${base64.b64encode(digest).decode()}"
-
-
-async def check_password(password: str, stored: str) -> bool:
-    try:
-        name, n, r, p, salt, digest = stored.split("$")
-        if name != "scrypt":
-            return False
-        got = await asyncio.to_thread(
-            lambda: hashlib.scrypt(password.encode("utf-8"), salt=base64.b64decode(salt), n=int(n), r=int(r), p=int(p),
-                                   dklen=32, maxmem=64 * 1024 * 1024))
-        return hmac.compare_digest(got, base64.b64decode(digest))
-    except (ValueError, TypeError):
-        return False
-
-
-def _valid_password(password: str) -> str:
-    """Chỉ cần đủ dài (chủ web không muốn bắt phải có chữ, số hay ký tự đặc biệt)."""
-    if len(password) < PASSWORD_MIN:
-        raise HTTPException(400, f"Mật khẩu cần ít nhất {PASSWORD_MIN} ký tự.")
-    if len(password) > PASSWORD_MAX:
-        raise HTTPException(400, f"Mật khẩu dài tối đa {PASSWORD_MAX} ký tự.")
-    return password
+def _code_of(token: str) -> str:
+    """Mã 6 số của một lá thư: suy ra từ token nên trang mở từ thư hiện được mà máy chủ không phải lưu mã."""
+    return f"{int(_hash('digits', token), 16) % 1_000_000:06d}"
 
 
 async def deliver(to: str, subject: str, text: str, html: str, idempotency_key: str) -> None:
@@ -334,7 +285,7 @@ def _limit(key: str, limit: int, message: str, window: float = 3600) -> None:
 
 
 async def _send_limits(request: Request, key: str) -> str:
-    """Giới hạn gửi thư (xác nhận hay đặt lại) theo IP và theo email; trả về khóa IP để ghi lần gửi."""
+    """Giới hạn gửi thư theo IP và theo email; trả về khóa IP để ghi lần gửi."""
     ip_key = f"send:{client_ip(request)}"
     _limit(ip_key, SENDS_PER_IP_HOUR, "Bạn yêu cầu gửi thư nhiều quá.")
     now = time.time()
@@ -348,122 +299,40 @@ async def _send_limits(request: Request, key: str) -> str:
     return ip_key
 
 
-async def _send_mail(*, kind: str, request: Request, address: str, key: str, display: str, password_hash: str = "",
-                     message) -> tuple[int, str]:
-    """Ghi thư vào bảng rồi gửi; trả về (id thư, mã yêu cầu của trình duyệt này)."""
+@router.post("/send")
+async def send_link(body: EmailBody, request: Request) -> JSONResponse:
+    """Gửi thư đăng nhập và đặt cho trình duyệt này cookie yêu cầu."""
+    _require_configured()
+    address = _address(body.email)
     origin = link_origin(request)
     if not origin:
         raise HTTPException(503, "Đăng nhập bằng email chưa được bật trên máy chủ này.")
-    token = secrets.token_urlsafe(32)
-    request_id = secrets.token_urlsafe(32)
-    link_id = await store.add_link(
-        kind=kind, email_hash=key, masked=display, link_hash=_hash("link", token), request_hash=_hash("request", request_id),
-        device=device_label(request.headers.get("user-agent", "")), ttl=LINK_TTL, keep_for=KEEP_LINKS,
-        password_hash=password_hash,
-    )
-    anchor = "email_token" if kind == "signup" else "reset_token"
-    subject, text, html = message(f"{origin}/#{anchor}={token}")
-    try:
-        await deliver(address, subject, text, html, f"peto-{kind}-{key[:16]}-{link_id}")
-    except EmailError:
-        await store.drop_link(link_id)
-        raise HTTPException(502, "Chưa gửi được thư. Thử lại sau ít phút nhé.") from None
-    return link_id, request_id
-
-
-async def _account_state(key: str) -> tuple[str | None, bool]:
-    owner = await store.owner_for_email(key)
-    if owner and await db.get_user(owner):
-        return owner, bool(await store.password_of(owner))
-    return None, False
-
-
-@router.post("/check")
-async def check_email(body: EmailBody, request: Request) -> dict:
-    """Bấm Tiếp tục: ``new`` (trang Tạo tài khoản), ``password`` (Chào mừng trở lại) hoặc ``no_password``."""
-    _require_configured()
-    address = _address(body.email)
-    _limit(f"check:{client_ip(request)}", CHECKS_PER_IP_HOUR, "Bạn thử nhiều email quá.")
-    _hit(f"check:{client_ip(request)}")
-    owner, has_password = await _account_state(email_hash(address))
-    return {"state": "new" if not owner else "password" if has_password else "no_password"}
-
-
-@router.post("/signup")
-async def sign_up(body: SignupBody, request: Request) -> JSONResponse:
-    """Tạo tài khoản: gửi thư xác nhận; tài khoản và mật khẩu chỉ có khi đường dẫn trong thư được bấm."""
-    _require_configured()
-    address = _address(body.email)
-    password = _valid_password(body.password or "")
-    name = " ".join((body.display_name or "").split())[:40] or display_name(address)
     key = email_hash(address)
-    owner, _ = await _account_state(key)
-    if owner:
-        raise HTTPException(409, "Email này đã có tài khoản. Quay lại để đăng nhập nhé.")
-    ip_key = await _send_limits(request, key)
-    _hit(ip_key)
-    _, request_id = await _send_mail(kind="signup", request=request, address=address, key=key, display=name,
-                                     password_hash=await hash_password(password), message=_signup_message)
+    _hit(await _send_limits(request, key))
+    token, request_id = secrets.token_urlsafe(32), secrets.token_urlsafe(32)
+    link_id = await store.add_link(
+        email_hash=key, masked=display_name(address), link_hash=_hash("link", token),
+        request_hash=_hash("request", request_id), code_hash=_hash("code", f"{request_id}:{_code_of(token)}"),
+        device=device_label(request.headers.get("user-agent", "")), ttl=LINK_TTL, keep_for=KEEP_LINKS,
+    )
+    try:
+        await deliver(address, *_message(origin, token), f"peto-signin-{key[:16]}-{link_id}")
+    except EmailError:
+        await store.settle_link(link_id, "replaced")
+        raise HTTPException(502, "Chưa gửi được thư. Thử lại sau ít phút nhé.") from None
     response = JSONResponse({"ok": True, "resend_after": RESEND_COOLDOWN, "expires_in": LINK_TTL})
     response.set_cookie(REQUEST_COOKIE, request_id, max_age=LINK_TTL + CLAIM_WINDOW, httponly=True, samesite="lax",
                         secure=config.SESSION_COOKIE_SECURE, path=REQUEST_COOKIE_PATH)
     return response
 
 
-@router.post("/password")
-async def sign_in_password(body: PasswordBody, request: Request) -> JSONResponse:
-    _require_configured()
-    address = _address(body.email)
-    key = email_hash(address)
-    ip_key, email_key = f"fail-ip:{client_ip(request)}", f"fail-email:{key}"
-    tired = "Thử quá nhiều lần."
-    _limit(ip_key, FAILS_PER_IP, tired, FAIL_WINDOW)
-    _limit(email_key, FAILS_PER_EMAIL, tired, FAIL_WINDOW)
-    owner, _ = await _account_state(key)
-    stored = await store.password_of(owner) if owner else None
-    if not stored or not await check_password((body.password or "")[:PASSWORD_MAX], stored):
-        _hit(ip_key)
-        _hit(email_key)
-        raise HTTPException(400, "Email hoặc mật khẩu không đúng.")
-    _hits.pop(email_key, None)
-    await _record_login(owner, display_name(address))
-    response = JSONResponse({"ok": True})
+async def _signed_in(owner: str, link: dict, body: dict) -> JSONResponse:
+    """Ghi lần đăng nhập, đưa lại mức đã dùng của tài khoản vừa xóa (nếu có) và đặt phiên cho trình duyệt này."""
+    await _record_login(owner, link["masked"])
+    await usage_carry.restore(owner, usage_carry.email_key(link["email_hash"]))
+    response = JSONResponse(body)
     auth._set_session(response, owner)
     return response
-
-
-@router.post("/reset")
-async def request_reset(body: EmailBody, request: Request) -> dict:
-    """Quên mật khẩu. Trả lời như nhau dù email có tài khoản hay không; chỉ gửi thư khi có."""
-    _require_configured()
-    address = _address(body.email)
-    key = email_hash(address)
-    ip_key = await _send_limits(request, key)
-    _hit(ip_key)
-    owner, _ = await _account_state(key)
-    if owner:
-        await _send_mail(kind="reset", request=request, address=address, key=key, display=display_name(address),
-                         message=_reset_message)
-    return {"ok": True}
-
-
-@router.post("/reset/confirm")
-async def confirm_reset(body: ResetConfirmBody, request: Request) -> dict:
-    _require_configured()
-    ip_key = f"link:{client_ip(request)}"
-    _limit(ip_key, LINKS_PER_IP_HOUR, "Bạn thử nhiều lần quá.")
-    _hit(ip_key)
-    password = _valid_password(body.password or "")
-    token = (body.token or "").strip()
-    found = await store.pending_link(_hash("link", token), "reset") if 20 <= len(token) <= 100 else None
-    owner = await store.owner_for_email(found["email_hash"]) if found else None
-    if not found or not owner:
-        raise HTTPException(400, "Đường dẫn đặt lại mật khẩu đã hết hạn hoặc đã được dùng. Gửi lại từ trang đăng nhập nhé.")
-    password_hash = await hash_password(password)
-    if not await store.claim_link(found["id"]):
-        raise HTTPException(400, "Đường dẫn đặt lại mật khẩu đã hết hạn hoặc đã được dùng. Gửi lại từ trang đăng nhập nhé.")
-    await store.set_password(owner, password_hash, replace=True)
-    return {"ok": True}
 
 
 @router.post("/link")
@@ -472,33 +341,54 @@ async def open_link(
     request: Request,
     peto_email_request: str | None = Cookie(default=None, alias=REQUEST_COOKIE),
 ) -> JSONResponse:
-    """Trang mở từ nút "Xác nhận email" gửi token lên đây."""
+    """Trang mở từ nút trong thư gửi token lên đây; ``here`` là nút "Đăng nhập ở đây"."""
     _require_configured()
     ip_key = f"link:{client_ip(request)}"
     _limit(ip_key, LINKS_PER_IP_HOUR, "Bạn thử nhiều lần quá.")
     _hit(ip_key)
+    expired = HTTPException(410, "Đường dẫn này đã hết hạn hoặc đã được dùng.")
     token = (body.token or "").strip()
-    found = await store.pending_link(_hash("link", token), "signup") if 20 <= len(token) <= 100 else None
+    found = await store.pending_link(_hash("link", token)) if 20 <= len(token) <= 100 else None
     if not found:
-        raise HTTPException(400, "Đường dẫn xác nhận đã hết hạn hoặc đã được dùng. Tạo lại tài khoản từ trang đăng nhập nhé.")
-
-    if body.deny:
-        await store.deny_link(found["id"])
-        return JSONResponse({"state": "denied"})
+        raise expired
     same_browser = bool(peto_email_request) and secrets.compare_digest(
         _hash("request", peto_email_request or ""), found["request_hash"])
-    if not same_browser and not body.confirm:
-        return JSONResponse({"state": "confirm", "device": found["device"], "requested_at": found["created_at"]})
-
+    if not same_browser and not body.here:
+        await store.show_code(found["id"], CLAIM_WINDOW)
+        return JSONResponse({"state": "code", "code": _code_of(token), "device": found["device"],
+                             "requested_at": found["created_at"]})
     owner = await store.email_owner(found["email_hash"])
-    if not await store.approve_link(found["id"], owner):
-        raise HTTPException(400, "Đường dẫn xác nhận đã hết hạn hoặc đã được dùng. Tạo lại tài khoản từ trang đăng nhập nhé.")
-    if found["password_hash"]:
-        await store.set_password(owner, found["password_hash"], replace=False)
-    await _record_login(owner, found["masked"])
-    await usage_carry.restore(owner, usage_carry.email_key(found["email_hash"]))
-    response = JSONResponse({"state": "signed_in", "same_browser": same_browser})
-    auth._set_session(response, owner)
+    # "elsewhere": nơi đang chờ được báo là đã vào ở nơi mở thư, chứ không nhận phiên.
+    if not await store.settle_link(found["id"], "approved" if same_browser else "elsewhere", owner):
+        raise expired
+    return await _signed_in(owner, found, {"state": "signed_in"})
+
+
+@router.post("/code")
+async def enter_code(
+    body: CodeBody,
+    request: Request,
+    peto_email_request: str | None = Cookie(default=None, alias=REQUEST_COOKIE),
+) -> JSONResponse:
+    """Nơi đang chờ nhập mã 6 số đọc được ở trang mở từ thư."""
+    _require_configured()
+    ip_key = f"code:{client_ip(request)}"
+    _limit(ip_key, CODES_PER_IP_HOUR, "Bạn thử nhiều mã quá.")
+    code = re.sub(r"\s", "", body.code or "")
+    if not re.fullmatch(r"[0-9]{6}", code):
+        raise HTTPException(400, "Mã gồm 6 số. Xem lại giúp mình nhé.")
+    _hit(ip_key)
+    request_id = peto_email_request or ""
+    result, link = await store.try_code(_hash("request", request_id) if request_id else "",
+                                        _hash("code", f"{request_id}:{code}"), CODE_TRIES)
+    if result == "wrong":
+        raise HTTPException(400, "Mã chưa đúng. Xem lại giúp mình nhé.")
+    if result != "right" or not link:
+        message = ("Nhập sai mã nhiều lần quá. Gửi thư mới để lấy mã khác nhé." if result == "locked"
+                   else "Mã này đã hết hạn. Gửi thư mới giúp mình nhé.")
+        raise HTTPException(410, message)
+    response = await _signed_in(await store.email_owner(link["email_hash"]), link, {"state": "signed_in"})
+    response.delete_cookie(REQUEST_COOKIE, path=REQUEST_COOKIE_PATH)
     return response
 
 
@@ -506,13 +396,14 @@ async def open_link(
 async def request_status(
     peto_email_request: str | None = Cookie(default=None, alias=REQUEST_COOKIE),
 ) -> JSONResponse:
-    """Trang "Kiểm tra hộp thư" hỏi: thư của trình duyệt này đã được bấm chưa. Đã bấm thì đặt phiên cho trình duyệt này."""
+    """Trang "Kiểm tra email của bạn" hỏi thư của trình duyệt này: ``waiting`` (chưa ai mở), ``code`` (đã mở ở nơi khác,
+    đang hiện mã), ``signed_in`` (đặt phiên cho trình duyệt này), ``elsewhere`` (đã vào ở nơi mở thư) hoặc ``expired``."""
     request_hash = _hash("request", peto_email_request) if peto_email_request else ""
     state, owner = await store.request_state(request_hash, CLAIM_WINDOW)
     response = JSONResponse({"state": state})
     if state == "signed_in":
         auth._set_session(response, owner)
-    if state != "waiting":
+    if state not in {"waiting", "code"}:
         response.delete_cookie(REQUEST_COOKIE, path=REQUEST_COOKIE_PATH)
     return response
 

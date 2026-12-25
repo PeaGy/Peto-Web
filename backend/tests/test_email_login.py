@@ -1,13 +1,16 @@
-"""Đăng nhập bằng email và mật khẩu như AIRI (tạo tài khoản có thư xác nhận, trang đang chờ tự tiếp tục kể cả khi mở
-thư trên máy khác, quên mật khẩu) và gộp tài khoản Google/GitHub/email theo email đã xác minh. Không gọi mạng thật."""
+"""Đăng nhập bằng một lá thư, không mật khẩu, như Claude (cùng trình duyệt thì vào luôn, nơi khác thì hiện mã 6 số) và gộp
+tài khoản Google/GitHub/email theo email đã xác minh. Không gọi mạng thật."""
 
 from __future__ import annotations
 
+import asyncio
 import re
 import sqlite3
 import uuid
+from pathlib import Path
 from types import SimpleNamespace
 
+import aiosqlite
 import httpx
 import pytest
 from httpx import ASGITransport, AsyncClient
@@ -21,7 +24,6 @@ from main import app
 from storage import email_login as email_store
 
 EMAIL = "Tran.An+peto@Gmail.com"
-PASSWORD = "mat-khau-8"
 REAL_CLIENT = httpx.AsyncClient
 WINDOWS_CHROME = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36"
 
@@ -41,28 +43,18 @@ async def phone() -> AsyncClient:
         yield client
 
 
-async def send(client, email: str | None = None, password: str = PASSWORD, display_name: str = "", **headers):
-    """Trang "Tạo tài khoản": gửi thư xác nhận email."""
-    return await client.post("/api/auth/email/signup", json={
-        "email": EMAIL if email is None else email, "password": password, "display_name": display_name,
-    }, headers=headers or None)
+async def send(client, email: str | None = None, **headers):
+    """Bấm "Tiếp tục bằng email"."""
+    return await client.post("/api/auth/email/send", json={"email": EMAIL if email is None else email},
+                             headers=headers or None)
 
 
-async def check(client, email: str | None = None) -> str:
-    return (await client.post("/api/auth/email/check", json={"email": EMAIL if email is None else email})).json()["state"]
+async def enter(client, code: str):
+    return await client.post("/api/auth/email/code", json={"code": code})
 
 
-async def password_sign_in(client, password: str = PASSWORD, email: str | None = None):
-    return await client.post("/api/auth/email/password", json={"email": EMAIL if email is None else email,
-                                                               "password": password})
-
-
-async def request_reset(client, email: str | None = None):
-    return await client.post("/api/auth/email/reset", json={"email": EMAIL if email is None else email})
-
-
-def reset_token_of(mail: dict) -> str:
-    return re.search(r"/#reset_token=([A-Za-z0-9_-]+)", mail["text"]).group(1)
+def wrong_code(code: str) -> str:
+    return f"{(int(code) + 1) % 1_000_000:06d}"
 
 
 def link_of(mail: dict) -> str:
@@ -96,33 +88,37 @@ async def test_thu_dang_nhap_co_nut_khong_co_ma(anon_client, sent_emails):
     mail = sent_emails[0]
     # Gửi tới đúng địa chỉ đã gõ (viết thường), không phải dạng chuẩn hóa.
     assert mail["to"] == EMAIL.lower()
-    assert mail["subject"] == "Xác nhận email cho Peto"
+    # Giờ gửi ở tiêu đề giữ cho hộp thư không gộp các thư vào một cuộc trao đổi.
+    assert re.fullmatch(r"Đường dẫn đăng nhập Peto \| \d\d:\d\d \d\d/\d\d", mail["subject"])
     link = link_of(mail)
     # Token nằm sau dấu #, nên không tới máy chủ lúc trình duyệt tải trang; nút trong HTML trỏ đúng đường dẫn đó.
     assert link.startswith("http://localhost:5173/#email_token=")
     assert f'href="{link}"' in mail["html"]
-    assert not re.search(r"\b\d{6}\b", mail["subject"] + mail["text"])
+    assert 'src="http://localhost:5173/account-assets/mail-pear.gif"' in mail["html"]
+    # Mã 6 số chỉ hiện ở trang mở từ thư, không nằm trong thư.
+    assert email_login._code_of(token_of(mail)) not in mail["subject"] + mail["text"] + mail["html"]
 
 
-async def test_quen_mat_khau_tra_loi_giong_nhau_du_email_co_tai_khoan_hay_khong(anon_client, sent_emails, monkeypatch):
+def test_hinh_trong_thu_co_that():
+    """Thư trỏ tới một tệp trong bản build; đổi tên tệp mà quên chỗ này thì thư mất hình."""
+    picture = Path(__file__).parents[2] / "frontend" / "public" / email_login.MAIL_PICTURE.lstrip("/")
+    assert picture.read_bytes().startswith(b"GIF89a")
+
+
+async def test_tra_loi_giong_nhau_du_email_co_tai_khoan_hay_khong(anon_client, phone, sent_emails, monkeypatch):
     monkeypatch.setattr(email_login, "RESEND_COOLDOWN", 0)
-    tag = EMAIL[7:15]
-    await send(anon_client, f"cu{tag}@example.com")
-    await open_link(anon_client, token_of(sent_emails[-1]))
-    count = len(sent_emails)
-    old = await request_reset(anon_client, f"cu{tag}@example.com")
-    new = await request_reset(anon_client, f"moi{tag}@example.com")
+    await email_sign_in(anon_client, sent_emails, EMAIL)
+    old, new = await send(phone), await send(phone, f"moi{EMAIL[7:15]}@example.com")
     assert old.status_code == new.status_code == 200
-    assert old.json() == new.json() == {"ok": True}
-    # Chỉ email có tài khoản mới nhận thư.
-    assert len(sent_emails) == count + 1
+    assert old.json() == new.json()
 
 
-async def test_khong_luu_dia_chi_email_hay_token(anon_client, sent_emails):
+async def test_khong_luu_dia_chi_email_token_hay_ma(anon_client, phone, sent_emails):
     secret = f"bi.mat.{EMAIL[7:15]}@example.com"
     await send(anon_client, secret, **{"User-Agent": WINDOWS_CHROME})
     token = token_of(sent_emails[-1])
-    await open_link(anon_client, token)
+    code = (await open_link(phone, token)).json()["code"]
+    await enter(anon_client, code)
     with sqlite3.connect(DB_PATH) as con:
         tables = [row[0] for row in con.execute("SELECT name FROM sqlite_master WHERE type = 'table'")]
         for table in tables:
@@ -131,7 +127,7 @@ async def test_khong_luu_dia_chi_email_hay_token(anon_client, sent_emails):
                     if isinstance(value, str):
                         # Phần trước @ là tên hiển thị (chủ web chọn); địa chỉ đầy đủ thì không ở đâu cả.
                         assert secret not in value and "@example.com" not in value, table
-                        assert token not in value and "Mozilla" not in value, table
+                        assert token not in value and "Mozilla" not in value and value != code, table
 
 
 @pytest.mark.parametrize("email", ["", "khong-co-a-cong", "a@b", "a b@example.com", "x@example.com\r\nBcc: y@z.com"])
@@ -259,12 +255,12 @@ async def test_cung_trinh_duyet_bam_nut_la_dang_nhap_tab_dang_cho_cung_vao(anon_
     await send(anon_client)
     assert (await status(anon_client)).json() == {"state": "waiting"}
     response = await open_link(anon_client, token_of(sent_emails[-1]))
-    assert response.json() == {"state": "signed_in", "same_browser": True}
+    assert response.json() == {"state": "signed_in"}
     owner = session_of(response)
     assert owner.startswith("email:") and len(owner) == len("email:") + 32
     assert discord_id_from_owner(owner) == ""
 
-    # Tab "Kiểm tra hộp thư" hỏi lại: nhận phiên đúng một lần.
+    # Tab "Kiểm tra email của bạn" hỏi lại: nhận phiên đúng một lần.
     waiting = await status(anon_client)
     assert waiting.json() == {"state": "signed_in"}
     assert session_of(waiting) == owner
@@ -276,53 +272,104 @@ async def test_cung_trinh_duyet_bam_nut_la_dang_nhap_tab_dang_cho_cung_vao(anon_
     assert me["user"]["username"] == ""
 
 
-async def test_mo_thu_tren_dien_thoai_xac_nhan_thi_may_tinh_vao(anon_client, phone, sent_emails):
+async def test_mo_thu_o_noi_khac_thi_hien_ma_de_nhap_o_noi_dang_cho(anon_client, phone, sent_emails):
     await send(anon_client, **{"User-Agent": WINDOWS_CHROME})
     token = token_of(sent_emails[-1])
 
-    # Điện thoại không có cookie yêu cầu: chưa đăng nhập ai cả, chỉ hỏi lại cho đúng thiết bị.
-    asked = await open_link(phone, token)
-    body = asked.json()
-    assert body["state"] == "confirm"
+    # Điện thoại không có cookie yêu cầu: chưa ai được vào, trang chỉ hiện mã và tên nơi đang chờ.
+    opened = await open_link(phone, token)
+    body = opened.json()
+    assert body["state"] == "code" and re.fullmatch(r"\d{6}", body["code"])
     assert body["device"] == "Chrome trên Windows"
     assert isinstance(body["requested_at"], float)
-    assert not asked.cookies.get(SESSION_COOKIE)
-    assert (await status(anon_client)).json() == {"state": "waiting"}
+    assert not opened.cookies.get(SESSION_COOKIE)
+    # Nơi đang chờ biết thư đã được mở ở nơi khác, để tự chuyển sang ô nhập mã.
+    assert (await status(anon_client)).json() == {"state": "code"}
+    # Mở lại đúng thư đó thì vẫn là mã ấy.
+    assert (await open_link(phone, token)).json()["code"] == body["code"]
 
-    confirmed = await open_link(phone, token, confirm=True)
-    assert confirmed.json() == {"state": "signed_in", "same_browser": False}
-    owner = session_of(confirmed)
+    entered = await enter(anon_client, f" {body['code'][:3]} {body['code'][3:]} ")
+    assert entered.json() == {"state": "signed_in"}
+    owner = session_of(entered)
     assert owner.startswith("email:")
-
-    # Máy tính đang chờ nhận phiên của chính tài khoản đó.
-    waiting = await status(anon_client)
-    assert waiting.json() == {"state": "signed_in"}
-    assert session_of(waiting) == owner
-    assert (await open_link(phone, token, confirm=True)).status_code == 400
+    assert (await anon_client.get("/api/auth/me")).json()["authenticated"] is True
+    # Thư đã dùng xong: điện thoại không vào thêm được bằng thư đó.
+    assert not opened.cookies.get(SESSION_COOKIE)
+    assert (await open_link(phone, token, here=True)).status_code == 410
 
 
-async def test_khong_phai_minh_thi_tu_choi(anon_client, phone, sent_emails):
+async def test_dang_nhap_o_day_chi_cho_noi_mo_thu_vao(anon_client, phone, sent_emails):
+    """"Đăng nhập ở đây" không cho nơi đang chờ vào theo: nơi đó có thể là người lạ gõ email của mình."""
     await send(anon_client)
     token = token_of(sent_emails[-1])
-    denied = await open_link(phone, token, deny=True)
-    assert denied.json() == {"state": "denied"}
-    assert not denied.cookies.get(SESSION_COOKIE)
-    response = await status(anon_client)
-    assert response.json() == {"state": "denied"}
-    assert not response.cookies.get(SESSION_COOKIE)
-    assert (await open_link(phone, token, confirm=True)).status_code == 400
+    code = (await open_link(phone, token)).json()["code"]
+    here = await open_link(phone, token, here=True)
+    assert here.json() == {"state": "signed_in"}
+    assert session_of(here).startswith("email:")
+    waiting = await status(anon_client)
+    assert waiting.json() == {"state": "elsewhere"}
+    assert not waiting.cookies.get(SESSION_COOKIE)
+    assert (await enter(anon_client, code)).status_code == 410
 
 
-async def test_trinh_duyet_khac_khong_lay_duoc_phien_cua_nguoi_khac(anon_client, phone, sent_emails):
-    """Kẻ gõ email của nạn nhân rồi chờ: nạn nhân bấm nút cũng chỉ ra trang xác nhận, không ai được đăng nhập."""
+async def test_ke_go_email_nguoi_khac_khong_vao_duoc(anon_client, phone, sent_emails):
+    """Kẻ gõ email của nạn nhân rồi chờ: đoán đúng mã khi thư chưa mở cũng vô ích, nạn nhân bấm nút cũng chỉ thấy mã."""
     await send(phone)
-    await open_link(anon_client, token_of(sent_emails[-1]))
-    assert (await status(phone)).json() == {"state": "waiting"}
-    # Trình duyệt không có cookie yêu cầu hỏi trạng thái: không có gì.
+    token = token_of(sent_emails[-1])
+    early = await enter(phone, email_login._code_of(token))
+    assert early.status_code == 400
+    assert not early.cookies.get(SESSION_COOKIE)
+    code = (await open_link(anon_client, token)).json()["code"]
+    assert (await status(phone)).json() == {"state": "code"}
+    # Mã chỉ đúng với cookie yêu cầu của nơi đã gõ email.
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as stranger:
-        response = await status(stranger)
-        assert response.json() == {"state": "expired"}
-        assert not response.cookies.get(SESSION_COOKIE)
+        for response in (await status(stranger), await enter(stranger, code)):
+            assert not response.cookies.get(SESSION_COOKIE)
+        assert (await status(stranger)).json() == {"state": "expired"}
+
+
+async def test_sai_ma_nhieu_lan_thi_khoa_thu(anon_client, phone, sent_emails):
+    await send(anon_client)
+    token = token_of(sent_emails[-1])
+    code = (await open_link(phone, token)).json()["code"]
+    for bad in ("", "12345", "abcdef", "1234567"):
+        # Sai dạng thì không mất lượt.
+        assert (await enter(anon_client, bad)).status_code == 400
+    for _ in range(email_login.CODE_TRIES - 1):
+        wrong = await enter(anon_client, wrong_code(code))
+        assert wrong.status_code == 400
+        assert wrong.json()["detail"] == "Mã chưa đúng. Xem lại giúp mình nhé."
+    locked = await enter(anon_client, wrong_code(code))
+    assert locked.status_code == 410
+    assert "Nhập sai mã nhiều lần quá" in locked.json()["detail"]
+    assert (await enter(anon_client, code)).status_code == 410
+    assert (await open_link(phone, token)).status_code == 410
+    assert (await status(anon_client)).json() == {"state": "expired"}
+
+
+async def test_gui_nhieu_ma_cung_luc_khong_co_them_luot(anon_client, phone, sent_emails):
+    await send(anon_client)
+    code = (await open_link(phone, token_of(sent_emails[-1]))).json()["code"]
+    answers = await asyncio.gather(*(enter(anon_client, wrong_code(code)) for _ in range(12)))
+    assert [answer.status_code for answer in answers].count(400) == email_login.CODE_TRIES - 1
+    assert (await enter(anon_client, code)).status_code == 410
+
+
+async def test_gioi_han_nhap_ma_theo_ip(anon_client, sent_emails, monkeypatch):
+    monkeypatch.setattr(email_login, "CODES_PER_IP_HOUR", 3)
+    for _ in range(3):
+        await enter(anon_client, "123456")
+    assert (await enter(anon_client, "123456")).status_code == 429
+
+
+async def test_mo_thu_sat_gio_het_han_van_kip_go_ma(anon_client, phone, sent_emails, monkeypatch):
+    monkeypatch.setattr(email_login, "LINK_TTL", 1)
+    await send(anon_client)
+    token = token_of(sent_emails[-1])
+    code = (await open_link(phone, token)).json()["code"]
+    await asyncio.sleep(1.1)
+    assert (await status(anon_client)).json() == {"state": "code"}
+    assert (await enter(anon_client, code)).json() == {"state": "signed_in"}
 
 
 async def test_duong_dan_dung_mot_lan_va_thu_moi_lam_thu_cu_het_hieu_luc(anon_client, sent_emails, monkeypatch):
@@ -331,21 +378,21 @@ async def test_duong_dan_dung_mot_lan_va_thu_moi_lam_thu_cu_het_hieu_luc(anon_cl
     first = token_of(sent_emails[-1])
     await send(anon_client)
     second = token_of(sent_emails[-1])
-    assert (await open_link(anon_client, first)).status_code == 400
+    assert (await open_link(anon_client, first)).status_code == 410
     assert (await open_link(anon_client, second)).status_code == 200
     used = await open_link(anon_client, second)
-    assert used.status_code == 400
+    assert used.status_code == 410
     assert "đã hết hạn hoặc đã được dùng" in used.json()["detail"]
 
 
 async def test_duong_dan_het_han_hoac_sai(anon_client, sent_emails, monkeypatch):
     monkeypatch.setattr(email_login, "LINK_TTL", 0)
     await send(anon_client)
-    assert (await open_link(anon_client, token_of(sent_emails[-1]))).status_code == 400
+    assert (await open_link(anon_client, token_of(sent_emails[-1]))).status_code == 410
     assert (await status(anon_client)).json() == {"state": "expired"}
     for token in ("", "ngan", "x" * 43, "a" * 500):
         response = await open_link(anon_client, token)
-        assert response.status_code == 400
+        assert response.status_code == 410
         assert not response.cookies.get(SESSION_COOKIE)
 
 
@@ -356,8 +403,6 @@ async def test_cung_hop_thu_gmail_la_cung_tai_khoan(anon_client, sent_emails, mo
     for address in (f"tran.an{tag}@gmail.com", f"TranAn{tag}+khac@googlemail.com"):
         owners.append(await email_sign_in(anon_client, sent_emails, address))
     assert owners[0] == owners[1]
-    # Dạng khác của cùng hộp thư Gmail không tạo được tài khoản thứ hai.
-    assert (await send(anon_client, f"t.r.a.n.a.n{tag}@gmail.com")).status_code == 409
     assert email_login.normalize("a+b@example.com") == "a+b@example.com"
     assert email_login.normalize("a.b+c@outlook.com") == "a.b@outlook.com"
 
@@ -382,11 +427,9 @@ async def google_sign_in(client, monkeypatch, profile: dict) -> str | None:
 
 
 async def email_sign_in(client, sent_emails, address: str) -> str | None:
-    """Email mới thì tạo tài khoản (thư xác nhận); có rồi thì đăng nhập bằng mật khẩu."""
-    if await check(client, address) == "new":
-        await send(client, address)
-        return session_of(await open_link(client, token_of(sent_emails[-1])))
-    return session_of(await password_sign_in(client, email=address))
+    """Gõ email rồi bấm nút trong thư ở chính trình duyệt đó."""
+    assert (await send(client, address)).status_code == 200
+    return session_of(await open_link(client, token_of(sent_emails[-1])))
 
 
 async def test_dang_nhap_email_truoc_roi_google_cung_email_vao_cung_tai_khoan(anon_client, phone, sent_emails, monkeypatch):
@@ -402,13 +445,6 @@ async def test_google_truoc_roi_email_vao_tai_khoan_google_giu_ten(anon_client, 
     by_google = await google_sign_in(phone, monkeypatch, {
         "sub": f"g-{uuid.uuid4().hex}", "name": "Người Google", "email": address, "email_verified": True})
     assert by_google.startswith("google:")
-    # Tài khoản Google chưa có mật khẩu: đặt qua "Quên mật khẩu" rồi đăng nhập bằng email.
-    assert await check(anon_client, address) == "no_password"
-    assert (await request_reset(anon_client, address)).status_code == 200
-    confirm = await anon_client.post("/api/auth/email/reset/confirm",
-                                     json={"token": reset_token_of(sent_emails[-1]), "password": PASSWORD})
-    assert confirm.json() == {"ok": True}
-    assert await check(anon_client, address) == "password"
     by_email = await email_sign_in(anon_client, sent_emails, address)
     assert by_email == by_google
     me = (await anon_client.get("/api/auth/me")).json()
@@ -527,108 +563,27 @@ async def test_ten_che_cu_duoc_thay_bang_phan_truoc_a_cong(anon_client, sent_ema
     assert (await db.get_user(owner))["display_name"] == address.split("+")[0]
 
 
-# --- Mật khẩu ------------------------------------------------------------------------------------------------------
+# --- Database của lối đăng nhập bằng mật khẩu ---------------------------------------------------------------------
 
 
-async def test_tao_tai_khoan_co_mat_khau_roi_dang_nhap(anon_client, sent_emails):
-    assert await check(anon_client) == "new"
-    response = await send(anon_client, display_name="  An   Trần ")
-    assert response.status_code == 200
-    # Chưa bấm thư thì chưa có tài khoản, cũng chưa đăng nhập được bằng mật khẩu.
-    assert await check(anon_client) == "new"
-    assert (await password_sign_in(anon_client)).status_code == 400
-    owner = session_of(await open_link(anon_client, token_of(sent_emails[-1])))
-    assert (await db.get_user(owner))["display_name"] == "An Trần"
-    assert await check(anon_client) == "password"
-
-    anon_client.cookies.clear()
-    signed = await password_sign_in(anon_client)
-    assert signed.status_code == 200
-    assert session_of(signed) == owner
-
-
-async def test_mat_khau_chi_luu_dau_bam(anon_client, sent_emails):
-    secret = f"bi-mat-{uuid.uuid4().hex[:8]}"
-    await send(anon_client, password=secret)
-    await open_link(anon_client, token_of(sent_emails[-1]))
-    with sqlite3.connect(DB_PATH) as con:
-        for table in [row[0] for row in con.execute("SELECT name FROM sqlite_master WHERE type = 'table'")]:
-            for row in con.execute(f'SELECT * FROM "{table}"'):
-                assert not any(isinstance(value, str) and secret in value for value in row), table
-        stored = [row[0] for row in con.execute("SELECT password_hash FROM account_passwords")]
-    assert stored and all(value.startswith("scrypt$") for value in stored)
-
-
-@pytest.mark.parametrize("password", ["", "1234567", "x" * 257])
-async def test_mat_khau_chi_can_du_dai(anon_client, sent_emails, password):
-    response = await send(anon_client, password=password)
-    assert response.status_code == 400
-    assert sent_emails == []
-
-
-async def test_mat_khau_chi_so_cung_duoc(anon_client, sent_emails):
-    assert (await send(anon_client, password="12345678")).status_code == 200
-
-
-async def test_email_da_co_tai_khoan_thi_khong_tao_lai(anon_client, sent_emails, monkeypatch):
-    monkeypatch.setattr(email_login, "RESEND_COOLDOWN", 0)
-    await send(anon_client)
-    await open_link(anon_client, token_of(sent_emails[-1]))
-    again = await send(anon_client, password="mat-khau-khac")
-    assert again.status_code == 409
-    assert "đã có tài khoản" in again.json()["detail"]
-
-
-async def test_sai_mat_khau_bao_chung_va_khoa_sau_nhieu_lan(anon_client, sent_emails):
-    await send(anon_client)
-    await open_link(anon_client, token_of(sent_emails[-1]))
-    unknown = await password_sign_in(anon_client, email=f"khong-co-{uuid.uuid4().hex[:6]}@example.com")
-    wrong = await password_sign_in(anon_client, password="sai-mat-khau")
-    assert unknown.status_code == wrong.status_code == 400
-    assert unknown.json() == wrong.json() == {"detail": "Email hoặc mật khẩu không đúng."}
-    for _ in range(email_login.FAILS_PER_EMAIL - 1):
-        await password_sign_in(anon_client, password="sai-mat-khau")
-    locked = await password_sign_in(anon_client)
-    assert locked.status_code == 429
-    assert "Thử quá nhiều lần" in locked.json()["detail"]
-    assert int(locked.headers["retry-after"]) > 0
-
-
-async def test_gioi_han_sai_mat_khau_theo_ip(anon_client, monkeypatch):
-    monkeypatch.setattr(email_login, "FAILS_PER_IP", 3)
-    for index in range(3):
-        await password_sign_in(anon_client, email=f"a{index}{EMAIL[7:15]}@example.com")
-    assert (await password_sign_in(anon_client)).status_code == 429
-
-
-async def test_quen_mat_khau_dat_mat_khau_moi(anon_client, phone, sent_emails, monkeypatch):
-    monkeypatch.setattr(email_login, "RESEND_COOLDOWN", 0)
-    await send(anon_client)
-    owner = session_of(await open_link(anon_client, token_of(sent_emails[-1])))
-    assert (await request_reset(phone)).json() == {"ok": True}
-    mail = sent_emails[-1]
-    assert mail["subject"] == "Đặt lại mật khẩu Peto"
-    token = reset_token_of(mail)
-    assert f'href="http://localhost:5173/#reset_token={token}"' in mail["html"]
-
-    short = await phone.post("/api/auth/email/reset/confirm", json={"token": token, "password": "ngan"})
-    assert short.status_code == 400
-    done = await phone.post("/api/auth/email/reset/confirm", json={"token": token, "password": "mat-khau-moi"})
-    assert done.json() == {"ok": True}
-    # Đặt lại không tự đăng nhập (như AIRI: "Đăng nhập bằng mật khẩu mới").
-    assert not done.cookies.get(SESSION_COOKIE)
-    assert (await phone.post("/api/auth/email/reset/confirm",
-                             json={"token": token, "password": "mat-khau-khac"})).status_code == 400
-    assert (await password_sign_in(phone)).status_code == 400
-    assert session_of(await password_sign_in(phone, password="mat-khau-moi")) == owner
-
-
-async def test_duong_dan_dat_lai_khong_dung_de_xac_nhan_email_va_nguoc_lai(anon_client, sent_emails, monkeypatch):
-    monkeypatch.setattr(email_login, "RESEND_COOLDOWN", 0)
-    await send(anon_client)
-    signup_token = token_of(sent_emails[-1])
-    assert (await anon_client.post("/api/auth/email/reset/confirm",
-                                   json={"token": signup_token, "password": "mat-khau-moi"})).status_code == 400
-    await open_link(anon_client, signup_token)
-    await request_reset(anon_client)
-    assert (await open_link(anon_client, reset_token_of(sent_emails[-1]))).status_code == 400
+async def test_database_cu_duoc_nang_cap_va_khong_con_loi_mat_khau(anon_client, tmp_path):
+    """Bảng thư của bản 19/11/2026 (có ``password_hash``, chưa có cột mã) nhận đủ cột mới, dòng cũ và mật khẩu cũ còn
+    nguyên; các lối vào bằng mật khẩu không còn."""
+    old = tmp_path / "cu.db"
+    async with aiosqlite.connect(old) as con:
+        await con.execute("""CREATE TABLE email_login_links (id INTEGER PRIMARY KEY AUTOINCREMENT, email_hash TEXT NOT NULL,
+            masked TEXT NOT NULL, link_hash TEXT NOT NULL, request_hash TEXT NOT NULL, device TEXT NOT NULL DEFAULT '',
+            created_at REAL NOT NULL, expires_at REAL NOT NULL, state TEXT NOT NULL DEFAULT 'pending',
+            owner TEXT NOT NULL DEFAULT '', kind TEXT NOT NULL DEFAULT 'signin', password_hash TEXT NOT NULL DEFAULT '')""")
+        await con.execute("CREATE TABLE account_passwords (owner TEXT PRIMARY KEY, password_hash TEXT NOT NULL, "
+                          "updated_at REAL NOT NULL)")
+        await con.execute("INSERT INTO account_passwords VALUES ('email:a', 'scrypt$x', 1)")
+        await con.execute("INSERT INTO email_login_links (email_hash, masked, link_hash, request_hash, created_at, "
+                          "expires_at, kind) VALUES ('e', 'an', 'l', 'r', 1, 2, 'signup')")
+        for _ in range(2):
+            await email_store.init_tables(con)
+        row = await (await con.execute("SELECT kind, code_hash, shown_at, attempts FROM email_login_links")).fetchone()
+        assert row == ("signup", "", 0, 0)
+        assert (await (await con.execute("SELECT COUNT(*) FROM account_passwords")).fetchone())[0] == 1
+    for path in ("check", "signup", "password", "reset", "reset/confirm"):
+        assert (await anon_client.post(f"/api/auth/email/{path}", json={"email": EMAIL, "password": "x"})).status_code in {404, 405}

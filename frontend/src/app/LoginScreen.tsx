@@ -1,88 +1,95 @@
-import { useEffect, useRef, useState, type FormEvent, type JSX, type ReactNode } from 'react';
-import type { AuthState } from '../shared/api/api';
+import { useCallback, useEffect, useRef, useState, type FormEvent, type JSX } from 'react';
+import type { AuthProvider, AuthState } from '../shared/api/api';
 import {
-  DISCORD_LOGIN_URL, GITHUB_LOGIN_URL, GOOGLE_LOGIN_URL, checkEmail, emailLoginStatus, requestPasswordReset,
-  signInWithPassword, signUpWithEmail,
+  DISCORD_LOGIN_URL, GITHUB_LOGIN_URL, GOOGLE_LOGIN_URL, emailLoginStatus, enterEmailCode, sendEmailLink,
 } from '../shared/api/api';
 import { DiscordIcon, GitHubIcon, GoogleIcon } from './accountUi';
 import { onSignedInElsewhere } from './emailLink';
-import { PASSWORD_MIN, passwordProblem } from './passwordRules';
+import { lastLogin, loginStarted } from './lastLogin';
+import { PlaneArt } from './LoginArt';
 
 type LoginScreenProps = {
   auth: AuthState;
   authError: string | null;
   /** Bấm một lối OAuth: nhớ bookmark chat trước khi trang chuyển đi. */
   onSignIn?: () => void;
-  /** Đã đăng nhập bằng email (mật khẩu đúng, hoặc thư xác nhận đã được bấm): App đọc lại trạng thái, không chuyển trang. */
+  /** Đã đăng nhập bằng email: App đọc lại trạng thái, không chuyển trang. */
   onSignedIn?: () => Promise<void> | void;
 };
 
-type Step = 'email' | 'signup' | 'sent' | 'password' | 'forgot' | 'forgot-sent';
+type Step = 'email' | 'sent' | 'code';
+type Message = { text: string; bad: boolean };
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-/** Trang "Kiểm tra hộp thư" hỏi máy chủ bấy nhiêu ms một lần, và thôi hỏi sau 15 phút (thư hết hạn sau 10 phút). */
+const CODE_LENGTH = 6;
+/** Lúc chờ thư, hỏi máy chủ bấy nhiêu ms một lần, và thôi hỏi sau 15 phút (thư hết hạn sau 10 phút). */
 const POLL_MS = 3000;
 const POLL_FOR_MS = 15 * 60 * 1000;
 
-const reasonText = (reason: unknown, fallback: string) => reason instanceof Error ? reason.message : fallback;
-
 /**
- * Trang đăng nhập theo các trang của AIRI (chủ web gửi mẫu ngày 19/11/2026): "Đăng nhập" (email, Tiếp tục, vạch "hoặc",
- * Discord, Google, GitHub), rồi "Tạo tài khoản" (email mới; thư xác nhận và "Kiểm tra hộp thư") hoặc "Chào mừng trở lại"
- * (mật khẩu), và "Đặt lại mật khẩu". Trang "Đặt mật khẩu mới" mở từ thư nằm ở ResetPasswordScreen.
+ * Trang đăng nhập một cột (chủ web chọn ngày 25/12/2026): Google, Discord và GitHub, rồi email không mật khẩu như Claude.
+ * Gõ email → "Kiểm tra email của bạn" → bấm nút trong thư. Mở thư ở chính trình duyệt này thì trang tự vào; mở ở nơi
+ * khác thì nơi đó hiện mã 6 số (EmailLinkScreen) và trang này tự chuyển sang ô "Nhập mã".
  */
 export default function LoginScreen({ auth, authError, onSignIn, onSignedIn }: LoginScreenProps) {
   const providers = auth.providers;
   const emailEnabled = auth.login_configured && providers?.email === true;
   const oauth = [
-    providers?.discord !== false && { name: 'Discord', href: DISCORD_LOGIN_URL, icon: <DiscordIcon /> },
-    providers?.google && { name: 'Google', href: GOOGLE_LOGIN_URL, icon: <GoogleIcon /> },
-    providers?.github && { name: 'GitHub', href: GITHUB_LOGIN_URL, icon: <GitHubIcon /> },
-  ].filter((item): item is { name: string; href: string; icon: JSX.Element } => !!item);
+    providers?.google && { id: 'google', name: 'Google', href: GOOGLE_LOGIN_URL, icon: <GoogleIcon /> },
+    providers?.discord !== false && { id: 'discord', name: 'Discord', href: DISCORD_LOGIN_URL, icon: <DiscordIcon /> },
+    providers?.github && { id: 'github', name: 'GitHub', href: GITHUB_LOGIN_URL, icon: <GitHubIcon /> },
+  ].filter((item): item is { id: AuthProvider; name: string; href: string; icon: JSX.Element } => !!item);
 
+  const [previous] = useState(lastLogin);
   const [step, setStep] = useState<Step>('email');
   const [email, setEmail] = useState('');
-  const [name, setName] = useState('');
-  const [password, setPassword] = useState('');
-  const [again, setAgain] = useState('');
+  const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  // Email này có tài khoản nhưng chưa đặt mật khẩu (thường là Google/GitHub đã gộp email): hiện lối đặt mật khẩu.
-  const [noPassword, setNoPassword] = useState(false);
+  const [message, setMessage] = useState<Message | null>(null);
+  // Mỗi lần gửi thư là một vòng chờ mới.
+  const [round, setRound] = useState(0);
+  // Đang gửi thư hay thử mã: câu trả lời của lần hỏi trạng thái lúc đó đã cũ, bỏ qua.
+  const paused = useRef(false);
   const panelRef = useRef<HTMLDivElement>(null);
   const address = email.trim();
+  const waiting = step !== 'email';
 
   // Chuyển bước thì đưa con trỏ tới ô đầu của bước mới (hoặc tiêu đề). Lúc mới mở trang thì không: trên điện thoại bàn
-  // phím bật lên sẽ che các nút Discord, Google, GitHub.
+  // phím bật lên sẽ che các nút.
   const shownStep = useRef(step);
   useEffect(() => {
     if (shownStep.current === step) return;
     shownStep.current = step;
     const panel = panelRef.current;
-    (panel?.querySelector<HTMLElement>('input') ?? panel?.querySelector<HTMLElement>('h1'))?.focus();
+    (panel?.querySelector<HTMLElement>('input') ?? panel?.querySelector<HTMLElement>('h2'))?.focus();
   }, [step]);
 
-  // Chờ nút "Xác nhận email" trong thư được bấm. Máy chủ biết thư nào của trình duyệt này qua cookie yêu cầu đặt lúc
-  // gửi thư; khi thư được bấm (cùng trình duyệt, hoặc xác nhận từ máy khác) thì lần hỏi kế tiếp nhận phiên.
+  const go = useCallback((next: Step, note: Message | null = null) => {
+    setMessage(note);
+    setCode('');
+    setStep(next);
+  }, []);
+
+  // Máy chủ biết thư nào là của trình duyệt này qua cookie yêu cầu đặt lúc gửi thư.
   useEffect(() => {
-    if (step !== 'sent') return;
+    if (!waiting) return;
     let stopped = false;
     let checking = false;
     const check = async (force = false) => {
-      if (stopped || checking || (!force && document.visibilityState === 'hidden')) return;
+      if (stopped || checking || paused.current || (!force && document.visibilityState === 'hidden')) return;
       checking = true;
       try {
         const { state } = await emailLoginStatus();
-        if (stopped || state === 'waiting') return;
-        stopped = true;
-        if (state === 'signed_in') {
-          await onSignedIn?.();
+        if (stopped || paused.current || state === 'waiting') return;
+        if (state === 'code') {
+          if (shownStep.current !== 'code') go('code');
           return;
         }
-        setError(state === 'denied'
-          ? 'Yêu cầu tạo tài khoản đã bị từ chối từ thư. Thử lại nếu đó là bạn.'
-          : 'Đường dẫn xác nhận đã hết hạn. Tạo tài khoản lại nhé.');
-        setStep('email');
+        stopped = true;
+        if (state === 'signed_in') await onSignedIn?.();
+        else if (state === 'elsewhere') {
+          go('email', { text: 'Bạn đã đăng nhập ở nơi mở thư. Muốn vào cả ở đây thì gửi thư mới nhé.', bad: false });
+        } else go('email', { text: 'Thư vừa rồi đã hết hạn. Gửi thư mới giúp mình nhé.', bad: true });
       } catch { /* Lần sau hỏi lại. */ } finally {
         checking = false;
       }
@@ -101,227 +108,149 @@ export default function LoginScreen({ auth, authError, onSignIn, onSignedIn }: L
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('focus', onVisible);
     };
-  }, [step, onSignedIn]);
+  }, [waiting, round, go, onSignedIn]);
 
-  function go(next: Step) {
-    setError(null);
-    setPassword('');
-    setAgain('');
-    setStep(next);
-  }
-
-  async function run(work: () => Promise<void>, fallback: string) {
+  /** Chạy một việc với máy chủ. Hỏng thì hiện lý do và trả về false. */
+  async function run(work: () => Promise<void>, fallback: string): Promise<boolean> {
+    paused.current = true;
     setBusy(true);
-    setError(null);
+    setMessage(null);
     try {
       await work();
+      return true;
     } catch (reason) {
-      setError(reasonText(reason, fallback));
+      setMessage({ text: reason instanceof Error ? reason.message : fallback, bad: true });
+      return false;
     } finally {
+      paused.current = false;
       setBusy(false);
     }
   }
 
-  function validEmail(): boolean {
-    if (EMAIL_PATTERN.test(address)) return true;
-    setError('Email chưa đúng dạng. Kiểm tra lại giúp mình nhé.');
-    panelRef.current?.querySelector<HTMLElement>('input')?.focus();
-    return false;
-  }
-
-  const onContinue = (event: FormEvent) => {
-    event.preventDefault();
-    setNoPassword(false);
-    if (!validEmail()) return;
-    void run(async () => {
-      const { state } = await checkEmail(address);
-      if (state === 'new') go('signup');
-      else if (state === 'password') go('password');
-      else {
-        setNoPassword(true);
-        throw new Error('Email này đã có tài khoản nhưng chưa đặt mật khẩu. Đăng nhập bằng Google hoặc GitHub bên dưới, '
-          + 'hoặc đặt mật khẩu qua email.');
-      }
-    }, 'Chưa kiểm tra được email. Thử lại nhé.');
-  };
-
-  const onSignup = (event: FormEvent) => {
-    event.preventDefault();
-    const problem = passwordProblem(password, again);
-    if (problem) {
-      setError(problem);
+  function send(event?: FormEvent) {
+    event?.preventDefault();
+    if (!EMAIL_PATTERN.test(address)) {
+      setMessage({ text: 'Email chưa đúng dạng. Kiểm tra lại giúp mình nhé.', bad: true });
+      panelRef.current?.querySelector<HTMLElement>('input')?.focus();
       return;
     }
     void run(async () => {
-      await signUpWithEmail(address, password, name.trim());
-      go('sent');
-    }, 'Chưa tạo được tài khoản. Thử lại nhé.');
-  };
-
-  const onPassword = (event: FormEvent) => {
-    event.preventDefault();
-    if (!password) {
-      setError('Nhập mật khẩu của bạn nhé.');
-      return;
-    }
-    void run(async () => {
-      await signInWithPassword(address, password);
-      await onSignedIn?.();
-    }, 'Chưa đăng nhập được. Thử lại nhé.');
-  };
-
-  const onForgot = (event: FormEvent) => {
-    event.preventDefault();
-    if (!validEmail()) return;
-    void run(async () => {
-      await requestPasswordReset(address);
-      go('forgot-sent');
+      await sendEmailLink(address);
+      setRound(value => value + 1);
+      go('sent', waiting ? { text: 'Đã gửi lại thư.', bad: false } : null);
     }, 'Chưa gửi được thư. Thử lại nhé.');
-  };
+  }
 
-  const shownError = error ?? (step === 'email' ? authError : null);
-  const errorLine = shownError && <p className="login-error" role="alert">{shownError}</p>;
-  const terms = (
-    <p className="login-terms">
-      Khi tiếp tục, bạn đồng ý với <a href="/docs/dieu-khoan/" target="_blank" rel="noreferrer">Điều khoản</a> và{' '}
-      <a href="/docs/quyen-rieng-tu/" target="_blank" rel="noreferrer">Chính sách quyền riêng tư</a> của Peto.
-    </p>
+  async function enter(value: string) {
+    if (busy) return;
+    if (value.length !== CODE_LENGTH) {
+      setMessage({ text: `Mã gồm ${CODE_LENGTH} số.`, bad: true });
+      return;
+    }
+    const done = await run(async () => {
+      const result = await enterEmailCode(value);
+      if (result.state === 'expired') go('email', { text: result.message, bad: true });
+      else await onSignedIn?.();
+    }, 'Chưa kiểm tra được mã. Thử lại nhé.');
+    if (!done) panelRef.current?.querySelector('input')?.select();
+  }
+
+  const note = message ?? (step === 'email' && authError ? { text: authError, bad: true } : null);
+  const noteLine = note && (
+    <p className={note.bad ? 'login-note login-note-bad' : 'login-note'} role={note.bad ? 'alert' : 'status'}>{note.text}</p>
   );
-  const back = (label = 'Quay lại đăng nhập') => (
-    <button type="button" className="login-back" onClick={() => go('email')}>{label}</button>
-  );
-  const field = (id: string, label: ReactNode, input: JSX.Element) => (
-    <div className="login-field">
-      <label htmlFor={id}>{label}</label>
-      {input}
+  const busyLabel = (text: string) => <><span className="login-spin" aria-hidden="true" />{text}</>;
+  const tag = (short = false) => <span className="login-tag" aria-hidden="true">{short ? 'Lần trước' : 'Đã dùng lần trước'}</span>;
+  const others = (
+    <div className="login-links">
+      {step === 'sent' && <button type="button" className="login-link" onClick={() => go('code')}>Nhập mã</button>}
+      <button type="button" className="login-link" disabled={busy} onClick={() => send()}>
+        {busy && step === 'sent' ? 'Đang gửi…' : 'Gửi lại thư'}
+      </button>
+      <button type="button" className="login-link" onClick={() => go('email')}>Dùng email khác</button>
     </div>
   );
-  const passwordInput = (id: string, value: string, set: (value: string) => void, placeholder: string,
-    autoComplete: string) => (
-    <input id={id} className="login-input" type="password" autoComplete={autoComplete} placeholder={placeholder}
-      value={value} readOnly={busy} onChange={event => set(event.target.value)} />
-  );
-  const shell = (children: ReactNode, notice = false) => (
+
+  return (
     <div className="login">
-      <div ref={panelRef} className={notice ? 'login-panel login-notice-panel' : 'login-panel'}>{children}</div>
+      <div className="login-column">
+        <h1>Trò chuyện cùng Peto</h1>
+        <div className="login-card">
+          <img className="login-peek" src="/account-assets/peto-head.webp" width="112" height="76" alt="" draggable={false} />
+          <div ref={panelRef} key={step} className={round || waiting ? 'login-step login-step-in' : 'login-step'}>
+            {step === 'sent' && <>
+              <PlaneArt />
+              <h2 tabIndex={-1}>Kiểm tra email của bạn</h2>
+              <p className="login-text">Bấm nút trong thư Peto vừa gửi tới <strong>{address}</strong></p>
+              {noteLine}
+              {others}
+            </>}
+
+            {step === 'code' && <>
+              <h2>Nhập mã</h2>
+              <p className="login-text">
+                Nếu trang mở từ thư hiện mã {CODE_LENGTH} số, nhập mã đó ở đây. <strong>{address}</strong>
+              </p>
+              {noteLine}
+              <form className="login-step" noValidate onSubmit={event => { event.preventDefault(); void enter(code); }}>
+                <input className="login-input login-code-input" inputMode="numeric" autoComplete="one-time-code"
+                  aria-label={`Mã ${CODE_LENGTH} số`} placeholder={`Mã ${CODE_LENGTH} số`} value={code} readOnly={busy}
+                  aria-invalid={note?.bad === true}
+                  onChange={event => {
+                    // Dán "482 915" cũng được; đủ số thì gửi luôn, khỏi bấm nút.
+                    const digits = event.target.value.replace(/\D/g, '').slice(0, CODE_LENGTH);
+                    setCode(digits);
+                    setMessage(null);
+                    if (digits.length === CODE_LENGTH) void enter(digits);
+                  }} />
+                <button className="login-button login-primary" type="submit" disabled={busy}>
+                  {busy ? busyLabel('Đang vào…') : 'Vào Peto'}
+                </button>
+              </form>
+              {others}
+            </>}
+
+            {step === 'email' && <>
+              {noteLine}
+              {/* Gọi /api/auth/me hỏng thì login_configured là false. Không có cờ này thì màn hình bày ra nút bấm không ăn
+                  thua mà chẳng báo gì — đúng cái bẫy làm người ta tưởng nút Google bị thiếu. */}
+              {auth.login_configured ? <>
+                <div className="login-ways">
+                  {oauth.map(item => (
+                    <a key={item.id} className="login-button" href={item.href}
+                      aria-label={`Tiếp tục với ${item.name}${previous === item.id ? ', đã dùng lần trước' : ''}`}
+                      onClick={() => { loginStarted(item.id); onSignIn?.(); }}>
+                      {item.icon}
+                      {item.id === 'google' || oauth.length === 1 ? `Tiếp tục với ${item.name}` : item.name}
+                      {previous === item.id && tag(item.id !== 'google')}
+                    </a>
+                  ))}
+                </div>
+                {emailEnabled && oauth.length > 0 && <div className="login-divider"><span>hoặc</span></div>}
+                {emailEnabled && (
+                  <form className="login-step" noValidate onSubmit={send}>
+                    <div className="login-field">
+                      <input className="login-input" type="email" autoComplete="email" placeholder="Email của bạn"
+                        aria-label="Email" value={email} readOnly={busy} aria-invalid={message?.bad === true}
+                        onChange={event => { setEmail(event.target.value); setMessage(null); }} />
+                      {previous === 'email' && <>{tag()}<span className="sr-only">Đã dùng lần trước</span></>}
+                    </div>
+                    <button className="login-button login-primary" type="submit" disabled={busy}>
+                      {busy ? busyLabel('Đang gửi thư…') : 'Tiếp tục bằng email'}
+                    </button>
+                  </form>
+                )}
+              </> : (
+                <div className="error">Chưa kết nối được dịch vụ đăng nhập. Thử tải lại trang hoặc báo người quản trị nhé.</div>
+              )}
+              <p className="login-terms">
+                Khi tiếp tục, bạn đồng ý với <a href="/docs/dieu-khoan/" target="_blank" rel="noreferrer">Điều khoản</a> và{' '}
+                <a href="/docs/quyen-rieng-tu/" target="_blank" rel="noreferrer">Chính sách quyền riêng tư</a> của Peto.
+              </p>
+            </>}
+          </div>
+        </div>
+      </div>
     </div>
   );
-
-  if (step === 'signup') {
-    return shell(<>
-      <h1>Tạo tài khoản</h1>
-      <p className="login-sub">Peto sẽ tạo tài khoản mới cho {address}.</p>
-      {errorLine}
-      <form className="login-stack" noValidate onSubmit={onSignup}>
-        {field('login-name', 'Tên hiển thị',
-          <input id="login-name" className="login-input" autoComplete="nickname" maxLength={40} readOnly={busy}
-            placeholder="Không bắt buộc, mặc định là phần trước @ của email" value={name}
-            onChange={event => setName(event.target.value)} />)}
-        {field('login-new-password', 'Tạo mật khẩu',
-          passwordInput('login-new-password', password, setPassword, `Ít nhất ${PASSWORD_MIN} ký tự`, 'new-password'))}
-        {field('login-again', 'Nhập lại mật khẩu',
-          passwordInput('login-again', again, setAgain, 'Nhập lại mật khẩu của bạn', 'new-password'))}
-        <button className="login-button" type="submit" disabled={busy}>{busy ? 'Đang tạo…' : 'Tạo tài khoản'}</button>
-      </form>
-      <div className="login-links login-links-end">{back('Dùng email khác')}</div>
-      {terms}
-    </>);
-  }
-
-  if (step === 'sent') {
-    return shell(<>
-      <h1 tabIndex={-1}>Kiểm tra hộp thư</h1>
-      <p className="login-message">
-        Mình đã gửi đường dẫn xác nhận tới {address}. Mở thư để hoàn tất tạo tài khoản — trang này sẽ tự tiếp tục sau khi
-        bạn bấm đường dẫn.
-      </p>
-      {back()}
-    </>, true);
-  }
-
-  if (step === 'password') {
-    return shell(<>
-      <h1>Chào mừng trở lại</h1>
-      <p className="login-sub">Tiếp tục với {address}.</p>
-      {errorLine}
-      <form className="login-stack" noValidate onSubmit={onPassword}>
-        {field('login-password', 'Mật khẩu',
-          passwordInput('login-password', password, setPassword, 'Mật khẩu của bạn', 'current-password'))}
-        <button className="login-button" type="submit" disabled={busy}>{busy ? 'Đang đăng nhập…' : 'Đăng nhập'}</button>
-      </form>
-      <div className="login-links">
-        <button type="button" className="login-back" onClick={() => go('forgot')}>Quên mật khẩu?</button>
-        {back('Dùng email khác')}
-      </div>
-      {terms}
-    </>);
-  }
-
-  if (step === 'forgot') {
-    return shell(<>
-      <h1 className="login-title-small">Đặt lại mật khẩu</h1>
-      <p className="login-message">Nhập email của tài khoản, mình sẽ gửi đường dẫn đặt lại mật khẩu.</p>
-      {errorLine}
-      <form className="login-stack" noValidate onSubmit={onForgot}>
-        {field('login-forgot-email', <>Email <span className="login-required" aria-hidden="true">*</span></>,
-          <input id="login-forgot-email" className="login-input" type="email" autoComplete="email" required
-            placeholder="ban@vidu.com" value={email} readOnly={busy} onChange={event => setEmail(event.target.value)} />)}
-        <button className="login-button" type="submit" disabled={busy}>
-          {busy ? 'Đang gửi…' : 'Gửi đường dẫn đặt lại'}
-        </button>
-      </form>
-      {back()}
-    </>, true);
-  }
-
-  if (step === 'forgot-sent') {
-    return shell(<>
-      <h1 className="login-title-small" tabIndex={-1}>Đặt lại mật khẩu</h1>
-      <p className="login-message">Nếu {address} khớp với một tài khoản, đường dẫn đặt lại đang được gửi tới.</p>
-      {back()}
-    </>, true);
-  }
-
-  return shell(<>
-    <h1>Đăng nhập</h1>
-    <p className="login-sub">
-      {emailEnabled ? 'Nhập email để đăng nhập hoặc tạo tài khoản.' : 'Chọn cách đăng nhập hoặc tạo tài khoản.'}
-    </p>
-    {errorLine}
-
-    {/* Gọi /api/auth/me hỏng thì login_configured là false. Không có cờ này thì màn hình bày ra nút bấm không ăn thua mà
-        chẳng báo gì — đúng cái bẫy làm người ta tưởng nút Google bị thiếu. */}
-    {auth.login_configured ? (
-      <>
-        {emailEnabled && (
-          <form className="login-stack" noValidate onSubmit={onContinue}>
-            {field('login-email', 'Email',
-              <input id="login-email" className="login-input" type="email" autoComplete="email" placeholder="ban@vidu.com"
-                value={email} aria-invalid={!!error} readOnly={busy}
-                onChange={event => { setEmail(event.target.value); setNoPassword(false); }} />)}
-            <button className="login-button" type="submit" disabled={busy}>{busy ? 'Đang kiểm tra…' : 'Tiếp tục'}</button>
-            {noPassword && (
-              <button type="button" className="login-back" onClick={() => go('forgot')}>Đặt mật khẩu qua email</button>
-            )}
-          </form>
-        )}
-        {emailEnabled && oauth.length > 0 && <div className="login-divider"><span>hoặc</span></div>}
-        {oauth.length > 0 && (
-          <div className="login-stack">
-            {oauth.map(item => (
-              <a key={item.name} className="login-button" href={item.href} onClick={onSignIn}
-                aria-label={`Đăng nhập bằng ${item.name}`}>
-                {item.icon}
-                {item.name}
-              </a>
-            ))}
-          </div>
-        )}
-      </>
-    ) : (
-      <div className="error">Chưa kết nối được dịch vụ đăng nhập. Thử tải lại trang hoặc báo người quản trị nhé.</div>
-    )}
-
-    {terms}
-  </>);
 }

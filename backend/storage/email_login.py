@@ -9,11 +9,13 @@ thư và mã của yêu cầu (cookie của trình duyệt đã gõ email) cũng
   giờ có mặt ở đây.
 - ``account_identities``: mỗi danh tính Google/GitHub đã đăng nhập thuộc owner nào (để đổi email bên Google sau này
   không tách ra tài khoản mới).
-- ``email_login_links``: mỗi thư một dòng, ``kind`` là ``signup`` (xác nhận email khi tạo tài khoản, kèm dấu băm mật
-  khẩu vừa đặt) hoặc ``reset`` (đặt lại mật khẩu). Thư xác nhận đi qua ``pending`` → ``approved`` (đã bấm/xác nhận, có
-  owner) → ``claimed`` (tab đang chờ đã nhận phiên); hoặc ``denied`` ("Không phải mình"), ``replaced`` (có thư mới hơn
-  cùng loại). Thư đặt lại đi thẳng ``pending`` → ``claimed`` khi mật khẩu mới được lưu.
-- ``account_passwords``: dấu băm scrypt của mật khẩu, mỗi owner một dòng (kể cả tài khoản Google/GitHub đã gộp email).
+- ``email_login_links``: mỗi thư đăng nhập một dòng. ``pending`` → ``approved`` (bấm nút ở chính trình duyệt đã gõ email)
+  → ``claimed`` (tab đang chờ đã nhận phiên, hoặc nơi đang chờ đã nhập đúng mã); hoặc ``elsewhere`` ("Đăng nhập ở đây"
+  trên trình duyệt mở thư), ``replaced`` (có thư mới hơn), ``locked`` (nhập sai mã quá nhiều). ``shown_at`` là lúc trang
+  mở từ thư hiện mã 6 số: trước đó không mã nào đúng cả.
+
+Database cũ còn cột ``password_hash``, các dòng ``kind`` ``signup``/``reset`` và bảng ``account_passwords`` của lối đăng
+nhập bằng mật khẩu (19/11 tới 25/12/2026); không mã nào đọc chúng nữa.
 """
 
 from __future__ import annotations
@@ -67,25 +69,17 @@ async def init_tables(db) -> None:
             state TEXT NOT NULL DEFAULT 'pending',
             owner TEXT NOT NULL DEFAULT '',
             kind TEXT NOT NULL DEFAULT 'signin',
-            password_hash TEXT NOT NULL DEFAULT ''
+            code_hash TEXT NOT NULL DEFAULT '',
+            shown_at REAL NOT NULL DEFAULT 0,
+            attempts INTEGER NOT NULL DEFAULT 0
         )
         """
     )
-    # Bản đã deploy ngày 19/11/2026 chưa có hai cột này (thư khi ấy chỉ để đăng nhập).
     columns = {row[1] for row in await (await db.execute("PRAGMA table_info(email_login_links)")).fetchall()}
-    if "kind" not in columns:
-        await db.execute("ALTER TABLE email_login_links ADD COLUMN kind TEXT NOT NULL DEFAULT 'signin'")
-    if "password_hash" not in columns:
-        await db.execute("ALTER TABLE email_login_links ADD COLUMN password_hash TEXT NOT NULL DEFAULT ''")
-    await db.execute(
-        """
-        CREATE TABLE IF NOT EXISTS account_passwords (
-            owner TEXT PRIMARY KEY,
-            password_hash TEXT NOT NULL,
-            updated_at REAL NOT NULL
-        )
-        """
-    )
+    for name, kind in (("kind", "TEXT NOT NULL DEFAULT 'signin'"), ("code_hash", "TEXT NOT NULL DEFAULT ''"),
+                       ("shown_at", "REAL NOT NULL DEFAULT 0"), ("attempts", "INTEGER NOT NULL DEFAULT 0")):
+        if name not in columns:
+            await db.execute(f"ALTER TABLE email_login_links ADD COLUMN {name} {kind}")
     await db.execute("CREATE INDEX IF NOT EXISTS idx_email_login_links_email ON email_login_links(email_hash, created_at)")
     await db.execute("CREATE INDEX IF NOT EXISTS idx_email_login_links_link ON email_login_links(link_hash)")
     await db.execute("CREATE INDEX IF NOT EXISTS idx_email_login_links_request ON email_login_links(request_hash)")
@@ -106,121 +100,98 @@ async def recent_sends(email_hash: str, since: float) -> list[float]:
         return [row[0] for row in await cursor.fetchall()]
 
 
-async def add_link(*, kind: str, email_hash: str, masked: str, link_hash: str, request_hash: str, device: str,
-                   ttl: float, keep_for: float, password_hash: str = "") -> int:
-    """Ghi thư mới; thư cũ cùng loại chưa dùng của email đó thành ``replaced`` (chỉ thư sau cùng còn dùng được).
-    ``masked`` là tên hiển thị của tài khoản sắp tạo (tên người dùng gõ, hoặc phần trước @)."""
+async def add_link(*, email_hash: str, masked: str, link_hash: str, request_hash: str, code_hash: str, device: str,
+                   ttl: float, keep_for: float) -> int:
+    """Ghi thư mới; thư cũ chưa dùng của email đó thành ``replaced`` (chỉ thư sau cùng còn dùng được). ``masked`` là tên
+    hiển thị nếu thư này tạo tài khoản mới."""
     now = time.time()
     async with db_connection.connect() as db:
         await db.execute("DELETE FROM email_login_links WHERE created_at < ?", (now - keep_for,))
-        await db.execute(
-            "UPDATE email_login_links SET state = 'replaced' WHERE email_hash = ? AND kind = ? AND state = 'pending'",
-            (email_hash, kind))
+        await db.execute("UPDATE email_login_links SET state = 'replaced' WHERE email_hash = ? AND state = 'pending'",
+                         (email_hash,))
         cursor = await db.execute(
-            "INSERT INTO email_login_links (kind, email_hash, masked, link_hash, request_hash, device, created_at, "
-            "expires_at, password_hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (kind, email_hash, masked, link_hash, request_hash, device, now, now + ttl, password_hash),
+            "INSERT INTO email_login_links (kind, email_hash, masked, link_hash, request_hash, code_hash, device, "
+            "created_at, expires_at) VALUES ('signin', ?, ?, ?, ?, ?, ?, ?, ?)",
+            (email_hash, masked, link_hash, request_hash, code_hash, device, now, now + ttl),
         )
         await db.commit()
         return int(cursor.lastrowid)
 
 
-async def drop_link(link_id: int) -> None:
-    """Bỏ thư không gửi được."""
+async def pending_link(link_hash: str) -> dict | None:
+    """Thư còn dùng được ứng với token này, hoặc None."""
     async with db_connection.connect() as db:
-        await db.execute("UPDATE email_login_links SET state = 'replaced' WHERE id = ?", (link_id,))
+        row = await (await db.execute(
+            "SELECT id, email_hash, masked, request_hash, device, created_at FROM email_login_links "
+            "WHERE link_hash = ? AND kind = 'signin' AND state = 'pending' AND expires_at > ?",
+            (link_hash, time.time()),
+        )).fetchone()
+    return dict(zip(("id", "email_hash", "masked", "request_hash", "device", "created_at"), row)) if row else None
+
+
+async def show_code(link_id: int, window: float) -> None:
+    """Trang mở từ thư vừa hiện mã. Lần đầu thì thư còn dùng được ít nhất ``window`` giây nữa, để kịp gõ mã."""
+    now = time.time()
+    async with db_connection.connect() as db:
+        await db.execute(
+            "UPDATE email_login_links SET shown_at = ?, expires_at = MAX(expires_at, ?) "
+            "WHERE id = ? AND state = 'pending' AND shown_at = 0", (now, now + window, link_id))
         await db.commit()
 
 
-async def pending_link(link_hash: str, kind: str) -> dict | None:
-    """Thư loại ``kind`` còn dùng được ứng với token này, hoặc None."""
-    if not link_hash:
-        return None
+async def settle_link(link_id: int, state: str, owner: str = "") -> bool:
+    """Kết thúc một thư còn ``pending``, đúng một lần."""
     async with db_connection.connect() as db:
         cursor = await db.execute(
-            "SELECT id, email_hash, masked, request_hash, device, created_at, password_hash FROM email_login_links "
-            "WHERE link_hash = ? AND kind = ? AND state = 'pending' AND expires_at > ?",
-            (link_hash, kind, time.time()),
-        )
-        row = await cursor.fetchone()
-    if not row:
-        return None
-    keys = ("id", "email_hash", "masked", "request_hash", "device", "created_at", "password_hash")
-    return dict(zip(keys, row))
-
-
-async def claim_link(link_id: int) -> bool:
-    """Dùng thư đặt lại mật khẩu đúng một lần."""
-    async with db_connection.connect() as db:
-        cursor = await db.execute(
-            "UPDATE email_login_links SET state = 'claimed' WHERE id = ? AND state = 'pending'", (link_id,))
+            "UPDATE email_login_links SET state = ?, owner = ? WHERE id = ? AND state = 'pending'", (state, owner, link_id))
         await db.commit()
         return cursor.rowcount == 1
 
 
-# --- Mật khẩu -------------------------------------------------------------------------------------------------------
-
-
-async def password_of(owner: str) -> str | None:
+async def try_code(request_hash: str, code_hash: str, tries: int) -> tuple[str, dict | None]:
+    """Thử mã 6 số cho thư mới nhất của trình duyệt này: (``right``, thư), ``wrong``, ``locked`` (vừa hết lượt) hoặc
+    ``expired``. Đọc và ghi trong một giao dịch, nên gửi nhiều mã cùng lúc cũng không có thêm lượt."""
+    if not request_hash:
+        return "expired", None
     async with db_connection.connect() as db:
-        cursor = await db.execute("SELECT password_hash FROM account_passwords WHERE owner = ?", (owner,))
-        row = await cursor.fetchone()
-    return str(row[0]) if row else None
-
-
-async def set_password(owner: str, password_hash: str, *, replace: bool) -> None:
-    """Lưu mật khẩu. ``replace=False`` (tạo tài khoản) không đè mật khẩu đã có; đặt lại mật khẩu thì đè."""
-    if owner.startswith("discord:"):
-        raise ValueError("tài khoản Discord không có mật khẩu")
-    verb = "INSERT OR REPLACE" if replace else "INSERT OR IGNORE"
-    async with db_connection.connect() as db:
-        await db.execute(f"{verb} INTO account_passwords (owner, password_hash, updated_at) VALUES (?, ?, ?)",
-                         (owner, password_hash, time.time()))
+        await db.execute("BEGIN IMMEDIATE")
+        row = await (await db.execute(
+            "SELECT id, email_hash, masked, code_hash, shown_at, attempts, state, expires_at FROM email_login_links "
+            "WHERE request_hash = ? AND kind = 'signin' ORDER BY created_at DESC LIMIT 1", (request_hash,))).fetchone()
+        if not row or row[6] != "pending" or row[7] <= time.time():
+            await db.rollback()
+            return "expired", None
+        right = bool(row[4]) and secrets.compare_digest(row[3], code_hash)
+        attempts = row[5] + (0 if right else 1)
+        state = "claimed" if right else "locked" if attempts >= tries else "pending"
+        await db.execute("UPDATE email_login_links SET state = ?, attempts = ? WHERE id = ?", (state, attempts, row[0]))
         await db.commit()
-
-
-async def approve_link(link_id: int, owner: str) -> bool:
-    async with db_connection.connect() as db:
-        cursor = await db.execute(
-            "UPDATE email_login_links SET state = 'approved', owner = ? WHERE id = ? AND state = 'pending'",
-            (owner, link_id),
-        )
-        await db.commit()
-        return cursor.rowcount == 1
-
-
-async def deny_link(link_id: int) -> bool:
-    async with db_connection.connect() as db:
-        cursor = await db.execute(
-            "UPDATE email_login_links SET state = 'denied' WHERE id = ? AND state = 'pending'", (link_id,))
-        await db.commit()
-        return cursor.rowcount == 1
+    if right:
+        return "right", {"id": row[0], "email_hash": row[1], "masked": row[2]}
+    return ("locked" if state == "locked" else "wrong"), None
 
 
 async def request_state(request_hash: str, claim_window: float) -> tuple[str, str]:
-    """Trạng thái thư mới nhất của trình duyệt đã gõ email: (``waiting`` | ``signed_in`` | ``denied`` | ``expired``,
-    owner). ``signed_in`` chỉ trả về một lần: dòng chuyển sang ``claimed`` ngay trong câu lệnh đó."""
+    """Trạng thái thư mới nhất của trình duyệt đã gõ email: (``waiting`` | ``code`` | ``signed_in`` | ``elsewhere`` |
+    ``expired``, owner). ``signed_in`` chỉ trả về một lần: dòng chuyển sang ``claimed`` ngay trong câu lệnh đó."""
     if not request_hash:
         return "expired", ""
     now = time.time()
     async with db_connection.connect() as db:
-        cursor = await db.execute(
-            "SELECT id, state, owner, expires_at FROM email_login_links WHERE request_hash = ? AND kind != 'reset' "
-            "ORDER BY created_at DESC LIMIT 1",
-            (request_hash,),
-        )
-        row = await cursor.fetchone()
+        row = await (await db.execute(
+            "SELECT id, state, owner, expires_at, shown_at FROM email_login_links WHERE request_hash = ? "
+            "AND kind = 'signin' ORDER BY created_at DESC LIMIT 1", (request_hash,))).fetchone()
         if not row:
             return "expired", ""
-        link_id, state, owner, expires_at = row
-        if state == "pending":
-            return ("waiting", "") if expires_at > now else ("expired", "")
+        link_id, state, owner, expires_at, shown_at = row
+        if state == "pending" and expires_at > now:
+            return ("code" if shown_at else "waiting"), ""
         if state == "approved" and now < expires_at + claim_window:
             cursor = await db.execute(
                 "UPDATE email_login_links SET state = 'claimed' WHERE id = ? AND state = 'approved'", (link_id,))
             await db.commit()
             return ("signed_in", owner) if cursor.rowcount == 1 else ("expired", "")
-        return ("denied", "") if state == "denied" else ("expired", "")
+        return ("elsewhere" if state == "elsewhere" else "expired"), ""
 
 
 # --- Owner theo email và theo danh tính ------------------------------------------------------------------------------

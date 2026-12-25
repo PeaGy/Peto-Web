@@ -18,49 +18,53 @@ server-side, calls `/users/@me` itself, and discards the Discord access token im
 cookie holding only the owner key.
 
 There are four ways in: Discord, Google and GitHub OAuth in `features/accounts/auth.py`, and a sign-in mail with a
-button link in `features/accounts/email_login.py` (since 2026-11-19, see below). Google, GitHub and email logins with
+button link in `features/accounts/email_login.py` (see below). Google, GitHub and email logins with
 the same verified address share one account; Discord never does. `owner_key(provider, external_id)` builds every
 owner; `provider_from_owner` is what `session_owner` uses to reject a signed cookie carrying a malformed key.
 
-### Email login (email and password, like AIRI)
+### Email login (a letter, no password)
 
-On 2026-11-19 the owner went through three designs in one day: a 6-digit code, then AIRI's link-only flow, then (after
-asking why signing in again needed a new mail) AIRI's full email-and-password flow, from screenshots of AIRI's pages.
-Mail goes out through Resend, from `PETO_EMAIL_FROM` (default `Peto <no-reply@peagy.com>`), optional
-`PETO_EMAIL_REPLY_TO` (`support@peagy.com` suggested). No `RESEND_API_KEY` means `providers.email` is false and the
-login page hides the field. Steam login was built and dropped the same day (commit `e82a874`).
-- **Pages** (`app/LoginScreen.tsx`, `app/ResetPasswordScreen.tsx`, `app/EmailLinkScreen.tsx`), each AIRI's page in
-  Vietnamese: "Đăng nhập" (Email, "Tiếp tục", "hoặc", Discord/Google/GitHub, Terms line); "Tạo tài khoản" ("Peto sẽ tạo
-  tài khoản mới cho …", Tên hiển thị optional, Tạo mật khẩu, Nhập lại mật khẩu, "Dùng email khác" on the right);
-  "Kiểm tra hộp thư"; "Chào mừng trở lại" ("Tiếp tục với …", Mật khẩu, "Quên mật khẩu?" left, "Dùng email khác"
-  right); "Đặt lại mật khẩu" and its "Nếu … khớp với một tài khoản" page; "Đặt mật khẩu mới" (`/#reset_token=`) and
-  "Đã đổi mật khẩu" ("Đi tới đăng nhập"). Errors are one red centred line above the fields (`.login-error`), as AIRI.
-  A password only needs 8 characters (owner: no letter/digit rules), at most 256.
-- **`POST /check {email}`** answers `new`, `password` or `no_password` (an account without a password: a Google/GitHub
-  account that merged the address, or an email account from the link-only days). Like AIRI this tells whether an
-  address has an account; 60 checks an hour per IP slow down probing. `no_password` shows the red line "Email này đã
-  có tài khoản nhưng chưa đặt mật khẩu…" and a "Đặt mật khẩu qua email" link to the reset page.
-- **`POST /signup {email, password, display_name}`** hashes the password at once and sends "Xác nhận email cho Peto";
-  409 if the address already has an account. No account exists until the mail's button is used (`POST /link`). The
-  waiting page polls `/status`; the same-browser and other-device rules (request cookie, "Xác nhận đăng nhập" with the
-  device label) are unchanged from the link flow, and on approval the row's password hash becomes the account's
-  (`set_password(replace=False)`, never over an existing one) and the chosen name its display name.
-- **`POST /password {email, password}`** signs in. Wrong or unknown both answer **400** "Email hoặc mật khẩu không
-  đúng." (not 401: the frontend reads 401 as an expired session). 10 failures per address and 30 per IP in 15 minutes
-  give 429 "Thử quá nhiều lần. Thử lại sau N phút." (AIRI shows "Too many requests" too); a success clears the
-  address's count. Counters live in process memory.
-- **`POST /reset {email}`** always answers `{ok: true}` and mails "Đặt lại mật khẩu Peto" only when an account exists.
-  **`POST /reset/confirm {token, password}`** uses the row once and replaces the password; it does not sign in (AIRI
-  sends you to sign in). Reset and signup tokens are not interchangeable (`kind`). Sessions are stateless signed
-  cookies, so a reset does not sign out other devices.
-- **Storage.** `account_passwords` (owner → `scrypt$n$r$p$salt$hash`, Python's own `hashlib.scrypt`, n=2^14, run in a
-  thread). `email_login_links` gained `kind` (`signup` | `reset`; `signin` rows of the link-only deploy are dead) and
-  `password_hash`, added by `ALTER TABLE` at startup. Only the newest unused mail of each kind works; rows go after a
-  day. Tokens sit after `#` (never in server or Cloudflare logs) and are POSTed by the page; mail scanners only GET.
-  The link origin comes only from operator config (`link_origin`).
-- **No full address at rest**: `email_hash` (unkeyed SHA-256 of `peto-email-v1:<normalized>`) and the display name
-  (the chosen name, else the part before @ without `+tag`). Gmail/Googlemail ignore dots and `+tag`, the listed
-  providers ignore `+tag`. Tests scan every table for the address, the tokens, the User-Agent and the password.
+Since 2026-12-25 (branch `login-one-column`), after the owner's video of claude.ai: type an address, press the button in
+the mail, done. It replaces the email-and-password flow of 2026-11-19 (log below). Mail goes out through Resend, from
+`PETO_EMAIL_FROM` (default `Peto <no-reply@peagy.com>`), optional `PETO_EMAIL_REPLY_TO` (`support@peagy.com` suggested).
+No `RESEND_API_KEY` means `providers.email` is false and the login page hides the field.
+- **`POST /api/auth/email/send {email}`** always answers the same, whether or not the address has an account. It mails
+  `{origin}/#email_token=…` (10 minutes, one use, only the newest mail works) and sets the httponly request cookie
+  `peto_email_request`, which is how the server recognises the browser that asked. Limits: 60 s between mails, 5 an hour
+  per address, 10 per IP. The link origin comes only from operator config (`link_origin`), never from Host or Origin.
+- **`POST /link {token, here}`**, from the page the button opens (`app/EmailLinkScreen.tsx`):
+  - same browser (cookie matches): signed in, straight into the app; the waiting tab follows by itself (`/status` plus
+    a `BroadcastChannel`).
+  - another browser: nobody is signed in yet. The answer is a 6-digit code with the waiting device and time ("Chrome
+    trên Windows, lúc 18:04"), to type where the address was entered. "Đăng nhập ở đây" (`here: true`) signs in **only
+    the browser that opened the mail**; the waiting one is told (`elsewhere`) and gets no session.
+  - expired, used or replaced: **410**, and the page "Đường dẫn này đã hết hạn" ("Gửi thư mới", or "Mở Peto" when this
+    browser is already signed in).
+- **`POST /code {code}`** from the waiting browser. The code is derived from the token (`_code_of`), so the server stores
+  no code, only `code_hash` = hash of request cookie + code. It is accepted only after the mail was opened elsewhere
+  (`shown_at`), 5 wrong tries lock the mail (`try_code`, one transaction, so parallel guesses gain nothing), 30 tries an
+  hour per IP. This is what protects a victim: someone who types your address and waits gets nothing when you press the
+  button, because you only see a code. The old "Xác nhận đăng nhập" page let them in with one careless click.
+- **`POST /status`**: `waiting`, `code` (opened elsewhere: the login page moves to "Nhập mã" by itself), `signed_in`
+  (once), `elsewhere`, `expired`. The login page ignores an answer that arrives while it is sending a mail or a code.
+- **The mail** (`_message`): the word Peto, a waving pear (the pear Peto hugs in the banner; hand-drawn GIF
+  `frontend/public/account-assets/mail-pear.gif`, first frame complete because old Outlook shows only that), one button,
+  one closing line. The subject ends with the time so mail apps do not thread the letters and show an old one. The code
+  is never in the mail.
+- **Login page** (`app/LoginScreen.tsx`, `.login*` in `app/account.css`): one column, "Trò chuyện cùng Peto", a card with
+  Peto's head resting on its edge; Google on its own row, Discord and GitHub sharing one, then the address. Every email
+  step happens inside that card. Six digits submit by themselves; "482 915" can be pasted. The drawings are inline SVG
+  (`app/LoginArt.tsx`).
+- **"Đã dùng lần trước"** (`app/lastLogin.ts`): the last method used in this browser, in `localStorage`
+  (`peto-last-login`, only the method's name, kept after signing out). A click is noted in `sessionStorage` and only
+  becomes "last" once the app opens, so a cancelled Google login does not count.
+- **Storage.** `email_login_links` gained `code_hash`, `shown_at`, `attempts` (`ALTER TABLE` at startup). Databases from
+  before keep the unused `password_hash` column and the `account_passwords` table (one account had a password); no code
+  reads them, and the table can be dropped once this flow has proved itself. Tokens sit after `#` (never in server or
+  Cloudflare logs) and are POSTed by the page; mail scanners only GET.
+- **No full address at rest**: `email_hash` (unkeyed SHA-256 of `peto-email-v1:<normalized>`) and the display name (the
+  part before @ without `+tag`). Gmail/Googlemail ignore dots and `+tag`, the listed providers ignore `+tag`. Tests scan
+  every table for the address, the token, the code and the User-Agent.
 - Email accounts have the same rights as Google and GitHub (owner's answer 2026-11-19) and never carry a Discord ID.
 
 ### Merging accounts by verified email
@@ -120,7 +124,7 @@ art on the right (sad; head down once "XÓA" is typed; happy while the pointer o
   `running` row updated in the last 10 minutes; older ones are orphans from a restart).
 - It deletes every row whose table has an `owner` column, in one `BEGIN IMMEDIATE` transaction (children such as
   messages, document versions and exports follow by `ON DELETE CASCADE`), including `users`, `account_identities`,
-  `email_accounts` and `account_passwords`, so signing in again with the same Google/GitHub/email starts an empty
+  `email_accounts` and the old `account_passwords`, so signing in again with the same Google/GitHub/email starts an empty
   account, except for this week's usage (2026-12-25): `storage/usage_carry.py` keeps the spent totals per surface under
   the SHA-256 of each sign-in (owner, linked identities, email hash) until the 7-day window ends, and the next sign-in
   puts them into the new account's ledger once. The month's Giọng Peto characters are kept the same way in
@@ -405,11 +409,26 @@ Checked on the mock stack: desktop dark and light, phone 375 px with no sideways
 deletion landing on the login page, and the old cookie then getting 401 on `/api/conversations` and `/api/chat`.
 
 
-## Email and password like AIRI (2026-11-19, branch `email-login-fixes`)
+## One-column login page and email without a password (2026-12-25, branch `login-one-column`)
+
+The owner asked for a new login page where an address that belongs to a Google account opens that account, then chose
+from mock-ups: one column (over a two-column page with a picture), the "Đã dùng lần trước" label seen on claude.ai, no
+password, a code when the mail is opened elsewhere, the waving pear in the mail, and a page for expired links. Behaviour
+is described in "Email login (a letter, no password)".
+- Removed: `/check`, `/signup`, `/password`, `/reset`, `/reset/confirm`, scrypt helpers, `ResetPasswordScreen.tsx`,
+  `passwordRules.ts`, `/#reset_token=`. The one account that had set a password now signs in by mail like everyone.
+- The Google accounts whose address Peto does not know yet (5 on 2026-12-25, not signed in since merging was built)
+  should use the Google button once; if they come in by email first they get a separate account that is folded in at
+  their next Google login (see "Merging accounts by verified email").
+- Checked with a real server on this machine (mock AI, temporary database, mails written to a file): same browser, other
+  device with the code, "Đăng nhập ở đây", used and unknown links, resending, dark, light, PC and phone.
+- Tests: `test_email_login.py` (42), `App.test.tsx` login block, `login.spec.ts` (4 tests x PC/mobile, 6 screenshots each).
+
+## Email and password like AIRI (2026-11-19, branch `email-login-fixes`; replaced 2026-12-25)
 
 After hearing why an email login needed a new mail each time, the owner sent AIRI's create-account, welcome-back,
 forgot, reset and "too many requests" pages and asked for the same, with a password that only needs 8 characters. Built
-as described in "Email login (email and password, like AIRI)"; the link-only sign-in for existing accounts is gone.
+as described there at the time; the link-only sign-in for existing accounts is gone.
 - Backend: `/check`, `/signup`, `/password`, `/reset`, `/reset/confirm` in `features/accounts/email_login.py`;
   `account_passwords` and the `kind`/`password_hash` columns in `storage/email_login.py`. `move_email_account` also
   carries the password of a folded-in email account.

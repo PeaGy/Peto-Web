@@ -137,7 +137,7 @@ Only these places may write hex directly. Any other new colour becomes a token.
 | 16px | Answer and message text (`.bubble`, line height 1.7); every input on touch screens |
 | 19–20px | Settings titles, both the "Cài đặt" list heading and the page title (19); dialog titles (20) |
 | 22px | Greeting, Admin page title, the file-drop overlay title |
-| 26–34px | Centred desktop greeting (30, weight 600, `letter-spacing: -0.01em`), login page title (34, same tracking; 28 on the password reset pages) |
+| 26–34px | Centred desktop greeting (30, weight 600, `letter-spacing: -0.01em`), login page title (28, same tracking; 26 on the pages opened from the sign-in mail), the 6-digit sign-in code (34) |
 
 Off the scale on purpose: text that is part of a graphic rather than reading text — the file-extension tag inside file
 icons (10px), Imagine's numbered badge on source images (10px), avatar initials (24px on the big avatar), glyph-only
