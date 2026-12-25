@@ -54,7 +54,7 @@ def excerpt(content: str) -> str:
     text = re.sub(r'\$\$.*?\$\$|```.*?```', ' ', content, flags=re.S)
     text = re.sub(r'!\[[^\]]*\]\([^)]*\)|<[^>\n]*>', ' ', text)
     text = re.sub(r'\[([^\]]*)\]\([^)]*\)', r'\1', text)
-    lines = (re.sub(r'^[\s>#*+\-|]+|[*_`~|$]+', ' ', line) for line in text.splitlines())
+    lines = (re.sub(r'\\([\\`*_{}\[\]()#+\-.!|>~$])', r'\1', re.sub(r'^[\s>#*+\-|]+|(?<!\\)[*_`~|$]+', ' ', line)) for line in text.splitlines())
     return '\n'.join(line for line in (' '.join(item.split()) for item in lines) if line)[:360]
 
 

@@ -555,6 +555,18 @@ test('cảm ứng mobile: chạm xem, giữ chọn và vuốt cuộn không ch�
   await touch.detach();
 });
 
+test('thư viện nhiều ảnh thì cuộn, các hàng không đè lên nhau', async ({ page }, testInfo) => {
+  await setup(page, 'Ngôi nhà giữa núi xanh', 'square', 40);
+  await page.goto('/#imagine');
+  await page.locator('.studio-library-head').getByRole('button', { name: 'Thư viện', exact: true }).click();
+  const tiles = page.getByRole('dialog', { name: 'Thư viện ảnh' }).locator('.library-tile');
+  await expect(tiles).toHaveCount(40);
+  const boxes = await tiles.evaluateAll(nodes => nodes.map(node => { const box = node.getBoundingClientRect(); return { x: box.x, y: box.y, height: box.height }; }));
+  const column = boxes.filter(box => Math.abs(box.x - boxes[0].x) < 1);
+  expect(column.length, testInfo.project.name).toBeGreaterThan(3);
+  for (let index = 1; index < column.length; index++) expect(column[index].y).toBeGreaterThanOrEqual(column[index - 1].y + column[index - 1].height);
+});
+
 test('thư viện có ô ảnh nhỏ và khung xem vừa màn hình trên PC/mobile', async ({ page }, testInfo) => {
   const { posts } = await setup(page);
   if (testInfo.project.name === 'pc') await page.setViewportSize({ width: 1920, height: 960 });

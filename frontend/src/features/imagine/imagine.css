@@ -209,7 +209,9 @@
 .library-actions button:disabled { opacity: .4; cursor: not-allowed; }
 .library-actions .danger { background: #b52332; color: #fff; }
 .effort-option.danger { color: var(--danger); }
-.library-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(auto-fill, var(--library-tile-size, 300px)); align-content: start; gap: 3px; overflow-y: auto; overscroll-behavior: contain; padding: 0 4px 24px; }
+/* grid-auto-rows: ô ảnh có overflow: hidden nên chiều cao tối thiểu là 0; thiếu dòng này thì khi nhiều ảnh, trình duyệt ép mọi hàng
+   vào vừa một màn hình và ảnh đè lên nhau thay vì cuộn. */
+.library-grid { flex: 1; min-height: 0; display: grid; grid-auto-rows: max-content; grid-template-columns: repeat(auto-fill, var(--library-tile-size, 300px)); align-content: start; gap: 3px; overflow-y: auto; overscroll-behavior: contain; padding: 0 4px 24px; }
 .library-grid.with-composer { padding-bottom: calc(var(--studio-dock-height, 220px) + 24px); }
 .library-empty { grid-column: 1 / -1; margin: 40px 16px; color: var(--muted); font-size: 14px; text-align: center; }
 .library-tile { position: relative; aspect-ratio: 1; padding: 0; border: 0; border-radius: 3px; overflow: hidden; background: var(--panel-2); cursor: pointer; -webkit-touch-callout: none; user-select: none; touch-action: pan-y; }

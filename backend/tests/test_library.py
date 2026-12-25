@@ -147,3 +147,5 @@ async def test_sidebar_rows_say_which_chats_hold_a_document_or_a_picture(client,
 
 def test_excerpt_drops_markup():
     assert excerpt('# Tiêu đề\n\n- **Ý một**\n- $x^2$ và `mã`\n\n$$a+b$$\n![Ảnh](anh-1)\n| A | B |') == 'Tiêu đề\nÝ một\nx^2 và mã\nA B'
+    # Người dùng gõ thẳng ký hiệu thì trang lưu kèm dấu gạch chéo; hình nhỏ chỉ hiện ký hiệu.
+    assert excerpt('\\# Mục một\n\\- gạch đầu dòng \\*sao\\*') == '# Mục một\n- gạch đầu dòng *sao*'

@@ -6,6 +6,10 @@ Moved out of `CLAUDE.md` on 2026-11-12 (G0.2). Write new notes for this area her
 
 # Current behavior
 
+**Library grid rows (2026-12-25, branch `fix-imagine-grid`):** `.library-grid` needs `grid-auto-rows: max-content`. The tiles
+have `overflow: hidden`, so their minimum height is 0 and without it the browser squeezed every row into one screen: with
+about 20 images the pictures covered each other on desktop (seen on the live site; phones already had the rule).
+
 ### Imagine (image generation)
 
 **Gallery generation UX (owner request, 2026-10-15):** `GenerationPreview` keeps the chosen ratio and tile positions
