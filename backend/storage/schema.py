@@ -223,7 +223,7 @@ async def init_db() -> None:
         # Ảnh đã thích trong thư viện. Lưu ở máy chủ để mọi thiết bị của tài khoản đều thấy.
         if "liked" not in image_column_names:
             await db.execute("ALTER TABLE imagine_images ADD COLUMN liked INTEGER NOT NULL DEFAULT 0")
-        for name, definition in {"position": "INTEGER NOT NULL DEFAULT 0", "parent_image_id": "TEXT", "parent_job_id": "TEXT"}.items():
+        for name, definition in {"position": "INTEGER NOT NULL DEFAULT 0", "parent_image_id": "TEXT", "parent_job_id": "TEXT", "width": "INTEGER", "height": "INTEGER"}.items():
             if name not in image_column_names:
                 await db.execute(f"ALTER TABLE imagine_images ADD COLUMN {name} {definition}")
         job_columns = {row[1] for row in await (await db.execute("PRAGMA table_info(imagine_jobs)")).fetchall()}

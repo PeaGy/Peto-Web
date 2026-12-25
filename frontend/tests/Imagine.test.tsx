@@ -51,13 +51,14 @@ it('tạo thêm dùng đúng cấu hình và nguồn của lượt cũ, giữ b�
   fireEvent.change(screen.getByLabelText('Chọn ảnh để sửa'), { target: { files: [sourceFile()] } });
   await screen.findByRole('img', { name: 'Ảnh gốc để chỉnh sửa' });
   fireEvent.change(screen.getByLabelText('Bạn muốn sửa gì trong ảnh?'), { target: { value: 'Bản nháp chưa gửi' } });
+  view();
   const button = screen.getByRole('button', { name: 'Tạo thêm', exact: true });
   fireEvent.click(button); fireEvent.click(button);
   expect(api.createImagineJob).toHaveBeenCalledTimes(1);
   expect(api.createImagineJob).toHaveBeenCalledWith({ prompt: oldJob.prompt, quality: 'medium', resolution: '2k', aspect_ratio: '16:9', n: 3,
     source_images: [{ image_id: 'source-1' }, { image_id: 'img-1' }] });
   expect(screen.getByText('Đang gửi yêu cầu…')).toBeTruthy();
-  expect(document.querySelectorAll('.generation-result:disabled')).toHaveLength(3);
+  expect(document.querySelectorAll('.generation-tile[data-pending="true"]')).toHaveLength(3);
   await act(async () => request.resolve({ ...oldJob, id: 'another-job' }));
   expect((screen.getByLabelText('Bạn muốn sửa gì trong ảnh?') as HTMLTextAreaElement).value).toBe('Bản nháp chưa gửi');
   expect(screen.getByRole('img', { name: 'Ảnh gốc để chỉnh sửa' }).getAttribute('src')).toContain('data:image/png');
@@ -70,16 +71,20 @@ it('tạo thêm chưa xác nhận thì giữ bản nháp và yêu cầu kiểm t
   vi.mocked(api.createImagineJob).mockRejectedValue(new api.ImagineRequestUncertainError('repeat-uncertain'));
   await open();
   fireEvent.change(screen.getByLabelText('Bức ảnh bạn muốn tạo'), { target: { value: 'Để sau' } });
+  view();
   fireEvent.click(screen.getByRole('button', { name: 'Tạo thêm', exact: true }));
   await screen.findByRole('button', { name: 'Kiểm tra lượt vừa gửi' });
+  view();
   fireEvent.click(screen.getByRole('button', { name: 'Tạo thêm', exact: true }));
   expect(api.createImagineJob).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole('button', { name: 'Quay lại', exact: true }));
   expect((screen.getByLabelText('Bức ảnh bạn muốn tạo') as HTMLTextAreaElement).value).toBe('Để sau');
 });
 
 it('dùng lại mô tả phục hồi cả số ảnh gốc', async () => {
   vi.mocked(api.listImagineJobs).mockResolvedValue([{ ...job, n: 4 }]);
   await open();
+  view();
   fireEvent.click(screen.getByRole('button', { name: 'Dùng lại mô tả' }));
   expect(screen.getByRole('button', { name: 'Số ảnh: 4 ảnh' })).toBeTruthy();
   expect(api.createImagineJob).not.toHaveBeenCalled();
@@ -90,7 +95,7 @@ it('thêm nhiều ảnh, ghép ảnh thư viện và gửi đúng thứ tự ả
   await open();
   fireEvent.change(screen.getByLabelText('Chọn ảnh để sửa'), { target: { files: [sourceFile(), sourceFile()] } });
   await screen.findByRole('img', { name: 'Ảnh tham chiếu 2' });
-  fireEvent.click(screen.getByRole('button', { name: 'Thư viện', exact: true }));
+  fireEvent.click(screen.getByRole('button', { name: 'Xem tất cả', exact: true }));
   const library = screen.getByRole('dialog', { name: 'Thư viện ảnh' });
   fireEvent.click(within(library).getByRole('button', { name: 'Chọn', exact: true }));
   fireEvent.click(within(library).getAllByRole('button', { name: 'Chọn ảnh: Mèo trên mặt trăng' })[1]);
@@ -160,8 +165,7 @@ it('so sánh với từng ảnh tham chiếu và mở lại nguồn sau tải l�
   fireEvent.click(within(dialog).getByRole('combobox', { name: 'Chọn ảnh gốc để so sánh' }));
   fireEvent.click(within(dialog).getByRole('option', { name: 'Ảnh 2' }));
   expect(within(dialog).getByRole('img', { name: 'Ảnh gốc 2' }).getAttribute('src')).toBe(sources[1].url);
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Quay lại' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Dùng lại mô tả' }));
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Dùng lại mô tả' }));
   expect(screen.getByRole('img', { name: 'Ảnh tham chiếu 2' }).getAttribute('src')).toBe(sources[1].url);
 });
 
@@ -244,6 +248,7 @@ it('mở lịch sử tải đúng ảnh cha nằm ngoài trang thư viện hiệ
   vi.mocked(api.listImagineJobs).mockResolvedValue([child]);
   vi.mocked(api.getImagineJob).mockResolvedValue(job);
   await open();
+  view();
   const details = screen.getByText('Lịch sử chỉnh sửa').closest('details')!;
   details.open = true;
   fireEvent(details, new Event('toggle'));
@@ -251,8 +256,7 @@ it('mở lịch sử tải đúng ảnh cha nằm ngoài trang thư viện hiệ
   expect(api.getImagineJob).toHaveBeenCalledWith(job.id, expect.any(AbortSignal));
   fireEvent.click(original);
   const dialog = screen.getByRole('dialog', { name: 'Xem ảnh đã tạo' });
-  // JSDOM không tải/đo ảnh; khung xem giữ ảnh ẩn tới khi biết kích thước thật.
-  expect(within(dialog).getByRole('img', { hidden: true }).getAttribute('src')).toBe(job.images[1].url);
+  expect(dialog.querySelector('.workspace-picture img')!.getAttribute('src')).toBe(job.images[1].url);
   fireEvent.click(within(dialog).getByRole('button', { name: 'Dùng ảnh này' }));
   expect(screen.getByRole('img', { name: 'Ảnh gốc để chỉnh sửa' }).getAttribute('src')).toBe(job.images[1].url);
 });
@@ -277,6 +281,8 @@ function stubPhone() {
   vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('max-width'), media: query,
     addEventListener: vi.fn(), removeEventListener: vi.fn() }));
 }
+/** Mở khung xem ảnh đầu tiên; Dùng lại mô tả, Tạo thêm, ảnh gốc và Xóa ảnh nằm trong đó. */
+function view(name: RegExp = /^Xem ảnh 1: /) { fireEvent.click(screen.getByRole('button', { name })); }
 async function open() {
   const view = render(<Imagine {...props} />);
   await waitFor(() => expect(screen.queryByRole('status', { name: 'Loading' })).toBeNull());
@@ -300,10 +306,9 @@ it('chỉ hiện Loading chính cho tới khi tải xong thư viện, đổi tab
   expect(api.listImagineJobs).toHaveBeenCalledOnce();
 });
 
-it('fills an idea without generating, then sends the chosen options', async () => {
+it('gửi đúng các lựa chọn trong ô nhập', async () => {
   await open();
-  fireEvent.click(screen.getByRole('button', { name: /Một nhân vật/ }));
-  expect(api.createImagineJob).not.toHaveBeenCalled();
+  fireEvent.change(screen.getByLabelText('Bức ảnh bạn muốn tạo'), { target: { value: 'Mèo trắng đội mũ' } });
   fireEvent.click(screen.getByRole('button', { name: 'Chi tiết', exact: true }));
   fireEvent.click(screen.getByRole('button', { name: '2K', exact: true }));
   fireEvent.click(screen.getByRole('button', { name: 'Tỉ lệ: Tự động' }));
@@ -367,21 +372,45 @@ it('retries loading without losing the draft', async () => {
   expect((screen.getByLabelText('Bức ảnh bạn muốn tạo') as HTMLTextAreaElement).value).toBe('Đang viết');
 });
 
-it('requires confirmation before deletion and keeps the job if deletion fails', async () => {
-  vi.mocked(api.listImagineJobs).mockResolvedValue([job]);
+it('lượt chưa có ảnh nói rõ lý do; xóa phải xác nhận, xóa lỗi thì lượt ở lại', async () => {
+  vi.mocked(api.listImagineJobs).mockResolvedValue([{ ...job, status: 'failed', images: [], error: 'Peto chưa tạo được ảnh.' }]);
   vi.mocked(api.deleteImagineJob).mockRejectedValueOnce(new Error('Chưa xóa được')).mockResolvedValue();
   await open();
+  expect(screen.getByText('Peto chưa tạo được ảnh.')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: /Xóa lượt ảnh:/ }));
   expect(api.deleteImagineJob).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Giữ lại' }));
   expect(api.deleteImagineJob).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: /Xóa lượt ảnh:/ }));
-  fireEvent.click(screen.getByRole('button', { name: 'Xóa ảnh', exact: true }));
   const dialog = screen.getByRole('dialog', { name: 'Xóa lượt ảnh này?' });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Xóa lượt', exact: true }));
   await within(dialog).findByRole('alert');
-  expect(screen.getByRole('button', { name: /Xem ảnh 1:/ })).toBeTruthy();
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Xóa ảnh', exact: true }));
-  await waitFor(() => expect(screen.queryByRole('button', { name: /Xem ảnh 1:/ })).toBeNull());
+  expect(screen.getByText('Peto chưa tạo được ảnh.')).toBeTruthy();
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Xóa lượt', exact: true }));
+  await waitFor(() => expect(screen.queryByText('Peto chưa tạo được ảnh.')).toBeNull());
+});
+
+it('xóa một bản sửa trong khung xem thì về ảnh chính, ảnh trong lưới vẫn còn', async () => {
+  const child: api.ImagineJob = { ...job, id: 'child', prompt: 'Thêm mũ', root_image_id: 'img-1', edit_parent_image_id: 'img-1', status: 'complete',
+    images: [{ id: 'child-image', mime: 'image/png', url: '/api/imagine/images/child-image' }] };
+  vi.mocked(api.listImagineJobs).mockResolvedValue([job]);
+  vi.mocked(api.getImagineWorkspace).mockResolvedValue({ root_image_id: 'img-1', root_job: job, jobs: [child] });
+  vi.mocked(api.deleteImagineImage).mockResolvedValue({ job_deleted: true });
+  await open();
+  view();
+  const dialog = screen.getByRole('dialog', { name: 'Xem ảnh đã tạo' });
+  fireEvent.click(await within(dialog).findByRole('button', { name: 'Phiên bản 1' }));
+  // Bản sửa mang câu lệnh sửa, nên không mời dùng lại hay tạo thêm từ nó.
+  expect(within(dialog).queryByRole('button', { name: 'Tạo thêm' })).toBeNull();
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Xóa ảnh' }));
+  const confirm = screen.getByRole('dialog', { name: 'Xóa ảnh này?' });
+  expect(confirm.textContent).toContain('ảnh chính vẫn còn');
+  fireEvent.click(within(confirm).getByRole('button', { name: 'Xóa ảnh' }));
+  await waitFor(() => expect(window.location.pathname).toBe('/imagine/img-1/img-1'));
+  expect(api.deleteImagineImage).toHaveBeenCalledWith('child-image');
+  expect(within(dialog).queryByRole('button', { name: 'Phiên bản 1' })).toBeNull();
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Quay lại', exact: true }));
+  expect(screen.getAllByRole('button', { name: /^Xem ảnh \d: / })).toHaveLength(2);
 });
 
 it('opens the correct image, navigates the set, downloads it and closes with Escape', async () => {
@@ -394,6 +423,7 @@ it('opens the correct image, navigates the set, downloads it and closes with Esc
   expect(within(dialog).getByRole('link', { name: /Tải ảnh xuống/ }).getAttribute('href')).toBe(job.images[1].url + '?download=1');
   fireEvent(dialog, new Event('cancel', { bubbles: false, cancelable: true }));
   expect(screen.queryByRole('dialog')).toBeNull();
+  view();
   fireEvent.click(screen.getByRole('button', { name: 'Dùng lại mô tả' }));
   expect((screen.getByLabelText('Bức ảnh bạn muốn tạo') as HTMLTextAreaElement).value).toBe(job.prompt);
   expect(screen.getByRole('button', { name: 'Chi tiết' }).getAttribute('aria-pressed')).toBe('true');
@@ -421,7 +451,7 @@ it('xem trước ảnh đính kèm, giữ ảnh khi lỗi rồi gửi lại đú
   expect(screen.getByRole('img', { name: 'Ảnh gốc để chỉnh sửa' })).toBe(preview);
   expect((screen.getByLabelText('Bạn muốn sửa gì trong ảnh?') as HTMLTextAreaElement).value).toBe('Thêm mũ tím');
   fireEvent.click(screen.getByRole('button', { name: 'Sửa ảnh', exact: true }));
-  await screen.findByText('Đã chỉnh sửa');
+  await screen.findByRole('button', { name: /^Xem ảnh 2:/ });
   expect(api.createImagineJob).toHaveBeenLastCalledWith(expect.objectContaining({ prompt: 'Thêm mũ tím', source_image: { data: png } }));
   expect(vi.mocked(api.createImagineJob).mock.calls[1][0]).not.toHaveProperty('source_image_id');
   expect(screen.getAllByRole('button', { name: /Xem ảnh \d:/ })).toHaveLength(2);
@@ -464,19 +494,22 @@ it('sửa đúng ảnh đã chọn trong bộ ảnh mà không tải lên lần 
   expect(screen.queryByRole('button', { name: 'Dùng ảnh này' })).toBeNull();
   fireEvent.change(screen.getByLabelText('Bạn muốn sửa gì trong ảnh?'), { target: { value: 'Đổi nền' } });
   fireEvent.click(screen.getByRole('button', { name: 'Sửa ảnh', exact: true }));
-  await screen.findByText('Đã chỉnh sửa');
-  expect(api.createImagineJob).toHaveBeenCalledWith(expect.objectContaining({ source_image_id: 'img-2', aspect_ratio: 'auto' }));
+  await waitFor(() => expect(api.createImagineJob).toHaveBeenCalledWith(expect.objectContaining({ source_image_id: 'img-2', aspect_ratio: 'auto' })));
   expect(vi.mocked(api.createImagineJob).mock.calls[0][0]).not.toHaveProperty('source_image');
 });
 
 it('xem và dùng lại đúng ảnh gốc của lượt sửa', async () => {
   vi.mocked(api.listImagineJobs).mockResolvedValue([editedJob]);
   await open();
+  view();
+  expect(screen.getByText('Đã chỉnh sửa')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Xem ảnh gốc' }));
   const dialog = screen.getByRole('dialog');
-  expect(within(dialog).getByRole('img', { hidden: true }).getAttribute('src')).toBe(editedJob.source_image!.url);
+  expect(within(dialog).queryByRole('button', { name: 'Xóa ảnh' })).toBeNull();
+  expect(dialog.querySelector('.workspace-picture img')!.getAttribute('src')).toBe(editedJob.source_image!.url);
   expect(within(dialog).queryByRole('button', { name: 'Sau →' })).toBeNull();
   fireEvent.click(within(dialog).getByRole('button', { name: 'Quay lại' }));
+  view();
   fireEvent.click(screen.getByRole('button', { name: 'Dùng lại mô tả' }));
   expect((screen.getByLabelText('Bạn muốn sửa gì trong ảnh?') as HTMLTextAreaElement).value).toBe(job.prompt);
   fireEvent.click(screen.getByRole('button', { name: 'Sửa ảnh', exact: true }));
@@ -516,32 +549,33 @@ it('menu tỉ lệ mở ở mục đang chọn, đi bằng phím, Escape trả v
   await act(async () => request.resolve(job));
 });
 
-it('điện thoại: thanh thu gọn mở khi bấm vào ô nhập hoặc nút tùy chọn, chạm ra ngoài thì thu lại', async () => {
+it('điện thoại: chất lượng và cỡ ảnh gộp một nút; cuộn thì ô nhập thu gọn, bấm vào mở lại, chạm ra ngoài thì thu', async () => {
   stubPhone();
-  render(<Imagine {...props} />);
-  const input = await screen.findByLabelText('Bức ảnh bạn muốn tạo') as HTMLTextAreaElement;
-  const dock = document.querySelector('.studio-dock')!;
-  expect(dock.classList.contains('expanded')).toBe(false);
-  expect(input.placeholder).toBe('Gõ để tưởng tượng');
+  vi.mocked(api.listImagineJobs).mockResolvedValue([job]);
+  await open();
+  fireEvent.click(screen.getByRole('button', { name: 'Chất lượng và cỡ ảnh: Nhanh · 1K' }));
+  fireEvent.click(screen.getByRole('menuitemradio', { name: 'Chi tiết · 2K' }));
+  const gallery = document.querySelector('.imagine-gallery')!, dock = document.querySelector('.studio-dock')!;
+  Object.defineProperty(gallery, 'clientHeight', { value: 700 });
+  gallery.scrollTop = 300; fireEvent.scroll(gallery);
+  expect(dock.classList.contains('small')).toBe(true);
+  expect(screen.queryByRole('group', { name: 'Tùy chọn tạo ảnh' })).toBeNull();
+  const input = screen.getByLabelText('Bức ảnh bạn muốn tạo') as HTMLTextAreaElement;
   act(() => { input.focus(); });
-  expect(dock.classList.contains('expanded')).toBe(true);
-  expect(input.placeholder).toBe('Nhập để tạo hình ảnh');
-  // Chạm vào bộ ảnh: thanh thu lại và bàn phím ẩn theo.
+  expect(dock.classList.contains('small')).toBe(false);
   fireEvent.pointerDown(document.body);
-  expect(dock.classList.contains('expanded')).toBe(false);
+  expect(dock.classList.contains('small')).toBe(true);
   expect(document.activeElement).not.toBe(input);
-  fireEvent.click(screen.getByRole('button', { name: 'Mở tùy chọn tạo ảnh' }));
-  expect(dock.classList.contains('expanded')).toBe(true);
-  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Nhanh', exact: true }));
-  fireEvent.click(screen.getByRole('button', { name: 'Mở thư viện ảnh' }));
-  expect(screen.getByRole('dialog', { name: 'Thư viện ảnh' })).toBeTruthy();
+  fireEvent.change(input, { target: { value: 'Mèo' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Tạo ảnh', exact: true }));
+  await waitFor(() => expect(api.createImagineJob).toHaveBeenCalledWith(expect.objectContaining({ quality: 'medium', resolution: '2k' })));
 });
 
 it('xóa từng ảnh trong thư viện: lượt còn ảnh thì ở lại, xóa ảnh cuối thì lượt biến mất', async () => {
   vi.mocked(api.listImagineJobs).mockResolvedValue([job]);
   vi.mocked(api.deleteImagineImage).mockResolvedValueOnce({ job_deleted: false }).mockResolvedValueOnce({ job_deleted: true });
   await open();
-  fireEvent.click(screen.getByRole('button', { name: 'Mở thư viện ảnh' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Xem tất cả' }));
   const library = screen.getByRole('dialog', { name: 'Thư viện ảnh' });
   const removeFirstTile = async () => {
     fireEvent.click(within(library).getByRole('button', { name: 'Chọn' }));
@@ -553,22 +587,20 @@ it('xóa từng ảnh trong thư viện: lượt còn ảnh thì ở lại, xóa
 
   await removeFirstTile();
   expect(api.deleteImagineImage).toHaveBeenLastCalledWith('img-1');
-  expect(document.querySelectorAll('.imagine-job')).toHaveLength(1);
   // Bộ ảnh phía sau được đồng bộ nhưng không nhận focus khi thư viện đang mở.
   expect(screen.getAllByRole('button', { name: /^Xem ảnh \d: /, hidden: true })).toHaveLength(1);
   expect(within(library).getAllByRole('button', { name: /^Xem ảnh: / })).toHaveLength(1);
 
   await removeFirstTile();
   expect(api.deleteImagineImage).toHaveBeenLastCalledWith('img-2');
-  expect(document.querySelectorAll('.imagine-job')).toHaveLength(0);
+  expect(document.querySelectorAll('.generation-tile')).toHaveLength(0);
   expect(within(library).getByText('Chưa có ảnh nào. Ảnh bạn tạo sẽ hiện ở đây.')).toBeTruthy();
 });
 
-it('nút thư viện hiện ảnh mới nhất; nút thích trong khung xem ảnh lưu lên máy chủ, lỗi thì trả lại', async () => {
+it('nút thích trong khung xem ảnh lưu lên máy chủ, lỗi thì trả lại', async () => {
   vi.mocked(api.listImagineJobs).mockResolvedValue([job]);
   vi.mocked(api.setImagineImageLiked).mockRejectedValueOnce(new Error('Chưa lưu được, thử lại nhé.'));
   await open();
-  expect(screen.getByRole('button', { name: 'Mở thư viện ảnh' }).querySelector('img')!.getAttribute('src')).toBe(job.images[0].url);
   fireEvent.click(screen.getByRole('button', { name: /Xem ảnh 2:/ }));
   const dialog = screen.getByRole('dialog', { name: 'Xem ảnh đã tạo' });
   const like = () => within(dialog).getByRole('button', { name: 'Thích' });
@@ -583,7 +615,7 @@ it('nút thư viện hiện ảnh mới nhất; nút thích trong khung xem ản
   expect(within(dialog).queryByRole('alert')).toBeNull();
 });
 
-it('điện thoại: bấm tạo ảnh thì thanh thu lại, ô nhập bỏ focus và vẫn giữ mô tả', async () => {
+it('điện thoại: bấm tạo ảnh thì ô nhập bỏ focus và vẫn giữ mô tả', async () => {
   stubPhone();
   const request = deferred<api.ImagineJob>();
   vi.mocked(api.createImagineJob).mockReturnValue(request.promise);
@@ -592,7 +624,6 @@ it('điện thoại: bấm tạo ảnh thì thanh thu lại, ô nhập bỏ focu
   act(() => { input.focus(); });
   fireEvent.change(input, { target: { value: job.prompt } });
   fireEvent.click(screen.getByRole('button', { name: 'Tạo ảnh', exact: true }));
-  expect(document.querySelector('.studio-dock')!.classList.contains('expanded')).toBe(false);
   expect(document.activeElement).not.toBe(input);
   await act(async () => request.resolve(job));
   expect(document.activeElement).not.toBe(input);
@@ -665,7 +696,7 @@ it('mở URL phiên bản, chọn ảnh cũ để sửa tiếp và giữ thư vi
   expect(screen.getByRole('button', { name: 'Phiên bản 1', exact: true })).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Phiên bản 2', exact: true })).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Quay lại', exact: true }));
-  expect(document.querySelectorAll('.imagine-thumb')).toHaveLength(2);
-  fireEvent.click(screen.getByRole('button', { name: 'Thư viện', exact: true }));
+  expect(document.querySelectorAll('.generation-tile')).toHaveLength(2);
+  fireEvent.click(screen.getByRole('button', { name: 'Xem tất cả', exact: true }));
   expect(screen.getAllByRole('button', { name: `Xem ảnh: ${job.prompt}`, exact: true })).toHaveLength(2);
 });

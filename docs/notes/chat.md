@@ -6,6 +6,15 @@ Moved out of `CLAUDE.md` on 2026-11-12 (G0.2). Write new notes for this area her
 
 # Current behavior
 
+### Chat summary limit is 60 seconds (2026-12-25, branch `chat-summary-timeout`)
+
+`PETO_CHAT_SUMMARY_TIMEOUT_SECONDS` went from 20 to 60, its maximum. On the VPS, 53 of 74 summaries since 2026-11-04 hit the
+20-second limit, all on Grok (nobody had a due summary on another model). Finished ones took 14.8 s on average, 19 s at most.
+Grok wrote about 85 tokens per second (slowest 59), half of it reasoning, while a summary may use 3,072 output tokens
+(about 36 s, 52 s when slow). A cut summary saves nothing, so the next turn sends the same batch again: once 20 cuts in a row.
+The summary runs after the reply, so nobody waits longer. Smaller batches would mean more calls without shortening the
+output, and a silence-based limit is not needed because the output is already capped.
+
 ### Chat modules, projects and archival (from "Backend layout", 2026-10-01)
 
 Chat is split into `features/chat/api.py`, `schemas.py`, `service.py`, `history.py`, and `prompt_context.py`.

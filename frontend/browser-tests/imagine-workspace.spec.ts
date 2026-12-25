@@ -59,6 +59,7 @@ async function setup(page: Page, prompt = 'Ngôi nhà giữa núi xanh', shape: 
   const revisions: (typeof job & { root_image_id: string; edit_parent_image_id: string; status: string })[] = [];
   const files = new Map<string, string>();
   let finishEdits = true;
+  await page.route('**/api/library/thumbs/imagine/**', route => route.fulfill({ contentType: 'image/png', body: Buffer.from(png, 'base64') }));
   await page.route('**/api/imagine**', async route => {
     const request = route.request(), url = new URL(request.url());
     const workspace = /^\/api\/imagine\/images\/([^/]+)\/workspace$/.exec(url.pathname);
@@ -170,7 +171,7 @@ test('mobile: menu trượt lên, kéo xuống đóng và bàn phím chuyển tr
   const close = sheet.getByRole('button', { name: 'Đóng tùy chọn', exact: true });
   await expect(close).toBeFocused();
   await page.keyboard.press('Shift+Tab');
-  await expect(sheet.getByRole('button', { name: 'Thêm làm tham chiếu' })).toBeFocused();
+  await expect(sheet.getByRole('button', { name: 'Xóa ảnh' })).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(close).toBeFocused();
   await page.screenshot({ path: testInfo.outputPath('mobile-viewer-sheet.png') });
@@ -310,7 +311,7 @@ test('mobile: chờ kết quả có hiệu ứng, chọn bản cũ tức thì v�
   await expect(viewer.getByRole('status', { name: 'Phiên bản đang tạo' })).toHaveCount(0);
   await expect(viewer.locator('.workspace-picture')).toHaveCSS('filter', 'none');
   await viewer.getByRole('button', { name: 'Quay lại', exact: true }).tap();
-  await page.locator('.studio-library-head').getByRole('button', { name: 'Thư viện', exact: true }).tap();
+  await page.locator('.studio-library-head').getByRole('button', { name: 'Xem tất cả', exact: true }).tap();
   await expect(page.getByRole('dialog', { name: 'Thư viện ảnh' }).locator('.library-tile')).toHaveCount(2);
   await noPageOverflow(page);
 });
@@ -450,7 +451,7 @@ test('thư viện mobile có tìm kiếm dưới đáy và hai bố cục như m
   test.skip(testInfo.project.name !== 'mobile', 'Bố cục dành cho điện thoại');
   await setup(page, 'Ngôi nhà giữa núi xanh', 'portrait', 3);
   await page.goto('/#imagine');
-  await page.locator('.studio-library-head').getByRole('button', { name: 'Thư viện', exact: true }).tap();
+  await page.locator('.studio-library-head').getByRole('button', { name: 'Xem tất cả', exact: true }).tap();
   const library = page.getByRole('dialog', { name: 'Thư viện ảnh' });
   const tile = library.locator('[data-image-id="portrait"]');
   await expect(tile.locator('img')).toHaveJSProperty('naturalWidth', 960);
@@ -489,7 +490,7 @@ test('thư viện mobile có tìm kiếm dưới đáy và hai bố cục như m
   await library.getByRole('button', { name: 'Chỉ ảnh đã thích' }).tap();
   await expect(library.locator('.library-tile')).toHaveCount(3);
   await page.reload();
-  await page.locator('.studio-library-head').getByRole('button', { name: 'Thư viện', exact: true }).tap();
+  await page.locator('.studio-library-head').getByRole('button', { name: 'Xem tất cả', exact: true }).tap();
   await expect(library.locator('.library-wide')).toHaveCount(1);
   await expect(library.locator('.library-tile')).toHaveCount(3);
   // Ô tìm kiếm giữ trong viewport khi vùng hiển thị bị thu lại bởi bàn phím.
@@ -510,7 +511,7 @@ test('cảm ứng mobile: chạm xem, giữ chọn và vuốt cuộn không ch�
   });
   await setup(page, 'Ngôi nhà giữa núi xanh', 'portrait', 18);
   await page.goto('/#imagine');
-  await page.locator('.studio-library-head').getByRole('button', { name: 'Thư viện', exact: true }).tap();
+  await page.locator('.studio-library-head').getByRole('button', { name: 'Xem tất cả', exact: true }).tap();
   const library = page.getByRole('dialog', { name: 'Thư viện ảnh' });
   const tile = library.locator('[data-image-id="portrait"]');
   await tile.tap();
@@ -555,11 +556,23 @@ test('cảm ứng mobile: chạm xem, giữ chọn và vuốt cuộn không ch�
   await touch.detach();
 });
 
+test('thư viện nhiều ảnh thì cuộn, các hàng không đè lên nhau', async ({ page }, testInfo) => {
+  await setup(page, 'Ngôi nhà giữa núi xanh', 'square', 40);
+  await page.goto('/#imagine');
+  await page.locator('.studio-library-head').getByRole('button', { name: 'Xem tất cả', exact: true }).click();
+  const tiles = page.getByRole('dialog', { name: 'Thư viện ảnh' }).locator('.library-tile');
+  await expect(tiles).toHaveCount(40);
+  const boxes = await tiles.evaluateAll(nodes => nodes.map(node => { const box = node.getBoundingClientRect(); return { x: box.x, y: box.y, height: box.height }; }));
+  const column = boxes.filter(box => Math.abs(box.x - boxes[0].x) < 1);
+  expect(column.length, testInfo.project.name).toBeGreaterThan(3);
+  for (let index = 1; index < column.length; index++) expect(column[index].y).toBeGreaterThanOrEqual(column[index - 1].y + column[index - 1].height);
+});
+
 test('thư viện có ô ảnh nhỏ và khung xem vừa màn hình trên PC/mobile', async ({ page }, testInfo) => {
   const { posts } = await setup(page);
   if (testInfo.project.name === 'pc') await page.setViewportSize({ width: 1920, height: 960 });
   await page.goto('/#imagine');
-  await page.locator('.studio-library-head').getByRole('button', { name: 'Thư viện', exact: true }).click();
+  await page.locator('.studio-library-head').getByRole('button', { name: 'Xem tất cả', exact: true }).click();
   const library = page.getByRole('dialog', { name: 'Thư viện ảnh' });
   const tile = library.getByRole('button', { name: 'Xem ảnh: Ngôi nhà giữa núi xanh', exact: true }).first();
   await expect(tile.locator('img')).toHaveJSProperty('naturalWidth', 960);
@@ -681,7 +694,7 @@ test('desktop: cắt lưu PNG, áp dụng nét vẽ và phong cách gọi AI t�
   expect(posts[1]).toMatchObject({ n: 1, background: true, source_image_id: 'result-1', edit_parent_image_id: 'result-1', prompt: 'Đổi thành tranh màu nước' });
   await expect(viewer.getByRole('button', { name: 'Phiên bản 3', exact: true })).toBeVisible();
   await viewer.getByRole('button', { name: 'Quay lại', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Xem ảnh 1: Ngôi nhà giữa núi xanh', exact: true }).locator('img')).toHaveAttribute('src', '/api/imagine/images/portrait');
+  await expect(page.getByRole('button', { name: 'Xem ảnh 1: Ngôi nhà giữa núi xanh', exact: true }).locator('img')).toHaveAttribute('src', '/api/library/thumbs/imagine/portrait');
 });
 
 test('desktop: Apply mờ ảnh và chạy đốm từ lúc gửi, lỗi giữ nháp và chờ thật không giật ảnh', async ({ page }, testInfo) => {
@@ -751,7 +764,7 @@ test('desktop: Apply mờ ảnh và chạy đốm từ lúc gửi, lỗi giữ n
   await expect(viewer.locator('.workspace-picture img')).toHaveCSS('filter', 'none');
   expect(posts).toHaveLength(1); expect(saves).toHaveLength(0);
   await viewer.getByRole('button', { name: 'Quay lại', exact: true }).click();
-  await page.locator('.studio-library-head').getByRole('button', { name: 'Thư viện', exact: true }).click();
+  await page.locator('.studio-library-head').getByRole('button', { name: 'Xem tất cả', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'Thư viện ảnh' }).locator('.library-tile')).toHaveCount(2);
 });
 
@@ -801,7 +814,7 @@ test('desktop: chọn phong cách không gửi sớm, Reset xóa nháp, menu dù
 test('bấm ảnh để xem, nhấn giữ để chọn và hủy chọn trả về xem ảnh', async ({ page }, testInfo) => {
   await setup(page);
   await page.goto('/#imagine');
-  await page.locator('.studio-library-head').getByRole('button', { name: 'Thư viện', exact: true }).click();
+  await page.locator('.studio-library-head').getByRole('button', { name: 'Xem tất cả', exact: true }).click();
   const library = page.getByRole('dialog', { name: 'Thư viện ảnh' });
   const tile = library.locator('[data-image-id="portrait"]');
   await tile.click();
@@ -834,7 +847,7 @@ test('mô tả dài và nút thao tác vẫn đọc/bấm được ở màn hìn
   await setup(page, prompt);
   await page.setViewportSize({ width: 320, height: 700 });
   await page.goto('/#imagine');
-  await page.locator('.studio-library-head').getByRole('button', { name: 'Thư viện', exact: true }).click();
+  await page.locator('.studio-library-head').getByRole('button', { name: 'Xem tất cả', exact: true }).click();
   const library = page.getByRole('dialog', { name: 'Thư viện ảnh' });
   const search = library.getByRole('searchbox');
   if (testInfo.project.name === 'mobile') await expect(search).toHaveCSS('font-size', '16px');
@@ -911,6 +924,8 @@ test('desktop giữ sidebar thật và bố cục Grok khi mở hoặc thu gọn
   const sidebar = page.locator('.sidebar');
   const picture = viewer.locator('.workspace-picture img');
   await expect(viewer.getByLabel('Kích thước ảnh thực tế')).toHaveText('960 × 960');
+  // Dòng này chiếm chỗ dưới ảnh; đợi nó đi rồi mới đo.
+  await expect(viewer.getByText('Đang tải lịch sử…')).toHaveCount(0);
   async function checkLayout() {
     const nav = (await sidebar.boundingBox())!, view = (await viewer.boundingBox())!;
     const main = (await viewer.locator('.workspace-main').boundingBox())!;
@@ -953,7 +968,7 @@ test('desktop giữ sidebar thật và bố cục Grok khi mở hoặc thu gọn
   // Đang thu gọn: mỗi trang có nút mở lại thanh bên.
   await page.getByRole('button', { name: 'Mở menu', exact: true }).click();
   await expect(sidebar).toBeVisible();
-  await page.locator('.studio-library-head').getByRole('button', { name: 'Thư viện', exact: true }).click();
+  await page.locator('.studio-library-head').getByRole('button', { name: 'Xem tất cả', exact: true }).click();
   const library = page.getByRole('dialog', { name: 'Thư viện ảnh' });
   await expect(library).toBeVisible();
   await expect(viewer).not.toBeVisible();
@@ -1006,7 +1021,7 @@ test('thư viện desktop giữ sidebar, font dự án và các lớp Escape sau
   await setup(page);
   await page.goto('/#imagine');
   const sidebar = page.locator('.sidebar');
-  await page.locator('.studio-library-head').getByRole('button', { name: 'Thư viện', exact: true }).click();
+  await page.locator('.studio-library-head').getByRole('button', { name: 'Xem tất cả', exact: true }).click();
   const library = page.getByRole('dialog', { name: 'Thư viện ảnh' });
   await expect(library).toBeVisible();
   await expect(library.evaluate(element => element.matches(':modal'))).resolves.toBe(false);
@@ -1070,7 +1085,7 @@ test('Dùng ảnh này giữ canvas và mở ô nhập gọn với đúng ảnh 
   const { posts } = await setup(page);
   if (testInfo.project.name === 'pc') await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/#imagine');
-  await page.locator('.studio-library-head').getByRole('button', { name: 'Thư viện', exact: true }).click();
+  await page.locator('.studio-library-head').getByRole('button', { name: 'Xem tất cả', exact: true }).click();
   const library = page.getByRole('dialog', { name: 'Thư viện ảnh' });
   await library.locator('[data-image-id="portrait-two"]').click();
   const viewer = page.getByRole('dialog', { name: 'Xem ảnh đã tạo' });
@@ -1232,7 +1247,7 @@ test('lịch sử sát sidebar, cuộn riêng, mở lại URL và sửa tiếp t
   await noPageOverflow(page);
   await page.screenshot({ path: testInfo.outputPath('version-history.png') });
   await viewer.getByRole('button', { name: 'Quay lại', exact: true }).click();
-  await page.locator('.studio-library-head').getByRole('button', { name: 'Thư viện', exact: true }).click();
+  await page.locator('.studio-library-head').getByRole('button', { name: 'Xem tất cả', exact: true }).click();
   const library = page.getByRole('dialog', { name: 'Thư viện ảnh' });
   await expect(library.locator('.library-tile')).toHaveCount(2);
 });

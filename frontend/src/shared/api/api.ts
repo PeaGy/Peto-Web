@@ -744,6 +744,9 @@ export interface ImagineImage {
   /** Chỉ ảnh kết quả mới có; ảnh gốc của lượt sửa không thích được. */
   liked?: boolean;
   url: string;
+  /** Kích thước thật của ảnh kết quả; thiếu khi máy chủ chưa đọc được tệp. */
+  width?: number | null;
+  height?: number | null;
   parent_image_id?: string | null;
   parent_job_id?: string | null;
 }

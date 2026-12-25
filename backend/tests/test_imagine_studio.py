@@ -3,7 +3,7 @@ import asyncio
 import base64
 import io
 import uuid
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, Mock
 
 import httpx
 import pytest
@@ -227,3 +227,25 @@ async def test_pagination_and_job_lookup_are_private(client):
     await sign_in(client)
     assert (await client.get(f"/api/imagine/{ids[0]}")).status_code == 404
     assert (await client.get("/api/imagine", params={"before": ids[0]})).json()["jobs"] == []
+
+
+async def test_list_returns_real_sizes_measured_once(client, monkeypatch):
+    provider = AsyncMock(return_value=[imagine.GeneratedImage(base64.b64decode(upload()["data"]), "image/png")])
+    monkeypatch.setattr(api, "generate_images", provider)
+    created = (await client.post("/api/imagine", json={"prompt": "Ảnh có kích thước"})).json()["job"]
+    listed = next(job for job in (await client.get("/api/imagine")).json()["jobs"] if job["id"] == created["id"])
+    assert (listed["images"][0]["width"], listed["images"][0]["height"]) == (2, 3)
+
+    reader = Mock(side_effect=AssertionError("Ảnh đã đo rồi thì không đọc lại tệp"))
+    monkeypatch.setattr(api, "_read_sizes", reader)
+    again = (await client.get(f"/api/imagine/{created['id']}")).json()["job"]
+    assert again["images"][0]["width"] == 2
+
+
+async def test_unreadable_file_keeps_the_picture_without_a_size(client, monkeypatch):
+    provider = AsyncMock(return_value=[imagine.GeneratedImage(imagine._MOCK_PNG, "image/png")])
+    monkeypatch.setattr(api, "generate_images", provider)
+    created = (await client.post("/api/imagine", json={"prompt": "Tệp hỏng"})).json()["job"]
+    monkeypatch.setattr(api.Image, "open", Mock(side_effect=OSError("hỏng")))
+    picture = (await client.get(f"/api/imagine/{created['id']}")).json()["job"]["images"][0]
+    assert picture["id"] == created["images"][0]["id"] and picture["width"] is None

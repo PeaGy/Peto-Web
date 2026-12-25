@@ -11,60 +11,10 @@
   position: relative;
 }
 
-.imagine-gallery {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  padding: 28px max(24px, calc((100% - 980px) / 2));
-  padding-bottom: calc(var(--studio-dock-height, 210px) + 24px);
-  display: flex;
-  flex-direction: column;
-  gap: 22px;
-}
 .imagine-gallery > * { flex-shrink: 0; }
 .studio-menu-btn { position: absolute; top: 12px; left: 12px; z-index: 6; background: var(--panel); border-radius: 12px; }
 /* Máy tính: đứng đúng chỗ nút thu gọn thanh bên vừa đứng, không viền. */
 @media (min-width: 721px) { .studio-menu-btn { top: 8px; left: 10px; width: 40px; height: 40px; border: 0; background: var(--bg); color: var(--muted); } }
-
-.studio-eyebrow { display: inline-flex; align-items: center; gap: 8px; color: var(--accent); font-size: 11px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; }
-.studio-welcome { width: 100%; max-width: 800px; margin: auto; padding: 16px 0; }
-.studio-welcome h1 { margin: 14px 0; font-size: clamp(32px, 4vw, 48px); letter-spacing: -.045em; line-height: 1.16; font-weight: 650; }
-.studio-welcome h1 span { color: var(--muted); }
-.studio-welcome > p { color: var(--muted); font-size: 14px; line-height: 1.7; margin: 0 0 28px; }
-.studio-ideas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
-.studio-idea { padding: 0; overflow: hidden; text-align: left; border: 1px solid var(--line); border-radius: 14px; color: var(--text); background: var(--panel); cursor: pointer; font: inherit; transition: transform 160ms var(--ease-out); }
-.studio-idea > span:last-child { display: grid; gap: 5px; padding: 12px 14px 14px; }
-.studio-idea strong { font-size: 13px; font-weight: 600; }
-.studio-idea > span:last-child > span { color: var(--muted); font-size: 11px; line-height: 1.5; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-.idea-art { display: block; height: 105px; background: #242424; overflow: hidden; }
-.idea-art svg { display: block; width: 100%; height: 100%; }
-.idea-art.character { background: radial-gradient(ellipse at 50% 110%, #4a4a4a, #1e1e1e); }
-.idea-art.product { background: linear-gradient(140deg, #2e2e2e, #5a5a5a); }
-.idea-art.poster { background: linear-gradient(130deg, #262626, #4a4a4a); }
-.studio-library-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
-.studio-library-head > button { margin-left: auto; }
-.studio-library-head h1 { font-size: 20px; margin: 0; letter-spacing: -.025em; }
-.studio-library-head > span { font-size: 12px; color: var(--muted); }
-.imagine-job { padding-bottom: 24px; border-bottom: 1px solid var(--line); }
-.imagine-job:last-child { border-bottom: none; }
-.imagine-job-copy { min-width: 0; }
-.imagine-job-head {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  align-items: flex-start;
-  margin-bottom: 10px;
-}
-
-.imagine-prompt {
-  margin: 0;
-  font-weight: 500;
-  font-size: 14px;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  max-height: 8em;
-  overflow-y: auto;
-}
 
 .imagine-meta {
   display: flex;
@@ -78,78 +28,14 @@
 }
 .imagine-meta > span { padding: 2px 8px; border-radius: 6px; background: var(--panel-2); }
 .imagine-meta time { margin-left: 4px; }
-.imagine-job-actions { display: flex; gap: 4px; flex-shrink: 0; }
-.imagine-job-actions button, .studio-load-error button { border: 1px solid var(--line); border-radius: 8px; color: var(--muted); background: var(--panel); font: inherit; font-size: 12px; padding: 7px 10px; cursor: pointer; }
-.imagine-job-actions .imagine-delete { border-color: transparent; }
-
-.imagine-delete {
-  border: 0;
-  background: none;
-  color: var(--muted);
-  cursor: pointer;
-  font: inherit;
-  font-size: 12px;
-}
-
-
-.imagine-thumbs {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(180px, 300px));
-  gap: 12px;
-  justify-content: start;
-}
-
-.imagine-thumb {
-  padding: 0;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  overflow: hidden;
-  background: var(--panel-2);
-  cursor: pointer;
-  aspect-ratio: 1;
-  position: relative;
-  max-width: 420px;
-}
-
-.imagine-thumb img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-.imagine-thumb:focus-visible { border-color: var(--accent); }
-.image-open-hint { position: absolute; bottom: 10px; right: 10px; border-radius: 8px; padding: 5px 10px; background: var(--overlay-soft); color: var(--text); backdrop-filter: blur(8px); font-size: 11px; opacity: 0; transition: opacity .2s; }
-.imagine-thumb:focus-visible .image-open-hint { opacity: 1; }
-.submitting-prompt { margin-bottom: 10px; }
-.imagine-result-actions { display: flex; margin-top: 12px; }
-.imagine-result-actions button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  min-height: 38px;
-  padding: 7px 12px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--panel);
-  color: var(--text);
-  font: inherit;
-  font-size: 12px;
-  cursor: pointer;
-  touch-action: manipulation;
-}
-.imagine-result-actions svg { width: 16px; height: 16px; }
-@media (hover: hover) and (pointer: fine) { .imagine-result-actions button:hover:not(:disabled) { background: var(--panel-2); } }
-@media (pointer: coarse) { .imagine-result-actions button { min-height: 44px; } }
-/* Ô nhập kiểu Grok: hàng chip tùy chọn ở trên, khung bo tròn ở dưới. Máy tính luôn thấy đủ;
-   điện thoại thu thành một thanh nổi trên bộ ảnh (khối @media ngay sau phần này). */
-.studio-dock { position: absolute; left: 0; right: 0; bottom: 0; z-index: 5; pointer-events: none; width: 100%; padding: 8px max(24px, calc((100% - 980px) / 2)) 20px; }
+/* Ô nhập một khung: ảnh đính kèm, ô chữ, rồi một hàng chứa mọi lựa chọn. Ở trang chính nó nằm đầu trang (studio.css); trong
+   "Xem tất cả" và khung xem ảnh thì ở đáy. */
+.studio-dock { position: absolute; left: 0; right: 0; bottom: 0; z-index: 5; pointer-events: none; width: 100%; padding: 8px max(24px, calc((100% - 760px) / 2)) 20px; }
 .studio-dock > * { pointer-events: auto; }
 .studio-dock .error { margin: 0 0 10px; }
 .studio-composer-wrap { width: 100%; padding: 0; display: flex; flex-direction: column; gap: 10px; }
-.studio-options { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.studio-library, .studio-options-toggle { display: none; }
-.studio-library img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.studio-options { display: flex; flex: 1; min-width: 0; align-items: center; gap: 6px; }
+.studio-options-space { flex: 1; }
 .imagine-composer { gap: 6px; padding: 12px 12px 10px; border-radius: 24px; }
 .source-file-input { display: none; }
 .add-source { position: relative; display: grid; place-items: center; flex-shrink: 0; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: var(--panel-2); color: var(--text); cursor: pointer; }
@@ -162,7 +48,7 @@
 .source-first { right: -4px; bottom: -4px; }
 .source-index { position: absolute; left: 3px; bottom: 3px; display: grid; place-items: center; min-width: 16px; height: 16px; padding: 0 3px; border-radius: 4px; color: #fff; background: rgba(0,0,0,.65); font-size: 10px; line-height: 1; }
 .studio-composer-wrap .drop-hint { inset: 0; border-radius: 24px; pointer-events: none; }
-.job-source { display: inline-flex; align-items: center; gap: 8px; margin-bottom: 12px; padding: 5px 10px 5px 5px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--muted); font: inherit; font-size: 12px; cursor: pointer; }
+.job-source { display: inline-flex; align-items: center; gap: 8px; padding: 5px 10px 5px 5px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--muted); font: inherit; font-size: 12px; cursor: pointer; }
 .job-source img { width: 32px; height: 32px; object-fit: contain; border-radius: 5px; }
 .imagine-composer textarea { font-size: 14px; max-height: 150px; }
 
@@ -209,7 +95,9 @@
 .library-actions button:disabled { opacity: .4; cursor: not-allowed; }
 .library-actions .danger { background: #b52332; color: #fff; }
 .effort-option.danger { color: var(--danger); }
-.library-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(auto-fill, var(--library-tile-size, 300px)); align-content: start; gap: 3px; overflow-y: auto; overscroll-behavior: contain; padding: 0 4px 24px; }
+/* grid-auto-rows: ô ảnh có overflow: hidden nên chiều cao tối thiểu là 0; thiếu dòng này thì khi nhiều ảnh, trình duyệt ép mọi hàng
+   vào vừa một màn hình và ảnh đè lên nhau thay vì cuộn. */
+.library-grid { flex: 1; min-height: 0; display: grid; grid-auto-rows: max-content; grid-template-columns: repeat(auto-fill, var(--library-tile-size, 300px)); align-content: start; gap: 3px; overflow-y: auto; overscroll-behavior: contain; padding: 0 4px 24px; }
 .library-grid.with-composer { padding-bottom: calc(var(--studio-dock-height, 220px) + 24px); }
 .library-empty { grid-column: 1 / -1; margin: 40px 16px; color: var(--muted); font-size: 14px; text-align: center; }
 .library-tile { position: relative; aspect-ratio: 1; padding: 0; border: 0; border-radius: 3px; overflow: hidden; background: var(--panel-2); cursor: pointer; -webkit-touch-callout: none; user-select: none; touch-action: pan-y; }
@@ -227,7 +115,6 @@
 .library-filter-panel .seg button { flex: 1; }
 .library-composer { position: absolute; bottom: 0; left: 0; right: 0; z-index: 2; pointer-events: none; }
 .library-composer .studio-dock { position: relative; max-width: var(--imagine-dock-width, 800px); margin: auto; padding: 12px 20px 20px; }
-.library-composer .studio-library { display: none !important; }
 .effort-options.library-menu { position: fixed; bottom: auto; z-index: 3; width: 200px; transform-origin: top left; }
 .library-notice { position: absolute; left: 12px; right: 12px; bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 2; margin: 0; background: var(--panel); }
 /* Thư viện điện thoại: ảnh sát mép, thanh tìm kiếm/thao tác nằm trong vùng an toàn dưới cùng. */
@@ -271,76 +158,8 @@
 .delete-prompt-preview { max-height: 8em; overflow: auto; overflow-wrap: anywhere; color: var(--muted); font-size: 13px; }
 .imagine button:focus-visible, .imagine a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .imagine button:disabled { opacity: .5; cursor: not-allowed; }
-.studio-load-error { margin: auto; text-align: center; color: var(--muted); }
-
-@media (max-width: 720px) {
-  .imagine-job-head { flex-direction: column; }
-  .imagine-thumbs { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
-  /* Chừa đáy cho thanh nhập nổi, để lượt ảnh cuối không nằm khuất sau nó. */
-  .imagine-gallery { padding: 72px 16px calc(var(--studio-dock-height, 96px) + 16px); scroll-padding-top: 72px; }
-  .studio-welcome { padding: 0; }
-  .studio-welcome h1 { font-size: 34px; }
-  .studio-ideas { gap: 8px; }
-  .studio-idea > span:last-child { padding: 10px; }
-  .studio-idea > span:last-child > span { display: none; }
-  .idea-art { height: 76px; }
-  .imagine-job-actions { width: 100%; justify-content: flex-end; }
-  .image-open-hint { opacity: 1; }
-}
-@media (max-width: 380px) {
-  .studio-idea strong { font-size: 11px; }
-}
-/* Điện thoại: ô nhập nổi trên bộ ảnh như Grok. Chưa bấm thì chỉ là một thanh gồm ảnh đại diện, ô nhập
-   một dòng và nút tùy chọn; bấm vào ô nhập hoặc nút tùy chọn thì .expanded mở đủ khung. */
-@media (max-width: 720px) {
-  .studio-dock { position: absolute; left: 0; right: 0; bottom: 0; z-index: 5; padding: 0 10px calc(10px + env(safe-area-inset-bottom)); }
-  .studio-dock .error { margin: 0 2px 8px; background: var(--panel); }
-  .studio-options { gap: 6px; }
-  .studio-options .seg button { padding: 0 11px; }
-  .studio-chip { gap: 6px; padding: 0 11px 0 10px; }
-  /* Kính mờ lấy màu từ token nên nền sáng và tối đều đúng; ảnh phía sau vẫn thấy lờ mờ. */
-  .studio-dock .imagine-composer,
-  .studio-options .seg,
-  .studio-chip,
-  .studio-library,
-  .studio-options-toggle {
-    border: 1px solid color-mix(in srgb, var(--text) 10%, transparent);
-    background: color-mix(in srgb, var(--panel-2) 78%, transparent);
-    -webkit-backdrop-filter: blur(16px);
-    backdrop-filter: blur(16px);
-  }
-  .studio-dock .imagine-composer { box-shadow: none; }
-  .studio-dock .imagine-controls .seg,
-  .studio-dock .add-source { background: color-mix(in srgb, var(--text) 9%, transparent); }
-
-  .studio-dock:not(.expanded) .studio-composer-wrap { flex-direction: row; align-items: center; gap: 8px; }
-  .studio-dock:not(.expanded) :is(.studio-options, .source-collection, .source-preview, .imagine-controls .seg, .studio-send) { display: none; }
-  .studio-dock:not(.expanded) :is(.studio-library, .studio-options-toggle) {
-    display: grid; place-items: center; flex-shrink: 0; width: 48px; height: 48px; padding: 0;
-    border-radius: 50%; color: var(--text); overflow: hidden; cursor: pointer;
-  }
-  .studio-dock:not(.expanded) .imagine-composer {
-    flex: 1; min-width: 0; flex-direction: row; align-items: center; gap: 2px;
-    height: 48px; padding: 0 16px 0 3px; border-radius: 999px;
-  }
-  /* Nút thêm ảnh chui vào trong thanh, đứng trước chữ như Grok. */
-  .studio-dock:not(.expanded) .imagine-controls { display: contents; }
-  .studio-dock:not(.expanded) .add-source { order: -1; background: transparent; }
-  .studio-dock:not(.expanded) .imagine-composer textarea {
-    min-height: 0; height: 24px; padding: 0; overflow: hidden;
-    line-height: 24px; white-space: nowrap; field-sizing: fixed;
-  }
-  .studio-dock:not(.expanded) .add-source-thumb { display: block; position: absolute; inset: 6px; width: 28px; height: 28px; border-radius: 8px; object-fit: cover; background: var(--panel-2); }
-}
-:root[data-motion="reduced"] .studio-idea, :root[data-motion="reduced"] .image-open-hint { transition: none; }
-@media (max-height: 800px) and (min-width: 721px) {
-  .studio-welcome { padding: 0; }
-  .studio-welcome h1 { font-size: 38px; margin: 12px 0; }
-  .studio-welcome > p { margin-bottom: 20px; }
-  .idea-art { height: 84px; }
-}
-
-
+.studio-load-error { margin: 40px auto; text-align: center; color: var(--muted); }
+.studio-load-error button { border: 1px solid var(--line); border-radius: 8px; color: var(--muted); background: var(--panel); font: inherit; font-size: 12px; padding: 7px 10px; cursor: pointer; }
 
 /* Ảnh tham chiếu có thứ tự và thao tác trực tiếp, dùng được bằng bàn phím lẫn cảm ứng. */
 .source-collection { min-width: 0; }
@@ -352,7 +171,6 @@
 .source-strip .source-preview { flex: 0 0 56px; min-width: 0; margin: 0; }
 .studio-text-button, .load-more { font: inherit; font-size: 13px; color: var(--text); border: 1px solid var(--line); background: var(--panel-2); padding: 8px 12px; border-radius: 10px; cursor: pointer; }
 .load-more { display: block; margin: 20px auto; }
-.studio-library-head .studio-text-button { margin-left: auto; }
 .job-sources { display: flex; gap: 8px; flex-wrap: wrap; }
 .edit-history { margin-bottom: 14px; font-size: 13px; color: var(--muted); }
 .edit-history summary { cursor: pointer; padding: 8px 0; }
@@ -376,7 +194,6 @@
 }
 
 .source-preview:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.imagine-elapsed { display: block; font-size: 12px; color: var(--muted); margin-bottom: 12px; }
 
 /* Desktop dùng vùng nội dung bên cạnh thanh bên thật; mobile vẫn là khung xem toàn màn hình. */
 .imagine-lightbox { width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; border-radius: 0; background: var(--bg); color: var(--text); overflow: hidden; font: inherit; }
@@ -435,7 +252,6 @@
 .workspace-studio .imagine-composer { width: 100%; padding: 12px; border-radius: 24px; gap: 8px; }
 .workspace-studio .source-strip { border-bottom: 1px solid var(--line); margin-bottom: 4px; }
 .workspace-studio .imagine-controls { flex-wrap: wrap; }
-.workspace-studio .studio-options { flex: 1; justify-content: flex-end; gap: 6px; }
 .workspace-studio .studio-chip { padding: 0 10px; }
 .workspace-studio .seg button { padding: 0 10px; font-size: 13px; }
 .workspace-studio .studio-send { background: var(--workspace-send-bg); color: #fff; }
@@ -543,13 +359,8 @@
   .workspace-edit-dock textarea { font-size: 16px; }
   .workspace-edit-dock > form button { width: 44px; height: 44px; }
   .workspace-studio .imagine-controls { gap: 6px; }
-  .workspace-studio .studio-options { flex-basis: 100%; justify-content: flex-start; order: 2; }
   .workspace-edit-dock .workspace-studio .studio-composer-wrap { display: flex; flex-direction: column; }
   .workspace-edit-dock .workspace-studio .imagine-composer { flex-direction: column; height: auto; padding: 12px; }
-  .workspace-studio :is(.studio-library, .studio-options-toggle) { display: none !important; }
-  .workspace-studio:not(.expanded) :is(.studio-options, .source-collection, .source-preview, .imagine-controls .seg, .studio-send) { display: flex; }
-  .workspace-studio:not(.expanded) .imagine-controls { display: flex; }
-  .workspace-studio:not(.expanded) .imagine-composer textarea { height: auto; min-height: 28px; white-space: pre-wrap; field-sizing: content; }
   .workspace-panel { border-left: 0; border-top: 1px solid var(--line); padding: 16px; flex: 0 0 auto; }
   .workspace-tools { position: absolute; top: 60px; left: 0; right: 0; justify-content: center; gap: 12px; margin: 0; }
   .has-history .workspace-tools { position: static; margin-bottom: 12px; }
@@ -571,11 +382,7 @@
 
 /* Rê chuột chỉ dành cho thiết bị có con trỏ chính xác; chạm dùng phản hồi :active có sẵn. */
 @media (hover: hover) and (pointer: fine) {
-  .studio-idea:hover { border-color: var(--accent); }
-  .imagine-job-actions button:hover:not(:disabled) { color: var(--text); background: var(--panel-2); }
-  .imagine-job-actions .imagine-delete:hover { color: var(--danger); }
-  .imagine-thumb:hover { border-color: var(--accent); }
-  .imagine-thumb:hover .image-open-hint, .library-tile:hover .image-dimensions { opacity: 1; }
+  .library-tile:hover .image-dimensions { opacity: 1; }
   .add-source:hover:not(:disabled), .studio-chip:hover:not(:disabled) { background: color-mix(in srgb, var(--text) 10%, var(--panel-2)); }
   .source-preview > button:hover:not(:disabled) { color: var(--danger); background: var(--panel); }
   .job-source:hover { background: var(--panel-2); color: var(--text); }
@@ -628,8 +435,6 @@
 .imagine-meta > .imagine-style-tag { display: inline-flex; align-items: center; gap: 5px; padding-left: 3px; }
 .imagine-style-tag img { width: 16px; height: 16px; border-radius: 4px; object-fit: cover; }
 /* Hàng chờ (28/11/2026, mockup "Trong dòng ảnh"): lượt chờ nằm trong dòng ảnh như mọi lượt khác, có thứ tự và "Bỏ lượt". */
-.imagine-meta > .imagine-queue-tag { background: color-mix(in srgb, var(--accent) 16%, var(--panel-2)); color: var(--text); }
-.imagine-job.waiting .generation-preview { opacity: .75; }
 /* Biến thể trong khung xem (28/11/2026, mockup "Trong khung xem"): số biến thể và nút ngay trên "Thêm làm tham chiếu". */
 .workspace-variation { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
 .workspace-variation .workspace-wide { flex: 1; margin-bottom: 0; }

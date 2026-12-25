@@ -20,9 +20,11 @@ function NoneIcon() {
  * con trỏ ở mục đang chọn, mũi tên lên/xuống nhảy cả hàng, Escape trả về chip. Menu canh theo hàng chip (không theo chip)
  * để lưới không tràn mép trên điện thoại.
  */
-export default function StyleMenu({ value, disabled, onChange }: {
+export default function StyleMenu({ value, disabled, iconOnly = false, onChange }: {
   value: ImagineStyle | null;
   disabled: boolean;
+  /** Điện thoại: chỉ hiện biểu tượng hoặc ảnh mẫu, tên phong cách nằm trong nhãn nút. */
+  iconOnly?: boolean;
   onChange: (value: ImagineStyle | null) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -65,7 +67,7 @@ export default function StyleMenu({ value, disabled, onChange }: {
       onClick={() => setOpen(value => !value)}
       onKeyDown={(event) => { if (event.key === "ArrowDown" || event.key === "ArrowUp") { event.preventDefault(); setOpen(true); } }}>
       {current ? <img className="studio-chip-thumb" src={current.image} alt="" /> : <StyleIcon />}
-      <span>{current?.label ?? "Phong cách"}</span>
+      {!iconOnly && <span>{current?.label ?? "Phong cách"}</span>}
     </button>
     {open && <div id={menuId} role="menu" aria-label="Phong cách" onKeyDown={onMenuKey} className="effort-options studio-style-grid">
       {options.map((option, index) => {

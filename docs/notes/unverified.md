@@ -286,6 +286,10 @@ line once it has been tried, and record the result in the area's note file. Paid
 ## Imagine (`imagine.md`)
 
 - [ ] Multi-image edits on the current xAI account (paid call) — `imagine.md`, "Imagine (image generation)".
+- [x] New Tạo ảnh page on the live site with real pictures (checked 2026-12-25 on `b43ba56`, desktop and phone size: 23 tiles in
+  their real ratios, none overlapping, composer collapse, viewer and back to the same place, a template sheet; no errors).
+- [ ] A Tạo ảnh template sent for real (paid) — `imagine.md`, "Home page".
+- [ ] Chat summaries on Grok after the 60-second limit: few or no `timeout` rows in `usage_events` (purpose `summary`).
 - [ ] Phone keyboard, safe areas and touch feel on physical phones — `imagine.md`, "Imagine (image generation)".
 - [x] Style chip, owner queue and variations on the live site with real xAI calls (checked 2026-11-29 on `fd80848`).
   - **Queue:** three prompts sent in a row with Pixel; the feed showed "Đang chờ · thứ 1/2" and "Chờ N lượt phía trước".
@@ -323,7 +327,7 @@ line once it has been tried, and record the result in the area's note file. Paid
 - [ ] Chat image viewer touch feel on physical Android/iOS — `frontend.md`, "Frontend conventions".
 - [ ] A live GitHub connection once the GitHub App and secrets are set up — `frontend.md`, "Frontend conventions".
 
-- [ ] Library page with the owner's real documents and pictures: small pictures of large photos (time and memory on the VPS), opening a document of an older "Thử lại" branch, a file scrolling to its message — `frontend.md`, "Library page".
+- [ ] Library page with the owner's real documents and pictures: memory of making small pictures on the VPS, opening a document of an older "Thử lại" branch, phone size (checked live on 2026-12-25 on desktop: the Recent, Documents and Images tabs, small pictures in under 0.2 s each, opening a generated Word document, a file scrolling to its message) — `frontend.md`, "Library page".
 - [ ] Left sidebar on a real phone and in Safari: long press opens the menu without selecting text or the system menu, the
   bottom sheet, scrolling a long list; and dragging to pin with a real mouse. Only Chromium was used — `frontend.md`,
   "Left sidebar".

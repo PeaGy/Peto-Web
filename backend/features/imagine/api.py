@@ -218,10 +218,35 @@ def _public_job(row: dict) -> dict:
                 "mime": image["mime"],
                 "url": f"/api/imagine/images/{image['id']}",
                 "liked": bool(image.get("liked")),
+                "width": image.get("width"), "height": image.get("height"),
             }
             for image in all_images if image.get("kind", "output") == "output" and row.get("status", "complete") == "complete"
         ],
     }
+
+
+def _read_sizes(paths: dict[str, str]) -> dict[str, tuple[int, int]]:
+    sizes = {}
+    for image_id, path in paths.items():
+        try:
+            with Image.open(path) as image:  # Chỉ đọc phần đầu tệp, không giải mã ảnh.
+                sizes[image_id] = image.size
+        except (OSError, ValueError, Image.DecompressionBombError):
+            continue
+    return sizes
+
+
+async def _with_sizes(owner: str, rows: list[dict]) -> list[dict]:
+    """Kích thước thật để lưới ảnh giữ đúng chỗ trước khi ảnh tải xong. Mỗi ảnh chỉ đo một lần rồi lưu lại."""
+    missing = [image for row in rows if row.get("status", "complete") == "complete" for image in row.get("images") or []
+               if image.get("kind", "output") == "output" and not image.get("width")]
+    if missing:
+        sizes = await asyncio.to_thread(_read_sizes, await db.imagine_image_paths(owner, [image["id"] for image in missing]))
+        for image in missing:
+            image["width"], image["height"] = sizes.get(image["id"], (None, None))
+        if sizes:
+            await db.set_imagine_image_sizes(owner, sizes)
+    return rows
 
 
 def _validate(request: ImagineRequest) -> tuple[str, str, str, str, int]:
@@ -244,7 +269,7 @@ def _validate(request: ImagineRequest) -> tuple[str, str, str, str, int]:
 @router.get("/api/imagine")
 async def list_jobs(response: Response, owner: str = Depends(current_owner), before: str | None = Query(default=None, max_length=64)) -> dict:
     response.headers['Cache-Control'] = 'private, no-store'
-    rows = await db.list_imagine_jobs(owner, before=before)
+    rows = await _with_sizes(owner, await db.list_imagine_jobs(owner, before=before))
     active = await db.list_imagine_jobs(owner, active_edits=True) if not before else []
     return {"jobs": [_public_job(row) for row in rows], "active_edits": [_public_job(row) for row in active]}
 
@@ -507,6 +532,7 @@ async def get_job(job_id: str, response: Response, owner: str = Depends(current_
     row = await db.get_imagine_job(owner, job_id)
     if not row:
         raise HTTPException(404, "Không tìm thấy lượt ảnh.")
+    await _with_sizes(owner, [row])
     result = _public_job(row)
     if row["status"] != "complete":
         result["images"] = []

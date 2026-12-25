@@ -6,9 +6,40 @@ Moved out of `CLAUDE.md` on 2026-11-12 (G0.2). Write new notes for this area her
 
 # Current behavior
 
+**Home page "Ảnh của bạn trước" (2026-12-25, branch `imagine-your-pictures`):** the owner asked for a Grok Imagine style
+redo and picked the second of two mock-ups. Where older text below describes the welcome hero, the chips above the box, the
+phone bottom bar, per-turn sections in the gallery or `GenerationPreview`, this section wins.
+
+- **Order.** Composer at the top of the page with every option inside its box; "Bắt đầu từ mẫu" (9 templates); "Ảnh của bạn",
+  a masonry grid of every picture, newest first; "Xem tất cả" opens the Imagine library (it replaced a button with the
+  same name as the sidebar's Thư viện). An account with no jobs sees the templates as a grid and no picture section.
+- **Composer.** `.studio-dock.home` is sticky inside `.imagine-gallery`. Scrolling past 70px collapses it to one line;
+  focusing it opens it again, scrolling or tapping outside collapses it. The collapsed dock keeps the full height in the flow
+  (`--dock-space`) so the content never jumps. On phones quality and size share one chip ("Nhanh · 1K"), the collapsed bar sits
+  beside the menu button and the opened one sits below it. The library and viewer keep their own docks.
+  "+" (`SourceMenu.tsx`) offers an upload or one of the 8 newest pictures.
+- **Grid.** `ImagineFeed.tsx` + `PictureTile.tsx`: every picture is its own tile. `masonry.ts` computes column, rows above and
+  the sum of ratios; CSS turns those into positions with `cqw`, so DOM order stays newest first and resizing needs no
+  measuring. Ratios come from `width`/`height` on each image: the API measures files once and stores them in
+  `imagine_images` (`_with_sizes`); an unreadable file gives null and a square tile. Tiles load the library
+  thumbnails and fall back to the full file.
+  Running, queued and failed turns are tiles too; the 2026-10-15 rules below on ratios, motion and retries still apply.
+- **Per-turn actions live in the viewer** (`JobDetails` in `Imagine.tsx`, passed as `details`): Dùng lại mô tả, Tạo thêm, source
+  pictures, edit history, and "Xóa ảnh" for the picture shown. A failed turn has "Dùng lại mô tả" and delete on its tile.
+  An edited version offers neither Dùng lại mô tả nor Tạo thêm, because its prompt is an edit instruction.
+- **Templates.** `imagineTemplates.ts` holds id, fields and `build(draft)`; `TemplateSheet.tsx` is the form. The address is
+  `/imagine?mau=<id>`, Back and Escape close it, and drafts survive closing. Only its "Tạo N ảnh" button sends.
+  `public/imagine-templates/*.svg` are interim drawings (Đổi phong cách uses a style picture); real pictures cost usage, so
+  generate them only on the owner's go-ahead.
+- Not copied from Grok: video, voice input, background removal, object separation.
+
+**Library grid rows (2026-12-25, branch `fix-imagine-grid`):** `.library-grid` needs `grid-auto-rows: max-content`. The tiles
+have `overflow: hidden`, so their minimum height is 0 and without it the browser squeezed every row into one screen: with
+about 20 images the pictures covered each other on desktop (seen on the live site; phones already had the rule).
+
 ### Imagine (image generation)
 
-**Gallery generation UX (owner request, 2026-10-15):** `GenerationPreview` keeps the chosen ratio and tile positions
+**Gallery generation UX (owner request, 2026-10-15; `GenerationPreview` is `PictureTile` since 2026-12-25):** the tile keeps the chosen ratio and tile positions
 from pending to decoded final images. Auto uses a neutral square unless a pending reference's ratio is available;
 read that ratio from the displayed source, never eagerly download reference images across historical jobs.
 The provisional Auto frame does not claim an output size.
@@ -18,7 +49,7 @@ Image download/decode failures offer an image-only retry, never another generati
 “Tạo thêm” is an explicit new billed batch using the original prompt, count, quality, resolution, ratio and ordered
 source snapshots, independent of the current composer draft. It reuses the existing in-flight lock, background job
 and uncertain-receipt recovery, never retries an unknown job automatically, and does not create an edit-history child.
-“Dùng lại mô tả” restores count too. Welcome templates only fill the draft; keep edit suggestions/reference guidance
+“Dùng lại mô tả” restores count too. Templates send only from their own sheet; keep edit suggestions/reference guidance
 removed as previously requested. No provider streaming-preview, video, removal or enhancement capability is implied.
 
 For UI polish, apply the owner's selected `emil-design-eng` and `mobile-native` skills when available
