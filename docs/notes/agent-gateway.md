@@ -59,7 +59,7 @@ that several ways of using Agent were never charged. None of the 1,058 steps in 
 - **The usage limit is checked again** when a call had to wait for its slot.
 - **Broken calls.** Tokens the provider still reports (output limit reached) are recorded as usual, `complete = 0`.
   Otherwise a call that had answered, or was stopped by the user, goes into `usage_ledger` by estimate
-  (`partial_usage.py`), marked `estimated`; an abandoned search costs the measured average, 0.037 USD. Calls that failed
+  (`partial_usage.py`, without the `anthropic_*` copies, which repeat text and hold signatures), marked `estimated`; an abandoned search costs the measured average, 0.037 USD. Calls that failed
   before any answer, and calls that never got a slot, cost nothing.
 
 Installed ph and `peto` versions need no change. ph still ignores `x-should-retry`, so it resends a 502 five times. Chat

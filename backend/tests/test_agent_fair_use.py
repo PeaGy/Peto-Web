@@ -236,6 +236,18 @@ def test_estimate_counts_earlier_history_as_cached():
     assert later["input_tokens"] > later["cached_tokens"] + 1000
 
 
+def test_the_copy_kept_for_claude_is_not_counted_twice():
+    plain = [{"role": "user", "content": [{"type": "input_text", "text": "a" * 4000}]},
+             {"type": "reasoning", "summary": []},
+             {"role": "assistant", "content": [{"type": "output_text", "text": "b" * 4000}]},
+             {"role": "user", "content": [{"type": "input_text", "text": "tiếp"}]}]
+    copy = [{"type": "thinking", "thinking": "c" * 2000, "signature": "d" * 8000}, {"type": "text", "text": "b" * 4000}]
+    claude = [dict(item) for item in plain]
+    claude[1].update(anthropic_content=copy, anthropic_output_count=1)
+    assert partial_usage.tokens("chỉ dẫn", [], claude, 40) == partial_usage.tokens("chỉ dẫn", [], plain, 40)
+    assert claude[1]["anthropic_content"] is copy       # yêu cầu gửi đi giữ nguyên
+
+
 def test_a_truncated_call_keeps_the_reported_tokens():
     usage = SimpleNamespace(input_tokens=5, output_tokens=7, cost_in_usd_ticks=9)
     assert _known_usage(SimpleNamespace(usage=usage)) == {"input_tokens": 5, "output_tokens": 7, "cost_ticks": 9}
