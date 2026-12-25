@@ -11,6 +11,7 @@ from core.config import DB_PATH, SESSION_COOKIE, UPLOAD_DIR
 from features.accounts import auth
 from features.accounts.deletion import confirmed, delete_account
 from features.usage import limits
+from features.voice import api as voice
 from storage import email_login as email_store, usage_carry
 from storage.deleted_accounts import owner_hash
 import storage as db
@@ -203,8 +204,52 @@ async def test_kept_usage_ends_with_its_week(clean):
         assert conn.execute("SELECT COUNT(*) FROM usage_carry").fetchone()[0] == 0
 
 
+async def test_deleting_does_not_reset_the_voice_allowance(clean):
+    month = voice.voice_month()[0]
+    google, github = (f"{name}:{uuid.uuid4().hex}" for name in ("google", "github"))
+    await email_store.link_identity(google, google)
+    await email_store.link_identity(github, google)
+    assert await db.take_voice_chars(google, month, 4000, 5000) == 4000
+    assert await db.take_voice_chars(google, "2020-01", 900, 5000) == 900
+    await delete_account(google)
+    assert await db.voice_chars_used(google, month) == 0
+    with sqlite3.connect(DB_PATH) as conn:
+        kept = str(conn.execute("SELECT * FROM voice_carry").fetchall())
+    assert google not in kept and github not in kept and "2020-01" not in kept
+    for _ in range(2):
+        assert await auth._linked_owner(google, None) == google
+        assert await db.voice_chars_used(google, month) == 4000
+    assert await db.voice_chars_used(google, "2020-01") == 0
+    assert await db.take_voice_chars(google, month, 1500, 5000) is None
+    # Dùng thêm rồi đăng nhập lại hay xóa lần nữa: tổng đi theo, không cộng đôi và không lùi.
+    assert await db.take_voice_chars(google, month, 500, 5000) == 4500
+    await usage_carry.restore(google)
+    assert await db.voice_chars_used(google, month) == 4500
+    await delete_account(google)
+    await usage_carry.restore(github)
+    assert await db.voice_chars_used(github, month) == 4000      # danh tính gộp trước đó, chưa gộp lại vào lần xóa sau
+    await usage_carry.restore(google)
+    assert await db.voice_chars_used(google, month) == 4500
+
+
+async def test_the_kept_voice_allowance_ends_with_its_month(clean):
+    owner, month = f"google:{uuid.uuid4().hex}", voice.voice_month()[0]
+    now = time.time()
+    assert now < voice.month_end() <= now + 32 * DAY
+    await db.take_voice_chars(owner, month, 100, 5000)
+    await delete_account(owner)
+    with sqlite3.connect(DB_PATH) as conn:
+        conn.execute("UPDATE voice_carry SET expires_at = ?", (now - 1,))
+    await usage_carry.restore(owner)
+    assert await db.voice_chars_used(owner, month) == 0
+    await usage_events.prune()
+    with sqlite3.connect(DB_PATH) as conn:
+        assert conn.execute("SELECT COUNT(*) FROM voice_carry").fetchone()[0] == 0
+
+
 async def test_an_unused_account_leaves_nothing_behind(clean):
     owner = f"google:{uuid.uuid4().hex}"
     await delete_account(owner)
     with sqlite3.connect(DB_PATH) as conn:
         assert conn.execute("SELECT COUNT(*) FROM usage_carry WHERE key_hash=?", (owner_hash(owner),)).fetchone()[0] == 0
+        assert conn.execute("SELECT COUNT(*) FROM voice_carry WHERE key_hash=?", (owner_hash(owner),)).fetchone()[0] == 0

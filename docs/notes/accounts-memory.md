@@ -123,8 +123,10 @@ art on the right (sad; head down once "XÓA" is typed; happy while the pointer o
   `email_accounts` and `account_passwords`, so signing in again with the same Google/GitHub/email starts an empty
   account, except for this week's usage (2026-12-25): `storage/usage_carry.py` keeps the spent totals per surface under
   the SHA-256 of each sign-in (owner, linked identities, email hash) until the 7-day window ends, and the next sign-in
-  puts them into the new account's ledger once. The deletion panel and the Privacy Policy say so. Then it removes the upload folders of its conversations and Imagine jobs and the listed attachment and image
-  files, only inside `PETO_UPLOAD_DIR`. `usage_events` has no owner and stays. The Discord bot's memory is elsewhere
+  puts them into the new account's ledger once. The month's Giọng Peto characters are kept the same way in
+  `voice_carry` until the month ends; signing in takes the larger of the two numbers, so it never counts twice. The
+  deletion panel and the Privacy Policy say so. Then it removes the upload folders of its conversations and Imagine jobs
+  and the listed attachment and image files, only inside `PETO_UPLOAD_DIR`. `usage_events` has no owner and stays. The Discord bot's memory is elsewhere
   and read-only, so it is untouched (the panel says so for Discord accounts). GitHub connector tokens are only deleted
   locally, as with "Ngắt kết nối" (not revoked at GitHub).
 - Session revocation: cookies and Companion AIRI sync tokens are signed owner keys with a timestamp, with no session

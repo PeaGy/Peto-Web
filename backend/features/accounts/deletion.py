@@ -3,12 +3,12 @@
 Xóa ngay, không có thời gian chờ khôi phục: mọi hàng có cột ``owner`` của tài khoản ở mọi bảng (bảng con như tin nhắn,
 phiên bản tài liệu, tệp xuất đi theo bằng khóa ngoại ON DELETE CASCADE), cả danh tính Google/GitHub/email đã gộp và mật
 khẩu, rồi tệp tải lên và ảnh tạo trong thư mục tải lên. Số liệu ``usage_events`` cố ý không có owner nên ở lại. Tổng mức
-đã dùng của tuần đang mở được giữ dưới dạng mã băm tới hết tuần (storage/usage_carry.py, 25/12/2026), để xóa rồi đăng nhập
-lại không có mức mới.
+đã dùng của tuần đang mở được giữ dưới dạng mã băm tới hết tuần, và số ký tự Giọng Peto tới hết tháng
+(storage/usage_carry.py, 25/12/2026), để xóa rồi đăng nhập lại không có mức mới.
 Trí nhớ của bot Discord nằm ở kho khác, web chỉ đọc nên không đụng tới.
 
 Tài khoản quản trị (``PETO_OWNER_ACCOUNTS``) bị chặn để chủ web không lỡ tay xóa chính mình. Phải gõ đúng chữ "XÓA".
-Đăng nhập lại sau đó bằng cùng Google/GitHub/email là một tài khoản mới, chỉ còn mức đã dùng của tuần đó.
+Đăng nhập lại sau đó bằng cùng Google/GitHub/email là một tài khoản mới, chỉ còn mức đã dùng đó.
 """
 from __future__ import annotations
 
@@ -21,11 +21,11 @@ from pathlib import Path
 from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, Field
 
-from core import config
+from core import config, usage_events
 from core.config import UPLOAD_DIR
 from features.accounts.auth import SESSION_COOKIE, current_owner
-from core import usage_events
 from features.usage import limits as usage_limits
+from features.voice import api as voice
 from storage import connection, deleted_accounts, usage_carry
 
 log = logging.getLogger(__name__)
@@ -122,6 +122,7 @@ async def delete_account(owner: str) -> dict[str, int]:
                                                 forget_before=now - max(config.SESSION_MAX_AGE, TOKEN_MAX_AGE))
             if used:
                 await usage_carry.keep(db, owner, started_at=usage.week_started_at, parts=used)
+            await usage_carry.keep_voice(db, owner, month=voice.voice_month()[0], expires_at=voice.month_end())
             counts = {}
             for name in tables:
                 cursor = await db.execute(f'DELETE FROM "{name}" WHERE owner=?', (owner,))
