@@ -32,6 +32,10 @@ TimeoutStopSec=20
 # Cấu hình đọc từ /home/ubuntu/peto-web/.env (config.py tự nạp).
 Environment=PYTHONUNBUFFERED=1
 
+# Trần bộ nhớ: web lỡ phình to thì chỉ web bị dừng rồi tự chạy lại (Restart=on-failure), không kéo bot Discord theo.
+# Máy chủ có 7,6 GB và không có swap; bình thường web dùng khoảng 200 MB. Tính cả tiến trình con (Tesseract, tạo tài liệu).
+MemoryMax=3G
+
 # --- Giới hạn quyền -------------------------------------------------------
 NoNewPrivileges=true
 PrivateTmp=true
