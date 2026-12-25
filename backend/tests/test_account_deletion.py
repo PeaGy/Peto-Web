@@ -4,14 +4,19 @@ import sqlite3
 import time
 import uuid
 
-from core import config
+import pytest
+
+from core import config, usage_events
 from core.config import DB_PATH, SESSION_COOKIE, UPLOAD_DIR
 from features.accounts import auth
-from features.accounts.deletion import confirmed
-from storage import email_login as email_store
+from features.accounts.deletion import confirmed, delete_account
+from features.usage import limits
+from storage import email_login as email_store, usage_carry
+from storage.deleted_accounts import owner_hash
 import storage as db
 
 from conftest import read_events, sign_in
+from test_usage_limits import DAY, clean, spend  # noqa: F401
 
 
 async def _chat(client, message: str) -> str:
@@ -142,3 +147,64 @@ async def test_companion_sync_token_issued_before_deletion_stops_working(client)
     assert (await client.post("/api/account/delete", json={"confirm": "XÓA"})).status_code == 200
     assert airi_sync.token_owner(token) == owner  # chữ ký vẫn đúng...
     assert await airi_sync.live_token_owner(token) is None  # ...nhưng đã bị thu hồi
+
+
+# --- Mức đã dùng không về 0 khi xóa rồi đăng nhập lại (25/12/2026) -------------------------------------------------
+
+
+async def _spent(owner):
+    state = await limits.account(owner)
+    return round(state.spent(state.week_rows), 4), round(state.spent(state.session_rows), 4)
+
+
+async def test_deleting_does_not_reset_usage(clean):
+    now = time.time()
+    google, github, mail = (f"{name}:{uuid.uuid4().hex}" for name in ("google", "github", "mail"))
+    await email_store.link_identity(google, google)
+    await email_store.link_identity(github, google)
+    await email_store.claim_email(mail, google)
+    await spend(google, 0.4, now - 2 * DAY)
+    await spend(google, 0.1, now - 600, surface="agent")
+    await spend(google, 0.05, now - 300, surface="agent")
+    week = (await limits.account(google)).week_started_at
+    await delete_account(google)
+    assert _rows_of(google) == {} and await _spent(google) == (0, 0)
+    with sqlite3.connect(DB_PATH) as conn:
+        kept = str(conn.execute("SELECT * FROM usage_carry").fetchall())
+    assert google not in kept and github not in kept and mail not in kept
+
+    # Đăng nhập lại bằng bất kỳ cách nào của tài khoản cũ, bao nhiêu lần cũng chỉ tính một lần.
+    for _ in range(2):
+        assert await auth._linked_owner(google, None) == google
+        assert await _spent(google) == (0.55, 0.15)
+    state = await limits.account(google)
+    assert state.week_started_at == week and state.session_started_at == pytest.approx(now - 600)
+    assert (await limits.gate(google, xai=True))[1] is None      # phần gộp không bị coi là giá của một bước
+    again = f"email:{uuid.uuid4().hex}"
+    await usage_carry.restore(again, usage_carry.email_key(mail))
+    assert await _spent(again) == (0.55, 0.15)
+    # Xóa lần nữa: tổng cũ đi theo, không cộng đôi.
+    await spend(google, 0.01, time.time(), surface="agent")
+    await delete_account(google)
+    await usage_carry.restore(google)
+    assert await _spent(google) == (0.56, 0.16)
+
+
+async def test_kept_usage_ends_with_its_week(clean):
+    owner = f"google:{uuid.uuid4().hex}"
+    await spend(owner, 0.4, time.time() - 2 * DAY)
+    await delete_account(owner)
+    with sqlite3.connect(DB_PATH) as conn:
+        conn.execute("UPDATE usage_carry SET started_at = started_at - ?", (6 * DAY,))
+    await usage_carry.restore(owner)
+    assert await _spent(owner) == (0, 0)
+    await usage_events.prune()
+    with sqlite3.connect(DB_PATH) as conn:
+        assert conn.execute("SELECT COUNT(*) FROM usage_carry").fetchone()[0] == 0
+
+
+async def test_an_unused_account_leaves_nothing_behind(clean):
+    owner = f"google:{uuid.uuid4().hex}"
+    await delete_account(owner)
+    with sqlite3.connect(DB_PATH) as conn:
+        assert conn.execute("SELECT COUNT(*) FROM usage_carry WHERE key_hash=?", (owner_hash(owner),)).fetchone()[0] == 0

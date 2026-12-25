@@ -8,6 +8,7 @@ from storage.page_suggestions import init_tables as init_page_suggestion_tables
 from storage.projects import init_tables as init_project_tables
 from storage.connectors import init_tables as init_connector_tables
 from storage.deleted_accounts import init_tables as init_deleted_account_tables
+from storage.usage_carry import init_tables as init_usage_carry_tables
 from storage import connection as db_connection
 
 
@@ -295,10 +296,15 @@ async def init_db() -> None:
                 cache_write_tokens INTEGER,
                 search_calls INTEGER,
                 cost_ticks INTEGER,
-                images INTEGER
+                images INTEGER,
+                estimated INTEGER
             )
             """
         )
+        # Bảng tạo từ bản đầu (23/11/2026) chưa có dấu "ước lượng" của lần gọi bị dở (25/12/2026).
+        ledger_columns = {row[1] for row in await (await db.execute("PRAGMA table_info(usage_ledger)")).fetchall()}
+        if "estimated" not in ledger_columns:
+            await db.execute("ALTER TABLE usage_ledger ADD COLUMN estimated INTEGER")
         await db.execute("CREATE INDEX IF NOT EXISTS idx_usage_ledger_owner ON usage_ledger(owner, at)")
         # Cài đặt Trò chuyện theo tài khoản; past_chats: công tắc "Tìm trong cuộc trò chuyện cũ" (shared/past_chat_tools).
         await db.execute(
@@ -490,6 +496,7 @@ async def init_db() -> None:
         await init_project_tables(db)
         await init_connector_tables(db)
         await init_deleted_account_tables(db)
+        await init_usage_carry_tables(db)
         await db.execute('''CREATE TABLE IF NOT EXISTS user_avatars (
             owner TEXT PRIMARY KEY REFERENCES users(owner) ON DELETE CASCADE,
             data BLOB NOT NULL, version TEXT NOT NULL, updated_at REAL NOT NULL)''')

@@ -29,7 +29,7 @@ from dataclasses import dataclass, replace
 
 import anyio
 from fastapi import APIRouter, HTTPException, Request
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.responses import JSONResponse, Response, StreamingResponse
 
 import storage as db
 from ai import models as ai_models
@@ -37,13 +37,15 @@ from ai.agent import AgentEvent, agent_step
 from ai.web_lookup import web_lookup
 from ai.base import ProviderError
 from core import usage_events
-from core.config import AGENT_MODEL, AGENT_REASONING, AGENT_WEB_SEARCH
-from core.rate_limit import AdmissionDenied
+from core.config import (
+    AGENT_MODEL, AGENT_QUEUE_TIMEOUT_SECONDS, AGENT_REASONING, AGENT_SEARCH_CONCURRENT, AGENT_WEB_SEARCH,
+)
+from core.rate_limit import AdmissionDenied, FairAdmission
 from features.usage import limits as usage_limits
-from features.agent import budget, gateway_images, usage_notice
+from features.agent import budget, gateway_images, partial_usage, usage_notice
 from features.agent.step_limits import StepLimits
 from features.agent.api import (
-    _check_image, _count_images, _read_body, _today, admission, device_auth,
+    BUSY_RETRY_SECONDS, _check_image, _count_images, _read_body, _today, admission, device_auth,
 )
 
 logger = logging.getLogger("peto_web.agent")
@@ -68,6 +70,9 @@ EFFORT_ORDER = ("none", "minimal", "low", "medium", "high", "xhigh", "max")
 # trả về đúng mã HTTP để SDK tự thử lại hoặc dừng. Quá lâu thì mở stream luôn, vì Cloudflare cắt kết nối chưa có
 # header sau khoảng 100 giây.
 FIRST_EVENT_SECONDS = 15.0
+# Khi chưa gửi header, Starlette chưa theo dõi việc ngắt kết nối nên cổng tự hỏi định kỳ (như cổng AIRI). Trước 25/12/2026
+# bấm dừng lúc model chưa ra chữ vẫn giữ suất chạy tới hết FIRST_EVENT_SECONDS, còn lượt tra web thì chạy tới xong.
+DISCONNECT_POLL_SECONDS = 0.5
 # Dòng chú thích SSE giữ kết nối qua Cloudflare khi model nghĩ lâu; SDK OpenAI bỏ qua dòng bắt đầu bằng ":".
 PING_SECONDS = 15.0
 # pi-ai trong ứng dụng tự cắt luồng sau 300 giây không có nội dung; gửi một đoạn chữ rỗng trước mốc đó.
@@ -88,7 +93,8 @@ class GatewayError(Exception):
     """
 
     def __init__(self, status: int, message: str, *, code: str | None = None,
-                 kind: str = "invalid_request_error", retry: bool | None = None, resets_at: float | None = None):
+                 kind: str = "invalid_request_error", retry: bool | None = None, resets_at: float | None = None,
+                 retry_after: float | None = None):
         super().__init__(message)
         self.status = status
         self.message = message
@@ -96,6 +102,7 @@ class GatewayError(Exception):
         self.kind = kind
         self.retry = retry
         self.resets_at = resets_at
+        self.retry_after = retry_after
 
 
 def _error_response(err: GatewayError) -> JSONResponse:
@@ -107,6 +114,8 @@ def _error_response(err: GatewayError) -> JSONResponse:
         # Ngoài chuẩn OpenAI: lúc mức dùng đặt lại (giây Unix), để app hiện "Đặt lại lúc …".
         body["resets_at"] = int(err.resets_at)
         headers["Retry-After"] = str(max(1, int(err.resets_at - time.time())))
+    elif err.retry_after:
+        headers["Retry-After"] = f"{err.retry_after:g}"
     return JSONResponse({"error": body}, status_code=err.status, headers=headers)
 
 
@@ -119,6 +128,42 @@ async def _usage_guard(owner: str, *, xai: bool = True) -> usage_limits.Near | N
         raise GatewayError(429, block.message, code=f"usage_{block.scope}", kind="insufficient_quota", retry=False,
                            resets_at=block.resets_at)
     return near
+
+
+def _busy(denied: AdmissionDenied) -> GatewayError:
+    """Chưa có suất chạy. Cổng chỉ gửi lỗi này trước khi mở stream, nên ứng dụng luôn thấy đúng mã HTTP và tự gửi lại."""
+    if denied.reason == "queue_full":
+        return GatewayError(429, "Peto Agent đang chạy nhiều việc cùng lúc, thử lại sau chút nhé.",
+                            code="rate_limit_exceeded", kind="rate_limit_error", retry=True,
+                            retry_after=denied.retry_after or None)
+    return GatewayError(503, "Đợi lâu quá nên Peto bỏ lần gọi này. Thử lại nhé.", code="server_error",
+                        kind="server_error", retry=True)
+
+
+class _Gone(Exception):
+    """Ứng dụng đã ngắt kết nối trước khi cổng trả lời."""
+
+
+async def _until(request: Request, work: asyncio.Future, seconds: float | None = None):
+    """Kết quả của ``work``; TimeoutError khi quá ``seconds``, _Gone khi ứng dụng ngắt kết nối. Không tự hủy ``work``."""
+    loop = asyncio.get_running_loop()
+    deadline = None if seconds is None else loop.time() + seconds
+    while True:
+        left = DISCONNECT_POLL_SECONDS if deadline is None else min(DISCONNECT_POLL_SECONDS, deadline - loop.time())
+        done, _ = await asyncio.wait({work}, timeout=max(0.0, left))
+        if done:
+            return work.result()
+        if await request.is_disconnected():
+            raise _Gone
+        if deadline is not None and loop.time() >= deadline:
+            raise TimeoutError
+
+
+async def _drop(task: asyncio.Task) -> None:
+    """Hủy một việc và chờ nó dọn xong, để suất chạy được trả ngay."""
+    task.cancel()
+    with anyio.CancelScope(shield=True), suppress(BaseException):
+        await task
 
 
 def _from_http(err: HTTPException, kind: str = "invalid_request_error") -> GatewayError:
@@ -489,6 +534,15 @@ MAX_QUERY_CHARS = 500
 MAX_QUESTION_CHARS = 128
 MAX_SEARCH_BODY = 64 * 1024
 SEARCH_TIMEOUT_SECONDS = 60.0
+# Suất riêng cho tra web, chia theo tài khoản như suất của model. Ứng dụng không tự gửi lại lượt tìm bị từ chối và tự bỏ
+# sau 60 giây, nên hàng chờ phải đủ cho 10 lượt tìm cùng lúc của một bước.
+SEARCH_OWNER_CONCURRENT = 3
+SEARCH_OWNER_QUEUE = 16
+# Tiền ghi cho lượt tìm bị bỏ giữa chừng: trung bình của 147 lượt thật trên máy chủ tới 25/12/2026 (0,037 USD).
+SEARCH_COST_TICKS = 370_000_000
+search_admission = FairAdmission(max_concurrent=AGENT_SEARCH_CONCURRENT, per_owner=SEARCH_OWNER_CONCURRENT,
+                                 max_queue=48, owner_queue=SEARCH_OWNER_QUEUE,
+                                 queue_timeout=AGENT_QUEUE_TIMEOUT_SECONDS, retry_after=BUSY_RETRY_SECONDS)
 
 
 def _parse_search(raw: bytes) -> tuple[str, int, str | None]:
@@ -532,15 +586,34 @@ async def search(request: Request):
 
     started = time.monotonic()
     outcome = "complete"
-    try:
-        async with admission.slot(f"agent:{owner}"):
+    running = False
+
+    async def look() -> tuple[list[dict], dict]:
+        nonlocal running
+        async with search_admission.slot(f"agent:{owner}") as waited:
+            if waited:
+                await _usage_guard(owner)
+            running = True
             async with asyncio.timeout(SEARCH_TIMEOUT_SECONDS):
-                results, usage = await web_lookup(query, count, question)
+                return await web_lookup(query, count, question)
+
+    task = asyncio.create_task(look())
+    try:
+        results, usage = await _until(request, task)
+    except (_Gone, asyncio.CancelledError) as err:
+        await _drop(task)
+        if running:
+            usage_events.charge_partial(owner, surface="agent", service=model.service, model=model.key,
+                                        slug=AGENT_MODEL, cost_ticks=SEARCH_COST_TICKS)
+        if isinstance(err, asyncio.CancelledError):
+            raise
+        return Response(status_code=499)
+    except GatewayError as err:
+        return _error_response(err)
     except (AdmissionDenied, ProviderError, TimeoutError) as err:
         if isinstance(err, AdmissionDenied):
             outcome = err.reason
-            failure = GatewayError(429, "Peto Agent đang bận với nhiều người, thử lại sau chút nhé.",
-                                   code="rate_limit_exceeded", kind="rate_limit_error", retry=True)
+            failure = _busy(err)
         elif isinstance(err, ProviderError):
             outcome = "provider_error"
             logger.warning("Cổng agent tra web lỗi từ nhà cung cấp: %s", err)
@@ -608,10 +681,10 @@ async def create_response(request: Request):
     task = asyncio.create_task(_pump(queue, owner=owner, day=day, model=model, effort=effort,
                                      parsed=parsed))
     try:
-        try:
-            first = await asyncio.wait_for(queue.get(), FIRST_EVENT_SECONDS)
-        except TimeoutError:
-            first = None
+        first = await _first(request, queue)
+    except _Gone:
+        await _drop(task)
+        return Response(status_code=499)
     except BaseException:
         task.cancel()
         raise
@@ -621,6 +694,25 @@ async def create_response(request: Request):
     writer = ResponseWriter(model.key)
     return StreamingResponse(_body(writer, queue, task, first), media_type="text/event-stream",
                              headers={"Cache-Control": "no-cache", "Connection": "keep-alive", "X-Accel-Buffering": "no"})
+
+
+async def _first(request: Request, queue: asyncio.Queue):
+    """Sự kiện đầu tiên của lần gọi, None khi model chưa ra gì sau FIRST_EVENT_SECONDS (mở stream luôn).
+
+    Đồng hồ chỉ chạy từ lúc có suất: còn chờ suất thì chưa mở stream, vì lỗi nằm trong stream không có mã HTTP nên ứng
+    dụng không biết là nên tự gửi lại. Thời gian chờ suất đã có trần AGENT_QUEUE_TIMEOUT_SECONDS."""
+    seconds = None
+    while True:
+        waiting = asyncio.ensure_future(queue.get())
+        try:
+            first = await _until(request, waiting, seconds)
+        except TimeoutError:
+            return None
+        finally:
+            waiting.cancel()
+        if first[0] != "running":
+            return first
+        seconds = FIRST_EVENT_SECONDS
 
 
 async def _body(writer: ResponseWriter, queue: asyncio.Queue, task: asyncio.Task, first) -> AsyncIterator[str]:
@@ -665,11 +757,17 @@ async def _body(writer: ResponseWriter, queue: asyncio.Queue, task: asyncio.Task
 
 
 async def _pump(queue: asyncio.Queue, *, owner: str, day: str, model, effort: str, parsed: Parsed) -> None:
-    """Chạy một lần gọi model trong task riêng; đưa sự kiện, rồi ("end", None) hoặc ("error", GatewayError), vào hàng.
+    """Chạy một lần gọi model trong task riêng; đưa ("running", None) khi có suất chạy, các sự kiện, rồi ("end", None)
+    hoặc ("error", GatewayError), vào hàng.
 
-    Bị hủy (ứng dụng ngắt kết nối) thì ghi lại lượt rồi ném lại CancelledError.
+    Bị hủy (ứng dụng ngắt kết nối) thì ghi lại lượt rồi ném lại CancelledError. Lần gọi đã tốn token mà không xong vẫn
+    vào sổ mức dùng, theo số nhà cung cấp báo hoặc theo ước lượng.
     """
     produced = False
+    written = 0
+    calling = False
+    charge = False
+    known: dict | None = None
     completed = False
     outcome = "cancelled"
     failure: GatewayError | None = None
@@ -678,7 +776,12 @@ async def _pump(queue: asyncio.Queue, *, owner: str, day: str, model, effort: st
     slug = model.slug or AGENT_MODEL
     limits: StepLimits | None = None
     try:
-        async with admission.slot(f"agent:{owner}"):
+        async with admission.slot(f"agent:{owner}") as waited:
+            if waited:
+                # Trong lúc chờ, các lần gọi khác của tài khoản này có thể đã dùng hết mức.
+                await _usage_guard(owner, xai=model.service == "xai")
+            await queue.put(("running", None))
+            calling = True
             # Đếm giờ từ lúc có suất chạy: dừng khi dịch vụ AI im lặng quá lâu, không cắt lần đang viết đều.
             limits = StepLimits(model.service)
             async with asyncio.timeout_at(limits.next()) as scope:
@@ -692,6 +795,7 @@ async def _pump(queue: asyncio.Queue, *, owner: str, day: str, model, effort: st
                     if not produced:
                         first_at = time.monotonic()
                     produced = True
+                    written += len(event.text.encode("utf-8"))
                     if event.kind == "done":
                         usage = dict(event.usage)
                         cost_ticks = usage.pop("cost_ticks", None)
@@ -714,15 +818,16 @@ async def _pump(queue: asyncio.Queue, *, owner: str, day: str, model, effort: st
             outcome = "empty"
             failure = GatewayError(502, "Mô hình kết thúc mà không trả kết quả. Thử lại nhé.", code="server_error",
                                    kind="server_error", retry=not produced)
+            charge = produced
     except AdmissionDenied as denied:
         outcome = denied.reason
-        failure = (GatewayError(429, "Peto Agent đang bận với nhiều người, thử lại sau chút nhé.",
-                                code="rate_limit_exceeded", kind="rate_limit_error", retry=True)
-                   if denied.reason == "queue_full" else
-                   GatewayError(503, "Đợi lâu quá nên Peto bỏ lần gọi này. Thử lại nhé.", code="server_error",
-                                kind="server_error", retry=True))
+        failure = _busy(denied)
+    except GatewayError as err:
+        outcome = "usage_limit"
+        failure = err
     except ProviderError as err:
         outcome = "provider_error"
+        known, charge = err.usage, produced
         logger.warning("Cổng agent lỗi từ nhà cung cấp: %s", err)
         failure = _provider_failure(err)
     except TimeoutError:
@@ -730,10 +835,14 @@ async def _pump(queue: asyncio.Queue, *, owner: str, day: str, model, effort: st
                          ("timeout", "Dịch vụ AI im lặng quá lâu nên Peto dừng lần gọi này."))
         outcome = "too_long" if code == "step_too_long" else "timeout"
         failure = GatewayError(504, message, code=code, kind="server_error", retry=code == "timeout")
+        charge = produced
     except asyncio.CancelledError:
+        # Dừng trước khi có chữ vẫn tính: model đã nhận cả yêu cầu và có thể đang suy nghĩ.
+        charge = calling
         raise
     except Exception:
         outcome = "internal_error"
+        charge = produced
         logger.exception("Lỗi không mong đợi ở cổng agent")
         failure = GatewayError(500, "Có lỗi ở phía máy chủ. Thử lại sau nhé.", code="server_error",
                                kind="server_error", retry=False)
@@ -745,6 +854,12 @@ async def _pump(queue: asyncio.Queue, *, owner: str, day: str, model, effort: st
         usage_events.record("turn", service=model.service, model=model.key, slug=slug, surface="agent",
                             purpose="agent", outcome=outcome, complete=completed, elapsed_ms=round(elapsed * 1000),
                             first_text_ms=first_ms)
+        if not completed and known:
+            usage_events.record("call", owner=owner, service=model.service, model=model.key, slug=slug, surface="agent",
+                                purpose="agent", complete=False, outcome=outcome, elapsed_ms=round(elapsed * 1000), **known)
+        elif not completed and charge:
+            usage_events.charge_partial(owner, surface="agent", service=model.service, model=model.key, slug=slug,
+                                        **partial_usage.tokens(parsed.instructions, parsed.tools, parsed.items, written))
     if failure is not None and failure.retry and produced:
         # Đã có phản hồi (đã tốn token): không để pi-ai tự gửi lại lần gọi này.
         failure.retry = False

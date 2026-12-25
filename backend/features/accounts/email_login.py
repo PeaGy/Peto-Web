@@ -39,7 +39,7 @@ from pydantic import BaseModel
 import storage as db
 from core import config
 from features.accounts import auth
-from storage import email_login as store
+from storage import email_login as store, usage_carry
 
 logger = logging.getLogger("peto_web.auth.email")
 
@@ -496,6 +496,7 @@ async def open_link(
     if found["password_hash"]:
         await store.set_password(owner, found["password_hash"], replace=False)
     await _record_login(owner, found["masked"])
+    await usage_carry.restore(owner, usage_carry.email_key(found["email_hash"]))
     response = JSONResponse({"state": "signed_in", "same_browser": same_browser})
     auth._set_session(response, owner)
     return response

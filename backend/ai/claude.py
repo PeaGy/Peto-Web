@@ -521,7 +521,9 @@ class ClaudeStream:
                     self.request["messages"].append({"role": "assistant", "content": content})
                     continue
                 if message.stop_reason == "max_tokens":
-                    yield SimpleNamespace(type="response.incomplete")
+                    yield SimpleNamespace(type="response.incomplete", response=SimpleNamespace(
+                        incomplete_details=None, usage=message.usage.model_copy(update={**usage, "input_tokens_details": {
+                            "cached_tokens": cache_read, "cache_write_tokens": cache_write}})))
                     return
                 if message.stop_reason not in {"end_turn", "tool_use", "refusal"}:
                     raise ProviderError("Claude chưa hoàn tất lượt này. Thử lại nhé.")

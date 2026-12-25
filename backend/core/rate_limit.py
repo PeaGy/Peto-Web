@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import time
 import math
+from collections import Counter
 from collections.abc import Callable
 from contextlib import asynccontextmanager
 
@@ -104,6 +105,75 @@ class Admission:
             if place != shown:
                 shown = place
                 on_wait(place)
+
+
+class FairAdmission:
+    """Suất chạy chia theo tài khoản, cho Peto Agent (25/12/2026).
+
+    Trước đó mọi tài khoản dùng chung một hàng, nên một tài khoản gửi 10 lần gọi cùng lúc là người khác bị từ chối. Ở
+    đây mỗi tài khoản chạy tối đa ``per_owner`` lần gọi và có hàng chờ riêng ``owner_queue`` chỗ. Khi có suất trống,
+    tài khoản đang chạy ít nhất được trước; bằng nhau thì ai chờ trước được trước.
+
+    ``max_queue`` là trần chung của mọi hàng chờ, để giữ bộ nhớ (mỗi lần gọi có thể mang nhiều MB ảnh). Đầy trần chung
+    thì tài khoản chưa có ai chờ vẫn được vào, nên một tài khoản không chiếm hết hàng của người khác."""
+
+    def __init__(self, *, max_concurrent: int, per_owner: int, max_queue: int, owner_queue: int,
+                 queue_timeout: float = QUEUE_TIMEOUT_SECONDS, retry_after: float = 0.0):
+        self._max_concurrent = max_concurrent
+        self._per_owner = per_owner
+        self._max_queue = max_queue
+        self._owner_queue = owner_queue
+        self._queue_timeout = queue_timeout
+        self._retry_after = retry_after
+        self._running: Counter[str] = Counter()
+        self._line: list[tuple[str, asyncio.Future]] = []
+
+    @asynccontextmanager
+    async def slot(self, user_key: str):
+        """Giữ một suất chạy. Giá trị trả về là True khi phải chờ, để nơi gọi kiểm lại những gì đã kiểm trước khi chờ."""
+        waited = not self._free(user_key)
+        if waited:
+            mine = sum(key == user_key for key, _ in self._line)
+            if mine >= self._owner_queue or (mine and len(self._line) >= self._max_queue):
+                raise AdmissionDenied("queue_full", self._retry_after)
+            await self._wait(user_key)
+        else:
+            self._running[user_key] += 1
+        try:
+            yield waited
+        finally:
+            self._release(user_key)
+
+    def _free(self, key: str) -> bool:
+        return self._running.total() < self._max_concurrent and self._running[key] < self._per_owner
+
+    async def _wait(self, key: str) -> None:
+        turn = asyncio.get_running_loop().create_future()
+        ticket = (key, turn)
+        self._line.append(ticket)
+        try:
+            async with asyncio.timeout(self._queue_timeout):
+                await turn
+        except BaseException as err:
+            # Suất có thể được trao đúng lúc hết giờ chờ hay bị hủy: khi đó phải trả lại.
+            if turn.done() and not turn.cancelled():
+                self._release(key)
+            else:
+                self._line.remove(ticket)
+            if isinstance(err, TimeoutError):
+                raise AdmissionDenied("queue_timeout") from None
+            raise
+
+    def _release(self, key: str) -> None:
+        self._running[key] -= 1
+        if self._running[key] <= 0:
+            del self._running[key]
+        # Bỏ qua lượt vừa bị hủy mà chưa kịp rời hàng: trao suất cho nó là mất suất.
+        while ready := [ticket for ticket in self._line if not ticket[1].done() and self._free(ticket[0])]:
+            ticket = min(ready, key=lambda item: self._running[item[0]])
+            self._line.remove(ticket)
+            self._running[ticket[0]] += 1
+            ticket[1].set_result(None)
 
 
 admission = Admission()

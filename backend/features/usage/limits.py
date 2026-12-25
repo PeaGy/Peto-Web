@@ -11,7 +11,7 @@ cứu sâu, Companion, Peto Agent, cổng của ph, cổng AIRI, Tạo ảnh) m�
   khớp tuần của pool Grok nên còn đếm phần pool đã đặt lại.
 
 Chi phí lấy như trang Quản trị: Grok dùng số tiền xAI tự báo, model khác dùng tệp đơn giá, ảnh dùng PETO_USAGE_IMAGE_USD;
-dòng chưa có giá không tính. Lượt đang chạy không bị cắt ngang: chỉ lượt sau bị chặn, như Claude. Tài khoản chủ web
+model chưa có giá dùng giá dự phòng (fallback_rates.py). Lượt đang chạy không bị cắt ngang: chỉ lượt sau bị chặn, như Claude. Tài khoản chủ web
 không bị giới hạn. Lượt đặt lại do chủ web tặng mở cửa sổ tuần mới ngay lúc người dùng bấm dùng, nhưng không gỡ chặn theo hạn mức Grok.
 
 Riêng Peto Agent được nhắc trước khi hết mức (``gate``, ``Near``), để kịp thu xếp việc đang làm.
@@ -27,7 +27,7 @@ from fastapi import HTTPException
 
 from core import config, usage_events
 from core.usage_events import LEDGER_COLUMNS, WINDOW_SECONDS
-from features.usage import grok_pool
+from features.usage import fallback_rates, grok_pool
 from features.admin import rates as rate_file
 from features.admin.stats import call_cost
 from shared.time_tools import WEEKDAYS
@@ -60,7 +60,13 @@ def row_cost(row: dict, rates: dict) -> float | None:
     if row.get('images'):
         price = config.USAGE_IMAGE_USD
         return row['images'] * price if price > 0 else None
-    return call_cost(row, rates)
+    cost = call_cost(row, rates)
+    slug = row.get('slug')
+    if cost is None and slug and slug not in rates and row.get('service') != 'byok':
+        # Thiếu giá thì dùng giá dự phòng, không tính là 0 (features/usage/fallback_rates.py). Lần gọi bằng khóa riêng của
+        # người dùng (byok) thì họ tự trả, không tính vào mức dùng.
+        cost = call_cost(row, {slug: fallback_rates.rate(slug)})
+    return cost
 
 
 def _pending(owner: str | None = None) -> list[dict]:
@@ -164,6 +170,19 @@ async def account(owner: str, now: float | None = None) -> Account:
                    week_rows=rows, session_started_at=session_start, session_rows=session_rows, rates=rates)
 
 
+def carried(state: Account) -> list[tuple[float, str | None, float]]:
+    """Mức đã dùng của tuần này gộp theo mục, tách phần của phiên đang mở: (thời điểm, mục, USD). Dùng khi xóa tài khoản
+    (storage/usage_carry.py)."""
+    if state.week_started_at is None:
+        return []
+    session = {id(row) for row in state.session_rows}
+    parts: dict[tuple[float, str | None], float] = {}
+    for row in state.week_rows:
+        at = state.session_started_at if id(row) in session else state.week_started_at
+        parts[at, row['surface']] = parts.get((at, row['surface']), 0.0) + (row_cost(row, state.rates) or 0.0)
+    return [(at, surface, usd) for (at, surface), usd in parts.items() if usd > 0]
+
+
 def when(at: float, now: float) -> str:
     """Giờ đặt lại theo giờ Việt Nam: "20:00" nếu trong hôm nay, "20:00, Thứ Ba 25/11" nếu ngày khác."""
     zone = ZoneInfo(config.DEFAULT_TIMEZONE)
@@ -255,7 +274,7 @@ async def gate(owner: str, *, xai: bool, now: float | None = None) -> tuple[Bloc
 def _near_account(state: Account) -> Near | None:
     """Mức phiên hoặc tuần sắp hết; cả hai cùng sắp hết thì lấy mức còn ít tiền hơn."""
     costs = [cost for row in sorted(state.week_rows, key=lambda item: item['at'])
-             if row['surface'] == 'agent' and (cost := row_cost(row, state.rates))][-RECENT_STEPS:]
+             if row['surface'] == 'agent' and row['slug'] and (cost := row_cost(row, state.rates))][-RECENT_STEPS:]
     step = sum(costs) / len(costs) if costs else None
     found: list[tuple[float, Near]] = []
     for scope, pool, rows, resets_at in (

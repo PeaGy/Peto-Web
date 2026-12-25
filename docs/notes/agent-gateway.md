@@ -6,6 +6,32 @@ Moved out of `CLAUDE.md` on 2026-11-12 (G0.2). Write new notes for this area her
 
 # Dated log (newest first)
 
+## Fair slots per account, and broken calls are charged (2026-12-25, not deployed)
+
+A review by another session, checked here, found that one account sending 10 calls made every other account get 429, and
+that several ways of using Agent were never charged. None of the 1,058 steps in the server log had hit the queue limit.
+
+- **Slots** (`core/rate_limit.FairAdmission`, for `/responses`, `/step` and `/search`): each account runs up to 4 calls
+  and has its own queue of 16; 6 calls run in total. A free slot goes to the waiting account that runs the least. The
+  shared queue limit (48) never refuses an account that has nothing waiting. ph runs up to 8 subagents at once, so a
+  limit of 2 or a short queue would fail them. `/search` has its own slots (4, 3 per account): ph sends up to 10
+  searches at once and does not retry a refused one.
+- **Waiting happens before the stream opens** (`_first`). ph reads the HTTP status to decide on a retry; the same error
+  inside a stream (`server_error`, `usage_session`) stops the turn. So the queue wait is capped at 45 s, and
+  `FIRST_EVENT_SECONDS` starts only when the call has a slot. Keep the sum under Cloudflare's 100 s.
+- **`Retry-After` on a busy answer must stay under 10 s**: ph gives up at once on a longer one.
+- **Leaving frees the slot.** Until headers are sent Starlette does not watch the connection, so `_until` polls it. Before,
+  a stop before the first text held the slot 14 s more, and an abandoned search ran to its end.
+- **The usage limit is checked again** when a call had to wait for its slot.
+- **Broken calls.** Tokens the provider still reports (output limit reached) are recorded as usual, `complete = 0`.
+  Otherwise a call that had answered, or was stopped by the user, goes into `usage_ledger` by estimate
+  (`partial_usage.py`), marked `estimated`; an abandoned search costs the measured average, 0.037 USD. Calls that failed
+  before any answer, and calls that never got a slot, cost nothing.
+
+Installed ph and `peto` versions need no change. ph still ignores `x-should-retry`, so it resends a 502 five times. Chat
+turns stopped midway are still recorded without tokens. Deploy: the new `estimated` column and `usage_carry` table are
+added at startup. Tests: `tests/test_agent_fair_use.py`, `tests/test_rate_limit.py`. Not tried with a real model.
+
 ## Claude keeps its thinking between steps, and thinking text for every model (2026-12-24, deployed `fb2ab6d`)
 
 Branch `agent-thinking-text`. The owner asked whether the web's thinking text (`chat.md`, "Thinking block like Claude,
@@ -210,7 +236,7 @@ timers cut it at 300 s: the gateway's silence limit, and pi-ai's own idle watchd
   before any output, CLI ticks not extending silence). pi-ai 1.3.0 against the mock backend (general silence 10 s,
   keepalive scaled to 2 s): `__viettepim__` not cut, pi-ai events at most 2.1 s apart during the 20 s silence, the call
   arrived whole at 20.1 s; `__viettep__` unchanged (60 deltas, max gap 0.3 s). Not checked with real Grok yet.
-- Agent admission is one global semaphore (`PETO_AGENT_MAX_CONCURRENT`, queue `PETO_AGENT_MAX_QUEUE` 4); calls can now
+- (Replaced on 2026-12-25 by "Fair slots per account".) Agent admission is one global semaphore (`PETO_AGENT_MAX_CONCURRENT`, queue `PETO_AGENT_MAX_QUEUE` 4); calls can now
   hold a slot for many minutes, so the owner raised the default from 2 to 6 ("Raise to 6"). A value set in the VPS
   `.env` still wins.
 

@@ -34,7 +34,7 @@ from features.accounts import auth
 import storage as db
 from features.agent.cli_release import old_cli_version
 from features.agent.tools import FEATURES, explore_schemas, tool_schemas
-from features.agent import assembly, budget
+from features.agent import assembly, budget, partial_usage
 from features.agent.step_limits import StepLimits, ticking
 from features.usage import limits as usage_limits
 from ai.agent import agent_step
@@ -42,9 +42,13 @@ from shared.attachments import sniff_image_mime
 from ai.base import ProviderError
 from shared.time_tools import agent_time_context, resolve_timezone
 from core import usage_events
-from core.config import AGENT_DISABLED_SOURCES, AGENT_MODEL, AGENT_MAX_CONCURRENT, AGENT_MAX_QUEUE, AGENT_MAX_REQUEST_BYTES, AGENT_REASONING, AGENT_SLOW_STEP_SECONDS, AGENT_TOKEN_IDLE_DAYS, AGENT_WEB_SEARCH, provider_from_owner
+from core.config import (
+    AGENT_DISABLED_SOURCES, AGENT_MAX_CONCURRENT, AGENT_MAX_QUEUE, AGENT_MAX_REQUEST_BYTES, AGENT_MODEL,
+    AGENT_OWNER_CONCURRENT, AGENT_OWNER_QUEUE, AGENT_QUEUE_TIMEOUT_SECONDS, AGENT_REASONING, AGENT_SLOW_STEP_SECONDS,
+    AGENT_TOKEN_IDLE_DAYS, AGENT_WEB_SEARCH, provider_from_owner,
+)
 from prompts import agent as agent_prompts  # noqa: F401 - test và module khác lấy qua đây
-from core.rate_limit import Admission, AdmissionDenied
+from core.rate_limit import AdmissionDenied, FairAdmission
 
 logger = logging.getLogger("peto_web.agent")
 router = APIRouter(prefix="/api/agent", tags=["agent"])
@@ -66,8 +70,13 @@ EFFORTS = frozenset({"none", "low", "medium", "high", "xhigh", "max"})
 # Bỏ các ký tự dễ đọc nhầm như O/0 và I/1.
 CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
-# Hàng chờ riêng: một tác vụ agent nhiều bước không được chiếm suất chạy của chat.
-admission = Admission(max_concurrent=AGENT_MAX_CONCURRENT, max_queue=AGENT_MAX_QUEUE, cooldown=0)
+# Báo cho ứng dụng chờ chừng này giây rồi gửi lại khi hàng đầy. Phải dưới 10: ứng dụng bỏ cuộc luôn khi máy chủ bảo chờ
+# lâu hơn.
+BUSY_RETRY_SECONDS = 4.0
+# Hàng chờ riêng: một tác vụ agent nhiều bước không được chiếm suất chạy của chat, và mỗi tài khoản có phần của mình.
+admission = FairAdmission(max_concurrent=AGENT_MAX_CONCURRENT, per_owner=AGENT_OWNER_CONCURRENT,
+                          max_queue=AGENT_MAX_QUEUE, owner_queue=AGENT_OWNER_QUEUE,
+                          queue_timeout=AGENT_QUEUE_TIMEOUT_SECONDS, retry_after=BUSY_RETRY_SECONDS)
 # Dòng giữ kết nối khi dịch vụ AI im (Cloudflare cắt luồng im khoảng 100 giây; xAI im suốt lúc viết lời gọi công cụ).
 STEP_PING_SECONDS = 15.0
 # device_code -> {user_code, name, expires_at, status: pending|approved|denied, owner}
@@ -499,6 +508,11 @@ async def step(request: Request, device: dict = Depends(device_auth)):
         started = time.monotonic()
         first_at: float | None = None
         limits: StepLimits | None = None
+        written = 0
+        calling = False
+        # Lần gọi không xong nhưng đã tốn token: vào sổ mức dùng như ở cổng (features/agent/gateway.py).
+        charge = False
+        known: dict | None = None
         try:
             window = budget.request_budget(model.key, instructions, step_tools, items, compact=special == "compact",
                                            web_search=searching and not final) if budgeting else None
@@ -506,7 +520,11 @@ async def step(request: Request, device: dict = Depends(device_auth)):
             if window and (window["max_output_tokens"] < 1024 or
                            (special is None and window["request_tokens"] >= window["ceiling"])):
                 raise ProviderError("Ngữ cảnh đã tới ngân sách model; cần tóm tắt trước khi tiếp tục.", code="context_overflow")
-            async with admission.slot(f"agent:{owner}"):
+            async with admission.slot(f"agent:{owner}") as waited:
+                if waited:
+                    # Trong lúc chờ, các bước khác của tài khoản này có thể đã dùng hết mức.
+                    await usage_limits.guard(owner)
+                calling = True
                 # Dừng khi dịch vụ AI im lặng quá lâu, không cắt lần đang viết đều (features/agent/step_limits.py).
                 limits = StepLimits(model.service)
                 async with asyncio.timeout_at(limits.next()) as scope:
@@ -520,6 +538,7 @@ async def step(request: Request, device: dict = Depends(device_auth)):
                             yield ": ping\n\n"
                             continue
                         scope.reschedule(limits.next())
+                        written += len(event.text.encode("utf-8"))
                         if event.kind == "pulse":
                             # Giữ kết nối (Cloudflare cắt luồng im lặng); CLI bỏ qua dòng chú thích SSE.
                             yield ": ping\n\n"
@@ -558,15 +577,23 @@ async def step(request: Request, device: dict = Depends(device_auth)):
                             yield _sse({"type": event.kind, "text": event.text})
                     if not completed:
                         outcome = "empty"
+                        charge = produced
+        except (asyncio.CancelledError, GeneratorExit):
+            charge = calling
+            raise
+        except HTTPException as err:
+            outcome = "usage_limit"
+            failure = str(err.detail)
         except AdmissionDenied as denied:
             outcome = denied.reason
             retryable = denied.reason == "queue_full"
-            failure = ("Peto Agent đang bận với nhiều người, thử lại sau chút nhé." if denied.reason == "queue_full"
+            failure = ("Peto Agent đang chạy nhiều việc cùng lúc, thử lại sau chút nhé." if denied.reason == "queue_full"
                        else "Đợi lâu quá nên Peto bỏ bước này. Thử lại nhé.")
         except ProviderError as err:
             outcome = "provider_error"
             retryable = err.retryable
             error_code = err.code
+            known, charge = err.usage, produced
             logger.warning("Bước agent lỗi từ nhà cung cấp: %s", err)
             failure = str(err)
         except TimeoutError:
@@ -574,8 +601,10 @@ async def step(request: Request, device: dict = Depends(device_auth)):
                              ("timeout", "Dịch vụ AI im lặng quá lâu nên Peto dừng bước này."))
             outcome = "too_long" if code == "step_too_long" else "timeout"
             retryable = code == "timeout"
+            charge = produced
         except Exception:
             outcome = "internal_error"
+            charge = produced
             logger.exception("Lỗi không mong đợi ở bước agent")
             failure = "Có lỗi ở phía máy chủ. Thử lại sau nhé."
         finally:
@@ -591,6 +620,14 @@ async def step(request: Request, device: dict = Depends(device_auth)):
                 elapsed_ms=round(elapsed * 1000),
                 first_text_ms=round((first_at - started) * 1000) if first_at is not None else None,
             )
+            if not completed and known:
+                usage_events.record("call", owner=owner, service=model.service, model=model.key,
+                                    slug=model.slug or AGENT_MODEL, surface="agent", purpose=usage_purpose, complete=False,
+                                    outcome=outcome, elapsed_ms=round(elapsed * 1000), **known)
+            elif not completed and charge:
+                usage_events.charge_partial(owner, surface="agent", service=model.service, model=model.key,
+                                            slug=model.slug or AGENT_MODEL,
+                                            **partial_usage.tokens(instructions, step_tools, items, written))
             if elapsed >= AGENT_SLOW_STEP_SECONDS:
                 logger.warning("Bước agent chậm: model %s · mức %s · %d mục vào · chờ phản hồi đầu %.1fs · tổng "
                                "%.1fs%s", model.key, effort, len(items),

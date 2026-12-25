@@ -112,7 +112,7 @@ GROK_POOL_ALERT_MINUTES = _env_float("PETO_GROK_POOL_ALERT_MINUTES", 30.0, 5.0, 
 # Tắt (0) để quay về chỉ đo, không chặn ai.
 USAGE_ENFORCE = os.getenv("PETO_USAGE_ENFORCE", "true").strip().lower() in {"1", "true", "yes"}
 # Giá ước tính một ảnh của Tạo ảnh; 0 là chưa khai, ảnh được đếm nhưng chưa tính vào phần trăm.
-USAGE_IMAGE_USD = _env_float("PETO_USAGE_IMAGE_USD", 0.0, 0.0, 100.0)
+USAGE_IMAGE_USD = _env_float("PETO_USAGE_IMAGE_USD", 0.06, 0.0, 100.0)
 
 # --- Đăng nhập Discord ---------------------------------------------------
 DISCORD_CLIENT_ID = os.getenv("DISCORD_CLIENT_ID", "").strip()
@@ -317,7 +317,15 @@ if AGENT_REASONING not in {"low", "medium", "high"}:
 # Số lần gọi model của Agent chạy cùng lúc, chung cho mọi tài khoản. 6 từ 15/11/2026 (trước là 2): một lần gọi giờ có
 # thể kéo dài nhiều phút (viết tệp dài), mà lần gọi chủ yếu là chờ dịch vụ AI nên ít tốn tài nguyên máy chủ.
 AGENT_MAX_CONCURRENT = _env_int("PETO_AGENT_MAX_CONCURRENT", 6, 1, 10)
-AGENT_MAX_QUEUE = _env_int("PETO_AGENT_MAX_QUEUE", 4, 0, 50)
+# Trần chung của các hàng chờ. Mỗi tài khoản có hàng riêng (core/rate_limit.FairAdmission): ứng dụng chạy tới 8 agent con
+# cùng agent chính, nên hàng riêng phải chứa đủ chừng đó và vài phiên khác.
+AGENT_MAX_QUEUE = _env_int("PETO_AGENT_MAX_QUEUE", 48, 0, 200)
+AGENT_OWNER_CONCURRENT = _env_int("PETO_AGENT_OWNER_CONCURRENT", 4, 1, 10)
+AGENT_OWNER_QUEUE = _env_int("PETO_AGENT_OWNER_QUEUE", 16, 0, 50)
+# Lần gọi còn chờ suất thì cổng chưa gửi header, mà Cloudflare cắt kết nối chưa có header sau khoảng 100 giây.
+AGENT_QUEUE_TIMEOUT_SECONDS = _env_float("PETO_AGENT_QUEUE_TIMEOUT_SECONDS", 45.0, 5.0, 75.0)
+# Tra web (/api/agent/v1/search) có suất riêng, không chiếm suất của model: ứng dụng gọi tới 10 lượt tìm cùng lúc.
+AGENT_SEARCH_CONCURRENT = _env_int("PETO_AGENT_SEARCH_CONCURRENT", 4, 1, 10)
 # Cả hội thoại gửi lại mỗi bước, kể cả tới 4 ảnh CLI giữ lại (mỗi ảnh dưới 2 MB, thêm một phần ba khi mã hóa base64).
 AGENT_MAX_REQUEST_BYTES = _env_int("PETO_AGENT_MAX_REQUEST_BYTES", 16 * 1024 * 1024, 64 * 1024, 32 * 1024 * 1024)
 AGENT_TOKEN_IDLE_DAYS = _env_int("PETO_AGENT_TOKEN_IDLE_DAYS", 30, 1, 365)

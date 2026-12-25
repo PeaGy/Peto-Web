@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import asyncio
+import random
 
 import pytest
 
-from core.rate_limit import Admission, AdmissionDenied
+from core.rate_limit import Admission, AdmissionDenied, FairAdmission
 
 
 @pytest.mark.parametrize('seconds,shown', [(0, 1), (.01, 1), (1.01, 2), (2, 2)])
@@ -169,3 +170,150 @@ async def test_one_slot_can_wait_longer_than_the_default():
         assert short.done() and isinstance(short.exception(), AdmissionDenied)
         assert not long.done()
     assert await asyncio.wait_for(long, 1)
+
+
+# --- Suất chạy chia theo tài khoản (Peto Agent, 25/12/2026) --------------------------------------------------------
+
+
+def fair(**changes):
+    return FairAdmission(**{"max_concurrent": 6, "per_owner": 4, "max_queue": 48, "owner_queue": 16,
+                            "queue_timeout": 5, "retry_after": 4, **changes})
+
+
+class Caller:
+    """Một lần gọi giữ suất tới khi được bảo xong; ``started`` ghi thứ tự được chạy."""
+
+    def __init__(self, gate, key, started, name=None):
+        self.release = asyncio.Event()
+        self.waited = None
+        self.task = asyncio.create_task(self._run(gate, key, started, name or key))
+
+    async def _run(self, gate, key, started, name):
+        async with gate.slot(key) as waited:
+            self.waited = waited
+            started.append(name)
+            await self.release.wait()
+
+    async def finish(self):
+        self.release.set()
+        await self.task
+        await asyncio.sleep(0)
+
+
+async def settle():
+    for _ in range(5):
+        await asyncio.sleep(0)
+
+
+async def test_one_account_cannot_take_every_agent_slot():
+    gate, started = fair(), []
+    busy = [Caller(gate, "a", started) for _ in range(10)]
+    await settle()
+    other = Caller(gate, "b", started)
+    await settle()
+    assert started == ["a"] * 4 + ["b"]
+    assert other.waited is False and busy[0].waited is False
+    for caller in (*busy, other):
+        await caller.finish()
+    assert started.count("a") == 10 and busy[-1].waited is True
+    assert not gate._running and not gate._line
+
+
+async def test_a_freed_slot_goes_to_the_account_running_least():
+    gate, started = fair(max_concurrent=4, per_owner=3), []
+    a = [Caller(gate, "a", started) for _ in range(5)]
+    b = [Caller(gate, "b", started) for _ in range(3)]
+    await settle()
+    c = Caller(gate, "c", started)
+    await settle()
+    assert started == ["a", "a", "a", "b"]
+    await a[0].finish()          # a còn 2, b có 1, c có 0: tới c dù a và b chờ trước
+    assert started[4:] == ["c"]
+    await a[1].finish()          # a còn 1, b có 1: a chờ trước
+    assert started[5:] == ["a"]
+    for caller in (*a, *b, c):
+        await caller.finish()
+    assert not gate._running and not gate._line
+
+
+async def test_queue_limits_never_shut_out_an_account_that_waits_for_nothing():
+    gate, started = fair(max_concurrent=1, per_owner=1, max_queue=2, owner_queue=2), []
+    running = Caller(gate, "a", started)
+    await settle()
+    waiting = [Caller(gate, "a", started) for _ in range(2)]
+    await settle()
+    with pytest.raises(AdmissionDenied) as denied:
+        async with gate.slot("a"):
+            pass
+    assert denied.value.reason == "queue_full" and denied.value.retry_after == 4
+    b = Caller(gate, "b", started)          # trần chung đã đầy nhưng b chưa có ai chờ
+    await settle()
+    with pytest.raises(AdmissionDenied):    # lần chờ thứ hai của b thì không
+        async with gate.slot("b"):
+            pass
+    await running.finish()
+    assert started == ["a", "a"]            # bằng nhau thì ai chờ trước được trước
+    for caller in (*waiting, b):
+        await caller.finish()
+    assert not gate._running and not gate._line
+
+
+async def test_leaving_the_queue_gives_nothing_away():
+    gate, started = fair(max_concurrent=1, per_owner=1, queue_timeout=.05), []
+    running = Caller(gate, "a", started)
+    await settle()
+    with pytest.raises(AdmissionDenied) as denied:
+        async with gate.slot("b"):
+            pass
+    assert denied.value.reason == "queue_timeout"
+    cancelled = Caller(gate, "b", started)
+    await settle()
+    cancelled.task.cancel()
+    await asyncio.gather(cancelled.task, return_exceptions=True)
+    assert not gate._line
+    # Suất được trao đúng lúc người chờ bị hủy: phải quay lại hàng, không mất.
+    await running.finish()
+    async with gate.slot("a"):
+        late, last = Caller(gate, "b", started), Caller(gate, "c", started)
+        await settle()
+    assert gate._running["b"] == 1   # vừa trao cho b, b chưa kịp chạy
+    late.task.cancel()
+    await asyncio.gather(late.task, return_exceptions=True)
+    await settle()
+    assert started == ["a", "c"]
+    await last.finish()
+    assert not gate._running and not gate._line
+
+
+async def test_a_slot_is_never_handed_to_a_call_that_was_just_cancelled():
+    gate, started = fair(max_concurrent=1, per_owner=1), []
+    async with gate.slot("a"):
+        gone, last = Caller(gate, "b", started), Caller(gate, "c", started)
+        await settle()
+        gone.task.cancel()           # ngắt cùng lúc với việc trả suất: b chưa kịp rời hàng
+    await asyncio.gather(gone.task, return_exceptions=True)
+    await settle()
+    assert gone.task.cancelled() and started == ["c"]
+    await last.finish()
+    assert not gate._running and not gate._line
+
+
+async def test_random_arrivals_and_cancellations_keep_the_count_right():
+    gate, chance = fair(max_concurrent=3, per_owner=2, queue_timeout=.01), random.Random(7)
+    top = {"all": 0, "one": 0}
+
+    async def call(key):
+        async with gate.slot(key):
+            top["all"], top["one"] = max(top["all"], gate._running.total()), max(top["one"], *gate._running.values())
+            await asyncio.sleep(chance.random() * .004)
+
+    tasks = []
+    for _ in range(600):
+        tasks.append(asyncio.create_task(call(chance.choice("abcd"))))
+        if chance.random() < .4:
+            chance.choice(tasks).cancel()
+        if chance.random() < .3:
+            await asyncio.sleep(chance.random() * .002)
+    results = await asyncio.gather(*tasks, return_exceptions=True)
+    assert {type(item) for item in results} <= {type(None), AdmissionDenied, asyncio.CancelledError}
+    assert top == {"all": 3, "one": 2} and not gate._running and not gate._line
