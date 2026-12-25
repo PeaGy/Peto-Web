@@ -20,8 +20,9 @@ MAX_STEPS = 80
 # Bước tìm cuộc trò chuyện cũ: tối đa chừng này cuộc mở lại được và chừng này từ khóa ở dòng phụ.
 MAX_CHATS = 6
 MAX_CHAT_QUERIES = 4
-MAX_SUMMARY_CHARS = 4_000       # mỗi bước suy nghĩ
-MAX_TOTAL_SUMMARY = 16_000      # cả lượt
+# Grok ở mức Cao nghĩ vài phút là quá 4.000 ký tự (mức cũ, tới 25/12/2026): phần sau bị bỏ và hàng suy nghĩ cụt giữa chữ.
+MAX_SUMMARY_CHARS = 16_000      # mỗi bước suy nghĩ
+MAX_TOTAL_SUMMARY = 48_000      # cả lượt
 MAX_PROBLEMS = 8
 MAX_PROBLEM_CHARS = 300
 # Chữ Peto viết trước khi gọi công cụ thường là một câu dẫn ("Mình sửa bảng lương trước…"): đưa vào dòng thời gian
@@ -100,6 +101,7 @@ class Step:
     end: int | None = None
     detail: str = ''
     summary: str = ''
+    summary_full: bool = False  # chữ suy nghĩ đã chạm trần, không nhận thêm
     problems: list[str] = field(default_factory=list)
     # Bước chạy mã: mã đã chạy và chữ in ra (stdout, stderr) đã cắt.
     code: str = ''
@@ -130,6 +132,17 @@ class Step:
         if self.calls:
             data['calls'] = self.calls
         return data
+
+
+def _whole_thoughts(text: str) -> str:
+    """Chữ suy nghĩ đã chạm trần: bỏ ý cuối đang viết dở. Mỗi ý một đoạn; chỉ có một đoạn dài thì dừng ở hết câu."""
+    if text.endswith('\n'):
+        return text.rstrip()
+    head = text[:text.rfind('\n') + 1].rstrip()
+    if head:
+        return head
+    end = max(text.rfind(mark) for mark in ('. ', '! ', '? ', '… '))
+    return text[:end + 1] if end > 0 else _keep(text, len(text) - 1)
 
 
 class WorkLog:
@@ -208,14 +221,19 @@ class WorkLog:
         events = ''
         if step is None:
             step, events = self._begin('think', 'Đang suy nghĩ…')
-        if step is None or not delta:
+        if step is None or not delta or step.summary_full:
             return events
-        room = min(MAX_SUMMARY_CHARS - len(step.summary), MAX_TOTAL_SUMMARY - self.summary_chars)
-        if room <= 0:
-            return events
+        room = max(0, min(MAX_SUMMARY_CHARS - len(step.summary), MAX_TOTAL_SUMMARY - self.summary_chars))
         piece = delta[:room]
         step.summary += piece
         self.summary_chars += len(piece)
+        if len(delta) > room:
+            step.summary_full = True
+            if not step.summary:
+                return events
+            # Gửi lại cả bước: trình duyệt thay chữ cũ bằng bản đã bỏ ý dở.
+            step.summary = _whole_thoughts(step.summary)
+            return events + self._event(step)
         return events + sse({'type': 'thinking', 'step': step.id, 'text': piece})
 
     def text(self) -> str:
