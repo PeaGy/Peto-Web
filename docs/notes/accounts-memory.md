@@ -59,8 +59,9 @@ No `RESEND_API_KEY` means `providers.email` is false and the login page hides th
   (`peto-last-login`, only the method's name, kept after signing out). A click is noted in `sessionStorage` and only
   becomes "last" once the app opens, so a cancelled Google login does not count.
 - **Storage.** `email_login_links` gained `code_hash`, `shown_at`, `attempts` (`ALTER TABLE` at startup). Databases from
-  before keep the unused `password_hash` column and the `account_passwords` table (one account had a password); no code
-  reads them, and the table can be dropped once this flow has proved itself. Tokens sit after `#` (never in server or
+  before keep the unused, empty `password_hash` column. The old `account_passwords` table (one account had a password) is
+  dropped at startup with `secure_delete` on, so the hash does not stay in the file's free pages (owner's yes,
+  2026-12-25; backups made earlier still hold it). Tokens sit after `#` (never in server or
   Cloudflare logs) and are POSTed by the page; mail scanners only GET.
 - **No full address at rest**: `email_hash` (unkeyed SHA-256 of `peto-email-v1:<normalized>`) and the display name (the
   part before @ without `+tag`). Gmail/Googlemail ignore dots and `+tag`, the listed providers ignore `+tag`. Tests scan
@@ -123,8 +124,8 @@ art on the right (sad; head down once "XÓA" is typed; happy while the pointer o
   accents ignored). 400 for anything else, 403 for an admin account, 409 while one of its chat turns is running (a
   `running` row updated in the last 10 minutes; older ones are orphans from a restart).
 - It deletes every row whose table has an `owner` column, in one `BEGIN IMMEDIATE` transaction (children such as
-  messages, document versions and exports follow by `ON DELETE CASCADE`), including `users`, `account_identities`,
-  `email_accounts` and the old `account_passwords`, so signing in again with the same Google/GitHub/email starts an empty
+  messages, document versions and exports follow by `ON DELETE CASCADE`), including `users`, `account_identities`
+  and `email_accounts`, so signing in again with the same Google/GitHub/email starts an empty
   account, except for this week's usage (2026-12-25): `storage/usage_carry.py` keeps the spent totals per surface under
   the SHA-256 of each sign-in (owner, linked identities, email hash) until the 7-day window ends, and the next sign-in
   puts them into the new account's ledger once. The month's Giọng Peto characters are kept the same way in
@@ -423,6 +424,9 @@ is described in "Email login (a letter, no password)".
 - Checked with a real server on this machine (mock AI, temporary database, mails written to a file): same browser, other
   device with the code, "Đăng nhập ở đây", used and unknown links, resending, dark, light, PC and phone.
 - Tests: `test_email_login.py` (42), `App.test.tsx` login block, `login.spec.ts` (4 tests x PC/mobile, 6 screenshots each).
+- Live, 2026-12-25: the owner's real mail reached the Gmail inbox with the pear, opened in another browser, and the code
+  worked first try. It opened an empty email account from 2026-11-19; pressing Google once folded that into their old
+  Google account (its chat intact), and the next sign-in by mail opened the Google account.
 
 ## Email and password like AIRI (2026-11-19, branch `email-login-fixes`; replaced 2026-12-25)
 

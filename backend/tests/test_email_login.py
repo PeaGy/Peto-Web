@@ -567,8 +567,8 @@ async def test_ten_che_cu_duoc_thay_bang_phan_truoc_a_cong(anon_client, sent_ema
 
 
 async def test_database_cu_duoc_nang_cap_va_khong_con_loi_mat_khau(anon_client, tmp_path):
-    """Bảng thư của bản 19/11/2026 (có ``password_hash``, chưa có cột mã) nhận đủ cột mới, dòng cũ và mật khẩu cũ còn
-    nguyên; các lối vào bằng mật khẩu không còn."""
+    """Bảng thư của bản 19/11/2026 (có ``password_hash``, chưa có cột mã) nhận đủ cột mới, dòng cũ còn nguyên; bảng
+    mật khẩu cũ bị xóa, không sót dấu băm trong tệp; các lối vào bằng mật khẩu không còn."""
     old = tmp_path / "cu.db"
     async with aiosqlite.connect(old) as con:
         await con.execute("""CREATE TABLE email_login_links (id INTEGER PRIMARY KEY AUTOINCREMENT, email_hash TEXT NOT NULL,
@@ -577,13 +577,17 @@ async def test_database_cu_duoc_nang_cap_va_khong_con_loi_mat_khau(anon_client, 
             owner TEXT NOT NULL DEFAULT '', kind TEXT NOT NULL DEFAULT 'signin', password_hash TEXT NOT NULL DEFAULT '')""")
         await con.execute("CREATE TABLE account_passwords (owner TEXT PRIMARY KEY, password_hash TEXT NOT NULL, "
                           "updated_at REAL NOT NULL)")
-        await con.execute("INSERT INTO account_passwords VALUES ('email:a', 'scrypt$x', 1)")
+        await con.execute("INSERT INTO account_passwords VALUES ('email:a', 'scrypt$dau-bam-cu', 1)")
         await con.execute("INSERT INTO email_login_links (email_hash, masked, link_hash, request_hash, created_at, "
                           "expires_at, kind) VALUES ('e', 'an', 'l', 'r', 1, 2, 'signup')")
+        await con.commit()
+        assert b"scrypt$dau-bam-cu" in old.read_bytes()
         for _ in range(2):
             await email_store.init_tables(con)
         row = await (await con.execute("SELECT kind, code_hash, shown_at, attempts FROM email_login_links")).fetchone()
         assert row == ("signup", "", 0, 0)
-        assert (await (await con.execute("SELECT COUNT(*) FROM account_passwords")).fetchone())[0] == 1
+        await con.commit()
+        assert not await (await con.execute("SELECT 1 FROM sqlite_master WHERE name = 'account_passwords'")).fetchone()
+    assert b"scrypt$dau-bam-cu" not in old.read_bytes()
     for path in ("check", "signup", "password", "reset", "reset/confirm"):
         assert (await anon_client.post(f"/api/auth/email/{path}", json={"email": EMAIL, "password": "x"})).status_code in {404, 405}
