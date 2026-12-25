@@ -325,6 +325,13 @@ AGENT_OWNER_CONCURRENT = _env_int("PETO_AGENT_OWNER_CONCURRENT", 4, 1, 10)
 AGENT_OWNER_QUEUE = _env_int("PETO_AGENT_OWNER_QUEUE", 16, 0, 50)
 # Lần gọi còn chờ suất thì cổng chưa gửi header, mà Cloudflare cắt kết nối chưa có header sau khoảng 100 giây.
 AGENT_QUEUE_TIMEOUT_SECONDS = _env_float("PETO_AGENT_QUEUE_TIMEOUT_SECONDS", 45.0, 5.0, 75.0)
+# Tổng thân yêu cầu (sau giải nén) đang đọc, đang chờ và đang chạy, của một tài khoản và của cả máy chủ (core/body_budget.py).
+# Phần của một tài khoản phải đủ cho mọi suất của nó cùng đọc yêu cầu 32 MB, không thì còn suất trống mà vẫn bị từ chối.
+AGENT_OWNER_BODY_BYTES = _env_int("PETO_AGENT_OWNER_BODY_MB", 128, 32, 1024) * 1024 * 1024
+AGENT_TOTAL_BODY_BYTES = _env_int("PETO_AGENT_TOTAL_BODY_MB", 512, 32, 4096) * 1024 * 1024
+# Đang gửi thân mà im ngần này giây thì bỏ yêu cầu và trả chỗ. Chỉ tính lúc im, không tính tổng thời gian: mạng chậm vẫn
+# gửi được yêu cầu lớn miễn là còn chạy.
+AGENT_BODY_IDLE_SECONDS = _env_int("PETO_AGENT_BODY_IDLE_SECONDS", 30, 5, 90)
 # Tra web (/api/agent/v1/search) có suất riêng, không chiếm suất của model: ứng dụng gọi tới 10 lượt tìm cùng lúc.
 AGENT_SEARCH_CONCURRENT = _env_int("PETO_AGENT_SEARCH_CONCURRENT", 4, 1, 10)
 # Cả hội thoại gửi lại mỗi bước, kể cả tới 4 ảnh CLI giữ lại (mỗi ảnh dưới 2 MB, thêm một phần ba khi mã hóa base64).

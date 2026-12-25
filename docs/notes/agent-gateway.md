@@ -6,7 +6,39 @@ Moved out of `CLAUDE.md` on 2026-11-12 (G0.2). Write new notes for this area her
 
 # Dated log (newest first)
 
-## Fair slots per account, and broken calls are charged (2026-12-25, not deployed)
+## Memory ceiling for request bodies (2026-12-25, branch `agent-body-budget`, not deployed)
+
+A second review by the other session pointed out that waiting requests cost memory. Measured on a local gateway with a
+fake model: 20 requests of 20 MB held about 800 MB, twice their size, and 60 peaked at 1.1 GB although 40 of them were
+refused, because the whole body was read first. A gzip body of 20 KB is enough to make 20 MB. The VPS has no swap.
+
+- `core/body_budget.BodyBudget` counts decompressed body bytes of every request being read, waiting or running:
+  128 MB per account (`PETO_AGENT_OWNER_BODY_MB`), 512 MB in total (`PETO_AGENT_TOTAL_BODY_MB`). One request may still
+  be 32 MB. 128 = 4 slots x 32 MB: with less, a free slot could still be refused.
+- One instance, `request_bodies` in `features/agent/api.py`, is shared by `/responses`, `/search`, `/step` and the AIRI
+  gateway. Chat does not use it: attachments are uploaded separately there.
+- **A place is taken before the body is read**, at most 20 per account (its slots plus its queue). Only bytes
+  that arrived are counted. `Content-Length` only refuses early when the body cannot fit now: counting it let four
+  accounts fill the whole ceiling by declaring 32 MB and sending one byte (found in review, same day).
+- **A body that goes silent for 30 s** (`PETO_AGENT_BODY_IDLE_SECONDS`) gets 408 and gives its place back. There is no
+  limit on the total time: 50 KB/s must still be able to send a large step. ph resends a 408 by
+  itself because the code `request_timeout` contains "timeout" (checked with its real error mapping): keep that word.
+- **An account holding at most 4 MB after the addition skips the total ceiling** (`SMALL_BODY_BYTES`), so a few accounts
+  that fill it, for example with slow gzip bodies, cannot shut out everyone else. The total can therefore pass 512 MB by
+  4 MB per other active account. The sum after adding is checked because one gzip chunk can grow to 32 MB at once.
+- Over the ceiling: 429 `rate_limit_exceeded`, `Retry-After` 4. ph resends it by itself. `/step` answers a plain 429.
+- The place is given back when the model call ends (`Hold.keep_until`), or at once on an error or a disconnect,
+  including while the body is still being read (499). `/search` gives it back before it waits: its body is at most 64 KB
+  and ten searches of one step must not take the places of the steps.
+- The count is body bytes, not real memory. Building the provider request adds a copy that was not measured (fake model).
+- Same measurement on the new code: 20 or 60 requests of 20 MB from one account leave 6 in memory, +135 MB, peak
+  +220 MB; the rest get 429.
+- An account with four very large calls running cannot queue many more of that size: ph then resends after 4 s, at most
+  5 times. Steps in the server log are far smaller (about 90k tokens on average), so this needs many pictures at once.
+- `deploy/peto-web.service` has `MemoryMax=3G` as the last line of defence. It is only the template; the owner applies it
+  on the VPS.
+
+## Fair slots per account, and broken calls are charged (2026-12-25, deployed the same day)
 
 A review by another session, checked here, found that one account sending 10 calls made every other account get 429, and
 that several ways of using Agent were never charged. None of the 1,058 steps in the server log had hit the queue limit.
@@ -21,11 +53,13 @@ that several ways of using Agent were never charged. None of the 1,058 steps in 
   `FIRST_EVENT_SECONDS` starts only when the call has a slot. Keep the sum under Cloudflare's 100 s.
 - **`Retry-After` on a busy answer must stay under 10 s**: ph gives up at once on a longer one.
 - **Leaving frees the slot.** Until headers are sent Starlette does not watch the connection, so `_until` polls it. Before,
-  a stop before the first text held the slot 14 s more, and an abandoned search ran to its end.
+  a stop before the first text held the slot 14 s more, and an abandoned search ran to its end. `_until` looks at the
+  result once more before it raises TimeoutError: an event that landed during the last `is_disconnected()` was lost, and
+  when it was the final one the stream pinged forever (fixed on `agent-body-budget`).
 - **The usage limit is checked again** when a call had to wait for its slot.
 - **Broken calls.** Tokens the provider still reports (output limit reached) are recorded as usual, `complete = 0`.
   Otherwise a call that had answered, or was stopped by the user, goes into `usage_ledger` by estimate
-  (`partial_usage.py`), marked `estimated`; an abandoned search costs the measured average, 0.037 USD. Calls that failed
+  (`partial_usage.py`, without the `anthropic_*` copies, which repeat text and hold signatures), marked `estimated`; an abandoned search costs the measured average, 0.037 USD. Calls that failed
   before any answer, and calls that never got a slot, cost nothing.
 
 Installed ph and `peto` versions need no change. ph still ignores `x-should-retry`, so it resends a 502 five times. Chat

@@ -19,6 +19,7 @@ import time
 
 import anyio
 
+from storage import usage_carry
 from storage.connection import connect
 
 logger = logging.getLogger("peto_web")
@@ -209,8 +210,8 @@ async def prune(now: float | None = None) -> None:
         async with connect() as db:
             await db.execute("DELETE FROM usage_events WHERE at < ?", (cutoff,))
             await db.execute("DELETE FROM usage_ledger WHERE at < ?", (cutoff,))
-            # Mức đã dùng của tài khoản đã xóa chỉ giữ tới hết tuần đó (storage/usage_carry.py).
-            await db.execute("DELETE FROM usage_carry WHERE started_at <= ?", ((now or time.time()) - WINDOW_SECONDS,))
+            # Mức đã dùng của tài khoản đã xóa chỉ giữ tới hết tuần, giọng đọc tới hết tháng.
+            await usage_carry.forget_old(db, now or time.time())
             await db.commit()
     except Exception as err:
         logger.warning("Chưa dọn được số liệu cũ: %s", type(err).__name__)

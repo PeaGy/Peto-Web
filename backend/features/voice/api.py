@@ -38,6 +38,11 @@ def voice_month() -> tuple[str, str]:
     return now.strftime("%Y-%m"), following.date().isoformat()
 
 
+def month_end() -> float:
+    """Thời điểm lượt của tháng này làm mới."""
+    return datetime.fromisoformat(voice_month()[1]).replace(tzinfo=ZoneInfo(resolve_timezone())).timestamp()
+
+
 def is_member(owner: str) -> bool:
     return provider_from_owner(owner) in MEMBERS
 

@@ -39,15 +39,17 @@ from dataclasses import replace
 import anyio
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse, Response, StreamingResponse
+from starlette.requests import ClientDisconnect
 
 from ai import models as ai_models
 from ai.agent import AgentEvent, agent_step
 from ai.base import ProviderError
 from core import config, usage_events
+from core.body_budget import Hold
 from core.config import AGENT_MODEL, RESPONSE_TIMEOUTS, SESSION_COOKIE, TURN_TIMEOUT_SECONDS
 from core.rate_limit import AdmissionDenied, admission
 from features.accounts.auth import live_session_owner
-from features.agent.api import _read_body
+from features.agent.api import MEMORY_FULL, _read_body, request_bodies
 from features.agent.gateway_images import prepare as prepare_images
 from features.companion import airi_request
 from features.companion.airi_request import Parsed, RequestError
@@ -372,30 +374,41 @@ async def list_models(request: Request):
                         headers={"Cache-Control": "no-store"})
 
 
+async def _accept(request: Request, owner: str, hold: Hold) -> Parsed:
+    """Đọc và kiểm yêu cầu. Không giữ bản thô: nó to bằng cả yêu cầu và sẽ nằm trong bộ nhớ suốt lúc chờ."""
+    try:
+        parsed = airi_request.parse(await _read_body(request, airi_request.MAX_REQUEST_BYTES, airi_request.TOO_LARGE,
+                                                     hold=hold))
+    except HTTPException as err:
+        raise GatewayError(err.status_code, str(err.detail), kind="invalid_request_error") from None
+    except RequestError as err:
+        raise GatewayError(err.status, err.message, kind="invalid_request_error", code=err.code) from None
+    block = await usage_limits.check(owner)
+    if block:
+        raise GatewayError(429, block.message, kind="insufficient_quota", code=f"usage_{block.scope}",
+                           retry_after=max(1.0, block.resets_at - time.time()))
+    # Như Peto Agent: ảnh trong kết quả công cụ thành một tin user ngay sau; xAI chỉ nhận PNG/JPEG nên đổi WebP/GIF.
+    items = await anyio.to_thread.run_sync(prepare_images, parsed.items, "xai")
+    return replace(parsed, items=items)
+
+
 @router.post("/chat/completions")
 async def chat_completions(request: Request):
+    queue: asyncio.Queue = asyncio.Queue()
     try:
         owner = await _owner(request)
-        try:
-            raw = await _read_body(request, airi_request.MAX_REQUEST_BYTES, airi_request.TOO_LARGE)
-        except HTTPException as err:
-            raise GatewayError(err.status_code, str(err.detail), kind="invalid_request_error") from None
-        try:
-            parsed = airi_request.parse(raw)
-        except RequestError as err:
-            raise GatewayError(err.status, err.message, kind="invalid_request_error", code=err.code) from None
-        block = await usage_limits.check(owner)
-        if block:
-            raise GatewayError(429, block.message, kind="insufficient_quota", code=f"usage_{block.scope}",
-                               retry_after=max(1.0, block.resets_at - time.time()))
-        # Như Peto Agent: ảnh trong kết quả công cụ thành một tin user ngay sau; xAI chỉ nhận PNG/JPEG nên đổi WebP/GIF.
-        items = await anyio.to_thread.run_sync(prepare_images, parsed.items, "xai")
-        parsed = replace(parsed, items=items)
+        # Trần bộ nhớ chung với Peto Agent (core/body_budget.py), giữ chỗ trước khi đọc thân.
+        with request_bodies.hold(owner) as hold:
+            parsed = await _accept(request, owner, hold)
+            task = asyncio.create_task(_pump(queue, owner, parsed))
+            hold.keep_until(task)
     except GatewayError as err:
         return _error_response(err)
-
-    queue: asyncio.Queue = asyncio.Queue()
-    task = asyncio.create_task(_pump(queue, owner, parsed))
+    except AdmissionDenied as denied:
+        return _error_response(GatewayError(429, MEMORY_FULL, kind="rate_limit_error", code="rate_limit_exceeded",
+                                            retry_after=denied.retry_after))
+    except ClientDisconnect:
+        return Response(status_code=499)
     try:
         first = await _first_event(request, queue)
     except BaseException:

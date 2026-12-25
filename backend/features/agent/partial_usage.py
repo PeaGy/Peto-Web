@@ -20,8 +20,15 @@ def _written_by_model(item: dict) -> bool:
     return item.get("type") in MODEL_TYPES or item.get("role") == "assistant"
 
 
+def _plain(items: list[dict]) -> list[dict]:
+    """Bỏ bản sao nguyên gốc của Claude: chữ trong đó đã có ở các item khác, còn chữ ký không phải chữ thường. Đếm cả nó
+    thì lần gọi Haiku, Sonnet bị dở tính dư gấp mấy lần. Không sửa ``estimate``: nơi khác dùng nó để đo ngữ cảnh."""
+    return [{key: value for key, value in item.items() if not key.startswith("anthropic_")} for item in items]
+
+
 def tokens(instructions: str, tools: list[dict], items: list[dict], written: int) -> dict:
     """Token của lần gọi bị dở; ``written`` là số byte chữ, suy nghĩ và đối số công cụ đã nhận."""
+    items = _plain(items)
     last = next((index for index in range(len(items) - 1, -1, -1) if _written_by_model(items[index])), None)
     cached = 0
     if last is not None:

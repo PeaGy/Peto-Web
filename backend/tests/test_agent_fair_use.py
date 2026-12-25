@@ -133,6 +133,25 @@ async def test_the_limit_is_checked_again_after_waiting(anon_client, client, mon
     assert not found._running
 
 
+@pytest.mark.parametrize("last", [("event", AgentEvent("delta", "chào")), ("end", None),
+                                  ("error", gateway.GatewayError(502, "hỏng"))], ids=lambda item: item[0])
+async def test_an_event_that_lands_at_the_deadline_is_not_lost(monkeypatch, last):
+    """Sự kiện tới đúng lúc cổng đang hỏi ứng dụng còn đó không, ở mốc hết giờ. Mất sự kiện cuối thì stream ping mãi."""
+    monkeypatch.setattr(gateway, "FIRST_EVENT_SECONDS", .02)
+    monkeypatch.setattr(gateway, "DISCONNECT_POLL_SECONDS", 1)
+    queue = asyncio.Queue()
+    queue.put_nowait(("running", None))
+
+    class Busy:
+        async def is_disconnected(self):
+            queue.put_nowait(last)
+            await asyncio.sleep(.03)
+            return False
+
+    assert await asyncio.wait_for(gateway._first(Busy(), queue), 1) is last
+    assert queue.empty()
+
+
 @pytest.mark.parametrize("queued", [False, True])
 async def test_stopping_before_any_text_frees_the_slot(anon_client, client, monkeypatch, quick, ledger, queued):
     model = Model()
@@ -143,7 +162,9 @@ async def test_stopping_before_any_text_frees_the_slot(anon_client, client, monk
         found._running["google:khac"] = 1
     request = Gone(BODY, token)
     task = asyncio.create_task(gateway.create_response(request))
-    await asyncio.sleep(.1)
+    async with asyncio.timeout(5):
+        while not (found._line if queued else model.calls):
+            await asyncio.sleep(.01)
     assert model.calls == (0 if queued else 1)
     request.gone = True
     response = await asyncio.wait_for(task, 1)
@@ -213,6 +234,18 @@ def test_estimate_counts_earlier_history_as_cached():
     later = partial_usage.tokens("chỉ dẫn", [], [asked, *called, result], 10)
     assert later["cached_tokens"] == first["input_tokens"] and later["output_tokens"] == 3
     assert later["input_tokens"] > later["cached_tokens"] + 1000
+
+
+def test_the_copy_kept_for_claude_is_not_counted_twice():
+    plain = [{"role": "user", "content": [{"type": "input_text", "text": "a" * 4000}]},
+             {"type": "reasoning", "summary": []},
+             {"role": "assistant", "content": [{"type": "output_text", "text": "b" * 4000}]},
+             {"role": "user", "content": [{"type": "input_text", "text": "tiếp"}]}]
+    copy = [{"type": "thinking", "thinking": "c" * 2000, "signature": "d" * 8000}, {"type": "text", "text": "b" * 4000}]
+    claude = [dict(item) for item in plain]
+    claude[1].update(anthropic_content=copy, anthropic_output_count=1)
+    assert partial_usage.tokens("chỉ dẫn", [], claude, 40) == partial_usage.tokens("chỉ dẫn", [], plain, 40)
+    assert claude[1]["anthropic_content"] is copy       # yêu cầu gửi đi giữ nguyên
 
 
 def test_a_truncated_call_keeps_the_reported_tokens():
