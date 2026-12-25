@@ -23,8 +23,13 @@ refused, because the whole body was read first. A gzip body of 20 KB is enough t
 - The place is given back when the model call ends (`Hold.keep_until`), or at once on an error or a disconnect,
   including while the body is still being read (499). `/search` gives it back before it waits: its body is at most 64 KB
   and ten searches of one step must not take the places of the steps.
-- The count is body bytes, not real memory. Parsing doubles it, and building the provider request adds a copy that was
-  not measured.
+- The count is body bytes, not real memory. Building the provider request adds a copy that was not measured (fake model).
+- Same measurement on the new code: 20 or 60 requests of 20 MB from one account leave 6 in memory, +135 MB, peak
+  +220 MB; the rest get 429.
+- An account with four very large calls running cannot queue many more of that size: ph then resends after 4 s, at most
+  5 times. Steps in the server log are far smaller (about 90k tokens on average), so this needs many pictures at once.
+- `deploy/peto-web.service` has `MemoryMax=3G` as the last line of defence. It is only the template; the owner applies it
+  on the VPS.
 
 ## Fair slots per account, and broken calls are charged (2026-12-25, deployed the same day)
 
