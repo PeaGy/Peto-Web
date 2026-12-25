@@ -15,7 +15,7 @@ from storage import connection as db_connection
 from storage.conversations import LATEST_VERSION, SHOWN_TITLE, register_search
 
 KINDS = ('chat', 'document', 'file', 'image', 'imagine')
-_SHOWN = f"""kept AS (SELECT c.id, c.updated_at, COALESCE(NULLIF(c.branch_group, ''), c.id) AS family, {SHOWN_TITLE} AS title,
+SHOWN = f"""kept AS (SELECT c.id, c.updated_at, COALESCE(NULLIF(c.branch_group, ''), c.id) AS family, {SHOWN_TITLE} AS title,
         {LATEST_VERSION} AS latest FROM conversations c WHERE c.owner=:owner AND c.mode='chat' AND c.archived=0),
     files AS (SELECT f.*, s.title AS place, ROW_NUMBER() OVER (PARTITION BY s.family, f.created_at, f.filename
             ORDER BY s.updated_at DESC, s.id DESC) AS nth
@@ -49,13 +49,18 @@ _PARTS = {
 }
 
 
-def excerpt(content: str) -> str:
-    """Vài dòng đầu của trang, bỏ ký hiệu Markdown và công thức, để vẽ lên tờ giấy nhỏ."""
+def plain(content: str) -> str:
+    """Chữ đọc được của một đoạn Markdown: bỏ mã, công thức, ảnh và ký hiệu định dạng; giữ từng dòng."""
     text = re.sub(r'\$\$.*?\$\$|```.*?```', ' ', content, flags=re.S)
     text = re.sub(r'!\[[^\]]*\]\([^)]*\)|<[^>\n]*>', ' ', text)
     text = re.sub(r'\[([^\]]*)\]\([^)]*\)', r'\1', text)
     lines = (re.sub(r'\\([\\`*_{}\[\]()#+\-.!|>~$])', r'\1', re.sub(r'^[\s>#*+\-|]+|(?<!\\)[*_`~|$]+', ' ', line)) for line in text.splitlines())
-    return '\n'.join(line for line in (' '.join(item.split()) for item in lines) if line)[:360]
+    return '\n'.join(line for line in (' '.join(item.split()) for item in lines) if line)
+
+
+def excerpt(content: str) -> str:
+    """Vài dòng đầu của trang, để vẽ lên tờ giấy nhỏ."""
+    return plain(content)[:360]
 
 
 async def list_items(owner: str, kinds: tuple[str, ...], query: str = '', limit: int = 40, offset: int = 0) -> list[dict]:
@@ -66,7 +71,7 @@ async def list_items(owner: str, kinds: tuple[str, ...], query: str = '', limit:
         db.row_factory = aiosqlite.Row
         await register_search(db)
         rows = await (await db.execute(
-            f'WITH {_SHOWN} SELECT * FROM ({names} UNION ALL {parts}) ORDER BY at DESC, id DESC LIMIT :limit OFFSET :offset',
+            f'WITH {SHOWN} SELECT * FROM ({names} UNION ALL {parts}) ORDER BY at DESC, id DESC LIMIT :limit OFFSET :offset',
             {'owner': owner, 'q': query, 'limit': limit, 'offset': offset})).fetchall()
     items = []
     for row in rows:

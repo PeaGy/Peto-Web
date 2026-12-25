@@ -58,7 +58,7 @@ Dark is the default on `:root`; light lives on `:root[data-theme="light"]`.
 | `--tooltip-bg`, `--tooltip-fg`, `--tooltip-muted`, `--tooltip-shadow` | `#2f2f2f`, `#f5f5f5`, `#a3a3a3` | `#1f1f1f`, `#ffffff`, `#a8a8a8` | Button tooltips (§8); dark on both themes, like Grok |
 | `--overlay-soft` | | | File-drop overlay |
 | `--shadow` | | | Composer, composer option menus |
-| `--dialog-shadow` | | | Dialogs, Dropdown lists, the history search dialog |
+| `--dialog-shadow` | | | Dialogs, Dropdown lists |
 | `--shadow-strong` | | | Mobile sidebar drawer |
 
 Rules:
@@ -176,7 +176,7 @@ padding inside cards and dialogs is 16–24px.
 | 14px | User bubble |
 | 16px | Composer option menus, Admin cards |
 | 18px | Composer, Settings dialog, confirm dialogs |
-| 20px | Text-edit dialog, history search dialog |
+| 20px | Text-edit dialog, search box |
 | `999px` | Pills: Send button, effort chip, sources pill |
 | `50%` | Avatars, the round "jump to latest" button |
 
@@ -214,7 +214,7 @@ padding inside cards and dialogs is 16–24px.
 | Composer | `width: min(940px, 100%)` |
 | User bubble | `min(680px, 82%)`, 92% on phones |
 | Settings dialog | `min(920px, 100% - 48px)` × `min(700px, 100dvh - 48px)`, 216px section list |
-| Confirm / text-edit / history search dialogs | 420 / 600 / 700px, always capped by the viewport (`min(…, 100% - 32px)` or similar) |
+| Confirm / text-edit dialogs, search box | 420 / 600 / 680px, always capped by the viewport (`min(…, 100% - 32px)` or similar) |
 | Admin page | max 1180px |
 | Main view | keeps at least 360px while the sidebar is dragged |
 
@@ -390,7 +390,7 @@ second. Use the shared tooltip (`shared/ui/TooltipLayer.tsx`, mounted once in `A
   blur, and while the button's own menu is open (`aria-haspopup` + `aria-expanded="true"`). Rendered as a
   `popover="manual"` so it sits above open modal dialogs.
 - Native `title` stays only where it reveals the full text of a truncated name (conversation titles, file names,
-  source URLs, prompts). Shortcuts in use: Ctrl+K opens history search; Ctrl+Alt+B toggles the right panel;
+  source URLs, prompts). Shortcuts in use: Ctrl+K opens the search box; Ctrl+Alt+B toggles the right panel;
   Ctrl+` shows formulas in sheets.
 
 ### Menus
@@ -436,7 +436,7 @@ Keyboard (see `ChatSettingsMenu.tsx`, `AccountMenu.tsx`):
   `color-mix(in srgb, var(--text) 30%, var(--line))`. Never leave the browser's default focus ring: on the dark theme it
   draws a thick black border (the owner's report on the archive search, 2026-10-11).
 - Settings rows use `.settings-input`, the same look at 36px high. Inputs living inside a container that already has a
-  border (composer, history search header, connector search) stay borderless and transparent.
+  border (composer, search box header, connector search) stay borderless and transparent.
 
 ### Dialogs
 

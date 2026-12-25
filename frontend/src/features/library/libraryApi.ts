@@ -6,7 +6,7 @@ export type LibraryTab = 'recent' | 'chats' | 'archived' | 'documents' | 'images
 
 type Base = { id: string; title: string; at: number; place: string };
 export type LibraryItem = Base & (
-  | { kind: 'chat'; conversation_id: string; chat?: Conversation }
+  | { kind: 'chat'; conversation_id: string; chat?: Conversation; message_id?: number }
   | { kind: 'document'; conversation_id: string; version: number; format: DocumentSummary['format']; style: DocumentStyle; preview: boolean; excerpt: string }
   | { kind: 'file' | 'image'; conversation_id: string; message_id?: number }
   | { kind: 'imagine'; conversation_id: null });

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { mockPeto, noPageOverflow, title } from './fixtures';
+import { mockPeto, noPageOverflow } from './fixtures';
 
 const excerpt = 'Một đoạn trả lời để hỏi tiếp mà không phải nhập lại ngữ cảnh.';
 const code = Array.from({ length: 9 }, (_, i) => `const item${i} = "${'Dòng mã dài kiểm tra ngắt dòng. '.repeat(4)}";`).join('\n');
@@ -18,7 +18,6 @@ async function setup(page: Page) {
   };
   const payloads: Record<string, unknown>[] = [];
   await page.route('**/api/conversations/*/messages', route => route.fulfill({ json: { messages: histories[route.request().url().split('/').at(-2)!] ?? [] } }));
-  await page.route('**/api/conversations/*/preview', route => route.fulfill({ json: { messages: histories[route.request().url().split('/').at(-2)!] ?? [], truncated: false } }));
   await page.route('**/api/chat', route => {
     const payload = route.request().postDataJSON(); payloads.push(payload);
     const regenerating = payload.branch_message_id === 1;
@@ -128,36 +127,6 @@ test('selected excerpt and long paste preserve the draft; excerpt survives reloa
   await expect(page.locator('article[data-message-id="5"] .quoted-source')).toContainText(excerpt);
   await page.locator('article[data-message-id="5"]').getByRole('button', { name: 'Về tin nhắn được trích dẫn' }).click();
   await expect(page.locator('article[data-message-id="2"]')).toBeFocused();
-  await noPageOverflow(page);
-});
-
-test('history list previews before opening; keyboard and mobile back retain selection', async ({ page }, info) => {
-  const { payloads } = await setup(page);
-  await page.keyboard.press('Control+k');
-  const dialog = page.getByRole('dialog', { name: 'Tìm kiếm hội thoại' });
-  const search = dialog.getByRole('searchbox');
-  await expect(dialog.getByRole('button', { name: title, exact: true })).toBeVisible();
-  if (info.project.name === 'mobile') {
-    await dialog.getByRole('button', { name: title, exact: true }).click();
-    await expect(dialog.getByRole('button', { name: 'Mở hội thoại đang xem trước' })).toBeFocused();
-    await expect(dialog.getByRole('region', { name: 'Nội dung xem trước' })).toContainText(excerpt);
-    await page.screenshot({ path: info.outputPath('search-mobile.png') });
-    await dialog.getByRole('button', { name: 'Về kết quả tìm kiếm' }).click();
-    await expect(dialog.getByRole('button', { name: title, exact: true })).toBeFocused();
-    await dialog.getByRole('button', { name: 'Một hội thoại khác', exact: true }).click();
-    await expect(dialog.getByRole('region', { name: 'Nội dung xem trước' })).toContainText('Một cách trả lời khác');
-    await dialog.getByRole('button', { name: 'Mở hội thoại đang xem trước' }).click();
-  } else {
-    await search.press('ArrowDown');
-    await expect(dialog.getByRole('region', { name: 'Nội dung xem trước' })).toContainText(excerpt);
-    await page.screenshot({ path: info.outputPath('search-desktop.png') });
-    await search.press('ArrowDown');
-    await expect(dialog.getByRole('region', { name: 'Nội dung xem trước' })).toContainText('Một cách trả lời khác');
-    await search.press('Enter');
-  }
-  await expect(page).toHaveURL(/\/chat\/B$/);
-  await expect(dialog).toHaveCount(0);
-  expect(payloads).toHaveLength(0);
   await noPageOverflow(page);
 });
 

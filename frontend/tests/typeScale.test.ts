@@ -10,10 +10,10 @@ import { expect, it } from 'vitest';
 
 const SRC = join(process.cwd(), 'src');
 const SCALE = new Set([11, 12, 12.5, 13, 13.5, 14, 14.5, 15, 16, 19, 20, 22, 26, 28, 30, 34]);
-const SHELL = ['app', 'shared', 'features/chat', 'features/settings', 'features/projects', 'features/connectors',
+const SHELL = ['app', 'shared', 'features/chat', 'features/settings', 'features/projects', 'features/connectors', 'features/search',
   'features/diagrams', 'features/documents/documentPanel.css'];
 // Chữ là một phần của hình, không phải chữ để đọc (DESIGN.md §3, "Off the scale on purpose").
-const GRAPHIC = new Set(['.file-ext', '.avatar.big', '.history-dialog-head button', '.sheet-option[aria-pressed="true"]::after']);
+const GRAPHIC = new Set(['.file-ext', '.avatar.big', '.sheet-option[aria-pressed="true"]::after']);
 
 function cssFiles(path: string): string[] {
   if (statSync(path).isFile()) return path.endsWith('.css') ? [path] : [];

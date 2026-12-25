@@ -12,6 +12,8 @@ import { ChatReplyStatus } from '../features/chat/ChatReplyStatus';
 import { useProjects } from '../features/projects/useProjects';
 import ProjectsPage from '../features/projects/ProjectsPage';
 import LibraryPage from '../features/library/LibraryPage';
+import { showMatch } from '../features/search/searchText';
+import type { SearchItem } from '../features/search/searchApi';
 import type { LibraryItem } from '../features/library/libraryApi';
 import { isPage } from '../features/documents/documentApi';
 import { projectActions, renderProjectDialogs, useProjectDialogs, type ProjectActionsContext } from '../features/projects/projectDialogs';
@@ -238,8 +240,10 @@ function AppContent() {
   const followPaused = useRef(false);
   const userScrolled = useRef(false);
   const messagesRef = useRef<HTMLDivElement>(null);
-  /** Thứ cần mở sau khi tới cuộc trò chuyện (từ Thư viện): tin chứa tệp hay ảnh, một tài liệu, hoặc trang trống mới. */
-  const arrival = useRef<{ conversationId: string | null; messageId?: number; document?: Parameters<typeof panelActions.openDocument>[0] | 'new' } | null>(null);
+  /** Thứ cần mở sau khi tới cuộc trò chuyện (từ Thư viện hay ô Tìm kiếm): một tin nhắn (kèm chữ đã tìm), một tài liệu, trang
+   * trống mới, hoặc chữ đặt sẵn vào ô nhắn của cuộc mới. `arrivals` tăng để chạy lại cả khi cuộc đó đang mở sẵn. */
+  const [arrivals, setArrivals] = useState(0);
+  const arrival = useRef<{ conversationId: string | null; messageId?: number; find?: string; draft?: string; document?: Parameters<typeof panelActions.openDocument>[0] | 'new' } | null>(null);
   // Bấm ‹ › dưới câu trả lời (22/11/2026, như ChatGPT và Claude): chỉ câu trả lời đổi tại chỗ. Mỗi bản là một hội thoại
   // riêng chép cùng các tin phía trên, nên tải ngầm bản kia rồi thay tin nhắn, giữ mép trên câu trả lời đứng yên
   // (anchorTop: khoảng cách tới đỉnh khung tin nhắn) thay vì xóa trắng khung, hiện "Đang mở" rồi cuộn tới.
@@ -261,13 +265,16 @@ function AppContent() {
     if (turnRoomRef.current) turnRoomRef.current.style.height = '0px';
   }, []);
   const messageFocusTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const jumpToMessage = useCallback((id: number) => {
+  const jumpToMessage = useCallback((id: number, arriving?: { find?: string }) => {
     if (!Number.isSafeInteger(id) || id <= 0) return;
     const target = messagesRef.current?.querySelector<HTMLElement>(`article[data-message-id="${id}"]`);
     if (!target) return;
     nearBottom.current = false;
     setShowJump(true); closeSources();
-    target.scrollIntoView({ block: 'center', behavior: isReducedMotion() ? 'instant' : 'smooth' });
+    // Vừa tới cuộc trò chuyện thì đứng ngay ở tin đó, không cuộn dài từ đáy lên. Tin dài thì tới đúng chỗ có chữ đã tìm.
+    if (!arriving?.find || !showMatch(target, arriving.find)) {
+      target.scrollIntoView({ block: 'center', behavior: arriving || isReducedMotion() ? 'instant' : 'smooth' });
+    }
     target.tabIndex = -1; target.focus({ preventScroll: true });
     messagesRef.current?.querySelectorAll('.quote-target-highlight').forEach(node => node.classList.remove('quote-target-highlight'));
     target.classList.add('quote-target-highlight');
@@ -584,9 +591,9 @@ function AppContent() {
     if (!pending?.messageId || view !== 'chat' || loadingConversation || pending.conversationId !== conversationId) return;
     if (messages.some(message => message.id === pending.messageId)) {
       arrival.current = null;
-      jumpToMessage(pending.messageId);
+      jumpToMessage(pending.messageId, { find: pending.find });
     }
-  }, [messages, loadingConversation, conversationId, jumpToMessage, view]);
+  }, [messages, loadingConversation, conversationId, jumpToMessage, view, arrivals]);
   // Sau effect của useRightPanel (khai báo trước), nên khung vừa được dọn cho cuộc mới rồi mới mở tài liệu.
   useEffect(() => {
     const pending = arrival.current;
@@ -594,7 +601,19 @@ function AppContent() {
     arrival.current = null;
     if (pending.document === 'new') panelActions.newPage();
     else panelActions.openDocument(pending.document);
-  }, [loadingConversation, conversationId, view, panelActions]);
+  }, [loadingConversation, conversationId, view, panelActions, arrivals]);
+  // "Hỏi Peto …" ở ô Tìm kiếm: chữ vào ô nhắn của cuộc mới chứ không gửi ngay; chữ đang gõ dở ở đó được giữ.
+  useEffect(() => {
+    const pending = arrival.current;
+    if (!pending?.draft || view !== 'chat' || conversationId !== null || routedConversationId) return;
+    arrival.current = null;
+    setDraft(draft.trim() ? `${draft}\n${pending.draft}` : pending.draft);
+    requestAnimationFrame(() => {
+      const box = textareaRef.current;
+      box?.focus({ preventScroll: true });
+      box?.setSelectionRange(box.value.length, box.value.length);
+    });
+  }, [conversationId, routedConversationId, view, arrivals, draft, setDraft]);
 
   useEffect(() => {
     if (deleteTarget) deleteDialogRef.current?.showModal();
@@ -753,14 +772,31 @@ function AppContent() {
   }
 
   /** Mở một mục của Thư viện ở đúng cuộc chứa nó. Khác openConversation: phải đúng bản đó, vì bản khác của cuộc không có tài liệu này. */
-  function openFromLibrary(item: LibraryItem) {
+  function openFromLibrary(item: LibraryItem, find?: string) {
     const id = item.conversation_id;
     if (!id || deleting || abortRef.current) return;
-    if (item.kind === 'chat') return void openConversation(id);
+    if (item.kind === 'chat' && !item.message_id) return void openConversation(id);
     arrival.current = { conversationId: id, ...(item.kind === 'document'
       ? { document: { id: item.id, title: item.title, format: item.format, style: item.style, ...(isPage(item) ? {} : { version: item.version }) } }
-      : { messageId: item.message_id }) };
-    navigate({ pathname: chatRoute(id), search: window.location.search });
+      : { messageId: item.message_id, find: item.kind === 'chat' ? find : undefined }) };
+    setArrivals(value => value + 1);
+    setSidebarOpen(false);
+    if (chatId(window.location.pathname) !== id) navigate({ pathname: chatRoute(id), search: window.location.search });
+    else if (loadFailed) void loadConversation(id);
+  }
+
+  /** Mở một kết quả của ô Tìm kiếm: cuộc trò chuyện ở đúng tin nhắn khớp, còn lại như ở Thư viện, Tạo ảnh và Dự án. */
+  function openFound(item: SearchItem, query: string) {
+    if (item.kind === 'project') { setSidebarOpen(false); navigate(projectRoute(item.id)); }
+    else if (item.kind === 'imagine') { setSidebarOpen(false); setImageVisited(true); navigate(imageRoute(item.id, item.id)); }
+    else openFromLibrary(item, query);
+  }
+
+  function askNewChat(text: string) {
+    if (deleting || abortRef.current) return;
+    newConversation();
+    arrival.current = { conversationId: null, draft: text };
+    setArrivals(value => value + 1);
   }
 
   function createFromLibrary(what: 'chat' | 'page' | 'image') {
@@ -1360,7 +1396,7 @@ function AppContent() {
       {agentCode && <AgentConnectDialog code={agentCode}
         onClose={() => { forgetAgentCode(); setAgentCode(null); }} onUnauthorized={handleUnauthorized} />}
       {renderConversationDialogs({ renameTarget, renameText, setRenameText, metadataBusy, setRenameTarget, changeConversation, searchOpen,
-        auth, setSearchOpen, handleUnauthorized, openConversation, conversationMenu, setConversationMenu, setMoveTarget, setProjectError,
+        auth, setSearchOpen, openFound, startNewChat, askNewChat, handleUnauthorized, conversationMenu, setConversationMenu, setMoveTarget, setProjectError,
         refreshProjects, streaming, deleting, setDeleteTarget, deleteDialogRef, deleteTarget, removeConversation,
         conversationId, exportConversation, shareTarget, setShareTarget },
         renderProjectDialogs(projectContext, projectHandlers, { projectState }))}

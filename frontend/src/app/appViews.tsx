@@ -9,7 +9,8 @@ import LazyBoundary from '../shared/ui/LazyBoundary';
 import { LoadingIndicator } from '../shared/ui/LoadingIndicator';
 import TextEditDialog from '../shared/ui/TextEditDialog';
 import ConversationMenu from './ConversationMenu';
-import HistorySearch from './HistorySearch';
+import SearchDialog from '../features/search/SearchDialog';
+import type { SearchItem } from '../features/search/searchApi';
 import { AdminDashboard, Companion, CompanionSettings, Imagine, ShareDialog } from './lazyViews';
 import { PinIcon } from './navigationIcons';
 import type { AppView } from './preferences';
@@ -47,9 +48,11 @@ export type ConversationDialogsContext = {
   changeConversation: (item: Pick<Conversation, 'id' | 'project_id'>, change: ConversationChange) => Promise<void>;
   searchOpen: boolean;
   setSearchOpen: SetState<boolean>;
+  openFound: (item: SearchItem, query: string) => void;
+  startNewChat: () => void;
+  askNewChat: (text: string) => void;
   auth: AuthState;
   handleUnauthorized: () => void;
-  openConversation: (id: string) => Promise<void>;
   conversationMenu: { item: Conversation; left: number; top: number; fromTitle?: boolean } | null;
   setConversationMenu: SetState<{ item: Conversation; left: number; top: number } | null>;
   setMoveTarget: SetState<Conversation | null>;
@@ -149,13 +152,15 @@ export function renderFeatureViews(ctx: FeatureViewsContext) {
 /** Hộp đổi tên, tìm hội thoại, menu của một hội thoại, các hộp dự án (truyền vào) và hộp xác nhận xóa. */
 export function renderConversationDialogs(ctx: ConversationDialogsContext, projectDialogs: ReactNode) {
   const { renameTarget, renameText, setRenameText, metadataBusy, setRenameTarget, changeConversation, searchOpen,
-    auth, setSearchOpen, handleUnauthorized, openConversation, conversationMenu, setConversationMenu, setMoveTarget,
+    auth, setSearchOpen, openFound, startNewChat, askNewChat, handleUnauthorized, conversationMenu, setConversationMenu, setMoveTarget,
     setProjectError, refreshProjects, streaming, deleting, setDeleteTarget, deleteDialogRef, deleteTarget,
     removeConversation, conversationId, exportConversation, shareTarget, setShareTarget } = ctx;
   const menuOpen = conversationMenu ? isConversation(conversationMenu.item, conversationId) : false;
   return <>
   {renameTarget && <TextEditDialog title="Đổi tên hội thoại" value={renameText} onChange={setRenameText} busy={metadataBusy} onClose={() => setRenameTarget(null)} onSave={() => void changeConversation(renameTarget, {title:renameText})}/>}
-  {searchOpen && <HistorySearch key={`history-search:${auth.user?.id ?? 'anonymous'}`} onClose={() => setSearchOpen(false)} onUnauthorized={handleUnauthorized} onSelect={id => {setSearchOpen(false); void openConversation(id);}}/>}
+  {searchOpen && <SearchDialog key={`search:${auth.user?.id ?? 'anonymous'}`} onClose={() => setSearchOpen(false)} onUnauthorized={handleUnauthorized}
+    onOpen={(item, query) => { setSearchOpen(false); openFound(item, query); }} onNewChat={() => { setSearchOpen(false); startNewChat(); }}
+    onAsk={text => { setSearchOpen(false); askNewChat(text); }} />}
   {shareTarget && <LazyBoundary><Suspense fallback={null}>
     <ShareDialog conversation={shareTarget.item} anchor={shareTarget} onClose={() => setShareTarget(null)} onUnauthorized={handleUnauthorized} />
   </Suspense></LazyBoundary>}

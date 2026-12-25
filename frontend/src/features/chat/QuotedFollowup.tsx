@@ -63,7 +63,7 @@ export function QuoteSelection({ containerRef, disabled, onQuote }: {
     const hide = () => setCandidate(undefined);
     const measure = () => {
       const container = containerRef.current;
-      if (!container || document.querySelector('dialog[open][aria-modal="true"], .settings-dialog[open], .history-dialog[open]')) return hide();
+      if (!container || document.querySelector('dialog[open][aria-modal="true"], .settings-dialog[open], .search-dialog[open]')) return hide();
       const next = selectedQuote(container, window.getSelection());
       if (!next || next.rect.bottom < 0 || next.rect.top > window.innerHeight) return hide();
       setCandidate(next);

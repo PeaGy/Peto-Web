@@ -29,10 +29,25 @@ LATEST_VERSION = """(c.branch_group = '' OR NOT EXISTS (
                     AND (n.updated_at > c.updated_at OR (n.updated_at = c.updated_at AND n.id > c.id))))"""
 
 
+class _Folded(dict):
+    """Bảng cho ``str.translate``, tính dần từng chữ: đọc một lượt nhanh gấp nhiều lần chuẩn hóa cả đoạn (25/12/2026)."""
+
+    def __missing__(self, code: int) -> str:
+        letters = unicodedata.normalize('NFD', chr(code).casefold().replace('đ', 'd'))
+        self[code] = folded = ''.join(letter for letter in letters if unicodedata.category(letter) != 'Mn')
+        return folded
+
+
+_FOLDED = _Folded()
+
+
+def fold(value: str) -> str:
+    """Bỏ dấu và chữ hoa: "Đồ án" thành "do an"."""
+    return value.translate(_FOLDED)
+
+
 async def register_search(db) -> None:
     """Hàm SQL ``search_fold``: bỏ dấu và chữ hoa để tìm "do an" ra "Đồ án"."""
-    def fold(value):
-        return ''.join(c for c in unicodedata.normalize('NFD', value.casefold().replace('đ', 'd')) if unicodedata.category(c) != 'Mn')
     await db.create_function('search_fold', 1, fold, deterministic=True)
 
 

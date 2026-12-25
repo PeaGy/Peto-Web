@@ -1,0 +1,59 @@
+/* Ô Tìm kiếm một cột (25/12/2026). Mở rất thường xuyên nên cố ý không có hiệu ứng mở hay đổi hàng. */
+.search-dialog { top: 11dvh; bottom: auto; width: min(680px, calc(100vw - 32px)); max-width: none; max-height: 78dvh; margin: 0 auto; padding: 0; overflow: hidden;
+  border: 1px solid var(--menu-line); border-radius: 20px; background: var(--menu-bg); color: var(--text); box-shadow: var(--menu-shadow); }
+.search-dialog[open] { display: flex; flex-direction: column; }
+.search-dialog::backdrop { background: rgba(0, 0, 0, 0.45); }
+.search-dialog button { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; touch-action: manipulation; user-select: none; }
+.search-dialog button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+.search-head { display: flex; flex: none; align-items: center; gap: 6px; padding: 14px 14px 8px 22px; }
+.search-head input { flex: 1; min-width: 0; height: 36px; padding: 0; border: 0; outline: 0; background: none; color: inherit; font: inherit; font-size: 16px; }
+.search-head input::placeholder { color: var(--muted); }
+.search-dialog .search-clear { height: 36px; padding: 0 10px; border-radius: 9px; color: var(--muted); font-size: 13.5px; }
+.search-dialog .search-close { display: grid; place-items: center; flex: none; width: 36px; height: 36px; padding: 0; border-radius: 50%; color: var(--muted); }
+
+.search-kinds { display: flex; flex: none; gap: 4px; padding: 0 16px 12px; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--menu-line); }
+.search-kinds::-webkit-scrollbar { display: none; }
+.search-dialog .search-kinds button { flex: none; height: 32px; padding: 0 12px; border-radius: 9px; color: var(--muted); font-size: 14px; }
+.search-dialog .search-kinds button[aria-pressed="true"] { background: var(--menu-hover); color: var(--text); }
+
+.search-list { flex: 1 1 auto; min-height: 0; padding: 10px; overflow-y: auto; overscroll-behavior: contain; }
+.search-label { margin: 0; padding: 6px 12px; color: var(--muted); font-size: 12.5px; line-height: 1.5; }
+.search-row { display: flex; align-items: flex-start; gap: 12px; padding: 9px 12px; border-radius: 11px; font-size: 15px; line-height: 1.5; cursor: pointer; user-select: none; }
+.search-row[aria-selected="true"] { background: var(--menu-hover); }
+.search-row > svg { flex: none; width: 18px; height: 18px; margin-top: 2px; color: var(--muted); }
+.search-thumb { flex: none; width: 34px; height: 34px; margin-top: 4px; overflow: hidden; border-radius: 8px; background: var(--menu-hover); }
+.search-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.search-thumb img[hidden] { display: none; }
+.search-text { flex: 1; min-width: 0; }
+.search-title, .search-snippet { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.search-snippet { color: var(--muted); font-size: 13px; }
+.search-row mark { background: none; color: var(--text); font-weight: 700; }
+.search-row time { flex: none; margin-top: 2px; color: var(--muted); font-size: 12.5px; }
+.search-more { color: var(--muted); }
+.search-note { margin: 0; padding: 14px 12px; color: var(--muted); font-size: 14px; }
+.search-note button { padding: 4px 6px; color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+.search-waiting { padding: 34px 12px 0; }
+.search-waiting span { display: block; height: 12px; margin: 0 0 28.5px; border-radius: 6px; background: var(--menu-hover); }
+
+.search-keys { display: flex; flex: none; gap: 18px; padding: 10px 22px; border-top: 1px solid var(--menu-line); color: var(--muted); font-size: 12.5px; }
+.search-keys kbd { margin-left: 6px; padding: 1px 7px; border: 1px solid var(--menu-line); border-radius: 6px; font: inherit; }
+
+/* Chỗ khớp trong tin nhắn vừa được mở từ ô Tìm kiếm (searchText.ts). */
+::highlight(search-hit) { background-color: rgba(255, 206, 84, 0.42); }
+
+@media (hover: hover) and (pointer: fine) {
+  .search-dialog :is(.search-clear, .search-kinds button):hover { color: var(--text); }
+  .search-dialog .search-close:hover { background: var(--menu-hover); color: var(--text); }
+}
+@media (hover: none), (pointer: coarse) { .search-keys { display: none; } }
+@media (max-width: 720px) {
+  .search-dialog { inset: 0; width: 100%; height: 100dvh; max-height: none; border: 0; border-radius: 0; }
+  .search-head { padding: max(10px, env(safe-area-inset-top)) 6px 6px 18px; }
+  .search-dialog .search-close { width: 44px; height: 44px; }
+  .search-dialog .search-clear { height: 44px; }
+  .search-dialog .search-kinds button { height: 40px; }
+  .search-list { padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+  .search-row { min-height: 48px; padding-block: 12px; }
+  .search-keys { display: none; }
+}

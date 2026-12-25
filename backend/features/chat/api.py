@@ -100,12 +100,6 @@ async def get_conversation_settings(conversation_id: str, owner: str = Depends(c
     return {'persona': settings['persona'], **conversation_actions.public_selection(owner, settings)}
 
 
-@router.get('/api/conversations/{conversation_id}/preview')
-async def conversation_preview(conversation_id: str, owner: str = Depends(current_owner)):
-    from features.chat import preview
-    return await preview.read(owner, conversation_id)
-
-
 @router.get("/api/conversations/{conversation_id}/messages")
 async def get_messages(
     conversation_id: str, owner: str = Depends(current_owner),
