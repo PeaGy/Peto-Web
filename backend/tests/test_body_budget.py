@@ -179,6 +179,79 @@ async def test_a_place_is_taken_before_the_body_is_read(monkeypatch, name):
     assert [answer.status_code for answer in await asyncio.gather(*tasks)] == [499] * 3 and empty(found)
 
 
+class Slow(Request):
+    """Gửi từng đoạn, cách nhau ``gap`` giây, rồi im luôn nếu ``stall``."""
+
+    def __init__(self, owner, *chunks, gap=0.0, stall=False, headers=None):
+        super().__init__(owner, *chunks, headers=headers)
+        self.gap, self.stall = gap, stall
+
+    async def stream(self):
+        for chunk in self.chunks:
+            await asyncio.sleep(self.gap)
+            yield chunk
+        if self.stall:
+            await asyncio.Event().wait()
+
+
+async def test_a_declared_length_takes_no_room_until_the_bytes_arrive(monkeypatch):
+    """Khai lớn mà gửi ít không được chiếm chỗ của tài khoản khác."""
+    found, model = budget(monkeypatch), Model(monkeypatch)
+    slots(monkeypatch)
+    liars = [asyncio.create_task(gateway.create_response(
+        Slow(owner, b"{", stall=True, headers={"content-length": str(60 * KB)}))) for owner in ("a", "b", "c") for _ in range(3)]
+    await until(lambda: found._requests.total() == 9)
+    await asyncio.sleep(.02)
+    assert found._bytes.total() == 9
+    honest = Request("d", body(30 * KB))
+    task = asyncio.create_task(gateway.create_response(honest))
+    await until(lambda: model.running == 1)
+    honest.gone = True
+    assert (await task).status_code == 499
+    # Chắc chắn không còn chỗ thì vẫn từ chối ngay, không đọc byte nào và không giữ gì.
+    late = Request("e", body(), headers={"content-length": str(65 * KB)})
+    assert (await gateway.create_response(late)).status_code == 429 and late.read == 0
+    for item in liars:
+        item.cancel()
+    await asyncio.gather(*liars, return_exceptions=True)
+    assert empty(found)
+
+
+@pytest.mark.parametrize("packed", [False, True], ids=["plain", "gzip"])
+@pytest.mark.parametrize("name", ENDPOINTS)
+async def test_a_body_that_stops_arriving_is_dropped(monkeypatch, name, packed):
+    found, model = budget(monkeypatch), Model(monkeypatch)
+    slots(monkeypatch)
+    monkeypatch.setattr(api, "AGENT_BODY_IDLE_SECONDS", .05)
+    raw = gzip.compress(body(KB))[:-9] if packed else body(KB)[:KB]
+    request = Slow("a", raw, stall=True, headers={"content-encoding": "gzip"} if packed else None)
+    async with asyncio.timeout(2):
+        if name == "step":
+            with pytest.raises(api.HTTPException) as refused:
+                await step(request)
+            status = refused.value.status_code
+        else:
+            status = (await ENDPOINTS[name](request)).status_code
+    assert status == 408 and empty(found) and model.calls == 0
+
+
+async def test_a_slow_body_that_keeps_arriving_is_accepted(monkeypatch):
+    """Tổng thời gian gửi dài gấp nhiều lần giới hạn im lặng vẫn được, miễn là byte còn tới."""
+    budget(monkeypatch)
+    model = Model(monkeypatch)
+    slots(monkeypatch)
+    monkeypatch.setattr(api, "AGENT_BODY_IDLE_SECONDS", .2)
+    raw = body(10 * KB)
+    request = Slow("a", *(raw[at:at + 512] for at in range(0, len(raw), 512)), gap=.03)
+    loop = asyncio.get_running_loop()
+    started = loop.time()
+    task = asyncio.create_task(gateway.create_response(request))
+    await until(lambda: model.running == 1)
+    assert loop.time() - started > .5
+    request.gone = True
+    assert (await task).status_code == 499
+
+
 @pytest.mark.parametrize("name", ENDPOINTS)
 async def test_leaving_while_the_body_is_read_gives_everything_back(monkeypatch, name):
     found, model, gate = budget(monkeypatch), Model(monkeypatch), slots(monkeypatch)

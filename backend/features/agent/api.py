@@ -45,9 +45,9 @@ from shared.time_tools import agent_time_context, resolve_timezone
 from core import usage_events
 from core.body_budget import BodyBudget, Hold
 from core.config import (
-    AGENT_DISABLED_SOURCES, AGENT_MAX_CONCURRENT, AGENT_MAX_QUEUE, AGENT_MAX_REQUEST_BYTES, AGENT_MODEL,
-    AGENT_OWNER_BODY_BYTES, AGENT_OWNER_CONCURRENT, AGENT_OWNER_QUEUE, AGENT_QUEUE_TIMEOUT_SECONDS, AGENT_REASONING,
-    AGENT_SLOW_STEP_SECONDS, AGENT_TOKEN_IDLE_DAYS, AGENT_TOTAL_BODY_BYTES, AGENT_WEB_SEARCH, provider_from_owner,
+    AGENT_BODY_IDLE_SECONDS, AGENT_DISABLED_SOURCES, AGENT_MAX_CONCURRENT, AGENT_MAX_QUEUE, AGENT_MAX_REQUEST_BYTES,
+    AGENT_MODEL, AGENT_OWNER_BODY_BYTES, AGENT_OWNER_CONCURRENT, AGENT_OWNER_QUEUE, AGENT_QUEUE_TIMEOUT_SECONDS,
+    AGENT_REASONING, AGENT_SLOW_STEP_SECONDS, AGENT_TOKEN_IDLE_DAYS, AGENT_TOTAL_BODY_BYTES, AGENT_WEB_SEARCH, provider_from_owner,
 )
 from prompts import agent as agent_prompts  # noqa: F401 - test và module khác lấy qua đây
 from core.rate_limit import AdmissionDenied, FairAdmission
@@ -82,6 +82,7 @@ admission = FairAdmission(max_concurrent=AGENT_MAX_CONCURRENT, per_owner=AGENT_O
 # Bộ nhớ của thân yêu cầu đang đọc, đang chờ và đang chạy, dùng chung cho /step, cổng của ứng dụng và cổng AIRI.
 request_bodies = BodyBudget(per_owner=AGENT_OWNER_BODY_BYTES, total=AGENT_TOTAL_BODY_BYTES,
                             owner_requests=AGENT_OWNER_CONCURRENT + AGENT_OWNER_QUEUE, retry_after=BUSY_RETRY_SECONDS)
+BODY_STALLED = "Peto chờ mãi không nhận được phần còn lại của yêu cầu. Kiểm tra mạng rồi thử lại nhé."
 MEMORY_FULL = "Peto đang giữ nhiều yêu cầu lớn cùng lúc, thử lại sau chút nhé."
 # Dòng giữ kết nối khi dịch vụ AI im (Cloudflare cắt luồng im khoảng 100 giây; xAI im suốt lúc viết lời gọi công cụ).
 STEP_PING_SECONDS = 15.0
@@ -331,6 +332,20 @@ BAD_ENCODING = "Cổng agent chỉ nhận thân yêu cầu không nén hoặc n�
 BAD_GZIP = "Thân yêu cầu nén gzip bị hỏng hoặc bị cắt dở."
 
 
+async def _chunks(request: Request) -> AsyncIterator[bytes]:
+    """Các đoạn thân yêu cầu; lỗi 408 khi AGENT_BODY_IDLE_SECONDS giây liền không nhận thêm byte nào."""
+    stream = request.stream()
+    while True:
+        try:
+            async with asyncio.timeout(AGENT_BODY_IDLE_SECONDS):
+                chunk = await anext(stream, None)
+        except TimeoutError:
+            raise HTTPException(status_code=408, detail=BODY_STALLED) from None
+        if chunk is None:
+            return
+        yield chunk
+
+
 async def _read_body(request: Request, limit: int | None = None, message: str = TOO_LARGE, *,
                      hold: Hold | None = None) -> bytes:
     """Đọc thân yêu cầu, dừng ngay khi quá ``limit`` byte (mặc định trần của /step).
@@ -351,8 +366,8 @@ async def _read_body(request: Request, limit: int | None = None, message: str = 
     body = bytearray()
     if encoding != "gzip":
         if hold and declared.isdigit():
-            hold.reach(int(declared))  # biết trước độ dài thì giữ đủ ngay, khỏi đọc dở rồi mới từ chối
-        async for chunk in request.stream():
+            hold.expect(int(declared))  # không còn chỗ thì từ chối ngay, khỏi đọc dở
+        async for chunk in _chunks(request):
             body.extend(chunk)
             if len(body) > limit:
                 raise too_large
@@ -362,7 +377,7 @@ async def _read_body(request: Request, limit: int | None = None, message: str = 
     inflater = zlib.decompressobj(wbits=16 + zlib.MAX_WBITS)  # chỉ nhận khung gzip
     received = 0
     try:
-        async for chunk in request.stream():
+        async for chunk in _chunks(request):
             if not chunk:  # Starlette kết thúc luồng bằng một đoạn rỗng
                 continue
             received += len(chunk)

@@ -188,6 +188,8 @@ async def _drop(task: asyncio.Task) -> None:
 
 
 def _from_http(err: HTTPException, kind: str = "invalid_request_error") -> GatewayError:
+    if err.status_code == 408:
+        return GatewayError(408, str(err.detail), code="request_timeout", kind="server_error", retry=True)
     return GatewayError(err.status_code, str(err.detail), kind=kind)
 
 

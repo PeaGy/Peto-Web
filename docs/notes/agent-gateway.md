@@ -17,8 +17,12 @@ refused, because the whole body was read first. A gzip body of 20 KB is enough t
   be 32 MB. 128 = 4 slots x 32 MB: with less, a free slot could still be refused.
 - One instance, `request_bodies` in `features/agent/api.py`, is shared by `/responses`, `/search`, `/step` and the AIRI
   gateway. Chat does not use it: attachments are uploaded separately there.
-- **A place is taken before the body is read**, at most 20 per account (its slots plus its queue). A `Content-Length`
-  is counted at once; a gzip body is counted as it grows.
+- **A place is taken before the body is read**, at most 20 per account (its slots plus its queue). Only bytes
+  that arrived are counted. `Content-Length` only refuses early when the body cannot fit now: counting it let four
+  accounts fill the whole ceiling by declaring 32 MB and sending one byte (found in review, same day).
+- **A body that goes silent for 30 s** (`PETO_AGENT_BODY_IDLE_SECONDS`) gets 408 and gives its place back. There is no
+  limit on the total time: 50 KB/s must still be able to send a large step. ph resends a 408 by
+  itself because the code `request_timeout` contains "timeout" (checked with its real error mapping): keep that word.
 - Over the ceiling: 429 `rate_limit_exceeded`, `Retry-After` 4. ph resends it by itself. `/step` answers a plain 429.
 - The place is given back when the model call ends (`Hold.keep_until`), or at once on an error or a disconnect,
   including while the body is still being read (499). `/search` gives it back before it waits: its body is at most 64 KB
