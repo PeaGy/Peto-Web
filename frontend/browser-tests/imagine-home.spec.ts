@@ -168,6 +168,9 @@ test('mẫu cần ảnh: chọn ảnh đã tạo rồi mới gửi được, Esc
   await expect(sheet).toBeVisible();
   await sheet.getByRole('button', { name: 'Quay lại Tạo ảnh' }).click();
   await expect(page).toHaveURL(/\/imagine$/);
+  // Mẫu có ô ảnh tùy chọn đứng trước: câu nhắc gọi đúng tên ô bắt buộc.
+  await page.goto('/imagine?mau=thiep-chuc');
+  await expect(page.getByText('Điền ô “Thiệp vẽ gì” để bắt đầu.')).toBeVisible();
   expect(posts).toHaveLength(0);
 });
 

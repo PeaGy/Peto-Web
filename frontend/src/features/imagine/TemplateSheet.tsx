@@ -39,7 +39,7 @@ export default function TemplateSheet({ template, draft, recent, blocked, blocke
     catch (error) { setProblem(error instanceof Error ? error.message : 'Không đọc được ảnh. Bạn thử chọn lại nhé.'); }
   }
   const whatOptional = template.photo === 'required';
-  const missing = template.photo === 'required' && !draft.photo ? 'Thêm ảnh của bạn để dùng mẫu này.' : !whatOptional && !draft.what.trim() ? 'Điền ô đầu tiên để bắt đầu.' : null;
+  const missing = template.photo === 'required' && !draft.photo ? 'Thêm ảnh của bạn để dùng mẫu này.' : !whatOptional && !draft.what.trim() ? `Điền ô “${template.whatLabel}” để bắt đầu.` : null;
   return <section className="sheet" aria-labelledby={`${id}-title`} onKeyDown={event => {
     if (event.key === 'Escape' && !event.defaultPrevented) { event.preventDefault(); onClose(); }
   }}>
