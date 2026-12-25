@@ -10,7 +10,7 @@ from shared.time_tools import resolve_timezone
 from core.config import MEMORY_GATEWAY_TOKEN, MEMORY_GATEWAY_URL
 from features.accounts.discord_memory import discord_memory
 from core.operational_logging import configure_operational_logging
-from core import usage_events
+from core import shutdown, usage_events
 import logging
 
 logger = logging.getLogger("peto_web")
@@ -47,11 +47,13 @@ async def lifespan(app: FastAPI):
         )
     else:
         logger.info("Trí nhớ từ Discord: tắt (chưa cấu hình).")
+    from features.chat import live
+    from features.imagine.api import shutdown_jobs
+    from features.chat.service import stop_detached_turns
     try:
-        yield
+        async with shutdown.graceful(live.hub.close, stop_detached_turns):
+            yield
     finally:
-        from features.imagine.api import shutdown_jobs
-        from features.chat.service import stop_detached_turns
         await shutdown_jobs()
         # Lượt chat chạy nền: dừng để chúng lưu phần đã viết (lượt bị ngắt) trước khi đóng database.
         await stop_detached_turns()

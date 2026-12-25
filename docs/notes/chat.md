@@ -269,9 +269,9 @@ the tab showed "Câu trả lời chưa hoàn tất". Now `service.chat` starts t
 plus the after-reply work: title, summary, memory) as an `asyncio` task kept in `_detached_turns`; the response body
 (`deliver`) only reads its chunks from a queue, and when the browser goes away it stops queueing for it. The response
 still ends when the answer ends and then joins the task through `BackgroundTask(_join_detached)` with
-`asyncio.shield`, so the request never cancels the turn. Only Stop (`POST /api/chat/stop`, the turn's CancelScope),
-the turn timeout and a server shutdown (`stop_detached_turns()` in the lifespan, which lets each turn persist what it
-has as `interrupted`) end a turn early. Tests stop leftover turns after each test (`conftest.detached_chat_turns`).
+`asyncio.wait`, so the request never cancels the turn. Only Stop (`POST /api/chat/stop`, the turn's CancelScope),
+the turn timeout and a server shutdown (`stop_detached_turns()`, which lets each turn persist what it has as
+`interrupted`; a turn gets 4 seconds to finish first, see "Stopping the server" in `admin-ops.md`) end a turn early. Tests stop leftover turns after each test (`conftest.detached_chat_turns`).
 On the client, an interrupted stream whose question the server accepted removes its `request_id` from `ownRequests`
 and calls `useLiveChat.resync()`, which reconnects `/api/chat/live` so the hub replays the running turn from `meta`
 and the text keeps streaming; `useReplyRecovery` treats a `running` turn as "continuing" ("Kết nối vừa bị ngắt nhưng

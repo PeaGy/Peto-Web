@@ -990,17 +990,20 @@ _detached_turns: set[asyncio.Task] = set()
 async def wait_detached_turns() -> None:
     """Đợi mọi lượt chạy nền xong (test)."""
     while _detached_turns:
-        await asyncio.gather(*list(_detached_turns), return_exceptions=True)
+        await asyncio.wait(list(_detached_turns))
 
 
 async def _join_detached(task: asyncio.Task) -> None:
-    await asyncio.shield(task)
+    """Đợi lượt xong mà không kéo nó theo khi request bị hủy, và không lỗi theo khi lượt bị hủy (máy chủ tắt)."""
+    await asyncio.wait({task})
 
 
 async def stop_detached_turns() -> None:
-    """Tắt máy chủ: hủy các lượt còn chạy; mỗi lượt tự lưu phần đã viết trong lúc đóng (_persist được che chắn)."""
+    """Tắt máy chủ: hủy các lượt còn chạy; mỗi lượt tự lưu phần đã viết trong lúc đóng. Gọi hai lần vẫn an toàn: hủy lại một
+    lượt đang lưu sẽ cắt ngang việc lưu (che chắn của anyio không chặn được ``task.cancel()``)."""
     for task in list(_detached_turns):
-        task.cancel()
+        if not task.cancelling():
+            task.cancel()
     await wait_detached_turns()
 
 
@@ -1095,7 +1098,7 @@ async def chat(request: ChatRequest, owner: str = Depends(current_owner), http_r
         # Tab Trò chuyện: run_turn phát lượt này cho các tab khác của cùng tài khoản (features/chat/live.py).
         deliver(),
         # Như BackgroundTask trước đây: trình duyệt nhận hết chữ trước, rồi request mới kết thúc sau việc chạy nền
-        # (đặt tiêu đề, tóm tắt). shield: request bị hủy không được kéo lượt theo.
+        # (đặt tiêu đề, tóm tắt). Request bị hủy không được kéo lượt theo.
         background=BackgroundTask(_join_detached, task),
         media_type="text/event-stream",
         headers={
