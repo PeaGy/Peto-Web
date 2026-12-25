@@ -1,6 +1,10 @@
-/** Tìm chữ như máy chủ (storage/search.py): đúng cả cụm, không thì đủ từng từ ở đầu một từ; không phân biệt dấu và chữ hoa. */
+/**
+ * Tìm chữ theo đúng luật của máy chủ (`Query` trong storage/search.py): đúng cả cụm, không thì đủ mọi từ đứng gần nhau; không
+ * phân biệt dấu và chữ hoa. Từ rời phải khớp trọn từ, riêng từ cuối từ ba chữ cái được gõ chưa hết.
+ */
 export type Span = [start: number, end: number];
 
+const NEAR = 80;
 const known = new Map<string, string>();
 function foldLetter(letter: string) {
   let folded = known.get(letter);
@@ -28,19 +32,35 @@ export function findSpans(text: string, query: string): Span[] {
     at += letter.length;
   }
   starts.push(text.length);
-  const span = (from: number, length: number): Span => [starts[from], starts[from + length]];
-  const all = (wanted: string, wordStart: boolean) => {
+  // Vị trí tính trên `line`; đổi sang chữ gốc ở bước cuối.
+  const all = (wanted: string, whole: boolean, unfinished = false) => {
     const spans: Span[] = [];
     for (let from = line.indexOf(wanted); from >= 0; from = line.indexOf(wanted, from + wanted.length)) {
-      if (!wordStart || !inWord(line[from - 1])) spans.push(span(from, wanted.length));
+      const end = from + wanted.length;
+      if (!whole || !inWord(line[from - 1]) && (unfinished || !inWord(line[end]))) spans.push([from, end]);
     }
     return spans;
   };
-  const exact = all(phrase, false);
-  const words = phrase.split(' ');
-  if (exact.length || words.length === 1) return exact;
-  const found = words.flatMap(word => all(word, true)).sort((a, b) => a[0] - b[0] || b[1] - a[1]);
-  return found.filter((item, index) => !found.slice(0, index).some(before => before[1] > item[0]));
+  const original = (spans: Span[]) => spans.map(([from, end]): Span => [starts[from], starts[end]]);
+  const whole = all(phrase, true);
+  if (whole.length) return original(whole);
+  const partial = all(phrase, false);
+  const typed = phrase.split(' '), words = [...new Set(typed)];
+  if (partial.length || words.length === 1) return original(partial);
+  const hits = words.flatMap((word, index) => all(word, true, word === typed.at(-1) && word.length >= 3).map(([from, end]) => ({ from, end, index })))
+    .sort((a, b) => a.from - b.from || b.end - a.end);
+  const kept = new Set<number>();
+  hits.forEach((first, start) => {
+    const seen = new Set<number>();
+    for (let index = start; index < hits.length && hits[index].end - first.from <= NEAR; index++) {
+      seen.add(hits[index].index);
+      if (seen.size < words.length) continue;
+      for (let inside = start; inside <= index; inside++) kept.add(inside);
+      break;
+    }
+  });
+  const found = hits.filter((_, index) => kept.has(index)).map(({ from, end }): Span => [from, end]);
+  return original(found.filter((item, index) => !found.slice(0, index).some(before => before[1] > item[0])));
 }
 
 /** Chia chữ thành các mảnh để tô đậm chỗ khớp. */
