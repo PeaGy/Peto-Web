@@ -473,7 +473,9 @@ summary ticker, and a phase bar sized by time spent.
   - **Nothing to show** (think or wait steps without text): no block at all.
   - **The header never carries a thought**, so it is always short. A thought names a row only up to 50 characters
     (`SHORT_THOUGHT`: 37% of the thoughts in 862 real turns); the newest short one wins, else "Đang/Đã suy nghĩ". Opening the
-    row shows all of them. `thoughts` splits the text per provider: Claude's titles are lines already, GPT sends `**heading**`
+    row lists all of them, one line each and folded (owner, 2026-12-25, "Gộp từng ý"): a click on a thought shows its own
+    explanation (`Idea` in `WorkRows.tsx`), new ones arrive folded, opened ones stay open, and a thought without an
+    explanation is plain text. A single thought shows its explanation at once. `thoughts` splits the text per provider: Claude's titles are lines already, GPT sends `**heading**`
     plus a paragraph, Grok sends paragraphs whose first sentence says what it is doing.
   - **Rows:** icon, action in muted text, object in `--text`, extras in muted text (they wrap below on narrow screens), then
     a chevron when there is something to open. Rows start closed. `rowText` splits the server's label, so old replies get the
@@ -711,6 +713,12 @@ with `--rates`, USD) ceiling before running, and adds per-model time-to-first-te
 `backend/evals/README.md`, "Bộ `chat-core`".
 
 # Dated log (newest first)
+
+## Each thought folds on its own (2026-12-25, branch `fold-thoughts`)
+
+The owner opened a thinking row of a Grok turn at effort Cao and got a wall of text: every explanation was shown under its
+thought. They picked "Gộp từng ý" from a clickable mock-up. Frontend only, so old replies fold too. Tests:
+`WorkTimeline.test.tsx`, browser spec `work-block`. No real model was called.
 
 ## Two fixes from the first real turns of the new block (2026-12-24, branch `work-time-and-flicker`)
 

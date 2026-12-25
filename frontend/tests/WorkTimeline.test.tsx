@@ -34,7 +34,11 @@ it('đã xong: thu lại, mở ra thấy từng bước với thời gian, tóm 
   expect(screen.queryByText('Reading the rules sheet')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Planning the grade sheet 1 phút 9 giây' }));
   expect(screen.getByText('Reading the rules sheet')).toBeTruthy();
+  // Mỗi ý gộp sẵn, bấm mới thấy đoạn giải thích của riêng ý đó.
+  expect(screen.queryByText('Quy_dinh lists L1–L9.')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Reading the rules sheet' }));
   expect(screen.getByText('Quy_dinh lists L1–L9.')).toBeTruthy();
+  expect(screen.queryByText('E10:F10 is merged over a score.')).toBeNull();
   // Bước lâu có thời gian riêng, bước ngắn thì không.
   expect(screen.getByText('21 giây')).toBeTruthy();
   expect(screen.queryByText('2 giây')).toBeNull();
@@ -90,7 +94,18 @@ it('mới nghĩ: một hàng mang ý ngắn mới nhất đã viết trọn câu
   expect(screen.queryByText(/Đang phân tích/)).toBeNull();
   fireEvent.click(row);
   expect(screen.getByText('Đang phân tích tệp Excel để xác định lỗi.')).toBeTruthy();
+  expect(screen.queryByText('Sẽ sửa và trả lại tệp.')).toBeNull();
+  const idea = screen.getByRole('button', { name: 'Đang phân tích tệp Excel để xác định lỗi.' });
+  expect(idea.getAttribute('aria-expanded')).toBe('false');
+  fireEvent.click(idea);
   expect(screen.getByText('Sẽ sửa và trả lại tệp.')).toBeTruthy();
+  // Ý không có đoạn giải thích thì không bấm được.
+  expect(screen.getByText('Đang kiểm tra từng dòng nhân viên.').closest('button')).toBeNull();
+  // Ý mới đến thì gộp sẵn, ý đang mở vẫn mở.
+  rerender(<WorkTimeline work={{ ms: 0, steps: [{ ...live, summary: summary + 'ân viên. Mã cũ bị trùng.' }] }} live startedAt={startedAt} answering={false} />);
+  expect(screen.getByText('Sẽ sửa và trả lại tệp.')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Đã quyết định sửa mã nhân viên.' }).getAttribute('aria-expanded')).toBe('false');
+  expect(screen.queryByText('Mã cũ bị trùng.')).toBeNull();
   const done = { ...live, state: 'done' as const, label: 'Đã suy nghĩ', end: 9000, summary: summary + 'ân viên.' };
   // Bắt đầu viết câu trả lời: gập lại ngay, không đợi xong lượt.
   rerender(<WorkTimeline work={{ ms: 0, steps: [done] }} live startedAt={startedAt} answering />);
