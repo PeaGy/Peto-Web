@@ -27,6 +27,7 @@ ExecStart=/home/ubuntu/peto-web/.venv/bin/python -m uvicorn main:app \
 Restart=on-failure
 RestartSec=5
 KillSignal=SIGINT
+# Ứng dụng tự tắt trong khoảng 8 giây (backend/core/shutdown.py); quá 20 giây là có lỗi và systemd mới giết.
 TimeoutStopSec=20
 
 # Cấu hình đọc từ /home/ubuntu/peto-web/.env (config.py tự nạp).

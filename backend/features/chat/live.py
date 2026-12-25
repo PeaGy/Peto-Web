@@ -43,6 +43,13 @@ class _Subscriber:
     queue: asyncio.Queue = field(default_factory=lambda: asyncio.Queue(MAX_QUEUE))
     closed: bool = False
 
+    def close(self) -> None:
+        self.closed = True
+        try:
+            self.queue.put_nowait(None)  # Đánh thức luồng đang đợi; hàng đầy thì nó không đợi.
+        except asyncio.QueueFull:
+            pass
+
 
 def frame(payload: dict) -> str:
     return f"data: {json.dumps(payload, ensure_ascii=False)}\n\n"
@@ -52,6 +59,13 @@ class Hub:
     def __init__(self):
         self.subscribers: dict[str, set[_Subscriber]] = {}
         self.turns: dict[str, dict[str, _Turn]] = {}
+
+    def close(self) -> None:
+        """Máy chủ sắp tắt (core/shutdown.py): mọi luồng đang mở kết thúc ngay, nếu không uvicorn chờ chúng mãi. Tab tự kết
+        nối lại và nhận lại lượt đang chạy, hoặc đọc bản đã lưu."""
+        for current in self.subscribers.values():
+            for subscriber in current:
+                subscriber.close()
 
     def subscribe(self, owner: str) -> tuple[_Subscriber, list[str]] | None:
         """Đăng ký một tab; trả về kèm các sự kiện của những lượt đang chạy để phát lại. None khi tài khoản đã quá
@@ -178,6 +192,8 @@ async def stream(owner: str) -> AsyncIterator[str]:
                 # Giữ kết nối qua Cloudflare (ngắt sau 100 giây im lặng) và cho trình duyệt biết máy chủ còn đó.
                 yield ': ping\n\n'
                 continue
+            if data is None:
+                break
             yield data
     finally:
         hub.unsubscribe(owner, subscriber)

@@ -209,6 +209,25 @@ user who points AIRI at another provider from the browser shows up as `connect-s
 log `page=/companion`. The AIRI gateway's turns appear on `/admin` under surface `airi` (`companion.md`, "AIRI
 Companion: `/companion/` serving and gateway").
 
+### Stopping the server (`core/shutdown.py`, since 2026-12-25)
+
+uvicorn waits for every open request before it runs the lifespan's cleanup, and an open Peto tab holds
+`GET /api/chat/live`, a stream that never ends by itself. `shutdown.graceful()` wraps the lifespan's `yield`:
+- **At once** (`on_stop`): the live streams close (`live.hub.close`); tabs reconnect by themselves. uvicorn already closes
+  the Companion WebSocket (code 1012).
+- **After `FINISH_SECONDS` (4)** (`on_deadline`): `stop_detached_turns()` cancels the chat turns still running. Each saves
+  what it has as `interrupted` and ends its own stream. A turn that finishes earlier is saved as complete.
+- **After `GRACE_SECONDS` (5)**: uvicorn cancels what is left (Peto Agent steps, Companion replies) and logs a
+  `CancelledError` traceback for each. They get up to `CLEANUP_SECONDS` (3) to write their usage before the ledger closes.
+- **Order matters:** never call `task.cancel()` twice on a turn. The second one breaks into the save, because an anyio
+  shield does not stop asyncio's own `cancel()`; `stop_detached_turns()` therefore skips turns already being cancelled.
+- The limit is set on uvicorn's config from inside the app (`running_server()` finds the server through its SIGINT
+  handler), so a normal deploy is enough: nobody copies `deploy/peto-web.service` again. Keep the sum well under
+  `TimeoutStopSec=20`.
+- A new endless stream or long poll must close itself in `on_stop`, or each restart waits the full 5 seconds.
+- `tests/test_shutdown.py` runs a real uvicorn on a temporary port, so a uvicorn update that changes these internals fails
+  there.
+
 ### One main domain (`core/canonical_host.py`)
 
 Peto answers on `peto.peagy.com` and the older `peto.pearto.shop`. The session cookie belongs to one domain, so signing
@@ -266,6 +285,22 @@ default to `chat`. `conversations.persona` (`assistant` or `roleplay`) was added
 created (old databases keep it, unused).
 
 # Dated log (newest first)
+
+## The server stops without being killed (2026-12-25, branch `graceful-shutdown`)
+
+The Companion session read the VPS log: 23 of 41 restarts in a week waited the full 20 seconds and ended in SIGKILL, with
+the site down for about 21 seconds. See "Stopping the server". Measured with the VPS's own command, the mock provider and a
+temporary database, the process capped at 22 seconds as systemd would:
+
+| Open at the time | Before | After |
+| --- | --- | --- |
+| nothing | 0.2 s | 0.3 s |
+| Companion WebSocket | 0.2 s | 0.3 s |
+| one Peto tab | killed at 22 s | 0.3 s |
+| a chat turn that never ends | killed, turn left `running`, no usage event | 4.4 s, `interrupted`, event written |
+
+The WebSocket was suspected first and was never the cause. Not tried yet: a real restart on the VPS (Linux, uvloop). The
+restart that brings this version in still stops the old one, so it takes 20 seconds one last time.
 
 ## Mail when the Grok pool cannot be read (2026-12-11, branch `grok-pool-alert`, built on `usage-drop-global`)
 
