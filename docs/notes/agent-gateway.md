@@ -31,7 +31,7 @@ this closes a way around the limits rather than recovering money.
 - `response.incomplete` and `response.failed` in Chat now keep the token count the provider reports.
 - Companion cannot tell a user's Stop from a closed tab or a shutdown: all three are charged, as in Agent.
 
-## Memory ceiling for request bodies (2026-12-25, branch `agent-body-budget`, not deployed)
+## Memory ceiling for request bodies (2026-12-25, deployed the same day as `42d9de2`)
 
 A second review by the other session pointed out that waiting requests cost memory. Measured on a local gateway with a
 fake model: 20 requests of 20 MB held about 800 MB, twice their size, and 60 peaked at 1.1 GB although 40 of them were
@@ -80,7 +80,7 @@ that several ways of using Agent were never charged. None of the 1,058 steps in 
 - **Leaving frees the slot.** Until headers are sent Starlette does not watch the connection, so `_until` polls it. Before,
   a stop before the first text held the slot 14 s more, and an abandoned search ran to its end. `_until` looks at the
   result once more before it raises TimeoutError: an event that landed during the last `is_disconnected()` was lost, and
-  when it was the final one the stream pinged forever (fixed on `agent-body-budget`).
+  when it was the final one the stream pinged forever.
 - **The usage limit is checked again** when a call had to wait for its slot.
 - **Broken calls.** Tokens the provider still reports (output limit reached) are recorded as usual, `complete = 0`.
   Otherwise a call that had answered, or was stopped by the user, goes into `usage_ledger` by estimate
