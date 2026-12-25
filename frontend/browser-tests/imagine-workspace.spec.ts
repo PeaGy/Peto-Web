@@ -694,7 +694,7 @@ test('desktop: cắt lưu PNG, áp dụng nét vẽ và phong cách gọi AI t�
   expect(posts[1]).toMatchObject({ n: 1, background: true, source_image_id: 'result-1', edit_parent_image_id: 'result-1', prompt: 'Đổi thành tranh màu nước' });
   await expect(viewer.getByRole('button', { name: 'Phiên bản 3', exact: true })).toBeVisible();
   await viewer.getByRole('button', { name: 'Quay lại', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Xem ảnh 1: Ngôi nhà giữa núi xanh', exact: true }).locator('img')).toHaveAttribute('src', '/api/imagine/images/portrait');
+  await expect(page.getByRole('button', { name: 'Xem ảnh 1: Ngôi nhà giữa núi xanh', exact: true }).locator('img')).toHaveAttribute('src', '/api/library/thumbs/imagine/portrait');
 });
 
 test('desktop: Apply mờ ảnh và chạy đốm từ lúc gửi, lỗi giữ nháp và chờ thật không giật ảnh', async ({ page }, testInfo) => {
@@ -924,6 +924,8 @@ test('desktop giữ sidebar thật và bố cục Grok khi mở hoặc thu gọn
   const sidebar = page.locator('.sidebar');
   const picture = viewer.locator('.workspace-picture img');
   await expect(viewer.getByLabel('Kích thước ảnh thực tế')).toHaveText('960 × 960');
+  // Dòng này chiếm chỗ dưới ảnh; đợi nó đi rồi mới đo.
+  await expect(viewer.getByText('Đang tải lịch sử…')).toHaveCount(0);
   async function checkLayout() {
     const nav = (await sidebar.boundingBox())!, view = (await viewer.boundingBox())!;
     const main = (await viewer.locator('.workspace-main').boundingBox())!;
