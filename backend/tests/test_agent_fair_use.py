@@ -143,7 +143,9 @@ async def test_stopping_before_any_text_frees_the_slot(anon_client, client, monk
         found._running["google:khac"] = 1
     request = Gone(BODY, token)
     task = asyncio.create_task(gateway.create_response(request))
-    await asyncio.sleep(.1)
+    async with asyncio.timeout(5):
+        while not (found._line if queued else model.calls):
+            await asyncio.sleep(.01)
     assert model.calls == (0 if queued else 1)
     request.gone = True
     response = await asyncio.wait_for(task, 1)

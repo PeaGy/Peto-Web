@@ -30,6 +30,7 @@ from dataclasses import dataclass, replace
 import anyio
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse, Response, StreamingResponse
+from starlette.requests import ClientDisconnect
 
 import storage as db
 from ai import models as ai_models
@@ -37,6 +38,7 @@ from ai.agent import AgentEvent, agent_step
 from ai.web_lookup import web_lookup
 from ai.base import ProviderError
 from core import usage_events
+from core.body_budget import Hold
 from core.config import (
     AGENT_MODEL, AGENT_QUEUE_TIMEOUT_SECONDS, AGENT_REASONING, AGENT_SEARCH_CONCURRENT, AGENT_WEB_SEARCH,
 )
@@ -45,7 +47,8 @@ from features.usage import limits as usage_limits
 from features.agent import budget, gateway_images, partial_usage, usage_notice
 from features.agent.step_limits import StepLimits
 from features.agent.api import (
-    BUSY_RETRY_SECONDS, _check_image, _count_images, _read_body, _today, admission, device_auth,
+    BUSY_RETRY_SECONDS, MEMORY_FULL, _check_image, _count_images, _read_body, _today, admission, device_auth,
+    request_bodies,
 )
 
 logger = logging.getLogger("peto_web.agent")
@@ -132,8 +135,9 @@ async def _usage_guard(owner: str, *, xai: bool = True) -> usage_limits.Near | N
 
 def _busy(denied: AdmissionDenied) -> GatewayError:
     """Chưa có suất chạy. Cổng chỉ gửi lỗi này trước khi mở stream, nên ứng dụng luôn thấy đúng mã HTTP và tự gửi lại."""
-    if denied.reason == "queue_full":
-        return GatewayError(429, "Peto Agent đang chạy nhiều việc cùng lúc, thử lại sau chút nhé.",
+    if denied.reason in {"queue_full", "memory_full"}:
+        return GatewayError(429, MEMORY_FULL if denied.reason == "memory_full" else
+                            "Peto Agent đang chạy nhiều việc cùng lúc, thử lại sau chút nhé.",
                             code="rate_limit_exceeded", kind="rate_limit_error", retry=True,
                             retry_after=denied.retry_after or None)
     return GatewayError(503, "Đợi lâu quá nên Peto bỏ lần gọi này. Thử lại nhé.", code="server_error",
@@ -157,6 +161,21 @@ async def _until(request: Request, work: asyncio.Future, seconds: float | None =
             raise _Gone
         if deadline is not None and loop.time() >= deadline:
             raise TimeoutError
+
+
+async def _held(request: Request, answer) -> Response:
+    """Chạy ``answer(request, owner, hold)`` khi đã giữ chỗ bộ nhớ cho thân yêu cầu; trả chỗ khi gặp lỗi hoặc
+    ứng dụng ngắt kết nối. Có lần gọi model thì ``answer`` giao chỗ cho nó giữ tới lúc xong."""
+    try:
+        owner = (await _device(request))["owner"]
+        with request_bodies.hold(owner) as hold:
+            return await answer(request, owner, hold)
+    except GatewayError as err:
+        return _error_response(err)
+    except AdmissionDenied as denied:
+        return _error_response(_busy(denied))
+    except ClientDisconnect:
+        return Response(status_code=499)
 
 
 async def _drop(task: asyncio.Task) -> None:
@@ -567,17 +586,21 @@ def _parse_search(raw: bytes) -> tuple[str, int, str | None]:
 
 @router.post("/search")
 async def search(request: Request):
+    return await _held(request, _search)
+
+
+async def _search(request: Request, owner: str, hold: Hold) -> Response:
     try:
-        device = await _device(request)
         try:
-            raw = await _read_body(request, MAX_SEARCH_BODY, "Yêu cầu tìm kiếm quá lớn.")
+            raw = await _read_body(request, MAX_SEARCH_BODY, "Yêu cầu tìm kiếm quá lớn.", hold=hold)
         except HTTPException as err:
             raise _from_http(err) from None
         query, count, question = _parse_search(raw)
         if not AGENT_WEB_SEARCH:
             raise GatewayError(503, "Máy chủ Peto đang tắt tra web.", code="search_disabled", kind="server_error",
                                retry=False)
-        owner = device["owner"]
+        # Lượt tìm tối đa 64 KB và có hàng chờ riêng: trả chỗ ngay, để 10 lượt tìm không lấn chỗ của các bước.
+        hold.release()
         await _usage_guard(owner)
         model = ai_models.MODELS["peto"]
         day = _today()
@@ -656,14 +679,16 @@ async def list_models(request: Request):
 
 @router.post("/responses")
 async def create_response(request: Request):
+    return await _held(request, _respond)
+
+
+async def _respond(request: Request, owner: str, hold: Hold) -> Response:
     try:
-        device = await _device(request)
         try:
-            raw = await _read_body(request, MAX_REQUEST_BYTES, TOO_LARGE)
+            # Không giữ bản thô: nó to bằng cả yêu cầu và sẽ nằm trong bộ nhớ suốt lúc chờ.
+            parsed = _parse(await _read_body(request, MAX_REQUEST_BYTES, TOO_LARGE, hold=hold))
         except HTTPException as err:
             raise _from_http(err) from None
-        parsed = _parse(raw)
-        owner = device["owner"]
         try:
             model = ai_models.resolve(owner, parsed.model, "agent")
         except ai_models.ModelUnavailable as err:
@@ -678,8 +703,8 @@ async def create_response(request: Request):
         return _error_response(err)
 
     queue: asyncio.Queue = asyncio.Queue()
-    task = asyncio.create_task(_pump(queue, owner=owner, day=day, model=model, effort=effort,
-                                     parsed=parsed))
+    task = asyncio.create_task(_pump(queue, owner=owner, day=day, model=model, effort=effort, parsed=parsed))
+    hold.keep_until(task)
     try:
         first = await _first(request, queue)
     except _Gone:

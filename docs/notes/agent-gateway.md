@@ -6,7 +6,27 @@ Moved out of `CLAUDE.md` on 2026-11-12 (G0.2). Write new notes for this area her
 
 # Dated log (newest first)
 
-## Fair slots per account, and broken calls are charged (2026-12-25, not deployed)
+## Memory ceiling for request bodies (2026-12-25, branch `agent-body-budget`, not deployed)
+
+A second review by the other session pointed out that waiting requests cost memory. Measured on a local gateway with a
+fake model: 20 requests of 20 MB held about 800 MB, twice their size, and 60 peaked at 1.1 GB although 40 of them were
+refused, because the whole body was read first. A gzip body of 20 KB is enough to make 20 MB. The VPS has no swap.
+
+- `core/body_budget.BodyBudget` counts decompressed body bytes of every request being read, waiting or running:
+  128 MB per account (`PETO_AGENT_OWNER_BODY_MB`), 512 MB in total (`PETO_AGENT_TOTAL_BODY_MB`). One request may still
+  be 32 MB. 128 = 4 slots x 32 MB: with less, a free slot could still be refused.
+- One instance, `request_bodies` in `features/agent/api.py`, is shared by `/responses`, `/search`, `/step` and the AIRI
+  gateway. Chat does not use it: attachments are uploaded separately there.
+- **A place is taken before the body is read**, at most 20 per account (its slots plus its queue). A `Content-Length`
+  is counted at once; a gzip body is counted as it grows.
+- Over the ceiling: 429 `rate_limit_exceeded`, `Retry-After` 4. ph resends it by itself. `/step` answers a plain 429.
+- The place is given back when the model call ends (`Hold.keep_until`), or at once on an error or a disconnect,
+  including while the body is still being read (499). `/search` gives it back before it waits: its body is at most 64 KB
+  and ten searches of one step must not take the places of the steps.
+- The count is body bytes, not real memory. Parsing doubles it, and building the provider request adds a copy that was
+  not measured.
+
+## Fair slots per account, and broken calls are charged (2026-12-25, deployed the same day)
 
 A review by another session, checked here, found that one account sending 10 calls made every other account get 429, and
 that several ways of using Agent were never charged. None of the 1,058 steps in the server log had hit the queue limit.

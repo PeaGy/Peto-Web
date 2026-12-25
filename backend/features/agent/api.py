@@ -26,8 +26,9 @@ from zoneinfo import ZoneInfo
 
 import anyio
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import StreamingResponse
+from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel, Field
+from starlette.requests import ClientDisconnect
 
 from ai import models as ai_models
 from features.accounts import auth
@@ -42,10 +43,11 @@ from shared.attachments import sniff_image_mime
 from ai.base import ProviderError
 from shared.time_tools import agent_time_context, resolve_timezone
 from core import usage_events
+from core.body_budget import BodyBudget, Hold
 from core.config import (
     AGENT_DISABLED_SOURCES, AGENT_MAX_CONCURRENT, AGENT_MAX_QUEUE, AGENT_MAX_REQUEST_BYTES, AGENT_MODEL,
-    AGENT_OWNER_CONCURRENT, AGENT_OWNER_QUEUE, AGENT_QUEUE_TIMEOUT_SECONDS, AGENT_REASONING, AGENT_SLOW_STEP_SECONDS,
-    AGENT_TOKEN_IDLE_DAYS, AGENT_WEB_SEARCH, provider_from_owner,
+    AGENT_OWNER_BODY_BYTES, AGENT_OWNER_CONCURRENT, AGENT_OWNER_QUEUE, AGENT_QUEUE_TIMEOUT_SECONDS, AGENT_REASONING,
+    AGENT_SLOW_STEP_SECONDS, AGENT_TOKEN_IDLE_DAYS, AGENT_TOTAL_BODY_BYTES, AGENT_WEB_SEARCH, provider_from_owner,
 )
 from prompts import agent as agent_prompts  # noqa: F401 - test và module khác lấy qua đây
 from core.rate_limit import AdmissionDenied, FairAdmission
@@ -77,6 +79,10 @@ BUSY_RETRY_SECONDS = 4.0
 admission = FairAdmission(max_concurrent=AGENT_MAX_CONCURRENT, per_owner=AGENT_OWNER_CONCURRENT,
                           max_queue=AGENT_MAX_QUEUE, owner_queue=AGENT_OWNER_QUEUE,
                           queue_timeout=AGENT_QUEUE_TIMEOUT_SECONDS, retry_after=BUSY_RETRY_SECONDS)
+# Bộ nhớ của thân yêu cầu đang đọc, đang chờ và đang chạy, dùng chung cho /step, cổng của ứng dụng và cổng AIRI.
+request_bodies = BodyBudget(per_owner=AGENT_OWNER_BODY_BYTES, total=AGENT_TOTAL_BODY_BYTES,
+                            owner_requests=AGENT_OWNER_CONCURRENT + AGENT_OWNER_QUEUE, retry_after=BUSY_RETRY_SECONDS)
+MEMORY_FULL = "Peto đang giữ nhiều yêu cầu lớn cùng lúc, thử lại sau chút nhé."
 # Dòng giữ kết nối khi dịch vụ AI im (Cloudflare cắt luồng im khoảng 100 giây; xAI im suốt lúc viết lời gọi công cụ).
 STEP_PING_SECONDS = 15.0
 # device_code -> {user_code, name, expires_at, status: pending|approved|denied, owner}
@@ -325,11 +331,14 @@ BAD_ENCODING = "Cổng agent chỉ nhận thân yêu cầu không nén hoặc n�
 BAD_GZIP = "Thân yêu cầu nén gzip bị hỏng hoặc bị cắt dở."
 
 
-async def _read_body(request: Request, limit: int | None = None, message: str = TOO_LARGE) -> bytes:
+async def _read_body(request: Request, limit: int | None = None, message: str = TOO_LARGE, *,
+                     hold: Hold | None = None) -> bytes:
     """Đọc thân yêu cầu, dừng ngay khi quá ``limit`` byte (mặc định trần của /step).
 
     Peto Harness nén gzip các bước lớn để đường gửi lên ngắn hơn. Trần áp cho cả phần nén lẫn phần đã giải nén, nên một
     thân nén nhỏ nhưng nở to ("bom nén") cũng bị từ chối trước khi chiếm bộ nhớ.
+
+    ``hold``: chỗ trong trần bộ nhớ chung; cộng dần số byte đã đọc, AdmissionDenied khi vượt trần.
     """
     limit = AGENT_MAX_REQUEST_BYTES if limit is None else limit
     too_large = HTTPException(status_code=413, detail=message)
@@ -341,10 +350,14 @@ async def _read_body(request: Request, limit: int | None = None, message: str = 
         raise too_large
     body = bytearray()
     if encoding != "gzip":
+        if hold and declared.isdigit():
+            hold.reach(int(declared))  # biết trước độ dài thì giữ đủ ngay, khỏi đọc dở rồi mới từ chối
         async for chunk in request.stream():
             body.extend(chunk)
             if len(body) > limit:
                 raise too_large
+            if hold:
+                hold.reach(len(body))
         return bytes(body)
     inflater = zlib.decompressobj(wbits=16 + zlib.MAX_WBITS)  # chỉ nhận khung gzip
     received = 0
@@ -359,6 +372,8 @@ async def _read_body(request: Request, limit: int | None = None, message: str = 
             body.extend(inflater.decompress(chunk, limit + 1 - len(body)))
             if len(body) > limit or inflater.unconsumed_tail:
                 raise too_large
+            if hold:
+                hold.reach(len(body))
     except zlib.error:
         raise HTTPException(status_code=400, detail=BAD_GZIP) from None
     if not inflater.eof or inflater.unused_data:
@@ -476,10 +491,41 @@ def _instructions(context: dict, web_search: bool, model: str = "peto", *, extra
     return assembly.work_instructions(context, web_search, _service(model), clock=agent_time_context(), extra=extra)
 
 
+class _HeldResponse(StreamingResponse):
+    """Trả chỗ bộ nhớ của yêu cầu khi phản hồi kết thúc, kể cả khi CLI ngắt trước lúc stream kịp chạy."""
+
+    def __init__(self, hold: Hold, content: AsyncIterator[str], **options):
+        super().__init__(content, **options)
+        self._hold = hold
+
+    async def __call__(self, scope, receive, send) -> None:
+        with self._hold:
+            await super().__call__(scope, receive, send)
+
+
 @router.post("/step")
 async def step(request: Request, device: dict = Depends(device_auth)):
-    items, context, effort, model_key = _parse_step(await _read_body(request))
-    owner = device["owner"]
+    try:
+        hold = request_bodies.hold(device["owner"])
+    except AdmissionDenied as denied:
+        raise _memory_full(denied) from None
+    try:
+        return await _step(request, device["owner"], hold)
+    except BaseException as err:
+        hold.release()
+        if isinstance(err, ClientDisconnect):
+            return Response(status_code=499)
+        if isinstance(err, AdmissionDenied):
+            raise _memory_full(err) from None
+        raise
+
+
+def _memory_full(denied: AdmissionDenied) -> HTTPException:
+    return HTTPException(status_code=429, detail=MEMORY_FULL, headers={"Retry-After": f"{denied.retry_after:g}"})
+
+
+async def _step(request: Request, owner: str, hold: Hold) -> StreamingResponse:
+    items, context, effort, model_key = _parse_step(await _read_body(request, hold=hold))
     try:
         model = ai_models.resolve(owner, model_key, "agent")
     except ai_models.ModelUnavailable as err:
@@ -637,7 +683,8 @@ async def step(request: Request, device: dict = Depends(device_auth)):
             yield _sse({"type": "error", "message": failure, **({"retryable": True} if retryable and not produced else {}),
                         **({"code": error_code} if budgeting and error_code and not produced else {})})
 
-    return StreamingResponse(
+    return _HeldResponse(
+        hold,
         event_stream(),
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "Connection": "keep-alive", "X-Accel-Buffering": "no"},

@@ -207,7 +207,7 @@ async def settle():
 
 async def test_one_account_cannot_take_every_agent_slot():
     gate, started = fair(), []
-    busy = [Caller(gate, "a", started) for _ in range(10)]
+    busy = [Caller(gate, "a", started) for _ in range(20)]
     await settle()
     other = Caller(gate, "b", started)
     await settle()
@@ -215,7 +215,7 @@ async def test_one_account_cannot_take_every_agent_slot():
     assert other.waited is False and busy[0].waited is False
     for caller in (*busy, other):
         await caller.finish()
-    assert started.count("a") == 10 and busy[-1].waited is True
+    assert started.count("a") == 20 and busy[-1].waited is True
     assert not gate._running and not gate._line
 
 
