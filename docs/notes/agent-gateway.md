@@ -23,6 +23,9 @@ refused, because the whole body was read first. A gzip body of 20 KB is enough t
 - **A body that goes silent for 30 s** (`PETO_AGENT_BODY_IDLE_SECONDS`) gets 408 and gives its place back. There is no
   limit on the total time: 50 KB/s must still be able to send a large step. ph resends a 408 by
   itself because the code `request_timeout` contains "timeout" (checked with its real error mapping): keep that word.
+- **An account holding at most 4 MB after the addition skips the total ceiling** (`SMALL_BODY_BYTES`), so a few accounts
+  that fill it, for example with slow gzip bodies, cannot shut out everyone else. The total can therefore pass 512 MB by
+  4 MB per other active account. The sum after adding is checked because one gzip chunk can grow to 32 MB at once.
 - Over the ceiling: 429 `rate_limit_exceeded`, `Retry-After` 4. ph resends it by itself. `/step` answers a plain 429.
 - The place is given back when the model call ends (`Hold.keep_until`), or at once on an error or a disconnect,
   including while the body is still being read (499). `/search` gives it back before it waits: its body is at most 64 KB

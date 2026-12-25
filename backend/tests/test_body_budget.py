@@ -18,7 +18,7 @@ KB = 1024
 
 
 def budget(monkeypatch=None, **changes):
-    found = BodyBudget(**{"per_owner": 64 * KB, "total": 96 * KB, "owner_requests": 3, "retry_after": 4, **changes})
+    found = BodyBudget(**{"per_owner": 64 * KB, "total": 96 * KB, "small": 0, "owner_requests": 3, "retry_after": 4, **changes})
     if monkeypatch:
         for module in (api, gateway, airi_gateway):
             monkeypatch.setattr(module, "request_bodies", found)
@@ -148,6 +148,35 @@ def test_an_account_and_the_server_each_have_a_ceiling():
     assert found._bytes == {"a": 24 * KB, "b": 32 * KB} and found._requests == {"a": 1, "b": 1}
     second.release()
     other.release()
+    assert empty(found)
+
+
+async def test_a_full_server_still_takes_small_requests_from_others(monkeypatch):
+    """Trần chung đầy: yêu cầu nhỏ của tài khoản khác vẫn qua, yêu cầu nở to thì không, kể cả nở trong một đoạn."""
+    found, model = budget(monkeypatch, small=4 * KB), Model(monkeypatch)
+    slots(monkeypatch)
+    hogs = [found.hold("a"), found.hold("b")]
+    hogs[0].reach(64 * KB)
+    hogs[1].reach(32 * KB)
+    bomb = gzip.compress(body(30 * KB))
+    assert len(bomb) < KB
+    answer = await gateway.create_response(Request("c", bomb, headers={"content-encoding": "gzip"}))
+    assert answer.status_code == 429 and "c" not in found._requests
+    small = Request("c", body(KB))
+    task = asyncio.create_task(gateway.create_response(small))
+    await until(lambda: model.running == 1)
+    # Tính cả phần tài khoản đang giữ: nhiều yêu cầu nhỏ cộng lại quá mức thì hết được miễn.
+    again = found.hold("c")
+    with pytest.raises(AdmissionDenied):
+        again.reach(3 * KB)
+    again.release()
+    # Tài khoản đang giữ nhiều không được miễn.
+    with pytest.raises(AdmissionDenied):
+        hogs[1].reach(33 * KB)
+    small.gone = True
+    assert (await task).status_code == 499
+    for item in hogs:
+        item.release()
     assert empty(found)
 
 

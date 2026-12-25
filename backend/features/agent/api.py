@@ -80,7 +80,9 @@ admission = FairAdmission(max_concurrent=AGENT_MAX_CONCURRENT, per_owner=AGENT_O
                           max_queue=AGENT_MAX_QUEUE, owner_queue=AGENT_OWNER_QUEUE,
                           queue_timeout=AGENT_QUEUE_TIMEOUT_SECONDS, retry_after=BUSY_RETRY_SECONDS)
 # Bộ nhớ của thân yêu cầu đang đọc, đang chờ và đang chạy, dùng chung cho /step, cổng của ứng dụng và cổng AIRI.
-request_bodies = BodyBudget(per_owner=AGENT_OWNER_BODY_BYTES, total=AGENT_TOTAL_BODY_BYTES,
+# Tài khoản giữ không quá ngần này thì không bị trần chung từ chối: đủ cho một bước thường, vốn chỉ vài trăm KB.
+SMALL_BODY_BYTES = 4 * 1024 * 1024
+request_bodies = BodyBudget(per_owner=AGENT_OWNER_BODY_BYTES, total=AGENT_TOTAL_BODY_BYTES, small=SMALL_BODY_BYTES,
                             owner_requests=AGENT_OWNER_CONCURRENT + AGENT_OWNER_QUEUE, retry_after=BUSY_RETRY_SECONDS)
 BODY_STALLED = "Peto chờ mãi không nhận được phần còn lại của yêu cầu. Kiểm tra mạng rồi thử lại nhé."
 MEMORY_FULL = "Peto đang giữ nhiều yêu cầu lớn cùng lúc, thử lại sau chút nhé."

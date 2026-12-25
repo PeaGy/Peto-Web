@@ -17,9 +17,10 @@ from core.rate_limit import AdmissionDenied
 
 
 class BodyBudget:
-    def __init__(self, *, per_owner: int, total: int, owner_requests: int, retry_after: float):
+    def __init__(self, *, per_owner: int, total: int, small: int, owner_requests: int, retry_after: float):
         self._per_owner = per_owner
         self._total = total
+        self._small = small
         self._owner_requests = owner_requests
         self._retry_after = retry_after
         self._bytes: Counter[str] = Counter()
@@ -33,7 +34,10 @@ class BodyBudget:
         return Hold(self, owner)
 
     def _check(self, owner: str, size: int) -> None:
-        if self._bytes[owner] + size > self._per_owner or self._bytes.total() + size > self._total:
+        after = self._bytes[owner] + size
+        # Trần chung đầy vẫn nhận tài khoản giữ ít: không thì vài tài khoản chiếm hết chỗ là chặn được mọi người. Xét số
+        # byte SAU khi cộng, vì một đoạn gzip nhỏ nở được tới 32 MB trong một lần.
+        if after > self._per_owner or (after > self._small and self._bytes.total() + size > self._total):
             raise AdmissionDenied("memory_full", self._retry_after)
 
     def _add(self, owner: str, size: int) -> None:
