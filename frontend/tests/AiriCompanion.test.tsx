@@ -64,7 +64,7 @@ describe('Companion bản AIRI bật', () => {
     vi.mocked(api.getAuthState).mockResolvedValue({ authenticated: false, login_configured: true, companion_airi: true,
       providers: { discord: true, google: true, github: true } });
     const login = render(<App />);
-    await screen.findByRole('heading', { name: 'Đăng nhập' });
+    await screen.findByRole('heading', { name: 'Trò chuyện cùng Peto' });
     await waitFor(() => expect(window.location.search).toBe(''));
     expect(routes.openAiriCompanion).not.toHaveBeenCalled();
     login.unmount();

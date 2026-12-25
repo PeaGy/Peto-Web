@@ -1,6 +1,6 @@
 """Đăng nhập bằng Discord, Google hoặc GitHub. Đăng nhập khách đã bỏ ngày 6/10/2026.
 
-Đăng nhập bằng mã gửi qua email nằm ở ``email_login.py``, dùng chung cookie phiên ở đây.
+Đăng nhập bằng thư gửi qua email nằm ở ``email_login.py``, dùng chung cookie phiên ở đây.
 
 Nguyên tắc lấy từ mục 8 của PETO_WEB_HANDOFF.md:
 - Chỉ ánh xạ danh tính SAU KHI máy chủ tự đổi code lấy token và tự hỏi Discord

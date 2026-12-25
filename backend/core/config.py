@@ -141,7 +141,7 @@ GITHUB_LOGIN_REDIRECT_URI = os.getenv(
 ).strip()
 
 # --- Đăng nhập bằng email ------------------------------------------------
-# Mã 6 số gửi qua Resend (https://resend.com, tên miền gửi phải đã Verified ở Resend). Thiếu RESEND_API_KEY thì ô
+# Thư đăng nhập gửi qua Resend (https://resend.com, tên miền gửi phải đã Verified ở Resend). Thiếu RESEND_API_KEY thì ô
 # email tự ẩn. Khóa không bao giờ xuống trình duyệt. Thư trả lời (nếu có) đi tới PETO_EMAIL_REPLY_TO, ví dụ một địa
 # chỉ Cloudflare Email Routing chuyển tiếp về hộp thư của chủ web.
 RESEND_API_KEY = os.getenv("RESEND_API_KEY", "").strip()

@@ -10,7 +10,7 @@ import * as projectApi from '../src/features/projects/projectApi';
 import * as adminApi from '../src/features/admin/adminApi';
 import * as searchApi from '../src/features/search/searchApi';
 import { CHAT_DRAFT_PREFIX, draftKey } from '../src/features/chat/chatDrafts';
-import { forgetEmailToken, forgetResetToken } from '../src/app/emailLink';
+import { forgetEmailToken } from '../src/app/emailLink';
 vi.mock('../src/features/admin/adminApi', async original => ({ ...await original<typeof import('../src/features/admin/adminApi')>(), getAdminOverview: vi.fn() }));
 vi.mock('../src/features/search/searchApi', () => ({ searchEverything: vi.fn() }));
 vi.mock('../src/features/projects/projectApi', async original => ({ ...await original<typeof import('../src/features/projects/projectApi')>(), listProjects: vi.fn() }));
@@ -27,7 +27,7 @@ vi.mock('../src/shared/api/api', async (original) => ({
   getProfile: vi.fn(), saveProfile: vi.fn(), uploadAvatar: vi.fn(), resetAvatar: vi.fn(),
   getAgentDevice: vi.fn(), answerAgentDevice: vi.fn(), listAgentDevices: vi.fn(), revokeAgentDevice: vi.fn(),
   getCompanionMemory: vi.fn(), emailLoginStatus: vi.fn(), openEmailLink: vi.fn(),
-  checkEmail: vi.fn(), signUpWithEmail: vi.fn(), signInWithPassword: vi.fn(), requestPasswordReset: vi.fn(), confirmPasswordReset: vi.fn(),
+  sendEmailLink: vi.fn(), enterEmailCode: vi.fn(),
 }));
 
 const conversation = (id: string): api.Conversation => ({ id, title: id, created_at: 0, updated_at: 0, message_count: 2 });
@@ -55,7 +55,6 @@ beforeEach(() => {
   // Mã Peto Agent còn sót từ test trước sẽ mở hộp kết nối trong mọi test sau.
   sessionStorage.clear();
   forgetEmailToken();
-  forgetResetToken();
   window.history.replaceState(null, '', '/');
   vi.mocked(api.getAuthState).mockResolvedValue({ authenticated: true, login_configured: true,
     providers: { discord: true, google: true, github: true },
@@ -279,7 +278,7 @@ describe('bản nháp Chat riêng', () => {
     sessionStorage.setItem('unrelated', 'Giữ nguyên');
     fireEvent.click(screen.getByRole('button', { name: /Demo/ }));
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Đăng xuất' }));
-    await screen.findByRole('link', { name: /Đăng nhập bằng Discord/ });
+    await screen.findByRole('link', { name: /Tiếp tục với Discord/ });
     expect(Object.keys(sessionStorage).filter(key => key.startsWith(CHAT_DRAFT_PREFIX))).toEqual([]);
     expect(sessionStorage.getItem('unrelated')).toBe('Giữ nguyên');
   });
@@ -313,7 +312,7 @@ describe('bản nháp Chat riêng', () => {
     await openApp(); type('Nháp chat mới'); await select('A'); type('Nháp A');
     vi.mocked(api.getMessages).mockRejectedValue(new api.UnauthorizedError());
     fireEvent.click(screen.getByRole('button', { name: 'B', exact: true }));
-    await screen.findByRole('link', { name: /Đăng nhập bằng Discord/ });
+    await screen.findByRole('link', { name: /Tiếp tục với Discord/ });
     cleanup();
     expect(Object.keys(sessionStorage).filter(key => key.startsWith(CHAT_DRAFT_PREFIX))).toEqual([]);
   });
@@ -1566,17 +1565,16 @@ describe('Màn hình đăng nhập', () => {
       login_configured: true, providers: providers as never });
   };
 
-  it('bày ô email và các cách đăng nhập như AIRI, không còn lối vào khách', async () => {
+  it('bày Google, Discord, GitHub rồi ô email, không còn lối vào khách', async () => {
     chuaDangNhap({ discord: true, google: true, github: true, email: true });
     render(<App />);
-    expect(await screen.findByRole('heading', { name: 'Đăng nhập' })).toBeTruthy();
-    expect(screen.getByText('Nhập email để đăng nhập hoặc tạo tài khoản.')).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Trò chuyện cùng Peto' })).toBeTruthy();
     expect(screen.getByLabelText('Email')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Tiếp tục' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Tiếp tục bằng email' })).toBeTruthy();
     expect(screen.getByText('hoặc')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Đăng nhập bằng Discord' }).getAttribute('href')).toBe('/api/auth/discord/login');
-    expect(screen.getByRole('link', { name: 'Đăng nhập bằng Google' }).getAttribute('href')).toBe('/api/auth/google/login');
-    expect(screen.getByRole('link', { name: 'Đăng nhập bằng GitHub' }).getAttribute('href')).toBe('/api/auth/github/login');
+    expect(screen.getByRole('link', { name: 'Tiếp tục với Discord' }).getAttribute('href')).toBe('/api/auth/discord/login');
+    expect(screen.getByRole('link', { name: 'Tiếp tục với Google' }).getAttribute('href')).toBe('/api/auth/google/login');
+    expect(screen.getByRole('link', { name: 'Tiếp tục với GitHub' }).getAttribute('href')).toBe('/api/auth/github/login');
     expect(screen.queryByRole('link', { name: /Steam/ })).toBeNull();
     expect(screen.getByRole('link', { name: 'Điều khoản' }).getAttribute('href')).toBe('/docs/dieu-khoan/');
     expect(screen.getByRole('link', { name: 'Chính sách quyền riêng tư' }).getAttribute('href')).toBe('/docs/quyen-rieng-tu/');
@@ -1586,217 +1584,213 @@ describe('Màn hình đăng nhập', () => {
   it('chưa bật email thì không có ô email lẫn vạch "hoặc"', async () => {
     chuaDangNhap({ discord: true, google: true, github: true, email: false });
     render(<App />);
-    await screen.findByRole('link', { name: 'Đăng nhập bằng Discord' });
+    await screen.findByRole('link', { name: 'Tiếp tục với Discord' });
     expect(screen.queryByLabelText('Email')).toBeNull();
     expect(screen.queryByText('hoặc')).toBeNull();
-    expect(screen.getByText('Chọn cách đăng nhập hoặc tạo tài khoản.')).toBeTruthy();
   });
 
   const signedInState = (): api.AuthState => ({ authenticated: true, login_configured: true,
     providers: { discord: true, google: true, github: true, email: true },
     user: { id: 'acc-mail', provider: 'email', username: '', display_name: 'an', avatar_url: '' } });
 
-  async function continueWith(state: 'new' | 'password' | 'no_password', address = 'an@vidu.com') {
-    vi.mocked(api.checkEmail).mockResolvedValue({ state });
+  async function sendTo(address = 'an@vidu.com') {
+    vi.mocked(api.sendEmailLink).mockResolvedValue();
+    vi.mocked(api.emailLoginStatus).mockResolvedValue({ state: 'waiting' });
     fireEvent.change(await screen.findByLabelText('Email'), { target: { value: address } });
-    fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục bằng email' }));
+    await screen.findByRole('heading', { name: 'Kiểm tra email của bạn' });
   }
 
-  function broadcastSignedIn() {
+  /** Giả một tab khác báo: trang đang chờ hỏi máy chủ ngay thay vì đợi vài giây. */
+  function askNow() {
     const channel = new BroadcastChannel('peto-auth');
     channel.postMessage('signed-in');
     channel.close();
   }
 
-  it('email mới: trang Tạo tài khoản như AIRI, gửi thư xác nhận, bấm thư thì tự vào app tại bookmark', async () => {
+  it('email không cần mật khẩu: gửi thư, bấm thư cùng trình duyệt thì trang đang chờ tự vào app tại bookmark', async () => {
     window.history.replaceState(null, '', '/chat/A?source=bookmark');
     chuaDangNhap({ discord: true, google: true, github: true, email: true });
-    vi.mocked(api.signUpWithEmail).mockResolvedValue({ ok: true });
-    vi.mocked(api.emailLoginStatus).mockResolvedValue({ state: 'waiting' });
     render(<App />);
-    await continueWith('new', ' an@vidu.com ');
-    expect(await screen.findByRole('heading', { name: 'Tạo tài khoản' })).toBeTruthy();
-    expect(api.checkEmail).toHaveBeenCalledWith('an@vidu.com');
-    expect(screen.getByText('Peto sẽ tạo tài khoản mới cho an@vidu.com.')).toBeTruthy();
-    const nameInput = screen.getByLabelText('Tên hiển thị');
-    // Con trỏ được đặt trong useEffect, có lúc chạy sau khi tiêu đề đã hiện.
-    await waitFor(() => expect(document.activeElement).toBe(nameInput));
-    expect(nameInput.getAttribute('placeholder')).toBe('Không bắt buộc, mặc định là phần trước @ của email');
+    fireEvent.change(await screen.findByLabelText('Email'), { target: { value: 'sai-dang' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục bằng email' }));
+    expect((await screen.findByRole('alert')).textContent).toBe('Email chưa đúng dạng. Kiểm tra lại giúp mình nhé.');
+    expect(api.sendEmailLink).not.toHaveBeenCalled();
 
-    fireEvent.change(screen.getByLabelText('Tạo mật khẩu'), { target: { value: '1234567' } });
-    fireEvent.change(screen.getByLabelText('Nhập lại mật khẩu'), { target: { value: '1234567' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Tạo tài khoản' }));
-    expect((await screen.findByRole('alert')).textContent).toBe('Mật khẩu cần ít nhất 8 ký tự.');
-    // Chỉ cần đủ 8 ký tự, số thôi cũng được; hai ô phải khớp.
-    fireEvent.change(screen.getByLabelText('Tạo mật khẩu'), { target: { value: '12345678' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Tạo tài khoản' }));
-    expect((await screen.findByRole('alert')).textContent).toBe('Hai mật khẩu chưa khớp.');
-    expect(api.signUpWithEmail).not.toHaveBeenCalled();
-    fireEvent.change(nameInput, { target: { value: 'An Trần' } });
-    fireEvent.change(screen.getByLabelText('Nhập lại mật khẩu'), { target: { value: '12345678' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Tạo tài khoản' }));
-    expect(await screen.findByRole('heading', { name: 'Kiểm tra hộp thư' })).toBeTruthy();
-    expect(api.signUpWithEmail).toHaveBeenCalledWith('an@vidu.com', '12345678', 'An Trần');
-    expect(screen.getByText(/Mình đã gửi đường dẫn xác nhận tới an@vidu\.com\. Mở thư để hoàn tất tạo tài khoản/)).toBeTruthy();
-    expect(screen.getAllByRole('button').map(button => button.textContent)).toEqual(['Quay lại đăng nhập']);
+    await sendTo(' an@vidu.com ');
+    expect(api.sendEmailLink).toHaveBeenCalledWith('an@vidu.com');
+    expect(screen.getByText('an@vidu.com')).toBeTruthy();
+    expect(screen.queryByLabelText(/mật khẩu/i)).toBeNull();
+    expect(screen.getAllByRole('button').map(button => button.textContent)).toEqual(['Nhập mã', 'Gửi lại thư', 'Dùng email khác']);
+
+    vi.mocked(api.sendEmailLink).mockRejectedValueOnce(new Error('Thư vừa được gửi. Đợi 40 giây rồi gửi lại nhé.'));
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi lại thư' }));
+    expect((await screen.findByRole('alert')).textContent).toBe('Thư vừa được gửi. Đợi 40 giây rồi gửi lại nhé.');
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi lại thư' }));
+    expect(await screen.findByText('Đã gửi lại thư.')).toBeTruthy();
 
     vi.mocked(api.emailLoginStatus).mockResolvedValue({ state: 'signed_in' });
     vi.mocked(api.getAuthState).mockResolvedValue(signedInState());
-    broadcastSignedIn();
+    askNow();
     await screen.findByLabelText('Nhắn cho Peto', { exact: true });
     expect(window.location.pathname).toBe('/chat/A');
+    expect(localStorage.getItem('peto-last-login')).toBe('email');
   });
 
-  it('email đã có tài khoản: Chào mừng trở lại, sai mật khẩu và quá nhiều lần báo đỏ, đúng thì vào app', async () => {
+  it('thư mở ở nơi khác: tự sang ô nhập mã, sai thì báo đỏ, đủ 6 số đúng thì vào app', async () => {
     chuaDangNhap({ discord: true, email: true });
     render(<App />);
-    await continueWith('password');
-    expect(await screen.findByRole('heading', { name: 'Chào mừng trở lại' })).toBeTruthy();
-    expect(screen.getByText('Tiếp tục với an@vidu.com.')).toBeTruthy();
-    const passwordInput = screen.getByLabelText('Mật khẩu');
-    await waitFor(() => expect(document.activeElement).toBe(passwordInput));
-    expect(passwordInput.getAttribute('type')).toBe('password');
-    expect(screen.getByRole('button', { name: 'Quên mật khẩu?' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Dùng email khác' })).toBeTruthy();
+    await sendTo();
+    vi.mocked(api.emailLoginStatus).mockResolvedValue({ state: 'code' });
+    askNow();
+    expect(await screen.findByRole('heading', { name: 'Nhập mã' })).toBeTruthy();
+    const input = screen.getByLabelText('Mã 6 số') as HTMLInputElement;
+    await waitFor(() => expect(document.activeElement).toBe(input));
+    expect(input.getAttribute('autocomplete')).toBe('one-time-code');
 
-    vi.mocked(api.signInWithPassword).mockRejectedValueOnce(new Error('Email hoặc mật khẩu không đúng.'))
-      .mockRejectedValueOnce(new Error('Thử quá nhiều lần. Thử lại sau 15 phút.')).mockResolvedValue();
-    fireEvent.change(passwordInput, { target: { value: 'sai' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Đăng nhập' }));
-    expect((await screen.findByRole('alert')).textContent).toBe('Email hoặc mật khẩu không đúng.');
-    fireEvent.click(screen.getByRole('button', { name: 'Đăng nhập' }));
-    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('Thử quá nhiều lần. Thử lại sau 15 phút.'));
+    fireEvent.change(input, { target: { value: '48 29' } });
+    expect(input.value).toBe('4829');
+    fireEvent.click(screen.getByRole('button', { name: 'Vào Peto' }));
+    expect((await screen.findByRole('alert')).textContent).toBe('Mã gồm 6 số.');
+    expect(api.enterEmailCode).not.toHaveBeenCalled();
 
+    vi.mocked(api.enterEmailCode).mockRejectedValueOnce(new Error('Mã chưa đúng. Xem lại giúp mình nhé.'));
+    fireEvent.change(input, { target: { value: '111111' } });
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('Mã chưa đúng. Xem lại giúp mình nhé.'));
+
+    vi.mocked(api.enterEmailCode).mockResolvedValue({ state: 'signed_in' });
     vi.mocked(api.getAuthState).mockResolvedValue(signedInState());
-    fireEvent.change(passwordInput, { target: { value: 'dung-mat-khau' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Đăng nhập' }));
+    fireEvent.change(input, { target: { value: '482 915' } });
     await screen.findByLabelText('Nhắn cho Peto', { exact: true });
-    expect(api.signInWithPassword).toHaveBeenLastCalledWith('an@vidu.com', 'dung-mat-khau');
+    expect(api.enterEmailCode).toHaveBeenLastCalledWith('482915');
   });
 
-  it('quên mật khẩu: gửi đường dẫn đặt lại, trả lời như nhau, quay lại đăng nhập', async () => {
+  it.each([
+    ['nhập sai mã quá nhiều', { state: 'code' as const }, 'Nhập sai mã nhiều lần quá. Gửi thư mới để lấy mã khác nhé.', 'alert'],
+    ['đã đăng nhập ở nơi mở thư', { state: 'elsewhere' as const }, 'Bạn đã đăng nhập ở nơi mở thư. Muốn vào cả ở đây thì gửi thư mới nhé.', 'status'],
+    ['thư hết hạn', { state: 'expired' as const }, 'Thư vừa rồi đã hết hạn. Gửi thư mới giúp mình nhé.', 'alert'],
+  ])('%s: về trang đầu, nói rõ lý do và giữ email', async (_name, answer, text, role) => {
     chuaDangNhap({ discord: true, email: true });
-    vi.mocked(api.requestPasswordReset).mockResolvedValue();
     render(<App />);
-    await continueWith('password');
-    fireEvent.click(await screen.findByRole('button', { name: 'Quên mật khẩu?' }));
-    expect(await screen.findByRole('heading', { name: 'Đặt lại mật khẩu' })).toBeTruthy();
-    expect((screen.getByLabelText(/^Email/) as HTMLInputElement).value).toBe('an@vidu.com');
-    fireEvent.click(screen.getByRole('button', { name: 'Gửi đường dẫn đặt lại' }));
-    expect(await screen.findByText('Nếu an@vidu.com khớp với một tài khoản, đường dẫn đặt lại đang được gửi tới.')).toBeTruthy();
-    expect(api.requestPasswordReset).toHaveBeenCalledWith('an@vidu.com');
-    fireEvent.click(screen.getByRole('button', { name: 'Quay lại đăng nhập' }));
-    expect(await screen.findByRole('heading', { name: 'Đăng nhập' })).toBeTruthy();
+    await sendTo();
+    vi.mocked(api.emailLoginStatus).mockResolvedValue(answer);
+    askNow();
+    if (answer.state === 'code') {
+      vi.mocked(api.enterEmailCode).mockResolvedValue({ state: 'expired', message: text });
+      fireEvent.change(await screen.findByLabelText('Mã 6 số'), { target: { value: '111111' } });
+    }
+    expect((await screen.findByText(text)).getAttribute('role')).toBe(role);
+    expect((screen.getByLabelText('Email') as HTMLInputElement).value).toBe('an@vidu.com');
   });
 
-  it('tài khoản chưa có mật khẩu (Google/GitHub đã gộp email): báo đỏ và cho đặt mật khẩu qua email', async () => {
-    chuaDangNhap({ discord: true, google: true, email: true });
+  it('nhớ lối đăng nhập lần trước và chỉ ghi khi đã vào được', async () => {
+    chuaDangNhap({ discord: true, google: true, github: true, email: true });
+    localStorage.setItem('peto-last-login', 'github');
     render(<App />);
-    await continueWith('no_password');
-    expect((await screen.findByRole('alert')).textContent).toMatch(/chưa đặt mật khẩu/);
-    fireEvent.click(screen.getByRole('button', { name: 'Đặt mật khẩu qua email' }));
-    expect(await screen.findByRole('heading', { name: 'Đặt lại mật khẩu' })).toBeTruthy();
+    expect(await screen.findByRole('link', { name: 'Tiếp tục với GitHub, đã dùng lần trước' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Tiếp tục với Google' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('link', { name: 'Tiếp tục với Google' }));
+    expect(localStorage.getItem('peto-last-login')).toBe('github');
+    cleanup();
+
+    // Google đưa người dùng trở lại, đã đăng nhập.
+    vi.mocked(api.getAuthState).mockResolvedValue({ ...signedInState(), user: { ...signedInState().user!, provider: 'google' } });
+    render(<App />);
+    await screen.findByLabelText('Nhắn cho Peto', { exact: true });
+    expect(localStorage.getItem('peto-last-login')).toBe('google');
   });
 
-  it('mã agent_code của peto login vẫn còn sau khi đăng nhập bằng mật khẩu', async () => {
+  it('mã agent_code của peto login vẫn còn sau khi đăng nhập bằng email', async () => {
     window.history.replaceState(null, '', '/?agent_code=kxmt-4p2q');
     chuaDangNhap({ discord: true, email: true });
     vi.mocked(api.getAgentDevice).mockResolvedValue({ user_code: 'KXMT-4P2Q', name: 'DESKTOP-BINH', expires_in: 500 });
-    vi.mocked(api.signInWithPassword).mockResolvedValue();
     render(<App />);
-    await continueWith('password');
-    fireEvent.change(await screen.findByLabelText('Mật khẩu'), { target: { value: 'dung-mat-khau' } });
+    await sendTo();
+    vi.mocked(api.emailLoginStatus).mockResolvedValue({ state: 'signed_in' });
     vi.mocked(api.getAuthState).mockResolvedValue(signedInState());
-    fireEvent.click(screen.getByRole('button', { name: 'Đăng nhập' }));
+    askNow();
     expect(await screen.findByRole('dialog', { name: 'Kết nối Peto Agent?' })).toBeTruthy();
   });
 
-  it('trang mở từ nút Đặt lại mật khẩu trong thư: đặt mật khẩu mới rồi đi tới đăng nhập', async () => {
-    const token = 'R3set_' + 'r'.repeat(37);
-    window.history.replaceState(null, '', `/#reset_token=${token}`);
-    chuaDangNhap({ discord: true, email: true });
-    vi.mocked(api.confirmPasswordReset).mockResolvedValue();
-    render(<App />);
-    expect(window.location.hash).toBe('');
-    expect(await screen.findByRole('heading', { name: 'Đặt mật khẩu mới' })).toBeTruthy();
-    fireEvent.change(screen.getByLabelText(/^Mật khẩu mới/), { target: { value: 'mat-khau-moi' } });
-    fireEvent.change(screen.getByLabelText(/^Nhập lại mật khẩu mới/), { target: { value: 'khac-han-roi' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Cập nhật mật khẩu' }));
-    expect((await screen.findByRole('alert')).textContent).toBe('Hai mật khẩu chưa khớp.');
-    fireEvent.change(screen.getByLabelText(/^Nhập lại mật khẩu mới/), { target: { value: 'mat-khau-moi' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Cập nhật mật khẩu' }));
-    expect(await screen.findByRole('heading', { name: 'Đã đổi mật khẩu' })).toBeTruthy();
-    expect(api.confirmPasswordReset).toHaveBeenCalledWith(token, 'mat-khau-moi');
-    fireEvent.click(screen.getByRole('button', { name: 'Đi tới đăng nhập' }));
-    expect(await screen.findByRole('heading', { name: 'Đăng nhập' })).toBeTruthy();
-  });
-
-  it('trang mở từ nút trong thư (cùng trình duyệt): xóa token khỏi địa chỉ, báo tab đang chờ, Mở Peto', async () => {
+  it('trang mở từ nút trong thư (cùng trình duyệt): xóa token khỏi địa chỉ, báo tab đang chờ, vào thẳng Peto', async () => {
     const token = 'T0ken_' + 'a'.repeat(37);
     window.history.replaceState(null, '', `/#email_token=${token}`);
     vi.mocked(api.getAuthState).mockResolvedValueOnce({ authenticated: false, login_configured: true,
       providers: { discord: true, email: true } }).mockResolvedValue(signedInState());
-    vi.mocked(api.openEmailLink).mockResolvedValue({ state: 'signed_in', same_browser: true });
+    vi.mocked(api.openEmailLink).mockResolvedValue({ kind: 'signed_in' });
     const heard = vi.fn();
     const listener = new BroadcastChannel('peto-auth');
     listener.onmessage = event => heard(event.data);
     render(<App />);
     expect(window.location.hash).toBe('');
-    expect(await screen.findByRole('heading', { name: 'Email đã xác nhận' })).toBeTruthy();
-    expect(screen.getByText('Email của bạn đã được xác nhận và bạn đã đăng nhập. Bạn có thể đóng tab này.')).toBeTruthy();
+    await screen.findByLabelText('Nhắn cho Peto', { exact: true });
     expect(api.openEmailLink).toHaveBeenCalledTimes(1);
     expect(api.openEmailLink).toHaveBeenCalledWith(token);
     await waitFor(() => expect(heard).toHaveBeenCalledWith('signed-in'));
     listener.close();
-    fireEvent.click(screen.getByRole('button', { name: 'Mở Peto' }));
-    await screen.findByLabelText('Nhắn cho Peto', { exact: true });
   });
 
-  it('mở thư trên điện thoại: hỏi xác nhận đúng thiết bị đang chờ rồi mới cho vào', async () => {
+  it('mở thư ở nơi khác: hiện mã và nơi đang chờ, chép được, hoặc Đăng nhập ở đây', async () => {
     const token = 'b'.repeat(43);
     window.history.replaceState(null, '', `/#email_token=${token}`);
     chuaDangNhap({ discord: true, email: true });
-    vi.mocked(api.openEmailLink).mockResolvedValueOnce({ state: 'confirm', device: 'Chrome trên Windows',
-      requested_at: Date.UTC(2026, 10, 19, 6, 51) / 1000 }).mockResolvedValueOnce({ state: 'signed_in', same_browser: false });
+    vi.mocked(api.openEmailLink).mockResolvedValueOnce({ kind: 'code', code: '482915', device: 'Chrome trên Windows',
+      requestedAt: Date.UTC(2026, 10, 19, 6, 51) / 1000 }).mockResolvedValueOnce({ kind: 'signed_in' });
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.assign(navigator, { clipboard: { writeText } });
     render(<App />);
-    expect(await screen.findByRole('heading', { name: 'Xác nhận đăng nhập' })).toBeTruthy();
-    expect(screen.getByText(/Cho phép Chrome trên Windows đăng nhập vào Peto/)).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Dùng mã này để vào' })).toBeTruthy();
+    expect(screen.getByText('482915')).toBeTruthy();
+    expect(screen.getByText(/Nhập mã ở nơi bạn vừa yêu cầu đăng nhập: Chrome trên Windows, lúc \d\d:51\./)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Chép mã' }));
+    expect(await screen.findByRole('button', { name: 'Đã chép' })).toBeTruthy();
+    expect(writeText).toHaveBeenCalledWith('482915');
+
     vi.mocked(api.getAuthState).mockResolvedValue(signedInState());
-    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận' }));
-    expect(await screen.findByText('Thiết bị kia sẽ tự tiếp tục. Thiết bị này cũng đã đăng nhập; bạn có thể đóng tab này.')).toBeTruthy();
-    expect(api.openEmailLink).toHaveBeenLastCalledWith(token, 'confirm');
+    fireEvent.click(screen.getByRole('button', { name: 'Đăng nhập ở đây' }));
+    await screen.findByLabelText('Nhắn cho Peto', { exact: true });
+    expect(api.openEmailLink).toHaveBeenLastCalledWith(token, true);
   });
 
-  it('không phải mình thì từ chối, đường dẫn hỏng thì báo lỗi rồi quay lại đăng nhập', async () => {
+  it('đường dẫn hết hạn: trang riêng, Gửi thư mới về trang đăng nhập; đang đăng nhập sẵn thì Mở Peto', async () => {
     window.history.replaceState(null, '', `/#email_token=${'c'.repeat(43)}`);
     chuaDangNhap({ discord: true, email: true });
-    vi.mocked(api.openEmailLink).mockResolvedValueOnce({ state: 'confirm', device: 'Safari trên iPhone', requested_at: 0 })
-      .mockResolvedValueOnce({ state: 'denied' });
+    vi.mocked(api.openEmailLink).mockResolvedValue({ kind: 'expired' });
     render(<App />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Không phải mình' }));
-    expect(await screen.findByRole('heading', { name: 'Đã từ chối' })).toBeTruthy();
-    expect(api.openEmailLink).toHaveBeenLastCalledWith('c'.repeat(43), 'deny');
-    fireEvent.click(screen.getByRole('button', { name: 'Quay lại đăng nhập' }));
-    expect(await screen.findByRole('heading', { name: 'Đăng nhập' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Đường dẫn này đã hết hạn' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'support@peagy.com' }).getAttribute('href')).toBe('mailto:support@peagy.com');
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi thư mới' }));
+    expect(await screen.findByRole('heading', { name: 'Trò chuyện cùng Peto' })).toBeTruthy();
     cleanup();
 
     window.history.replaceState(null, '', `/#email_token=${'d'.repeat(43)}`);
-    vi.mocked(api.openEmailLink).mockRejectedValue(new Error('Đường dẫn đăng nhập đã hết hạn hoặc đã được dùng.'));
+    vi.mocked(api.getAuthState).mockResolvedValue(signedInState());
     render(<App />);
-    expect((await screen.findByRole('alert')).textContent).toBe('Đường dẫn đăng nhập đã hết hạn hoặc đã được dùng.');
-    expect(screen.getByRole('heading', { name: 'Không đăng nhập được' })).toBeTruthy();
+    fireEvent.click(await screen.findByRole('button', { name: 'Mở Peto' }));
+    await screen.findByLabelText('Nhắn cho Peto', { exact: true });
+  });
+
+  it('mất mạng lúc mở đường dẫn: báo lỗi và thử lại được', async () => {
+    window.history.replaceState(null, '', `/#email_token=${'e'.repeat(43)}`);
+    chuaDangNhap({ discord: true, email: true });
+    vi.mocked(api.openEmailLink).mockRejectedValueOnce(new Error('Bạn thử nhiều lần quá. Thử lại sau 5 phút.'))
+      .mockResolvedValueOnce({ kind: 'expired' });
+    render(<App />);
+    expect((await screen.findByRole('alert')).textContent).toBe('Bạn thử nhiều lần quá. Thử lại sau 5 phút.');
+    fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
+    expect(await screen.findByRole('heading', { name: 'Đường dẫn này đã hết hạn' })).toBeTruthy();
   });
 
   it('ẩn nút Google, GitHub khi chưa khai credential', async () => {
     chuaDangNhap({ discord: true, google: false, github: true });
     render(<App />);
-    await screen.findByRole('link', { name: /Đăng nhập bằng Discord/ });
+    await screen.findByRole('link', { name: /Tiếp tục với Discord/ });
     expect(screen.queryByRole('link', { name: /Google/ })).toBeNull();
     expect(screen.getByRole('link', { name: /GitHub/ })).toBeTruthy();
     cleanup();
     chuaDangNhap({ discord: true, google: false, github: false });
     render(<App />);
-    await screen.findByRole('link', { name: /Đăng nhập bằng Discord/ });
+    await screen.findByRole('link', { name: /Tiếp tục với Discord/ });
     expect(screen.queryByRole('link', { name: /Google/ })).toBeNull();
     expect(screen.queryByRole('link', { name: /GitHub/ })).toBeNull();
   });
@@ -1808,7 +1802,7 @@ describe('Màn hình đăng nhập', () => {
     await openApp();
     await fromAccountMenu('Đăng xuất');
 
-    expect(await screen.findByRole('link', { name: /Đăng nhập bằng Discord/ })).toBeTruthy();
+    expect(await screen.findByRole('link', { name: /Tiếp tục với Discord/ })).toBeTruthy();
     expect(screen.getByRole('link', { name: /Google/ })).toBeTruthy();
     expect(screen.getByRole('link', { name: /GitHub/ })).toBeTruthy();
     // Không gọi lại /api/auth/me: thông tin đã biết thì giữ lấy.
@@ -1824,7 +1818,7 @@ describe('Màn hình đăng nhập', () => {
     await waitFor(() => expect(api.getMessages).toHaveBeenCalled());
     await fromAccountMenu('Đăng xuất');
 
-    fireEvent.click(await screen.findByRole('link', { name: /Đăng nhập bằng Discord/ }));
+    fireEvent.click(await screen.findByRole('link', { name: /Tiếp tục với Discord/ }));
     expect(window.location.pathname).toBe('/');
     expect(window.location.search).toBe('');
     expect(sessionStorage.getItem('peto-chat-login-return')).toBeNull();
@@ -1837,7 +1831,7 @@ describe('Màn hình đăng nhập', () => {
     vi.mocked(api.getAuthState).mockRejectedValue(new Error('mat mang'));
     render(<App />);
     expect(await screen.findByText(/Chưa kết nối được dịch vụ đăng nhập/)).toBeTruthy();
-    expect(screen.queryByRole('link', { name: /Đăng nhập bằng Discord/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: /Tiếp tục với Discord/ })).toBeNull();
     expect(screen.queryByRole('link', { name: /GitHub/ })).toBeNull();
   });
 

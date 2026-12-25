@@ -28,12 +28,12 @@ async def _chat(client, message: str) -> str:
 
 
 async def _fill(client, owner: str) -> str:
-    """Tạo dữ liệu ở vài khu: hội thoại, dự án, hồ sơ, danh tính gộp, mật khẩu, tệp tải lên."""
+    """Tạo dữ liệu ở vài khu: hội thoại, dự án, hồ sơ, danh tính gộp, email, tệp tải lên."""
     conversation = await _chat(client, "chào Peto")
     assert (await client.post("/api/projects", json={"name": "Dự án thử"})).status_code in (200, 201)
     await db.save_profile(owner=owner, full_name="Người Thử", nickname="Thử", occupation="", instructions="")
     await email_store.link_identity(f"google:{uuid.uuid4().hex}", owner)
-    await email_store.set_password(owner, "scrypt$thu-gia", replace=True)
+    await email_store.claim_email(uuid.uuid4().hex * 2, owner)
     folder = UPLOAD_DIR / conversation
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "tep.txt").write_text("nội dung", encoding="utf-8")
@@ -57,7 +57,7 @@ async def test_delete_removes_every_row_and_file_of_that_account_only(client, an
     conversation = await _fill(client, owner)
     other = await sign_in(anon_client)
     other_conversation = await _fill(anon_client, other)
-    assert {"users", "conversations", "projects", "account_identities", "account_passwords"} <= set(_rows_of(owner))
+    assert {"users", "conversations", "projects", "account_identities", "email_accounts"} <= set(_rows_of(owner))
     before_other = _rows_of(other)
     stale_cookie = client.cookies.get(SESSION_COOKIE)
 

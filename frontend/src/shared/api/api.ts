@@ -338,53 +338,40 @@ export const GITHUB_LOGIN_URL = "/api/auth/github/login";
 const postJson = (url: string, body: unknown) =>
   fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
-/** Bấm Tiếp tục ở trang Đăng nhập: `new` → trang Tạo tài khoản, `password` → Chào mừng trở lại, `no_password` → tài
- * khoản (thường là Google/GitHub đã gộp email) chưa đặt mật khẩu. */
-export async function checkEmail(email: string): Promise<{ state: 'new' | 'password' | 'no_password' }> {
-  return json(await postJson("/api/auth/email/check", { email }));
+/** "Tiếp tục bằng email": máy chủ gửi thư có nút đăng nhập và đặt cho trình duyệt này một cookie yêu cầu, để nhận ra nơi
+ * đã gõ email. Trả lời như nhau dù email đã có tài khoản hay chưa. */
+export async function sendEmailLink(email: string): Promise<void> {
+  await json(await postJson("/api/auth/email/send", { email }));
 }
 
-/** Trang Tạo tài khoản: máy chủ gửi thư xác nhận email và đặt cho trình duyệt này một cookie yêu cầu, để trang "Kiểm
- * tra hộp thư" nhận phiên khi thư được bấm. Tài khoản chỉ có sau khi bấm thư. */
-export async function signUpWithEmail(email: string, password: string, displayName: string): Promise<{ ok: true }> {
-  return json(await postJson("/api/auth/email/signup", { email, password, display_name: displayName }));
+/** `code`: thư được mở ở nơi khác với nơi đã gõ email, nơi đó phải nhập mã; `device` là nơi đang chờ ("Chrome trên
+ * Windows"), `requestedAt` là giờ gửi, giây Unix. `expired`: đường dẫn quá hạn, đã dùng hay đã bị thư mới thay. */
+export type EmailLinkResult =
+  | { kind: 'signed_in' }
+  | { kind: 'code'; code: string; device: string; requestedAt: number }
+  | { kind: 'expired' };
+
+/** Trang mở từ nút trong thư gửi token lên; `here` là "Đăng nhập ở đây". */
+export async function openEmailLink(token: string, here = false): Promise<EmailLinkResult> {
+  const response = await postJson("/api/auth/email/link", { token, here });
+  if (response.status === 410) return { kind: 'expired' };
+  const body = await json<{ state: string; code?: string; device?: string; requested_at?: number }>(response);
+  return body.state === 'code'
+    ? { kind: 'code', code: body.code ?? '', device: body.device || 'một thiết bị khác', requestedAt: body.requested_at ?? 0 }
+    : { kind: 'signed_in' };
 }
 
-/** Trang Chào mừng trở lại; thành công thì máy chủ đặt cookie phiên. */
-export async function signInWithPassword(email: string, password: string): Promise<void> {
-  await json(await postJson("/api/auth/email/password", { email, password }));
+/** Nơi đang chờ nhập mã 6 số; `signed_in` thì máy chủ vừa đặt phiên, `expired` thì phải gửi thư mới. Mã sai là lỗi. */
+export async function enterEmailCode(code: string): Promise<{ state: 'signed_in' } | { state: 'expired'; message: string }> {
+  const response = await postJson("/api/auth/email/code", { code });
+  if (response.status !== 410) return json(response);
+  const body = await response.json().catch(() => null);
+  return { state: 'expired', message: typeof body?.detail === 'string' ? body.detail : 'Mã này đã hết hạn. Gửi thư mới giúp mình nhé.' };
 }
 
-/** Quên mật khẩu: máy chủ trả lời như nhau dù email có tài khoản hay không. */
-export async function requestPasswordReset(email: string): Promise<void> {
-  await json(await postJson("/api/auth/email/reset", { email }));
-}
-
-/** Trang mở từ nút "Đặt lại mật khẩu" trong thư. */
-export async function confirmPasswordReset(token: string, password: string): Promise<void> {
-  await json(await postJson("/api/auth/email/reset/confirm", { token, password }));
-}
-
-export interface EmailLinkResult {
-  /** `confirm`: mở trên máy khác với máy đang chờ, cần người dùng xác nhận; `signed_in`: đã đăng nhập trình duyệt này. */
-  state: 'confirm' | 'signed_in' | 'denied';
-  /** Máy đang chờ, ví dụ "Chrome trên Windows" (chỉ khi `confirm`). */
-  device?: string;
-  /** Giờ gửi yêu cầu, giây Unix (chỉ khi `confirm`). */
-  requested_at?: number;
-  same_browser?: boolean;
-}
-
-/** Trang mở từ nút trong thư gửi token lên; `confirm`/`deny` là câu trả lời ở trang xác nhận. */
-export async function openEmailLink(token: string, action?: 'confirm' | 'deny'): Promise<EmailLinkResult> {
-  return json(await fetch("/api/auth/email/link", {
-    method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ token, confirm: action === 'confirm', deny: action === 'deny' }),
-  }));
-}
-
-/** Trang "Kiểm tra hộp thư" hỏi thư của trình duyệt này đã được bấm chưa; `signed_in` thì máy chủ vừa đặt phiên. */
-export async function emailLoginStatus(): Promise<{ state: 'waiting' | 'signed_in' | 'denied' | 'expired' }> {
+/** Trang "Kiểm tra email của bạn" hỏi thư của trình duyệt này: `code` là đã được mở ở nơi khác, `signed_in` thì máy chủ
+ * vừa đặt phiên cho trình duyệt này, `elsewhere` là đã đăng nhập ở nơi mở thư. */
+export async function emailLoginStatus(): Promise<{ state: 'waiting' | 'code' | 'signed_in' | 'elsewhere' | 'expired' }> {
   return json(await fetch("/api/auth/email/status", { method: "POST" }));
 }
 
