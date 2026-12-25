@@ -23,10 +23,10 @@ import re
 import time
 from urllib.parse import parse_qsl, urlsplit
 from collections.abc import AsyncIterator, Callable
-from contextlib import aclosing
+from contextlib import aclosing, nullcontext
 
 from ai import ChatMessage, ProviderError, StreamChunk
-from core import config
+from core import config, usage_events
 from core.rate_limit import Admission
 from prompts import research as prompts
 from shared.events import sse
@@ -278,9 +278,11 @@ class Research:
                     if order and order[0] == 'stop':
                         stopped = self.state['partial'] = True
                     if stopped or time.monotonic() >= budget_end:
-                        for task in tasks:
-                            task.cancel()
-                        await asyncio.gather(*tasks, return_exceptions=True)
+                        # Người dùng bấm Dừng thì bước đang tra dở vẫn tính vào mức dùng; hết giờ thì theo luật chung.
+                        with usage_events.stopping() if stopped else nullcontext():
+                            for task in tasks:
+                                task.cancel()
+                            await asyncio.gather(*tasks, return_exceptions=True)
                         stopped = True
                     while not self.updates.empty():
                         self.updates.get_nowait()

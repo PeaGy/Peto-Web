@@ -25,6 +25,9 @@ RATES = {
                          "long_context": {"threshold": 100_000, "input": 0.50, "cached_input": 0.05, "output": 2.50}},
     "claude-sonnet-5-5": {"input": 2.00, "cached_input": 0.10, "output": 10.00},
 }
+# USD một lượt tra web do nhà cung cấp chạy, theo bảng giá công bố, kiểm ngày 25/12/2026. Chỉ dùng cho lần gọi bị dở: lần gọi
+# Grok xong đã có số tiền xAI báo, gồm cả tra web.
+SEARCH = {"xai": 0.005, "openai": 0.01, "anthropic": 0.01}
 # Model lạ tính theo giá cao nhất trong bảng: thà dừng sớm còn hơn không tính.
 UNKNOWN = RATES["gpt-5.6-terra"]
 _warned: set[str] = set()

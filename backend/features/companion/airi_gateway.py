@@ -50,6 +50,7 @@ from core.config import AGENT_MODEL, RESPONSE_TIMEOUTS, SESSION_COOKIE, TURN_TIM
 from core.rate_limit import AdmissionDenied, admission
 from features.accounts.auth import live_session_owner
 from features.agent.api import MEMORY_FULL, _read_body, request_bodies
+from features.agent import partial_usage
 from features.agent.gateway_images import prepare as prepare_images
 from features.companion import airi_request
 from features.companion.airi_request import Parsed, RequestError
@@ -219,10 +220,15 @@ async def _pump(queue: asyncio.Queue, owner: str, parsed: Parsed) -> None:
     # Tra web chạy ở phía xAI trong cùng lần gọi; công tắc chung của máy chủ thắng công tắc của trang.
     web_search = parsed.web_search and config.WEB_SEARCH_ENABLED
     searches = 0
+    # Lần gọi không xong nhưng đã tốn token vẫn vào sổ mức dùng, như cổng của Peto Agent.
+    written = 0
+    calling = produced = charge = False
+    known: dict | None = None
     try:
         # Không có thời gian chờ giữa hai lần gọi: bộ não AIRI tự gửi liền nhau (kết quả công cụ, lần gọi phụ sau mỗi
         # lượt); chỉ giới hạn đồng thời và hàng chờ của Chat.
         async with admission.slot(owner, cooldown=False):
+            calling = True
             loop = asyncio.get_running_loop()
             idle = RESPONSE_TIMEOUTS.get(EFFORT, 180.0)
             hard = loop.time() + TURN_TIMEOUT_SECONDS
@@ -237,6 +243,9 @@ async def _pump(queue: asyncio.Queue, owner: str, parsed: Parsed) -> None:
                         limit.reschedule(min(loop.time() + idle, hard))
                         if event.kind == "search" and event.text == "completed":
                             searches += 1
+                        if event.kind not in {"search", "pulse"}:
+                            produced = True
+                            written += len(event.text.encode("utf-8"))
                         if event.kind == "done":
                             usage = dict(event.usage)
                             usage_events.record(
@@ -259,11 +268,15 @@ async def _pump(queue: asyncio.Queue, owner: str, parsed: Parsed) -> None:
                         await events.aclose()
         if not completed:
             outcome = "empty"
+            charge = produced
             failure = GatewayError(502, "Mô hình kết thúc mà không trả kết quả. Thử lại nhé.", code="provider_error")
     except asyncio.CancelledError:
+        # Trình duyệt bỏ đi hoặc người dùng bấm dừng: model đã nhận cả yêu cầu nên vẫn tính.
+        charge = calling
         raise
     except Exception as error:  # noqa: BLE001 - mọi lỗi đều thành lời báo cho trình duyệt
         outcome, failure = _failure(error)
+        known, charge = getattr(error, "usage", None), produced
     finally:
         elapsed = round((time.monotonic() - started) * 1000)
         first_ms = round((first_at - started) * 1000) if first_at is not None else None
@@ -274,6 +287,14 @@ async def _pump(queue: asyncio.Queue, owner: str, parsed: Parsed) -> None:
         usage_events.record("turn", service="xai", model=MODEL_ID, slug=AGENT_MODEL, surface=SURFACE, purpose=SURFACE,
                             effort=EFFORT, outcome=outcome, complete=completed, elapsed_ms=elapsed,
                             first_text_ms=first_ms)
+        if not completed and known:
+            usage_events.record("call", owner=owner, service="xai", model=MODEL_ID, slug=AGENT_MODEL, surface=SURFACE,
+                                purpose=SURFACE, effort=EFFORT, outcome=outcome, complete=False, elapsed_ms=elapsed,
+                                search_calls=searches if web_search else None, **known)
+        elif not completed and charge:
+            usage_events.charge_partial(owner, surface=SURFACE, service="xai", model=MODEL_ID, slug=AGENT_MODEL,
+                                        search_calls=searches,
+                                        **partial_usage.tokens(parsed.instructions, parsed.tools, parsed.items, written))
     await queue.put(("error", failure) if failure is not None else ("end", None))
 
 

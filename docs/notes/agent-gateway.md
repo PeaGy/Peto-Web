@@ -6,6 +6,27 @@ Moved out of `CLAUDE.md` on 2026-11-12 (G0.2). Write new notes for this area her
 
 # Dated log (newest first)
 
+## Interrupted Chat, research and Companion calls are charged (2026-12-25, branch `charge-interrupted`, not merged)
+
+Same idea as for Agent below. In 30 days on the VPS only 3 of 196 Chat calls and 1 Companion call had no token count, so
+this closes a way around the limits rather than recovering money.
+
+- **Rule.** A call without a reported token count is charged by estimate when something had arrived (text, thinking, tool
+  arguments), or when the user pressed Stop. An error, a timeout or a server shutdown before that costs nothing. Titles,
+  summaries, memory and Player checks (`tools_enabled=False`) and calls with the user's own key are never charged.
+- **Why the call was cut** is not visible where the model is called: Stop, a timeout and a shutdown all arrive as a
+  cancellation. `usage_events.account` yields a dict, `turn_control.stop` marks it (`mark_stopped`) before cancelling,
+  and `_ResponsesRun._partial_usage` (`ai/xai.py`, used by Grok, Luna and Haiku) reads `user_stopped()`. Pressing Dừng in
+  Nghiên cứu sâu cancels only the running searches, so it uses `usage_events.stopping()` around them.
+- **One ledger row per call.** Chat passes `estimate=` to `record("call", …)`, so the row also holds `search_calls`; the
+  admin page still sees empty token fields. Companion uses `charge_partial(…, search_calls=)`.
+- **Web searches.** `search_calls` was stored but never priced. `limits.row_cost` now adds the published price
+  (`fallback_rates.SEARCH`: xAI 0.005 USD, OpenAI and Anthropic 0.01 USD each) to **estimated rows only**. Finished Grok
+  calls include searches in xAI's own amount. Finished Luna and Haiku calls still do not count their searches; that is
+  an older gap, left for the owner to decide.
+- `response.incomplete` and `response.failed` in Chat now keep the token count the provider reports.
+- Companion cannot tell a user's Stop from a closed tab or a shutdown: all three are charged, as in Agent.
+
 ## Memory ceiling for request bodies (2026-12-25, branch `agent-body-budget`, not deployed)
 
 A second review by the other session pointed out that waiting requests cost memory. Measured on a local gateway with a
@@ -63,7 +84,7 @@ that several ways of using Agent were never charged. None of the 1,058 steps in 
   before any answer, and calls that never got a slot, cost nothing.
 
 Installed ph and `peto` versions need no change. ph still ignores `x-should-retry`, so it resends a 502 five times. Chat
-turns stopped midway are still recorded without tokens. Deploy: the new `estimated` column and `usage_carry` table are
+turns stopped midway were still not charged then (see the section above). Deploy: the new `estimated` column and `usage_carry` table are
 added at startup. Tests: `tests/test_agent_fair_use.py`, `tests/test_rate_limit.py`. Not tried with a real model.
 
 ## Claude keeps its thinking between steps, and thinking text for every model (2026-12-24, deployed `fb2ab6d`)

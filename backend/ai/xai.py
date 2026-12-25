@@ -628,6 +628,7 @@ class _ResponsesRun:
         self.emitted_text = self.follow_up or self.search_nudge or self.write_nudge
         self.noted = False
         self.written: list[str] = []     # chữ lần gọi này đã phát
+        self.received = 0                # số byte chữ và suy nghĩ đã nhận, kể cả phần bị bỏ sau đó
         # Chữ của lần gọi nhắc được giữ lại: Grok gọi công cụ thì phát (thành câu dẫn cùng câu báo), không gọi thì đó
         # chỉ là "XONG" hay lời đệm, bỏ đi.
         self.held: list[str] = []
@@ -665,6 +666,19 @@ class _ResponsesRun:
                 with anyio.CancelScope(shield=True):
                     await stream.close()
 
+    def _partial_usage(self) -> dict | None:
+        """Token ước lượng của lần gọi bị dở mà nhà cung cấp chưa báo số nào, để vào mức dùng như Peto Agent.
+
+        Tính khi đã nhận được gì đó, hoặc khi chính người dùng bấm dừng (model đã nhận cả yêu cầu). Lỗi, hết giờ hay máy
+        chủ tắt trước khi có chữ thì không tính. Lần gọi phụ của Peto (đặt tên, tóm tắt) và khóa riêng của người dùng cũng
+        không."""
+        if (self.completed or self.usage or not self.tools_enabled or hasattr(self.p, "usage_service")
+                or not (self.received or usage_events.user_stopped())):
+            return None
+        from features.agent import partial_usage
+        request = self.create_kwargs
+        return partial_usage.tokens(request["instructions"], request["tools"], request["input"], self.received)
+
     def _record_call(self) -> None:
         p, usage = self.p, self.usage
         logger.info(
@@ -689,6 +703,7 @@ class _ResponsesRun:
             # xAI tự báo số tiền đã tính cho lần gọi; dịch vụ khác không có trường này.
             cost_ticks=usage.get("cost_in_usd_ticks"),
             prefix_hash=prefix_hash(self.create_kwargs),
+            estimate=self._partial_usage(),
         )
 
     def _event_chunks(self, event):
@@ -734,12 +749,14 @@ class _ResponsesRun:
         elif event_type in _REASONING_DELTA_TYPES:
             delta = getattr(event, "delta", "")
             if delta:
+                self.received += len(delta.encode("utf-8"))
                 self.reasoning.append(delta)
                 yield StreamChunk("thinking", delta)
         elif event_type in {"response.output_text.delta", "peto.citation"}:
             delta = getattr(event, "delta", "")
             if delta:
                 self.emitted_text = True
+                self.received += len(delta.encode("utf-8"))
                 if self.follow_up:
                     self.held.append(delta)
                 elif self.write_nudge and not self.written:
@@ -756,6 +773,8 @@ class _ResponsesRun:
         elif event_type == "response.output_item.done":
             item = _dump(event.item)
             self.output_items.append(item)
+            if item.get("type") == "function_call":
+                self.received += len(str(item.get("arguments") or "").encode("utf-8"))
             yield from self.observe_item(item)
         elif event_type == "response.completed":
             raw_usage = getattr(event.response, "usage", None)
@@ -767,10 +786,13 @@ class _ResponsesRun:
                 self.output_items = [_dump(item) for item in event.response.output]
                 for item in self.output_items:
                     yield from self.observe_item(item)
-        elif event_type == "response.incomplete":
+        elif event_type in {"response.incomplete", "response.failed", "error"}:
+            raw_usage = getattr(getattr(event, "response", None), "usage", None)
+            if raw_usage is not None:
+                self.usage = _dump(raw_usage)       # nhà cung cấp đã báo số token thật thì không cần ước lượng
+            if event_type != "response.incomplete":
+                raise ProviderError("Peto gặp lỗi khi đang trả lời. Thử lại nha.", retryable=True)
             raise ProviderError("Câu trả lời chạm giới hạn của lượt AI. Phần đã viết được giữ lại; bạn có thể yêu cầu tiếp tục.")
-        elif event_type in {"response.failed", "error"}:
-            raise ProviderError("Peto gặp lỗi khi đang trả lời. Thử lại nha.", retryable=True)
 
     def _item_added(self, item):
         item_type = getattr(item, "type", "")
