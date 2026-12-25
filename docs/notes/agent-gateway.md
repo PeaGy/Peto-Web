@@ -6,7 +6,32 @@ Moved out of `CLAUDE.md` on 2026-11-12 (G0.2). Write new notes for this area her
 
 # Dated log (newest first)
 
-## Memory ceiling for request bodies (2026-12-25, branch `agent-body-budget`, not deployed)
+## Interrupted Chat, research and Companion calls are charged (2026-12-25, branch `charge-interrupted`, not merged)
+
+Same idea as for Agent below. In 30 days on the VPS only 3 of 196 Chat calls and 1 Companion call had no token count, so
+this closes a way around the limits rather than recovering money.
+
+- **Rule.** A call without a reported token count is charged by estimate when something had arrived (text, thinking, tool
+  arguments), or when the user pressed Stop. An error, a timeout or a server shutdown before that costs nothing. Titles,
+  summaries, memory and Player checks (`tools_enabled=False`) and calls with the user's own key are never charged.
+- **Why the call was cut** is not visible where the model is called: Stop, a timeout and a shutdown all arrive as a
+  cancellation. `usage_events.account` yields a dict, `turn_control.stop` marks it (`mark_stopped`) before cancelling,
+  and `_ResponsesRun._partial_usage` (`ai/xai.py`, used by Grok, Luna and Haiku) reads `user_stopped()`. Pressing Dừng in
+  Nghiên cứu sâu cancels only the running searches, so it uses `usage_events.stopping()` around them.
+- **One ledger row per call.** Chat passes `estimate=` to `record("call", …)`, so the row also holds `search_calls`; the
+  admin page still sees empty token fields. Companion uses `charge_partial(…, search_calls=)`.
+- **Web searches.** `search_calls` was stored but never priced, so Luna and Haiku searches were free. The new ledger column
+  `billed_searches` holds the searches to charge, and `limits.row_cost` adds the published price (`fallback_rates.SEARCH`:
+  xAI 0.005 USD, OpenAI and Anthropic 0.01 USD each). It is empty when `cost_ticks` is known: xAI's amount already
+  includes searches. `ai/base.billed_searches` counts only `search` actions that did not fail; opening a page is free.
+  Rows written before this column stay empty and are never charged again: their `search_calls` were inflated.
+- **Searches are counted per call.** `search_ids` lives for the whole turn (the search reminders need it), and every
+  round used to record its full size, so a second round repeated the first round's searches on the admin page and in the
+  ledger. `call_searches` holds the new ones only. Rows written before this fix keep the inflated numbers.
+- `response.incomplete` and `response.failed` in Chat now keep the token count the provider reports.
+- Companion cannot tell a user's Stop from a closed tab or a shutdown: all three are charged, as in Agent.
+
+## Memory ceiling for request bodies (2026-12-25, deployed the same day as `42d9de2`)
 
 A second review by the other session pointed out that waiting requests cost memory. Measured on a local gateway with a
 fake model: 20 requests of 20 MB held about 800 MB, twice their size, and 60 peaked at 1.1 GB although 40 of them were
@@ -55,7 +80,7 @@ that several ways of using Agent were never charged. None of the 1,058 steps in 
 - **Leaving frees the slot.** Until headers are sent Starlette does not watch the connection, so `_until` polls it. Before,
   a stop before the first text held the slot 14 s more, and an abandoned search ran to its end. `_until` looks at the
   result once more before it raises TimeoutError: an event that landed during the last `is_disconnected()` was lost, and
-  when it was the final one the stream pinged forever (fixed on `agent-body-budget`).
+  when it was the final one the stream pinged forever.
 - **The usage limit is checked again** when a call had to wait for its slot.
 - **Broken calls.** Tokens the provider still reports (output limit reached) are recorded as usual, `complete = 0`.
   Otherwise a call that had answered, or was stopped by the user, goes into `usage_ledger` by estimate
@@ -63,7 +88,7 @@ that several ways of using Agent were never charged. None of the 1,058 steps in 
   before any answer, and calls that never got a slot, cost nothing.
 
 Installed ph and `peto` versions need no change. ph still ignores `x-should-retry`, so it resends a 502 five times. Chat
-turns stopped midway are still recorded without tokens. Deploy: the new `estimated` column and `usage_carry` table are
+turns stopped midway were still not charged then (see the section above). Deploy: the new `estimated` column and `usage_carry` table are
 added at startup. Tests: `tests/test_agent_fair_use.py`, `tests/test_rate_limit.py`. Not tried with a real model.
 
 ## Claude keeps its thinking between steps, and thinking text for every model (2026-12-24, deployed `fb2ab6d`)

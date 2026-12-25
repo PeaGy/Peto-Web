@@ -37,7 +37,7 @@ from storage.connection import connect
 TIERS = {'basic': 'Free', 'plus': 'Plus'}
 OWNER_PLAN = 'Owner'
 ROW_COLUMNS = ('at', 'surface', 'service', 'slug', 'input_tokens', 'cached_tokens', 'output_tokens',
-               'cache_write_tokens', 'search_calls', 'cost_ticks', 'images')
+               'cache_write_tokens', 'search_calls', 'cost_ticks', 'images', 'billed_searches')
 # Sắp hết mức: phần còn lại không đủ cho chừng này bước, tính theo giá trung bình của RECENT_STEPS bước Agent gần nhất.
 # Phần trăm chỉ dùng khi chưa biết giá bước nào: bước của phiên dài có thể tốn bằng cả 10% cuối, còn 10% của mức tuần có
 # thể vẫn đủ cho cả một việc.
@@ -66,6 +66,8 @@ def row_cost(row: dict, rates: dict) -> float | None:
         # Thiếu giá thì dùng giá dự phòng, không tính là 0 (features/usage/fallback_rates.py). Lần gọi bằng khóa riêng của
         # người dùng (byok) thì họ tự trả, không tính vào mức dùng.
         cost = call_cost(row, {slug: fallback_rates.rate(slug)})
+    if cost is not None and row.get('billed_searches'):
+        cost += row['billed_searches'] * fallback_rates.SEARCH.get(row.get('service'), 0)
     return cost
 
 

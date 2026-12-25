@@ -297,7 +297,8 @@ async def init_db() -> None:
                 search_calls INTEGER,
                 cost_ticks INTEGER,
                 images INTEGER,
-                estimated INTEGER
+                estimated INTEGER,
+                billed_searches INTEGER
             )
             """
         )
@@ -305,6 +306,10 @@ async def init_db() -> None:
         ledger_columns = {row[1] for row in await (await db.execute("PRAGMA table_info(usage_ledger)")).fetchall()}
         if "estimated" not in ledger_columns:
             await db.execute("ALTER TABLE usage_ledger ADD COLUMN estimated INTEGER")
+        # Lượt tra web cần cộng tiền (25/12/2026). Dòng cũ để trống và không tính lại: số trong search_calls của chúng bị
+        # đếm dồn qua các vòng, tính theo đó thì mức dùng trong tuần nhảy lên oan.
+        if "billed_searches" not in ledger_columns:
+            await db.execute("ALTER TABLE usage_ledger ADD COLUMN billed_searches INTEGER")
         await db.execute("CREATE INDEX IF NOT EXISTS idx_usage_ledger_owner ON usage_ledger(owner, at)")
         # Cài đặt Trò chuyện theo tài khoản; past_chats: công tắc "Tìm trong cuộc trò chuyện cũ" (shared/past_chat_tools).
         await db.execute(

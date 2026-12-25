@@ -1021,8 +1021,8 @@ async def chat(request: ChatRequest, owner: str = Depends(current_owner), http_r
             yield sse({'type': 'stopped'})
             return
         # Mọi lần gọi model của lượt này vào sổ mức dùng của tài khoản (core/usage_events.account).
-        with anyio.CancelScope() as scope, usage_events.account(owner, usage_surface):
-            ticket = turn_control.RunningTurn(scope, asyncio.Event())
+        with anyio.CancelScope() as scope, usage_events.account(owner, usage_surface) as usage:
+            ticket = turn_control.RunningTurn(scope, asyncio.Event(), usage)
             turn_control.running[key] = ticket
             try:
                 if (await chat_turns.get(owner, request_id))['state'] != 'stopped':
