@@ -54,7 +54,7 @@ Nếu chi tiết hình không còn trong context, cần gửi lại ảnh; giai 
 | `PETO_MAX_HISTORY` | 20 | Số tin nguyên văn gần đây; có thể thu nhỏ khi cần để vừa ngân sách |
 | `PETO_CHAT_CONTEXT_TOKENS` | 64000 | Giới hạn input ước lượng của ứng dụng; phạm vi 8192–400000 |
 | `PETO_CHAT_SUMMARY_ENABLED` | 1 | Tắt bằng 0 để ngừng tạo/cập nhật summary; vẫn tra lịch sử gốc được |
-| `PETO_CHAT_SUMMARY_TIMEOUT_SECONDS` | 20 | Timeout một lô, phạm vi 1–60 giây |
+| `PETO_CHAT_SUMMARY_TIMEOUT_SECONDS` | 60 | Timeout một lô, phạm vi 1–60 giây |
 | `PETO_CHAT_CONTEXT_LIMITS` | `{}` | Override context/input/output theo API-ID thực |
 
 Ví dụ cấu hình override trong `.env`:
