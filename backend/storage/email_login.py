@@ -14,8 +14,8 @@ thư và mã của yêu cầu (cookie của trình duyệt đã gõ email) cũng
   trên trình duyệt mở thư), ``replaced`` (có thư mới hơn), ``locked`` (nhập sai mã quá nhiều). ``shown_at`` là lúc trang
   mở từ thư hiện mã 6 số: trước đó không mã nào đúng cả.
 
-Database cũ còn cột ``password_hash``, các dòng ``kind`` ``signup``/``reset`` và bảng ``account_passwords`` của lối đăng
-nhập bằng mật khẩu (19/11 tới 25/12/2026); không mã nào đọc chúng nữa.
+Database cũ còn cột ``password_hash`` (trống) của lối đăng nhập bằng mật khẩu (19/11 tới 25/12/2026); không mã nào đọc nó.
+Bảng ``account_passwords`` của lối đó bị xóa lúc khởi động.
 """
 
 from __future__ import annotations
@@ -85,6 +85,11 @@ async def init_tables(db) -> None:
     await db.execute("CREATE INDEX IF NOT EXISTS idx_email_login_links_request ON email_login_links(request_hash)")
     # Bảng mã 6 số của bản đầu (chưa từng deploy): luồng mã đã bỏ.
     await db.execute("DROP TABLE IF EXISTS email_login_codes")
+    # Mật khẩu của lối đăng nhập cũ (chủ web duyệt xóa 25/12/2026). secure_delete ghi đè trang cũ bằng số 0, không thì dấu
+    # băm vẫn nằm trong phần trống của tệp database.
+    if await (await db.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'account_passwords'")).fetchone():
+        await (await db.execute("PRAGMA secure_delete = ON")).fetchall()
+        await db.execute("DROP TABLE account_passwords")
 
 
 # --- Thư đăng nhập ---------------------------------------------------------------------------------------------------
