@@ -2,11 +2,13 @@
 
 Xóa ngay, không có thời gian chờ khôi phục: mọi hàng có cột ``owner`` của tài khoản ở mọi bảng (bảng con như tin nhắn,
 phiên bản tài liệu, tệp xuất đi theo bằng khóa ngoại ON DELETE CASCADE), cả danh tính Google/GitHub/email đã gộp và mật
-khẩu, rồi tệp tải lên và ảnh tạo trong thư mục tải lên. Số liệu ``usage_events`` cố ý không có owner nên ở lại.
+khẩu, rồi tệp tải lên và ảnh tạo trong thư mục tải lên. Số liệu ``usage_events`` cố ý không có owner nên ở lại. Tổng mức
+đã dùng của tuần đang mở được giữ dưới dạng mã băm tới hết tuần (storage/usage_carry.py, 25/12/2026), để xóa rồi đăng nhập
+lại không có mức mới.
 Trí nhớ của bot Discord nằm ở kho khác, web chỉ đọc nên không đụng tới.
 
 Tài khoản quản trị (``PETO_OWNER_ACCOUNTS``) bị chặn để chủ web không lỡ tay xóa chính mình. Phải gõ đúng chữ "XÓA".
-Đăng nhập lại sau đó bằng cùng Google/GitHub/email là một tài khoản mới tinh.
+Đăng nhập lại sau đó bằng cùng Google/GitHub/email là một tài khoản mới, chỉ còn mức đã dùng của tuần đó.
 """
 from __future__ import annotations
 
@@ -22,7 +24,9 @@ from pydantic import BaseModel, Field
 from core import config
 from core.config import UPLOAD_DIR
 from features.accounts.auth import SESSION_COOKIE, current_owner
-from storage import connection, deleted_accounts
+from core import usage_events
+from features.usage import limits as usage_limits
+from storage import connection, deleted_accounts, usage_carry
 
 log = logging.getLogger(__name__)
 router = APIRouter(tags=["account"])
@@ -83,6 +87,10 @@ def _remove_files(files: list[str], folders: list[Path]) -> None:
 
 async def delete_account(owner: str) -> dict[str, int]:
     """Xóa mọi dữ liệu của ``owner``. Trả về số hàng đã xóa theo bảng (không tính hàng con theo khóa ngoại)."""
+    # Ghi nốt các dòng mức dùng còn trong bộ nhớ, để chúng không vào lại sổ sau khi tài khoản đã xóa.
+    await usage_events.flush()
+    usage = await usage_limits.account(owner)
+    used = usage_limits.carried(usage)
     async with connection.connect() as db:
         await db.execute("BEGIN IMMEDIATE")
         try:
@@ -112,6 +120,8 @@ async def delete_account(owner: str) -> dict[str, int]:
             from features.companion.airi_sync import TOKEN_MAX_AGE
             await deleted_accounts.mark_deleted(db, owner, now,
                                                 forget_before=now - max(config.SESSION_MAX_AGE, TOKEN_MAX_AGE))
+            if used:
+                await usage_carry.keep(db, owner, started_at=usage.week_started_at, parts=used)
             counts = {}
             for name in tables:
                 cursor = await db.execute(f'DELETE FROM "{name}" WHERE owner=?', (owner,))

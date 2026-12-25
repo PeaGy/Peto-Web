@@ -42,7 +42,7 @@ _scope: ContextVar[dict | None] = ContextVar('usage_measurement_scope', default=
 # do máy chủ gắn: tham số ``owner`` ở chỗ gọi đã biết tài khoản, hoặc phạm vi ``account()`` quanh lượt chat.
 LEDGER_COLUMNS = (
     'owner', 'at', 'surface', 'service', 'model', 'slug', 'input_tokens', 'cached_tokens', 'output_tokens',
-    'cache_write_tokens', 'search_calls', 'cost_ticks', 'images',
+    'cache_write_tokens', 'search_calls', 'cost_ticks', 'images', 'estimated',
 )
 # Cửa sổ đo 7 ngày bắt đầu từ lần dùng đầu tiên sau khi cửa sổ trước hết hạn (như "Resets …" của Grok).
 WINDOW_SECONDS = 7 * 86_400
@@ -133,11 +133,27 @@ def record(
 
 
 def _charge(owner, *, at, surface, service, model, slug, input_tokens=None, cached_tokens=None, output_tokens=None,
-            cache_write_tokens=None, search_calls=None, cost_ticks=None, images=None) -> None:
+            cache_write_tokens=None, search_calls=None, cost_ticks=None, images=None, estimated=None) -> None:
     if not isinstance(owner, str) or not OWNER.fullmatch(owner):
         return
     _ledger.append((owner, at, surface, service, model, slug, input_tokens, cached_tokens, output_tokens,
-                    cache_write_tokens, search_calls, cost_ticks, images))
+                    cache_write_tokens, search_calls, cost_ticks, images, estimated))
+
+
+def charge_partial(owner: str, *, surface: str, service: str, model: str | None, slug: str | None,
+                   input_tokens: int | None = None, cached_tokens: int | None = None, output_tokens: int | None = None,
+                   cost_ticks: int | None = None) -> None:
+    """Lần gọi bị dở, tính theo ước lượng (cột ``estimated``). Chỉ vào sổ mức dùng: trang Quản trị chỉ cộng số nhà cung
+    cấp báo."""
+    if not _active:
+        return
+    try:
+        _charge(owner, at=time.time(), surface=_label(surface), service=_label(service) or 'unknown',
+                model=_label(model), slug=_label(slug), input_tokens=_count(input_tokens),
+                cached_tokens=_count(cached_tokens), output_tokens=_count(output_tokens),
+                cost_ticks=_count(cost_ticks), estimated=1)
+    except Exception:
+        logger.warning("Bỏ qua một dòng mức dùng không hợp lệ")
 
 
 def charge_images(owner: str, *, service: str, model: str | None, slug: str | None, images: int,
@@ -193,6 +209,8 @@ async def prune(now: float | None = None) -> None:
         async with connect() as db:
             await db.execute("DELETE FROM usage_events WHERE at < ?", (cutoff,))
             await db.execute("DELETE FROM usage_ledger WHERE at < ?", (cutoff,))
+            # Mức đã dùng của tài khoản đã xóa chỉ giữ tới hết tuần đó (storage/usage_carry.py).
+            await db.execute("DELETE FROM usage_carry WHERE started_at <= ?", ((now or time.time()) - WINDOW_SECONDS,))
             await db.commit()
     except Exception as err:
         logger.warning("Chưa dọn được số liệu cũ: %s", type(err).__name__)

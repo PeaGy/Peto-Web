@@ -226,6 +226,26 @@ async def _claude_step(instructions: str, items: list[dict], tools: list[dict], 
         yield event
 
 
+def _usage(response) -> dict:
+    usage = getattr(response, "usage", None)
+    return {
+        "input_tokens": int(getattr(usage, "input_tokens", 0) or 0),
+        "output_tokens": int(getattr(usage, "output_tokens", 0) or 0),
+        # Cho trang Quản trị tính giá; CLI chỉ đọc hai khóa trên nên khóa thêm không ảnh hưởng.
+        **({"cached_tokens": cached} if (cached := _cached_tokens(usage)) is not None else {}),
+        **({"cache_write_tokens": written} if (written := _cached_tokens(usage, "cache_write_tokens")) is not None else {}),
+        # Tiền xAI tự báo, chỉ cho trang Quản trị: features/agent/api.py bỏ khóa này trước khi gửi CLI.
+        **({"cost_ticks": ticks} if isinstance(ticks := getattr(usage, "cost_in_usd_ticks", None), int)
+           and not isinstance(ticks, bool) else {}),
+    }
+
+
+def _known_usage(response) -> dict | None:
+    """Token của lần gọi hỏng, None khi nhà cung cấp không báo số nào."""
+    usage = _usage(response)
+    return usage if usage["input_tokens"] else None
+
+
 async def _responses_step(client, service: str, model: str, max_output_tokens: int, instructions: str,
                           items: list[dict], tools: list[dict], effort: str, *, auth_message: str,
                           rate_message: str, web_search: bool = False,
@@ -310,33 +330,23 @@ async def _responses_step(client, service: str, model: str, max_output_tokens: i
                 status = getattr(response, "status", "completed")
                 if status != "completed":
                     logger.warning("%s kết thúc bước agent với trạng thái %s", service, _clip(status))
-                    raise ProviderError("Mô hình chưa làm xong bước này. Thử lại nhé.", retryable=True)
-                usage = getattr(response, "usage", None)
-                yield AgentEvent(
-                    "done",
-                    output=tuple(_dump(item) for item in (response.output or [])),
-                    usage={
-                        "input_tokens": int(getattr(usage, "input_tokens", 0) or 0),
-                        "output_tokens": int(getattr(usage, "output_tokens", 0) or 0),
-                        # Cho trang Quản trị tính giá; CLI chỉ đọc hai khóa trên nên khóa thêm không ảnh hưởng.
-                        **({"cached_tokens": cached} if (cached := _cached_tokens(usage)) is not None else {}),
-                        **({"cache_write_tokens": written} if (written := _cached_tokens(usage, "cache_write_tokens")) is not None else {}),
-                        # Tiền xAI tự báo, chỉ cho trang Quản trị: features/agent/api.py bỏ khóa này trước khi gửi CLI.
-                        **({"cost_ticks": ticks} if isinstance(ticks := getattr(usage, "cost_in_usd_ticks", None), int)
-                           and not isinstance(ticks, bool) else {}),
-                    },
-                )
+                    raise ProviderError("Mô hình chưa làm xong bước này. Thử lại nhé.", retryable=True,
+                                        usage=_known_usage(response))
+                yield AgentEvent("done", output=tuple(_dump(item) for item in (response.output or [])),
+                                 usage=_usage(response))
                 return
             elif event_type == "response.incomplete":
                 details = getattr(getattr(event, "response", None), "incomplete_details", None)
                 logger.warning("%s dừng bước agent giữa chừng: %s", service, _clip(getattr(details, "reason", "")))
-                raise ProviderError("Bước này chạm giới hạn độ dài của mô hình. Thử chia nhỏ yêu cầu nhé.")
+                raise ProviderError("Bước này chạm giới hạn độ dài của mô hình. Thử chia nhỏ yêu cầu nhé.",
+                                    usage=_known_usage(getattr(event, "response", None)))
             elif event_type in {"response.failed", "error"}:
                 error = getattr(getattr(event, "response", None), "error", None) if event_type == "response.failed" else event
                 logger.warning("%s báo lỗi trong bước agent: %s", service, _describe(error))
                 if _context_overflow(error):
                     raise ProviderError("Ngữ cảnh vượt giới hạn model; cần tóm tắt trước khi tiếp tục.", code="context_overflow")
-                raise ProviderError("Mô hình gặp lỗi ở bước này. Thử lại nhé.", retryable=True)
+                raise ProviderError("Mô hình gặp lỗi ở bước này. Thử lại nhé.", retryable=True,
+                                    usage=_known_usage(getattr(event, "response", None)))
         raise ProviderError("Kết nối tới AI bị ngắt trước khi xong bước này. Thử lại nhé.", retryable=True)
     except AuthenticationError as err:
         # Không ghi lời báo: lỗi xác thực có thể kèm một phần khóa.

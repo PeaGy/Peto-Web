@@ -20,6 +20,7 @@
 }
 .account-delete-list li { display: flex; align-items: center; gap: 14px; min-height: 38px; font-size: 14px; line-height: 1.45; }
 .account-delete-list svg { flex: none; color: var(--muted); }
+.account-delete-note { margin: 10px 0 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
 
 /* Ba tư thế chồng lên nhau, chỉ hiện một: đổi tư thế không phải tải lại ảnh hay nhảy bố cục. */
 .account-delete-art { position: relative; flex: none; width: 200px; aspect-ratio: 512 / 426; }

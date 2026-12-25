@@ -130,6 +130,7 @@ function DeletePanel({ user, onBack, onUnauthorized, onDeleted }: {
               ? <li>{ICON_DISCORD}<span>Đăng nhập Discord trên Peto Web. Trí nhớ của bot Discord không bị xóa ở đây.</span></li>
               : <li>{ICON_GOOGLE}<span>Đăng nhập Google, GitHub và email đã gộp</span></li>}
           </ul>
+          <p className="account-delete-note">Đăng nhập lại trong tuần này thì mức đã dùng vẫn được tính tiếp. Peto chỉ giữ con số đó tới hết tuần.</p>
         </div>
         <div className="account-delete-art" data-mood={mood} aria-hidden="true">
           {MOODS.map((name) => (

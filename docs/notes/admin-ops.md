@@ -81,7 +81,9 @@ blocked (step 2). Step 1 only measures.
   column).
 - **Window.** `usage_windows(owner, started_at)`: the first use after a window has expired starts a new 7-day window.
 - **Cost.** Computed when read, like `/admin`: xAI's reported cost, else the `PETO_COST_RATES_FILE` rates by slug;
-  images use `PETO_USAGE_IMAGE_USD` (0 = counted but unpriced). `PETO_USAGE_WEEKLY_USD` (default 5) is 100%.
+  images use `PETO_USAGE_IMAGE_USD` (default 0.06 since 2026-12-25; 0 = counted but unpriced). A model missing from the
+  rates file uses `features/usage/fallback_rates.py`, never 0; `/admin` still shows it as unpriced. Own-key (`byok`)
+  calls stay out. `estimated = 1` marks a broken Agent call priced by estimate (`agent-gateway.md`, "Fair slots"). `PETO_USAGE_WEEKLY_USD` (default 5) is 100%.
 - **Page.** `GET /api/usage` returns only percentages (total and per group: Trò chuyện, Peto Agent, Companion, Tạo
   ảnh), the window start and reset time, `unlimited` for `PETO_OWNER_ACCOUNTS`, and the count of unpriced rows; never
   dollar amounts. Settings → "Mức dùng" (`UsageSettings.tsx`, mockup A picked by the owner) draws one stacked bar,

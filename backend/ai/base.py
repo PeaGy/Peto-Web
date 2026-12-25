@@ -77,10 +77,12 @@ class StreamChunk:
 class ProviderError(RuntimeError):
     """Lỗi từ nhà cung cấp AI, đã được diễn đạt để hiển thị cho người dùng."""
 
-    def __init__(self, message: str, *, retryable: bool = False, code: str | None = None):
+    def __init__(self, message: str, *, retryable: bool = False, code: str | None = None, usage: dict | None = None):
         super().__init__(message)
         self.retryable = retryable
         self.code = code
+        # Token của lần gọi hỏng, khi nhà cung cấp vẫn báo (chạm giới hạn độ dài): lần gọi đó vẫn tốn tiền.
+        self.usage = usage
 
 
 class ChatProvider(ABC):

@@ -93,7 +93,9 @@ async def test_weekly_usage_prices_rows_like_the_admin_page(recorder, monkeypatc
     recorder.record('call', owner=TEST_OWNER, service='openai', slug='gpt-6-luna', surface='agent',
                     input_tokens=100_000, cached_tokens=0, output_tokens=0)                            # 0,20 USD
     recorder.record('call', owner=TEST_OWNER, service='anthropic', slug='chua-co-gia', surface='airi',
-                    input_tokens=10, output_tokens=1)                                                  # chưa có giá
+                    input_tokens=10, output_tokens=1)                                                  # giá dự phòng, rất nhỏ
+    recorder.record('call', owner=TEST_OWNER, service='byok', slug='byok/gemini/x', surface='companion',
+                    input_tokens=9_000_000, output_tokens=9_000_000)                                   # khóa của họ, không tính
     recorder.charge_images(TEST_OWNER, service='xai', model='img', slug='img', images=4)                # 0,20 USD
     await recorder.flush()
     usage = await usage_api.weekly_usage(TEST_OWNER)
@@ -130,3 +132,18 @@ async def test_a_chat_turn_is_charged_to_the_signed_in_account(client, recorder,
     await recorder.flush()
     rows = await ledger()
     assert rows and {row['surface'] for row in rows} == {'chat'} and {row['service'] for row in rows} == {'xai'}
+
+
+async def test_an_older_ledger_gets_the_estimate_mark(recorder):
+    await reset()
+    async with connect() as conn:
+        await conn.execute('ALTER TABLE usage_ledger DROP COLUMN estimated')
+        await conn.commit()
+    await db.init_db()
+    recorder.charge_partial(TEST_OWNER, surface='agent', service='xai', model='peto', slug='grok-4.7',
+                            input_tokens=1_000_000, cached_tokens=0, output_tokens=0)
+    await recorder.flush()
+    row, = await ledger()
+    assert row['estimated'] == 1 and row['cost_ticks'] is None
+    state = await usage_api.limits.account(TEST_OWNER)
+    assert state.spent(state.week_rows) > 0

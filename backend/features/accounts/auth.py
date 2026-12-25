@@ -33,6 +33,7 @@ from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 
 from ai import models as ai_models
 import storage as db
+from storage import usage_carry
 from core import config
 from core.config import DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET, DISCORD_REDIRECT_URI, FRONTEND_URL, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REDIRECT_URI, GITHUB_LOGIN_CLIENT_ID, GITHUB_LOGIN_CLIENT_SECRET, GITHUB_LOGIN_REDIRECT_URI, SESSION_COOKIE, SESSION_COOKIE_SECURE, SESSION_MAX_AGE, SESSION_SECRET, owner_key, provider_from_owner
 
@@ -276,6 +277,7 @@ async def _linked_owner(identity: str, verified_email: str | None) -> str:
         if holder and holder != owner and holder.startswith("email:"):
             await email_store.move_email_account(holder, owner)
         await email_store.claim_email(key, owner)
+    await usage_carry.restore(owner, identity, *([usage_carry.email_key(key)] if key else []))
     return owner
 
 
@@ -355,6 +357,7 @@ async def discord_callback(
         display_name=str(user.get("global_name") or user.get("username") or ""),
         avatar_url=_avatar_url(user),
     )
+    await usage_carry.restore(owner)
 
     response = RedirectResponse(_frontend_url(), status_code=307)
     _set_session(response, owner)
