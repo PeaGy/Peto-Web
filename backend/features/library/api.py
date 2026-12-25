@@ -1,4 +1,4 @@
-"""API trang Thư viện: danh sách gộp và ảnh thu nhỏ. Chỉ của tài khoản đã đăng nhập."""
+"""API trang Thư viện và ô Tìm kiếm: danh sách gộp và ảnh thu nhỏ. Chỉ của tài khoản đã đăng nhập."""
 from __future__ import annotations
 
 import io
@@ -13,10 +13,11 @@ from PIL import Image, ImageOps
 import storage as db
 from features.accounts.auth import current_owner
 from features.documents.images import MAX_PIXELS
-from storage import documents, library
+from storage import documents, library, search
 
 router = APIRouter(prefix='/api/library')
 TABS = {'recent': library.KINDS, 'documents': ('document', 'file'), 'images': ('image', 'imagine')}
+SEARCH_KINDS = {'all': search.KINDS, 'chats': ('chat',), 'documents': ('document', 'file'), 'images': ('image', 'imagine'), 'projects': ('project',)}
 THUMB_SIDE = 480
 # Ảnh lớn bung ra tốn hàng chục MB: mỗi lúc chỉ thu nhỏ hai ảnh.
 _resizing = anyio.CapacityLimiter(2)
@@ -27,6 +28,15 @@ async def listing(response: Response, tab: Literal['recent', 'documents', 'image
                   offset: int = Query(0, ge=0), limit: int = Query(40, ge=1, le=100), owner: str = Depends(current_owner)) -> dict:
     response.headers['Cache-Control'] = 'private, no-store'
     rows = await library.list_items(owner, TABS[tab], q.strip(), limit + 1, offset)
+    return {'items': rows[:limit], 'has_more': len(rows) > limit}
+
+
+@router.get('/search')
+async def find(response: Response, kind: Literal['all', 'chats', 'documents', 'images', 'projects'] = 'all', q: str = Query('', max_length=200),
+               offset: int = Query(0, ge=0), limit: int = Query(20, ge=1, le=50), owner: str = Depends(current_owner)) -> dict:
+    """Ô Tìm kiếm: khớp nhiều đứng trước, kèm câu trích. Không gõ gì thì là những thứ mới nhất."""
+    response.headers['Cache-Control'] = 'private, no-store'
+    rows = await search.find(owner, q.strip(), SEARCH_KINDS[kind], limit + 1, offset)
     return {'items': rows[:limit], 'has_more': len(rows) > limit}
 
 

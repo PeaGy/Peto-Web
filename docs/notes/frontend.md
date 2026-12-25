@@ -405,6 +405,25 @@ frame; its own classes start with `.lib-` because Tạo ảnh already owns `.lib
 - Switching tabs shows what was loaded before and refreshes it; while typing, the old rows stay until the answer comes. A
   change of the sidebar list (rename, pin, archive, delete) reloads the current tab.
 
+### Search box (Tìm kiếm, Ctrl+K)
+
+`features/search/`: `SearchDialog.tsx`, `searchApi.ts`, `searchText.ts`, `search.css`. One column like Claude's, since 2026-12-25.
+- **Data**: `GET /api/library/search?kind=all|chats|documents|images|projects&q=&offset=&limit=` (`storage/search.py`). Same
+  scope as the Library (no archived chats, one row per version group, copies counted once) plus projects and the text of
+  documents. An empty box lists the newest things without reading any message.
+- **Matching** ignores accents and case: the exact phrase, else every word at the start of a word. Order: phrase in the name,
+  words in the name, phrase inside, words inside; newest first within each. `searchText.ts` follows the same rule in the
+  browser to mark the matches: change both together.
+- **Snippet and place**: a chat row carries the newest matching message (`message_id`) and one line around the match, without
+  Markdown or citation marks. Opening it sets `arrival` (with `find`), and `showMatch` puts the matched words in the middle
+  of the screen, opens a folded long user message if it hides them, and tints them for 4 s with the CSS Highlight API (no DOM
+  change; older browsers only get the message outline). `arrivals` makes this work for a chat that is already open.
+- **Keyboard**: the caret stays in the input (combobox pattern). ↑ ↓ choose, Enter opens, Tab changes the kind, Esc closes.
+  Enter pressed before the answer for the current text has arrived waits for it. On touch screens Enter only hides the
+  keyboard.
+- **"Hỏi Peto “…”"** starts a new chat with the text in the composer, after any draft already there. It never sends.
+- No opening animation, on purpose: it is opened very often. Phones get the full screen.
+
 ### Right panel of Chat
 
 One panel with tabs on the right of Chat (`features/panel/`, 2026-12-23) holds documents, diagrams, sources and "Thẻ mới".
@@ -435,6 +454,18 @@ One panel with tabs on the right of Chat (`features/panel/`, 2026-12-23) holds d
   its width and reading position.
 
 # Dated log (newest first)
+
+## Search box in one column (2026-12-25, branch `search-one-column`)
+
+The search from November showed only chat names, with a preview of the end of the chat rather than the match, no dates, and
+opened the chat at its end. After a look at Claude, ChatGPT and Grok the owner picked "Một cột như Claude" over a two-column
+mock-up that kept a preview.
+- Taken from Claude: one column, kinds as tabs, bold matches, key hints. From ChatGPT: the snippet on its own line, dates on
+  the right. From Grok: "Hỏi Peto …" when nothing fits.
+- Removed: `app/HistorySearch.tsx`, `getConversationPreview` and `/api/conversations/{id}/preview` (nothing else used them).
+- `storage.conversations.fold` now folds letter by letter through `str.translate`, which also speeds up the Library and
+  archive searches. Made-up account of 4,000 messages, 1.2 million characters: about 90 ms per search on the owner's PC.
+- Tests: `backend/tests/test_search.py`, `SearchDialog.test.tsx`, two cases in `App.test.tsx`, browser spec `search`.
 
 ## Library page (2026-12-25, branch `library-page`)
 

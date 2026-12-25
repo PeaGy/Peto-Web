@@ -488,11 +488,6 @@ export async function getChatTurnReceipt(requestId: string, signal?: AbortSignal
   return json(response);
 }
 
-/** A bounded read-only excerpt, rather than fetching every message/document for each search preview. */
-export async function getConversationPreview(id: string, signal?: AbortSignal): Promise<{ messages: Message[]; truncated: boolean }> {
-  return json(await fetch(`/api/conversations/${encodeURIComponent(id)}/preview`, { signal }));
-}
-
 /** Link chia sẻ cuộc trò chuyện (28/11/2026): bản chụp công khai, mỗi hội thoại một link (features/chat/sharing.py). */
 export interface ShareLink {
   id: string; conversation_id: string; title: string; include_images: boolean;

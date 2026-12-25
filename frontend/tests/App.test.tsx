@@ -8,9 +8,11 @@ import * as mathMarkdown from '../src/shared/markdown/mathMarkdown';
 import * as documentApi from '../src/features/documents/documentApi';
 import * as projectApi from '../src/features/projects/projectApi';
 import * as adminApi from '../src/features/admin/adminApi';
+import * as searchApi from '../src/features/search/searchApi';
 import { CHAT_DRAFT_PREFIX, draftKey } from '../src/features/chat/chatDrafts';
 import { forgetEmailToken, forgetResetToken } from '../src/app/emailLink';
 vi.mock('../src/features/admin/adminApi', async original => ({ ...await original<typeof import('../src/features/admin/adminApi')>(), getAdminOverview: vi.fn() }));
+vi.mock('../src/features/search/searchApi', () => ({ searchEverything: vi.fn() }));
 vi.mock('../src/features/projects/projectApi', async original => ({ ...await original<typeof import('../src/features/projects/projectApi')>(), listProjects: vi.fn() }));
 vi.mock('../src/features/documents/documentApi', async original => ({ ...await original<typeof import('../src/features/documents/documentApi')>(), listDocuments: vi.fn(), getDocument: vi.fn() }));
 
@@ -18,7 +20,7 @@ vi.mock('../src/shared/api/api', async (original) => ({
   ...await original<typeof import('../src/shared/api/api')>(),
   // Lời báo mức dùng phía trên ô nhắn (UsageNotice) tự tải /api/usage; các bài ở đây không cần nó.
   getUsage: vi.fn(() => new Promise(() => {})),
-  getAuthState: vi.fn(), listConversations: vi.fn(), getMessages: vi.fn(), getConversationPreview: vi.fn(), getChatTurnReceipt: vi.fn(),
+  getAuthState: vi.fn(), listConversations: vi.fn(), getMessages: vi.fn(), getChatTurnReceipt: vi.fn(),
   conversationVersions: vi.fn(), updateConversation: vi.fn(),
   sendMessage: vi.fn(), stopChat: vi.fn(), deleteConversation: vi.fn(), logout: vi.fn(),
   listImagineJobs: vi.fn(), createImagineJob: vi.fn(),
@@ -45,6 +47,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(api.stopChat).mockResolvedValue({ stopped: true, state: 'stopped', conversation_id: null, message: null });
   vi.mocked(projectApi.listProjects).mockResolvedValue([]);
+  vi.mocked(searchApi.searchEverything).mockResolvedValue({ items: [], more: false });
   vi.mocked(api.conversationVersions).mockResolvedValue([]);
   vi.mocked(api.updateConversation).mockResolvedValue();
   vi.mocked(api.getCompanionMemory).mockResolvedValue({ available: true, enabled: true, pending: false, sorting: false, limit: 20, memories: [] });
@@ -60,7 +63,6 @@ beforeEach(() => {
   vi.mocked(api.listConversations).mockResolvedValue({ conversations: [conversation('A'), conversation('B')], has_more: false });
   vi.mocked(api.getMessages).mockResolvedValue([]);
   vi.mocked(api.getChatTurnReceipt).mockResolvedValue({ state: 'missing' });
-  vi.mocked(api.getConversationPreview).mockResolvedValue({ messages: [], truncated: false });
   vi.mocked(api.deleteConversation).mockResolvedValue();
   vi.mocked(api.listImagineJobs).mockResolvedValue([]);
   vi.mocked(api.listAgentDevices).mockResolvedValue({ devices: [] });
@@ -2563,14 +2565,47 @@ it('Ctrl+K mở tìm hội thoại như Grok, nút tìm ghi phím tắt đó', a
   expect(search.getAttribute('aria-keyshortcuts')).toBe('Control+K');
   expect(search.querySelector('kbd')!.textContent).toBe('Ctrl+K');
   fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
-  expect(await screen.findByRole('searchbox', { name: 'Tìm trong lịch sử chat' })).toBeTruthy();
+  expect(await screen.findByRole('combobox', { name: 'Tìm kiếm' })).toBeTruthy();
+});
+
+it('mở kết quả tìm là tới đúng tin nhắn khớp, kể cả khi cuộc đó đang mở', async () => {
+  vi.mocked(api.getMessages).mockResolvedValue([{ id: 1, ...row('Câu hỏi đầu') }, { id: 2, role: 'assistant', content: 'Uống **cà phê** trước 4 giờ' }, { id: 3, ...row('Cảm ơn') }]);
+  vi.mocked(searchApi.searchEverything).mockResolvedValue({ more: false, items: [
+    { kind: 'chat', id: 'B', title: 'B', at: 1, place: '', conversation_id: 'B', message_id: 2, snippet: 'Uống cà phê trước 4 giờ' }] });
+  await openApp();
+  for (const again of [false, true]) {
+    fireEvent.click(screen.getByRole('button', { name: 'Tìm kiếm', exact: true }));
+    const box = screen.getByRole('combobox', { name: 'Tìm kiếm' });
+    fireEvent.change(box, { target: { value: 'ca phe' } });
+    await screen.findByText('cà phê', { selector: '.search-snippet mark' });
+    fireEvent.keyDown(box, { key: 'Enter' });
+    await waitFor(() => expect(document.activeElement?.getAttribute('data-message-id')).toBe('2'));
+    expect(screen.queryByRole('dialog', { name: 'Tìm kiếm' })).toBeNull();
+    expect(window.location.pathname).toBe('/chat/B');
+    expect(api.getMessages).toHaveBeenCalledTimes(1);
+    if (!again) (document.activeElement as HTMLElement).blur();
+  }
+});
+
+it('"Hỏi Peto" đặt chữ vào ô nhắn của cuộc mới, giữ nháp đang có và không gửi', async () => {
+  await openApp();
+  fireEvent.change(screen.getByLabelText('Nhắn cho Peto'), { target: { value: 'Nháp cũ' } });
+  fireEvent.click(screen.getByRole('button', { name: 'A', exact: true }));
+  await waitFor(() => expect(window.location.pathname).toBe('/chat/A'));
+  fireEvent.click(screen.getByRole('button', { name: 'Tìm kiếm', exact: true }));
+  fireEvent.change(screen.getByRole('combobox', { name: 'Tìm kiếm' }), { target: { value: 'pha trà sữa' } });
+  await waitFor(() => expect(searchApi.searchEverything).toHaveBeenLastCalledWith('all', 'pha trà sữa', 0, 20, expect.any(AbortSignal)));
+  fireEvent.click(await screen.findByRole('option', { name: 'Hỏi Peto “pha trà sữa”' }));
+  await waitFor(() => expect((screen.getByLabelText('Nhắn cho Peto') as HTMLTextAreaElement).value).toBe('Nháp cũ\npha trà sữa'));
+  expect(window.location.pathname).toBe('/');
+  expect(api.sendMessage).not.toHaveBeenCalled();
 });
 
 it('tìm nội dung lịch sử qua máy chủ, đổi tên và ghim', async () => {
   await openApp();
   fireEvent.click(screen.getByRole('button',{name:'Tìm kiếm',exact:true}));
-  fireEvent.change(screen.getByRole('searchbox', {name:'Tìm trong lịch sử chat'}), {target:{value:'nội dung cũ'}});
-  await waitFor(() => expect(api.listConversations).toHaveBeenCalledWith(0,50,'nội dung cũ',undefined,expect.any(AbortSignal)));
+  fireEvent.change(screen.getByRole('combobox', {name:'Tìm kiếm'}), {target:{value:'nội dung cũ'}});
+  await waitFor(() => expect(searchApi.searchEverything).toHaveBeenLastCalledWith('all','nội dung cũ',0,20,expect.any(AbortSignal)));
   fireEvent.click(screen.getByRole('button',{name:'Đóng tìm kiếm'}));
   fireEvent.click(screen.getByLabelText('Tùy chọn A'));
   fireEvent.click(screen.getAllByRole('button',{name:'Đổi tên'})[0]);

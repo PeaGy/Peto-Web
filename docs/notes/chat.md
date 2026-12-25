@@ -1884,9 +1884,8 @@ Research reused observed Grok UI and public JS with REA, not guessed backend beh
   incomplete/cross-message/control selections; cap 2,000 UTF-16 chars in UI. Backend `quoted_source {message_id,text}`
   validates owner/same Web Chat, keeps raw question separate, injects quoted reference only in user history, invalidates
   covered summaries on quote mutation, remaps IDs on fork. Companion `quote_id` stays independent. Since 2026-12-24 a quote can also point at a page of the right panel (`page`, up to 8,000 chars): `documents.md`, "Asking Peto about the page".
-- Search has desktop list+preview, Arrow/Enter/Escape and mobile preview/Open/Back focus. New scoped read-only
-  `/api/conversations/{id}/preview` returns last12/tot24k chars (SQL bounded), no files/work/provider/LLM calls;
-  frontend abort/stale guards, cache8/dialog, remount by account, escaped Markdown/no image fetching.
+- Search had a desktop list with a preview of the chat's end. Replaced on 2026-12-25 by the one-column search box
+  (`frontend.md`, "Search box"); the preview route is gone.
 - Completed Regenerate uses existing branch protocol, preserves original. Additive `chat_message_lineage` records
   explicit question/response origins, dedups inherited prefix copies, prefers current copy, scoped owner/mode/project/
   archive/branch_group. Public-only `reply_variants {index,choices}` (latest200 questions/max20 variants), ID-based

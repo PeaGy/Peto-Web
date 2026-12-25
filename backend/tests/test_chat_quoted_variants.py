@@ -353,28 +353,3 @@ async def test_edit_of_unfinished_question_does_not_join_successful_siblings(cli
         assert all(row['id'] != uid for row in saved)
     else:
         assert (await history(client, cid))[-2]['content'] == 'Original question'
-
-
-async def test_search_preview_is_bounded_private_and_does_not_hydrate_files(client):
-    cid = await db.create_conversation(TEST_OWNER, 'Preview')
-    ids = []
-    for index in range(15):
-        ids.append(await db.add_message(cid, 'user' if index % 2 == 0 else 'assistant', f'{index}: ' + '界' * 3000,
-            sources=[{'url': 'https://example.com', 'title': 'Never hydrate'}], work={'secret': 'not preview'}))
-    result = (await client.get(f'/api/conversations/{cid}/preview')).json()
-    assert result['truncated'] and len(result['messages']) <= 12
-    assert sum(len(row['content']) for row in result['messages']) == 24_000
-    assert [row['id'] for row in result['messages']] == sorted(row['id'] for row in result['messages'])
-    assert all(set(row) == {'id', 'role', 'content', 'status'} for row in result['messages'])
-    companion = await db.create_conversation(TEST_OWNER, mode='companion')
-    assert (await client.get(f'/api/conversations/{companion}/preview')).status_code == 404
-    await sign_in(client)
-    assert (await client.get(f'/api/conversations/{cid}/preview')).status_code == 404
-
-
-async def test_preview_legacy_empty_and_short_chat(client):
-    cid = await db.create_conversation(TEST_OWNER, 'Legacy', persona='roleplay')
-    assert (await client.get(f'/api/conversations/{cid}/preview')).json() == {'messages': [], 'truncated': False}
-    mid = await db.add_message(cid, 'assistant', 'legacy text')
-    assert (await client.get(f'/api/conversations/{cid}/preview')).json()['messages'] == [
-        {'id': mid, 'role': 'assistant', 'content': 'legacy text', 'status': 'complete'}]
