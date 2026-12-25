@@ -1,0 +1,72 @@
+/* Nút "Tin mới nhất" (JumpButton.tsx). Chỗ đứng khi ô nhắn nổi trên khung tin nằm ở documents/documentPanel.css và dùng
+   `transform` để căn giữa, nên hiệu ứng ở đây dùng `translate` và `scale` riêng, không đụng tới nó. */
+.jump-latest {
+  position: relative; align-self: center; margin-top: -40px; z-index: 2; padding: 0;
+  display: grid; place-items: center; width: 36px; height: 36px; flex-shrink: 0;
+  border: 1px solid var(--line); border-radius: 50%; background: var(--panel); color: var(--text); cursor: pointer;
+  box-shadow: 0 2px 8px #0002;
+  transition: background-color 150ms var(--ease-out), border-color 150ms var(--ease-out);
+  animation: jump-in 200ms var(--ease-out);
+}
+/* Vùng bấm rộng 46px quanh nút 36px, cho ngón tay. */
+.jump-latest::after { content: ""; position: absolute; inset: -6px; border-radius: 50%; }
+.jump-latest:active { background: var(--panel-3); }
+.jump-latest:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.jump-latest[data-leaving] { opacity: 0; animation: jump-out 140ms var(--ease-out); }
+
+.jump-arrow, .jump-dots { grid-area: 1 / 1; transition: opacity 150ms var(--ease-out), translate 200ms var(--ease-out), scale 200ms var(--ease-out); }
+.jump-arrow { display: grid; }
+.jump-dots { position: relative; width: 24px; height: 8px; opacity: 0; scale: 0.5; }
+.jump-dots i { position: absolute; top: 1.5px; left: 9.5px; width: 5px; height: 5px; border-radius: 50%; background: var(--peto-pink); }
+.jump-dots i:nth-child(1) { transform: translateX(-8px); }
+.jump-dots i:nth-child(2) { transform: scale(0.7); }
+.jump-dots i:nth-child(3) { transform: translateX(8px); }
+
+/* Peto đang trả lời: ba chấm thay mũi tên. */
+.jump-latest[data-busy] { border-color: color-mix(in srgb, var(--peto-pink) 45%, var(--line)); }
+.jump-latest[data-busy] .jump-arrow { opacity: 0; translate: 0 -8px; }
+.jump-latest[data-busy] .jump-dots { opacity: 1; scale: 1; }
+.jump-latest[data-busy] .jump-dots i { animation: jump-dot-left 6.2s ease-in-out infinite; }
+.jump-latest[data-busy] .jump-dots i:nth-child(2) { animation-name: jump-dot-middle; }
+.jump-latest[data-busy] .jump-dots i:nth-child(3) { animation-name: jump-dot-right; }
+
+/* Rê chuột, bàn phím đứng trên nút hay vừa bấm: hiện lại mũi tên, để thấy bấm thì đi đâu. */
+.jump-latest[data-busy]:is(:focus-visible, [data-pressed]) { border-color: var(--line); }
+.jump-latest[data-busy]:is(:focus-visible, [data-pressed]) .jump-arrow { opacity: 1; translate: none; }
+.jump-latest[data-busy]:is(:focus-visible, [data-pressed]) .jump-dots { opacity: 0; scale: 0.5; }
+@media (hover: hover) and (pointer: fine) {
+  .jump-latest:hover { background: var(--panel-2); }
+  .jump-latest[data-busy]:hover { border-color: var(--line); }
+  .jump-latest[data-busy]:hover .jump-arrow { opacity: 1; translate: none; }
+  .jump-latest[data-busy]:hover .jump-dots { opacity: 0; scale: 0.5; }
+}
+/* Vừa bấm: mũi tên rơi xuống trong lúc nút mờ đi. */
+.jump-latest[data-pressed] .jump-arrow { animation: jump-drop 160ms var(--ease-out) forwards; }
+
+@keyframes jump-in { from { opacity: 0; translate: 0 8px; scale: 0.95; } }
+@keyframes jump-out { from { opacity: 1; } to { opacity: 0; translate: 0 4px; } }
+@keyframes jump-drop { from { opacity: 1; translate: none; } to { opacity: 0; translate: 0 10px; } }
+/* Ba nhịp thở, rồi chụm lại một chấm và bung ra. */
+@keyframes jump-dot-left {
+  0%, 8%, 26%, 34%, 52%, 60%, 93%, 100% { transform: translateX(-8px); }
+  13%, 21%, 39%, 47%, 65%, 73% { transform: translateX(-6px) scale(0.7); }
+  79%, 85% { transform: scale(0.7); }
+}
+@keyframes jump-dot-middle {
+  0%, 8%, 26%, 34%, 52%, 60%, 93%, 100% { transform: scale(0.7); }
+  13%, 21%, 39%, 47%, 65%, 73% { transform: none; }
+  79%, 85% { transform: scale(1.35); }
+}
+@keyframes jump-dot-right {
+  0%, 8%, 26%, 34%, 52%, 60%, 93%, 100% { transform: translateX(8px); }
+  13%, 21%, 39%, 47%, 65%, 73% { transform: translateX(6px) scale(0.7); }
+  79%, 85% { transform: scale(0.7); }
+}
+@keyframes jump-fade { from { opacity: 0; } }
+@keyframes jump-fade-out { from { opacity: 1; } to { opacity: 0; } }
+
+/* Giảm chuyển động: chỉ còn mờ dần, ba chấm đứng yên. */
+:root[data-motion="reduced"] .jump-latest { animation-name: jump-fade; }
+:root[data-motion="reduced"] .jump-latest[data-leaving] { animation-name: jump-fade-out; }
+:root[data-motion="reduced"] .jump-latest :is(.jump-arrow, .jump-dots) { transition-property: opacity; translate: none; scale: none; }
+:root[data-motion="reduced"] .jump-latest :is(.jump-dots i, .jump-arrow) { animation: none; }

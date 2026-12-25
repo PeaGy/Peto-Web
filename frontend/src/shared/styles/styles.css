@@ -10,6 +10,7 @@
 @import '../../app/mobileShell.css';
 @import '../../app/account.css';
 @import '../../features/chat/tables.css';
+@import '../../features/chat/jumpButton.css';
 @import '../ui/dialog.css';
 @import '../../features/settings/settings.css';
 @import '../../features/imagine/imagine.css';

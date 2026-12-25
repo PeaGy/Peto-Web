@@ -63,6 +63,7 @@ import { takeConnectorResult } from '../features/connectors/connectorApi';
 import { sendChatTurn, stopChatTurn, type ActiveReply, type ChatRevision, type ChatTurnContext, type StopTicket } from '../features/chat/chatTurn';
 import { sentTexts } from '../features/chat/sentHistory';
 import { useLiveChat } from '../features/chat/useLiveChat';
+import JumpButton from '../features/chat/JumpButton';
 import { QuoteSelection } from '../features/chat/QuotedFollowup';
 import { validReplyVariants } from '../features/chat/replyVariants';
 import type { DraftQuote, PageQuote } from '../features/chat/chatDrafts';
@@ -1291,14 +1292,14 @@ function AppContent() {
             onQuote={selectQuotedText} />
         </div>
 
-        {showJump && <button type="button" className="jump-latest" aria-label="Tin mới nhất" data-tip onClick={event => {
+        <JumpButton show={showJump} busy={streaming} onJump={byKeyboard => {
           turnPin.current = null;
           followPaused.current = false;
           nearBottom.current = true;
           setShowJump(false);
-          bottomRef.current?.scrollIntoView({ behavior: event.detail === 0 || isReducedMotion() ? 'instant' : 'smooth', block: "end" });
-          if (event.detail === 0) messagesRef.current?.focus({ preventScroll: true });
-        }}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 4v16m-7-7 7 7 7-7" /></svg></button>}
+          bottomRef.current?.scrollIntoView({ behavior: byKeyboard || isReducedMotion() ? 'instant' : 'smooth', block: "end" });
+          if (byKeyboard) messagesRef.current?.focus({ preventScroll: true });
+        }} />
 
         <div className="chat-dock" ref={chatDockRef}>
         <ReplyRecoveryNotice recovery={recovery} />
