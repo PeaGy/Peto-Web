@@ -40,7 +40,7 @@ from features.agent.step_limits import StepLimits, ticking
 from features.usage import limits as usage_limits
 from ai.agent import agent_step
 from shared.attachments import sniff_image_mime
-from ai.base import ProviderError
+from ai.base import ProviderError, billed_searches
 from shared.time_tools import agent_time_context, resolve_timezone
 from core import usage_events
 from core.body_budget import BodyBudget, Hold
@@ -632,6 +632,7 @@ async def _step(request: Request, owner: str, hold: Hold) -> StreamingResponse:
                                 input_tokens=event.usage.get("input_tokens"), output_tokens=event.usage.get("output_tokens"),
                                 cached_tokens=event.usage.get("cached_tokens"),
                                 cache_write_tokens=event.usage.get("cache_write_tokens"), cost_ticks=cost_ticks,
+                                billed_searches=billed_searches(event.output),
                             )
                             purpose = special or ("explore" if exploring else None)
                             yield _sse({"type": "done", "output": list(event.output), "usage": event.usage,

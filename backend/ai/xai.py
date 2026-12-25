@@ -43,7 +43,7 @@ from prompts.chat import (CODE_PROMPT, FINALIZING_PROMPT, FOLLOW_UP_PROMPT, GITH
                           RUNTIME_PLACEMENT_PROMPT, SEARCH_FALLBACK_PROMPT, SEARCH_FOLLOW_UP_PROMPT,
                           WRITE_FOLLOW_UP_PROMPT)
 
-from .base import ChatMessage, ChatProvider, ProviderError, StreamChunk
+from .base import ChatMessage, ChatProvider, ProviderError, StreamChunk, billed_searches
 
 # Chỉ lấy bản tóm tắt. reasoning_text là suy nghĩ thô, dài và dễ lộ bước bịa.
 _REASONING_DELTA_TYPES = {
@@ -706,7 +706,7 @@ class _ResponsesRun:
             cached_tokens=(usage.get("input_tokens_details") or {}).get("cached_tokens"),
             cache_write_tokens=(usage.get("input_tokens_details") or {}).get("cache_write_tokens"),
             reasoning_tokens=(usage.get("output_tokens_details") or {}).get("reasoning_tokens"),
-            search_calls=len(self.call_searches),
+            search_calls=len(self.call_searches), billed_searches=billed_searches(self.call_searches.values()),
             # xAI tự báo số tiền đã tính cho lần gọi; dịch vụ khác không có trường này.
             cost_ticks=usage.get("cost_in_usd_ticks"),
             prefix_hash=prefix_hash(self.create_kwargs),

@@ -74,6 +74,17 @@ class StreamChunk:
     info: dict | None = None
 
 
+def billed_searches(items) -> int:
+    """Số lượt tra web mà nhà cung cấp tính phí theo lượt trong các item ``web_search_call``: chỉ thao tác "search" không
+    hỏng. Mở trang, tìm trong trang (OpenAI), đọc trang (Claude) và lượt tra lỗi thì không."""
+    found = {}
+    for item in items:
+        if (item.get("type") == "web_search_call" and item.get("status") != "failed"
+                and (item.get("action") or {}).get("type", "search") == "search"):
+            found[item.get("id") or len(found)] = item
+    return len(found)
+
+
 class ProviderError(RuntimeError):
     """Lỗi từ nhà cung cấp AI, đã được diễn đạt để hiển thị cho người dùng."""
 

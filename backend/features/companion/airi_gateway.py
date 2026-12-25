@@ -290,7 +290,7 @@ async def _pump(queue: asyncio.Queue, owner: str, parsed: Parsed) -> None:
         if not completed and known:
             usage_events.record("call", owner=owner, service="xai", model=MODEL_ID, slug=AGENT_MODEL, surface=SURFACE,
                                 purpose=SURFACE, effort=EFFORT, outcome=outcome, complete=False, elapsed_ms=elapsed,
-                                search_calls=searches if web_search else None, **known)
+                                search_calls=searches if web_search else None, billed_searches=searches, **known)
         elif not completed and charge:
             usage_events.charge_partial(owner, surface=SURFACE, service="xai", model=MODEL_ID, slug=AGENT_MODEL,
                                         search_calls=searches,

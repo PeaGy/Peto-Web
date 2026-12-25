@@ -20,10 +20,11 @@ this closes a way around the limits rather than recovering money.
   Nghiên cứu sâu cancels only the running searches, so it uses `usage_events.stopping()` around them.
 - **One ledger row per call.** Chat passes `estimate=` to `record("call", …)`, so the row also holds `search_calls`; the
   admin page still sees empty token fields. Companion uses `charge_partial(…, search_calls=)`.
-- **Web searches.** `search_calls` was stored but never priced. `limits.row_cost` now adds the published price
-  (`fallback_rates.SEARCH`: xAI 0.005 USD, OpenAI and Anthropic 0.01 USD each) to **estimated rows only**. Finished Grok
-  calls include searches in xAI's own amount. Finished Luna and Haiku calls still do not count their searches; that is
-  an older gap, left for the owner to decide.
+- **Web searches.** `search_calls` was stored but never priced, so Luna and Haiku searches were free. The new ledger column
+  `billed_searches` holds the searches to charge, and `limits.row_cost` adds the published price (`fallback_rates.SEARCH`:
+  xAI 0.005 USD, OpenAI and Anthropic 0.01 USD each). It is empty when `cost_ticks` is known: xAI's amount already
+  includes searches. `ai/base.billed_searches` counts only `search` actions that did not fail; opening a page is free.
+  Rows written before this column stay empty and are never charged again: their `search_calls` were inflated.
 - **Searches are counted per call.** `search_ids` lives for the whole turn (the search reminders need it), and every
   round used to record its full size, so a second round repeated the first round's searches on the admin page and in the
   ledger. `call_searches` holds the new ones only. Rows written before this fix keep the inflated numbers.

@@ -44,6 +44,7 @@ _scope: ContextVar[dict | None] = ContextVar('usage_measurement_scope', default=
 LEDGER_COLUMNS = (
     'owner', 'at', 'surface', 'service', 'model', 'slug', 'input_tokens', 'cached_tokens', 'output_tokens',
     'cache_write_tokens', 'search_calls', 'cost_ticks', 'images', 'estimated',
+    'billed_searches',
 )
 # Cửa sổ đo 7 ngày bắt đầu từ lần dùng đầu tiên sau khi cửa sổ trước hết hạn (như "Resets …" của Grok).
 WINDOW_SECONDS = 7 * 86_400
@@ -125,12 +126,15 @@ def record(
     output_tokens: int | None = None, cached_tokens: int | None = None, reasoning_tokens: int | None = None,
     search_calls: int | None = None, cache_write_tokens: int | None = None,
     effort: str | None = None, cost_ticks: int | None = None, prefix_hash: str | None = None,
-    owner: str | None = None, estimate: dict | None = None,
+    owner: str | None = None, estimate: dict | None = None, billed_searches: int | None = None,
 ) -> None:
     """Thêm một sự kiện vào hàng đợi. Số liệu hỏng chỉ thành ô trống; không bao giờ làm hỏng lượt chat.
 
     ``estimate``: token ước lượng của lần gọi bị dở (features/agent/partial_usage.py). Chỉ vào sổ mức dùng, cùng dòng với
-    số lượt tra web để không tính hai lần; trang Quản trị vẫn thấy ô trống."""
+    số lượt tra web để không tính hai lần; trang Quản trị vẫn thấy ô trống.
+
+    ``billed_searches``: số lượt tra web phải cộng tiền (ai/base.billed_searches). Bỏ qua khi có ``cost_ticks``, vì số
+    tiền xAI báo đã gồm tra web."""
     global _dropped
     if not _active or kind not in KINDS:
         return
@@ -160,17 +164,18 @@ def record(
                 counts = {name: _count(estimate.get(name)) for name in counts} | {'estimated': 1}
             _charge(owner or bound.get('owner'), at=row[0], surface=row[2] or _label(bound.get('surface')),
                     service=row[4], model=row[5], slug=row[6], cache_write_tokens=row[16], search_calls=row[15],
-                    cost_ticks=row[18], **counts)
+                    cost_ticks=row[18], billed_searches=_count(billed_searches) if row[18] is None else None, **counts)
     except Exception:  # Không để một dòng số liệu làm hỏng lượt của người dùng.
         logger.warning("Bỏ qua một sự kiện số liệu không hợp lệ")
 
 
 def _charge(owner, *, at, surface, service, model, slug, input_tokens=None, cached_tokens=None, output_tokens=None,
-            cache_write_tokens=None, search_calls=None, cost_ticks=None, images=None, estimated=None) -> None:
+            cache_write_tokens=None, search_calls=None, cost_ticks=None, images=None, estimated=None,
+            billed_searches=None) -> None:
     if not isinstance(owner, str) or not OWNER.fullmatch(owner):
         return
     _ledger.append((owner, at, surface, service, model, slug, input_tokens, cached_tokens, output_tokens,
-                    cache_write_tokens, search_calls, cost_ticks, images, estimated))
+                    cache_write_tokens, search_calls, cost_ticks, images, estimated, billed_searches))
 
 
 def charge_partial(owner: str, *, surface: str, service: str, model: str | None, slug: str | None,
@@ -184,7 +189,8 @@ def charge_partial(owner: str, *, surface: str, service: str, model: str | None,
         _charge(owner, at=time.time(), surface=_label(surface), service=_label(service) or 'unknown',
                 model=_label(model), slug=_label(slug), input_tokens=_count(input_tokens),
                 cached_tokens=_count(cached_tokens), output_tokens=_count(output_tokens),
-                cost_ticks=_count(cost_ticks), search_calls=_count(search_calls), estimated=1)
+                cost_ticks=_count(cost_ticks), search_calls=_count(search_calls),
+                billed_searches=_count(search_calls) if cost_ticks is None else None, estimated=1)
     except Exception:
         logger.warning("Bỏ qua một dòng mức dùng không hợp lệ")
 
