@@ -411,9 +411,10 @@ frame; its own classes start with `.lib-` because Tạo ảnh already owns `.lib
 - **Data**: `GET /api/library/search?kind=all|chats|documents|images|projects&q=&offset=&limit=` (`storage/search.py`). Same
   scope as the Library (no archived chats, one row per version group, copies counted once) plus projects and the text of
   documents. An empty box lists the newest things without reading any message.
-- **Matching** ignores accents and case: the exact phrase, else every word at the start of a word. Order: phrase in the name,
-  words in the name, phrase inside, words inside; newest first within each. `searchText.ts` follows the same rule in the
-  browser to mark the matches: change both together.
+- **Matching** ignores accents and case: the phrase as whole words, then the phrase as part of longer words, then every word
+  within 80 letters of each other. Separate words must match whole; only the last one, from three letters on, may be
+  unfinished. A match in the name always comes before one inside; newest first within each group. `searchText.ts` follows the
+  same rule in the browser to mark the matches: change both together.
 - **Snippet and place**: a chat row carries the newest matching message (`message_id`) and one line around the match, without
   Markdown or citation marks. Opening it sets `arrival` (with `find`), and `showMatch` puts the matched words in the middle
   of the screen, opens a folded long user message if it hides them, and tints them for 4 s with the CSS Highlight API (no DOM
@@ -454,6 +455,14 @@ One panel with tabs on the right of Chat (`features/panel/`, 2026-12-23) holds d
   its width and reading position.
 
 # Dated log (newest first)
+
+## Search: fewer false hits (2026-12-25, branch `search-fewer-false-hits`)
+
+Found while checking the new search box on the live site:
+- Words matched at the start of any word, so "tieng on" listed chats with "tiền" and "ông" anywhere in a long reply: 17 of
+  the owner's chats, now 2; "trang web mau" 6, now 1. Vietnamese words are short, so whole words close together are needed.
+- The snippet put 40 letters before the match, which cut the match off on phones. Now 16.
+- A message opened from search kept the browser's white focus outline until the next click.
 
 ## Search box in one column (2026-12-25, branch `search-one-column`)
 

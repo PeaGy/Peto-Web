@@ -154,10 +154,16 @@ it('Escape đóng và trả con trỏ về nút đã mở; hết phiên đăng n
   await expect(searchEverything('all', '', 0, 8, new AbortController().signal)).rejects.toBeInstanceOf(UnauthorizedError);
 });
 
-it('chữ khớp: đúng cụm trước, không thì từng từ ở đầu từ; dấu viết rời vẫn khớp', () => {
+it('chữ khớp: đúng cụm trước, không thì từng từ đứng gần nhau; dấu viết rời vẫn khớp', () => {
   const words = (text: string, query: string) => findSpans(text, query).map(([start, end]) => text.slice(start, end));
   expect(words('Đồ án và ĐỒ ÁN', 'do an')).toEqual(['Đồ án', 'ĐỒ ÁN']);
-  expect(words('So sánh pin iPhone 18, không so gì', 'so sánh iphone')).toEqual(['So', 'sánh', 'iPhone', 'so']);
+  expect(words(`So sánh pin iPhone 18 ${'rơi mãi '.repeat(15)} không so gì`, 'so sánh iphone')).toEqual(['So', 'sánh', 'iPhone']);
+  expect(words('So sánh pin iPhone 18', 'pin so ipho')).toEqual(['So', 'pin', 'iPho']);
+  // Từ ngắn không khớp một phần của từ khác, và phải đứng gần nhau.
+  expect(words('tiền của ông', 'tieng on')).toEqual([]);
+  expect(words(`tiếng mưa ${'rơi mãi '.repeat(15)} ồn`, 'tiếng ồn')).toEqual([]);
+  expect(words('Tiếng ông nói, tiếng ồn', 'tieng on')).toEqual(['tiếng ồn']);
+  expect(words('Tiếng ông nói', 'tieng on')).toEqual(['Tiếng ôn']);
   expect(words('ca\u0300 phe\u0302 sữa', 'cà phê')).toEqual(['ca\u0300 phe\u0302']);
   expect(words('🙂 trà', 'tra')).toEqual(['trà']);
   expect(findSpans('gì đó', '  ')).toEqual([]);

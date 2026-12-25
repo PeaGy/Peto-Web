@@ -35,7 +35,7 @@ async def test_every_kind_with_snippet_and_the_matching_message(client, tmp_path
     assert {row['kind'] for row in rows[:3]} == {'file', 'imagine', 'project'}
     # Mở đúng tin nhắn khớp mới nhất; câu trích không còn ký hiệu Markdown hay dấu trích nguồn.
     assert by_kind['chat']['message_id'] == answer and first < answer
-    assert by_kind['chat']['snippet'] == 'Trả lời Được, nhưng trà Zaxu nên uống trước 4 giờ. Đọc thêm'
+    assert by_kind['chat']['snippet'] == '…Được, nhưng trà Zaxu nên uống trước 4 giờ. Đọc thêm'
     assert by_kind['document']['id'] == word['id'] and by_kind['document']['snippet'] == 'Đồ uống Trà zaxu: 25 nghìn'
     assert by_kind['project']['count'] == 1 and by_kind['file']['message_id']
     assert [row['kind'] for row in await search(client, 'zaxu png', kind='images')] == ['image']
@@ -50,6 +50,20 @@ async def test_words_apart_match_after_the_exact_phrase(client):
     other = await storage.create_conversation(TEST_OWNER, 'Qwopx')
     await storage.add_message(other, 'user', 'không so gì cả')
     assert [row['id'] for row in await search(client, 'So sánh Qwopx')] == [apart, exact]
+    # Từ cuối gõ chưa hết vẫn ra.
+    assert [row['id'] for row in await search(client, 'sánh pin qwo')] == [apart]
+
+
+async def test_short_words_do_not_match_longer_ones_or_words_far_apart(client):
+    noisy = await storage.create_conversation(TEST_OWNER, 'Truyện vyxt')
+    await storage.add_message(noisy, 'assistant', 'vyxtu của ông lão. ' + 'Mưa rơi mãi ngoài hiên nhà. ' * 10 + 'vyxt lặng im. ' + 'Mưa rơi mãi ngoài hiên nhà. ' * 10 + 'Ồn quá.')
+    right = await storage.create_conversation(TEST_OWNER, 'Tai nghe')
+    await storage.add_message(right, 'assistant', 'Tai nghe giảm vyxt và ồn rất tốt')
+    whole = await storage.create_conversation(TEST_OWNER, 'Quạt')
+    await storage.add_message(whole, 'assistant', 'vyxt ồn nhỏ')
+    part = await storage.create_conversation(TEST_OWNER, 'Ông')
+    await storage.add_message(part, 'assistant', 'vyxt ông nói')
+    assert [row['id'] for row in await search(client, 'vyxt on')] == [whole, part, right]
 
 
 async def test_empty_box_lists_newest_first_without_reading_messages(client):
@@ -84,8 +98,8 @@ def test_snippet_keeps_the_match_in_view():
     query = Query('Đích Đến')
     long = 'mở đầu dài dòng ' * 30 + 'tới ĐÍCH ĐẾN rồi ' + 'phần sau rất dài ' * 30
     text = query.snippet(long)
-    assert text.startswith('…') and text.endswith('…') and 'ĐÍCH ĐẾN' in text[:80] and len(text) < 200
+    assert text.startswith('…') and text.endswith('…') and 'ĐÍCH ĐẾN' in text[:28] and len(text) < 200
     # Chỉ khớp trong khối mã: trích nguyên văn thay vì mở đầu không liên quan.
     assert 'dich_den()' in Query('dich_den').snippet('Giải thích ở dưới.\n\n```py\ndich_den()\n```')
     # Chữ viết dạng dấu rời vẫn khớp.
-    assert Query('cà phê').score('ca\u0300 phe\u0302 sữa') == 2 and fold('Đồ Án') == 'do an'
+    assert Query('cà phê').score('ca\u0300 phe\u0302 sữa') == 3 and fold('Đồ Án') == 'do an'

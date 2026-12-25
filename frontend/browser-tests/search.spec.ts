@@ -79,7 +79,9 @@ test('mở kết quả là đứng ngay ở chỗ khớp, giữa câu trả lờ
     await page.keyboard.press('Control+k');
     await box(page).fill(query);
     await expect(page.locator('.search-row mark').first()).toBeVisible();
-    await page.getByRole('option', { name: title }).click();
+    // Máy tính mở bằng Enter, điện thoại chạm vào kết quả.
+    if (info.project.name === 'mobile') await page.getByRole('option', { name: title }).click();
+    else await box(page).press('Enter');
     await expect(page).toHaveURL(/\/chat\/B$/);
   };
   await open('cà phê', 'Lên lịch ôn thi cuối kỳ');
@@ -90,6 +92,8 @@ test('mở kết quả là đứng ngay ở chỗ khớp, giữa câu trả lờ
   // Vẫn đứng yên ở đó sau khi trang ổn định, không bị kéo về đáy.
   await page.waitForTimeout(500);
   expect(await inView(page, 'Mỗi tối học 50 phút')).toBe(true);
+  // Viền mờ quanh tin tự mất, không để lại viền trắng của trình duyệt.
+  await expect(page.locator('article[data-message-id="12"]')).toHaveCSS('outline-style', 'none');
   // Cuộc này đang mở sẵn: vẫn tới được chỗ khác, và tin dài đang gập được mở ra.
   await open('zaxu', 'Ghi chú dài gửi hôm qua');
   await expect(page.getByRole('button', { name: 'Thu gọn', exact: true })).toBeVisible();
