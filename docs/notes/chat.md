@@ -550,6 +550,11 @@ summary ticker, and a phase bar sized by time spent.
   2 px, a 300 px scroll-up during streaming is not undone, jump-to-latest follows, short answer keeps the question on
   top, reload clears the spacer); the mobile `chat-offline` snapshot in `recovery.spec.ts` now shows the pinned
   question.
+- **The jump button shows whether Peto is still writing** (since 2026-12-26, "Ba chấm", like claude.ai).
+  `JumpButton.tsx` + `jumpButton.css`: an arrow when idle; three pink dots (`--peto-pink`) while a turn runs; hover,
+  keyboard focus or a press brings the arrow back. It rises in, fades out (it stays in the page `inert` for 160 ms), and
+  the arrow drops on a press. `translate`/`scale` are used because `documentPanel.css` centres the button with
+  `transform`. Reduced motion: fades only, dots still. Tests: `JumpButton.test.tsx`, `chat-turn-pin.spec.ts`.
 - **Long user messages fold, like Claude** (since 2026-11-22). Checked on claude.ai with the owner's account: a normal
   question is pinned the same way as above; a question longer than the screen is folded to 200 px with the last
   48 px fading out and a "Show more" / "Show less" button, so the start of the answer stays in view. Peto's
@@ -713,6 +718,14 @@ with `--rates`, USD) ceiling before running, and adds per-model time-to-first-te
 `backend/evals/README.md`, "Bộ `chat-core`".
 
 # Dated log (newest first)
+
+## Jump button with three dots (2026-12-26, branch `jump-button-dots`)
+
+The owner sent a video of claude.ai: scrolled up during an answer, its round arrow turns into three moving orange dots,
+and back into an arrow on hover and at the end. From a running mock-up they chose dots in Peto's pink over the pixel
+indicator inside the button. Behaviour: "The jump button shows whether Peto is still writing" above.
+- Also fixed: on PC the "Dừng" button was 7 px taller than the send button, so the composer grew and shrank with every
+  turn and moved the round button. Both are 30 px now.
 
 ## Longer thinking text, never cut inside a thought (2026-12-25, branch `longer-thoughts`)
 

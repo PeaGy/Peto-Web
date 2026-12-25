@@ -61,6 +61,8 @@
   --kind-slides: #df9950;
   --kind-sheet: #40ac7a;
   --kind-diagram: #a18ee8;
+  /* Hồng của Peto: ba chấm ở nút xuống cuối khi Peto đang trả lời (jumpButton.css). */
+  --peto-pink: #e58ba0;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
@@ -117,6 +119,7 @@
   --tooltip-muted: #a8a8a8;
   --tooltip-shadow: 0 4px 14px rgba(0, 0, 0, 0.16);
   --panel-3: #e4e4e4;
+  --peto-pink: #cf6d88;
   color-scheme: light;
 }
 

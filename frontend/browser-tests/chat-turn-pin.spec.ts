@@ -116,6 +116,34 @@ test('đang bám đáy mà mở một mục trong tin nhắn thì khung thôi b�
   await expect.poll(() => page.locator('.messages').evaluate(c => c.scrollHeight - c.scrollTop - c.clientHeight)).toBeLessThan(80);
 });
 
+test('nút xuống cuối: ba chấm khi Peto đang viết, rê chuột thành mũi tên, xong thì về mũi tên', async ({ page }, info) => {
+  await setup(page, 60);
+  await send(page);
+  await expect.poll(async () => (await streamState(page)).sent).toBeGreaterThan(3);
+  await page.locator('.messages').evaluate(container => { container.scrollTop = 0; });
+  const jump = page.getByRole('button', { name: 'Tin mới nhất', exact: true });
+  const arrow = jump.locator('.jump-arrow'), dots = jump.locator('.jump-dots');
+  await expect(dots).toHaveCSS('opacity', '1');
+  await expect(arrow).toHaveCSS('opacity', '0');
+  const composerHeight = () => page.locator('.chat-dock .composer').evaluate(node => node.getBoundingClientRect().height);
+  const writing = await composerHeight();
+  if (info.project.name === 'pc') {
+    await jump.hover();
+    await expect(arrow).toHaveCSS('opacity', '1');
+    await expect(dots).toHaveCSS('opacity', '0');
+    await page.mouse.move(5, 5);
+    await expect(dots).toHaveCSS('opacity', '1');
+  }
+  await expect.poll(async () => (await streamState(page)).done, { timeout: 20_000 }).toBe(true);
+  await expect(arrow).toHaveCSS('opacity', '1');
+  await expect(dots).toHaveCSS('opacity', '0');
+  // Nút "Dừng" không làm ô nhắn cao hơn lúc có nút gửi: nút tròn đứng yên một chỗ.
+  if (info.project.name === 'pc') expect(Math.abs(await composerHeight() - writing)).toBeLessThan(1);
+  await jump.click();
+  await expect(jump).toHaveCount(0);
+  await noPageOverflow(page);
+});
+
 test('tin rất dài gập lại như Claude: câu hỏi ghim lên đỉnh mà đầu câu trả lời vẫn trong màn hình', async ({ page }, info) => {
   await setup(page, 30);
   const composer = page.getByLabel('Nhắn cho Peto', { exact: true });

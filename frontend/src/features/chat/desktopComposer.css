@@ -22,6 +22,8 @@
   }
   .chat-dock .dictation-more { width: 22px; color: var(--muted); }
   .chat-dock .composer .send { width: 30px; height: 30px; padding: 0; justify-content: center; border-radius: 8px; }
+  /* Cao bằng nút gửi: cao hơn thì ô nhắn phình ra lúc Peto trả lời rồi xẹp lại, kéo nút "Tin mới nhất" nhảy theo. */
+  .chat-dock .composer .stop { height: 30px; min-height: 0; padding: 0 12px; border-radius: 8px; }
   .chat-dock .send-text { display: none; }
 
   /* Mẫu B (24/11/2026): chọn dự án cạnh nút +, một nút "Peto · Tự động" bên trái micro; không còn dòng dưới ô nhắn. */
