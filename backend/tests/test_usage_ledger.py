@@ -46,6 +46,14 @@ async def reset(owner=TEST_OWNER):
         await conn.commit()
 
 
+@pytest.fixture(autouse=True)
+async def tidy():
+    """Dọn sổ sau mỗi bài: mức còn lại trong sổ làm tài khoản thử bị báo hết hạn mức ở các tệp kiểm chạy sau."""
+    yield
+    await reset()
+    await reset(OTHER)
+
+
 async def test_calls_with_an_owner_go_to_the_ledger_and_open_a_window(recorder):
     await reset(); await reset(OTHER)
     recorder.record('call', owner=TEST_OWNER, service='xai', model='peto', slug='grok-4.7', surface='agent',
