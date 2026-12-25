@@ -714,6 +714,14 @@ with `--rates`, USD) ceiling before running, and adds per-model time-to-first-te
 
 # Dated log (newest first)
 
+## Longer thinking text, never cut inside a thought (2026-12-25, branch `longer-thoughts`)
+
+On the live site a 4-minute Grok turn showed "Đã chọn font Fraunces c" on its thinking row: `work_log.py` kept 4,000
+characters per thinking step and cut mid-word, so later thoughts were lost and the row stopped changing while Peto was still
+thinking (16 of 632 stored steps had reached the limit). Now 16,000 per step and 48,000 per turn. At the limit
+`_whole_thoughts` drops the unfinished thought and the whole step is sent again. Steps stored before stay cut. The model
+request and the answer do not change. Tests: `test_work_log_limits.py`.
+
 ## Each thought folds on its own (2026-12-25, branch `fold-thoughts`)
 
 The owner opened a thinking row of a Grok turn at effort Cao and got a wall of text: every explanation was shown under its
