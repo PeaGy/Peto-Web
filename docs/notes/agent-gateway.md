@@ -41,7 +41,9 @@ that several ways of using Agent were never charged. None of the 1,058 steps in 
   `FIRST_EVENT_SECONDS` starts only when the call has a slot. Keep the sum under Cloudflare's 100 s.
 - **`Retry-After` on a busy answer must stay under 10 s**: ph gives up at once on a longer one.
 - **Leaving frees the slot.** Until headers are sent Starlette does not watch the connection, so `_until` polls it. Before,
-  a stop before the first text held the slot 14 s more, and an abandoned search ran to its end.
+  a stop before the first text held the slot 14 s more, and an abandoned search ran to its end. `_until` looks at the
+  result once more before it raises TimeoutError: an event that landed during the last `is_disconnected()` was lost, and
+  when it was the final one the stream pinged forever (fixed on `agent-body-budget`).
 - **The usage limit is checked again** when a call had to wait for its slot.
 - **Broken calls.** Tokens the provider still reports (output limit reached) are recorded as usual, `complete = 0`.
   Otherwise a call that had answered, or was stopped by the user, goes into `usage_ledger` by estimate

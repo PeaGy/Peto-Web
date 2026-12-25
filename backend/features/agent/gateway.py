@@ -159,6 +159,8 @@ async def _until(request: Request, work: asyncio.Future, seconds: float | None =
             return work.result()
         if await request.is_disconnected():
             raise _Gone
+        if work.done():  # xong đúng lúc đang hỏi ở trên: báo hết giờ thì kết quả đã lấy khỏi hàng sẽ mất
+            return work.result()
         if deadline is not None and loop.time() >= deadline:
             raise TimeoutError
 

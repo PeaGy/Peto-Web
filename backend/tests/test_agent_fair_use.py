@@ -133,6 +133,25 @@ async def test_the_limit_is_checked_again_after_waiting(anon_client, client, mon
     assert not found._running
 
 
+@pytest.mark.parametrize("last", [("event", AgentEvent("delta", "chào")), ("end", None),
+                                  ("error", gateway.GatewayError(502, "hỏng"))], ids=lambda item: item[0])
+async def test_an_event_that_lands_at_the_deadline_is_not_lost(monkeypatch, last):
+    """Sự kiện tới đúng lúc cổng đang hỏi ứng dụng còn đó không, ở mốc hết giờ. Mất sự kiện cuối thì stream ping mãi."""
+    monkeypatch.setattr(gateway, "FIRST_EVENT_SECONDS", .02)
+    monkeypatch.setattr(gateway, "DISCONNECT_POLL_SECONDS", 1)
+    queue = asyncio.Queue()
+    queue.put_nowait(("running", None))
+
+    class Busy:
+        async def is_disconnected(self):
+            queue.put_nowait(last)
+            await asyncio.sleep(.03)
+            return False
+
+    assert await asyncio.wait_for(gateway._first(Busy(), queue), 1) is last
+    assert queue.empty()
+
+
 @pytest.mark.parametrize("queued", [False, True])
 async def test_stopping_before_any_text_frees_the_slot(anon_client, client, monkeypatch, quick, ledger, queued):
     model = Model()
