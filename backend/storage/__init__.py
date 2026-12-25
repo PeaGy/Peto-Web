@@ -46,6 +46,8 @@ from .imagine import (
     add_imagine_image,
     list_imagine_jobs,
     get_imagine_image,
+    imagine_image_paths,
+    set_imagine_image_sizes,
     get_imagine_workspace,
     delete_imagine_job,
     delete_imagine_image,

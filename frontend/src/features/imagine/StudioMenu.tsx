@@ -1,9 +1,9 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
-export type StudioOption<T extends string | number> = { value: T; label: string; description?: string; icon?: ReactNode };
+export type StudioOption<T extends string | number> = { value: T; label: string; /** Chữ trên chip khi khác nhãn trong menu; chuỗi rỗng là chỉ hiện biểu tượng. */ short?: string; description?: string; icon?: ReactNode };
 
 /**
- * Chip chọn một giá trị trong ô nhập Tạo ảnh (Số ảnh, Tỉ lệ), bật menu lên phía trên như Grok.
+ * Chip chọn một giá trị trong ô nhập Tạo ảnh (Số ảnh, Tỉ lệ), bật menu ra phía còn chỗ.
  *
  * Cách dùng phím theo menu Mức suy nghĩ của Chat (ChatSettingsMenu): mở ra thì con trỏ nằm ở mục đang chọn, Escape trả về chip.
  * Menu hai cột thì lên/xuống nhảy cả hàng, trái/phải đi từng mục.
@@ -14,7 +14,7 @@ export default function StudioMenu<T extends string | number>({
   label: string;
   value: T;
   options: StudioOption<T>[];
-  icon: ReactNode;
+  icon?: ReactNode;
   disabled: boolean;
   onChange: (value: T) => void;
   columns?: 1 | 2;
@@ -65,7 +65,7 @@ export default function StudioMenu<T extends string | number>({
       onKeyDown={(event) => {
         if (event.key === "ArrowDown" || event.key === "ArrowUp") { event.preventDefault(); setOpen(true); }
       }}>
-      {icon}<span>{current.label}</span>
+      {icon}{current.short !== "" && <span>{current.short ?? current.label}</span>}
     </button>
     {open && <div id={menuId} role="menu" aria-label={label} onKeyDown={onMenuKey}
       className={"effort-options studio-menu-list" + (columns === 2 ? " grid" : "") + (align === "end" ? " end" : "")}>

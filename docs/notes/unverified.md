@@ -286,6 +286,8 @@ line once it has been tried, and record the result in the area's note file. Paid
 ## Imagine (`imagine.md`)
 
 - [ ] Multi-image edits on the current xAI account (paid call) — `imagine.md`, "Imagine (image generation)".
+- [ ] New Tạo ảnh page (2026-12-25) on the live site with real pictures: sizes measured for old images, scrolling, the phone
+  layout, a template sent for real (paid) — `imagine.md`, "Home page".
 - [ ] Phone keyboard, safe areas and touch feel on physical phones — `imagine.md`, "Imagine (image generation)".
 - [x] Style chip, owner queue and variations on the live site with real xAI calls (checked 2026-11-29 on `fd80848`).
   - **Queue:** three prompts sent in a row with Pixel; the feed showed "Đang chờ · thứ 1/2" and "Chờ N lượt phía trước".
@@ -323,7 +325,7 @@ line once it has been tried, and record the result in the area's note file. Paid
 - [ ] Chat image viewer touch feel on physical Android/iOS — `frontend.md`, "Frontend conventions".
 - [ ] A live GitHub connection once the GitHub App and secrets are set up — `frontend.md`, "Frontend conventions".
 
-- [ ] Library page with the owner's real documents and pictures: small pictures of large photos (time and memory on the VPS), opening a document of an older "Thử lại" branch, a file scrolling to its message — `frontend.md`, "Library page".
+- [ ] Library page with the owner's real documents and pictures: memory of making small pictures on the VPS, opening a document of an older "Thử lại" branch, phone size (checked live on 2026-12-25 on desktop: the Recent, Documents and Images tabs, small pictures in under 0.2 s each, opening a generated Word document, a file scrolling to its message) — `frontend.md`, "Library page".
 - [ ] Left sidebar on a real phone and in Safari: long press opens the menu without selecting text or the system menu, the
   bottom sheet, scrolling a long list; and dragging to pin with a real mouse. Only Chromium was used — `frontend.md`,
   "Left sidebar".
