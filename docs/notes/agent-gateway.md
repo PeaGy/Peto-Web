@@ -24,6 +24,9 @@ this closes a way around the limits rather than recovering money.
   (`fallback_rates.SEARCH`: xAI 0.005 USD, OpenAI and Anthropic 0.01 USD each) to **estimated rows only**. Finished Grok
   calls include searches in xAI's own amount. Finished Luna and Haiku calls still do not count their searches; that is
   an older gap, left for the owner to decide.
+- **Searches are counted per call.** `search_ids` lives for the whole turn (the search reminders need it), and every
+  round used to record its full size, so a second round repeated the first round's searches on the admin page and in the
+  ledger. `call_searches` holds the new ones only. Rows written before this fix keep the inflated numbers.
 - `response.incomplete` and `response.failed` in Chat now keep the token count the provider reports.
 - Companion cannot tell a user's Stop from a closed tab or a shutdown: all three are charged, as in Agent.
 

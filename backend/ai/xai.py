@@ -472,6 +472,8 @@ class _ResponsesRun:
             # Claude đọc trang từ link (action "fetch") không phải một lượt tra web tính phí theo lượt.
             if item.get("id") and (item.get("action") or {}).get("type") != "fetch":
                 self.search_ids.add(str(item["id"]))
+                if str(item["id"]) not in self.searched_before:
+                    self.call_searches[str(item["id"])] = item
             if item.get("status") == "failed":
                 # Chỉ kết quả tra thành công trong lượt này mới cho phép tổng hợp; nguồn cũ hoặc nguồn
                 # nằm trong chính item bị lỗi không chứng minh đã tra được.
@@ -628,6 +630,10 @@ class _ResponsesRun:
         self.emitted_text = self.follow_up or self.search_nudge or self.write_nudge
         self.noted = False
         self.written: list[str] = []     # chữ lần gọi này đã phát
+        # ``search_ids`` và ``code_ids`` sống suốt lượt vì phần nhắc tra web cần; số đo thì chỉ lấy phần mới của lần gọi này,
+        # nếu không mỗi vòng sau lại ghi thêm lần nữa các lượt tra của vòng trước.
+        self.searched_before, self.coded_before = frozenset(self.search_ids), len(self.code_ids)
+        self.call_searches: dict[str, dict] = {}
         self.received = 0                # số byte chữ và suy nghĩ đã nhận, kể cả phần bị bỏ sau đó
         # Chữ của lần gọi nhắc được giữ lại: Grok gọi công cụ thì phát (thành câu dẫn cùng câu báo), không gọi thì đó
         # chỉ là "XONG" hay lời đệm, bỏ đi.
@@ -687,7 +693,8 @@ class _ResponsesRun:
             round((perf_counter() - self.round_started) * 1000), self.completed,
             usage.get("input_tokens"), usage.get("output_tokens"),
             (usage.get("input_tokens_details") or {}).get("cached_tokens"),
-            (usage.get("output_tokens_details") or {}).get("reasoning_tokens"), len(self.search_ids), len(self.code_ids),
+            (usage.get("output_tokens_details") or {}).get("reasoning_tokens"), len(self.call_searches),
+            len(self.code_ids) - self.coded_before,
         )
         # Khóa riêng của người dùng ghi dịch vụ "byok" và slug "byok/…": trang Quản trị không tính vào chi phí chủ web.
         usage_events.record(
@@ -699,7 +706,7 @@ class _ResponsesRun:
             cached_tokens=(usage.get("input_tokens_details") or {}).get("cached_tokens"),
             cache_write_tokens=(usage.get("input_tokens_details") or {}).get("cache_write_tokens"),
             reasoning_tokens=(usage.get("output_tokens_details") or {}).get("reasoning_tokens"),
-            search_calls=len(self.search_ids),
+            search_calls=len(self.call_searches),
             # xAI tự báo số tiền đã tính cho lần gọi; dịch vụ khác không có trường này.
             cost_ticks=usage.get("cost_in_usd_ticks"),
             prefix_hash=prefix_hash(self.create_kwargs),

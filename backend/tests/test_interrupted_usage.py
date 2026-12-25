@@ -13,7 +13,7 @@ from core import config
 from features.chat import service as chat_service, turn_control
 from features.companion import airi_gateway, airi_request
 from features.usage import limits
-from test_clock_tools import FakeStream, fake_provider
+from test_clock_tools import FakeStream, Item, call, fake_provider, fixed_clock  # noqa: F401
 from test_usage_ledger import ledger, recorder, reset, tidy  # noqa: F401
 
 QUESTION = "Kể một câu chuyện dài. " * 200
@@ -96,6 +96,38 @@ async def test_side_calls_and_own_keys_are_never_charged(monkeypatch, recorder):
     monkeypatch.setattr(provider, "usage_service", "byok", raising=False)
     row, = await cut(recorder, provider, stream, stopped=True)
     assert row["service"] == "byok" and row["estimated"] is None and row["input_tokens"] is None
+
+
+def searched(number, **values):
+    return Item(**{"type": "web_search_call", "id": f"ws{number}", "status": "completed",
+                   "action": {"type": "search", "query": "x"}, **values})
+
+
+def finished(*items, **usage):
+    return event("response.completed", response=SimpleNamespace(status="completed", output=list(items), usage=Item(**usage)))
+
+
+async def test_each_call_reports_only_its_own_searches(monkeypatch, recorder, fixed_clock):
+    """Vòng một tra sáu lần rồi gọi công cụ, vòng hai bị ngắt và không tra: sổ phải có sáu lượt, không phải mười hai."""
+    await reset()
+    tool, items = call(), [searched(number) for number in range(6)]
+    first = FakeStream([*[event("response.output_item.done", item=item) for item in items],
+                        event("response.output_item.done", item=tool),
+                        finished(*items, tool, input_tokens=900, output_tokens=20, cost_in_usd_ticks=400_000_000)])
+    second = Hanging(text("Bây giờ"))
+    provider, requests = fake_provider(monkeypatch, [first, second])
+    before = await counted(recorder)
+    rows = await cut(recorder, provider, second, stopped=True)
+    assert len(requests) == 2 and [row["search_calls"] for row in rows] == [6, 0]
+    assert rows[0]["cost_ticks"] == 400_000_000 and rows[1]["estimated"] == 1
+    assert await counted(recorder) - before == 6        # trang Quản trị cộng cột này
+    alone = {**rows[1], "search_calls": 0}
+    assert limits.row_cost(rows[1], {}) == limits.row_cost(alone, {})
+
+
+async def counted(usage):
+    async with usage.connect() as db:
+        return (await (await db.execute("SELECT COALESCE(SUM(search_calls), 0) FROM usage_events")).fetchone())[0]
 
 
 @pytest.mark.parametrize("kind", ["response.incomplete", "response.failed"])
