@@ -26,6 +26,13 @@ Chat and Companion turn (not the Agent CLI).
   write them. `tests/test_docs_api.py` pins questions that must find their article and everyday questions (literature,
   physics, code) that must find none.
 
+- **Companion group** (2026-12-25). `companion`, `nhan-vat` and `giong-noi` were rewritten for the AIRI build at
+  `/companion/`, and `khoa-rieng` (own API keys, Ollama) was added. AIRI's docs were used for facts and structure only:
+  that repository has no licence file, so no text or images were copied. Character card keywords moved from `companion` to
+  `nhan-vat`. The AIRI Companion's own turns go through `/api/companion/v1`, which attaches no docs, so these articles
+  reach users through the site and Chat. Labels were read from AIRI's public code and `companion.md`, not from the live
+  fork: compare them there before trusting them (see `unverified.md`).
+
 - **Agent CLI group** (2026-12-24, `peto` 1.0). Six written articles describe the Rust `peto`: `cai-agent`, `dung-peto`,
   `lenh-agent`, `quyen`, `mcp` (MCP, skills, own keys) and `peto-cu` (the old Python CLI). The pages once generated from the
   Python CLI's `command_catalog.json`, the `trial` flag and the "CLI x.y.z" badge are gone. Addresses that moved
