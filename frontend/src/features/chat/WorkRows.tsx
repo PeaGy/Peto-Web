@@ -71,17 +71,29 @@ function lookupBody({ groups, others }: StepLookup) {
   ];
 }
 
-/** Suy nghĩ: ý ngắn mới nhất làm chữ của hàng, không có thì ``fallback``. Mở ra thấy đủ các ý. */
+/** Một ý trong hàng suy nghĩ: chỉ hiện câu đầu, bấm mới thấy đoạn giải thích (chủ web chọn "Gộp từng ý", 25/12/2026). */
+function Idea({ thought }: { thought: Thought }) {
+  const [open, setOpen] = useState(false);
+  if (!thought.detail) return <p>{thought.title}</p>;
+  return <div>
+    <button type="button" className="work-idea" aria-expanded={open} onClick={() => setOpen(value => !value)}>
+      <span>{thought.title}</span><Chevron open={open} />
+    </button>
+    {open && <p className="work-thought">{thought.detail}</p>}
+  </div>;
+}
+
+/** Suy nghĩ: ý ngắn mới nhất làm chữ của hàng, không có thì ``fallback``. Mở ra thấy tên các ý; chỉ có một ý thì hiện luôn. */
 function Thinking({ list, live, fallback, icon, time }: {
   list: Thought[]; live: boolean; fallback: string; icon: ReactNode; time: string;
 }) {
   const label = shortThought(list) || fallback;
   const single = list.length === 1 && label !== fallback;
   return <Row head={<>{icon}<Label live={live}>{label}</Label>{time && <> <span className="work-time">{time}</span></>}</>}>
-    {!list.length || (single && !list[0].detail) ? undefined : <div className="work-thoughts">{list.map((thought, index) => <div key={index}>
-      {!single && <p>{thought.title}</p>}
-      {thought.detail && <p className="work-thought">{thought.detail}</p>}
-    </div>)}</div>}
+    {!list.length || (single && !list[0].detail) ? undefined : <div className="work-thoughts">{list.length > 1 ? list.map((thought, index) => <Idea key={index} thought={thought} />) : <div>
+      {!single && <p>{list[0].title}</p>}
+      {list[0].detail && <p className="work-thought">{list[0].detail}</p>}
+    </div>}</div>}
   </Row>;
 }
 

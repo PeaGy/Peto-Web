@@ -165,3 +165,26 @@ test('nhiều từ khóa trong một bước tìm: mỗi từ khóa một nhóm 
     await page.locator('.work-log').screenshot({ path: info.outputPath(`nhieu-tu-khoa-${theme}.png`) });
   }
 });
+
+test('Grok nghĩ nhiều ý: mỗi ý gộp sẵn một dòng, bấm mới hiện đoạn giải thích, đủ vùng chạm', async ({ page }, info) => {
+  await mockPeto(page);
+  const ideas = [['Người dùng yêu cầu viết một trang web mẫu.', ''], ['Sẽ viết một trang HTML mẫu hoàn chỉnh để người dùng copy.', 'Trang gồm một tệp duy nhất.'],
+    ['Đã quyết định cấu trúc trả lời: phần mở đầu ngắn gọn, khối code HTML đầy đủ, và hướng dẫn sử dụng.', 'Không lan man.'],
+    ['Đang thiết kế cấu trúc trang web mẫu cụ thể.', 'Sẽ viết một file HTML tự chứa CSS, không phụ thuộc bên ngoài. Trang sẽ có sticky nav, hero gradient, ba thẻ tính năng, phần giới thiệu và footer.']];
+  const work = { ms: 9000, complete: true, steps: [{ id: 't', kind: 'think', label: 'Đã suy nghĩ', state: 'done', start: 0, end: 8000, summary: ideas.map(idea => idea.join(' ').trim()).join('\n\n') }] };
+  await page.route('**/api/conversations/*/messages*', route => route.fulfill({ json: { messages: [
+    { id: 1, role: 'user', content: 'viết trang web mẫu giúp mình' }, { id: 2, role: 'assistant', content: 'Đây nhé.', status: 'complete', work }] } }));
+  await page.goto('/chat/NOW');
+  await page.locator('.work-head').click();
+  await page.getByRole('button', { name: /^Đang thiết kế cấu trúc trang web mẫu cụ thể 8 giây/ }).click();
+  const list = page.locator('.work-thoughts');
+  await expect(list.locator('.work-idea')).toHaveCount(3);
+  await expect(list.locator('.work-thought')).toHaveCount(0);
+  await page.screenshot({ path: info.outputPath('y-gop.png') });
+  await list.getByRole('button', { name: 'Đang thiết kế cấu trúc trang web mẫu cụ thể.' }).click();
+  await expect(list.locator('.work-thought')).toHaveText(ideas[3][1]);
+  if (info.project.name === 'mobile') for (const idea of await list.locator('.work-idea').all()) expect((await idea.boundingBox())!.height).toBeGreaterThanOrEqual(40);
+  await noPageOverflow(page);
+  await page.waitForTimeout(250);
+  await page.screenshot({ path: info.outputPath('y-mo.png') });
+});
