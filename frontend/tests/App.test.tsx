@@ -1051,12 +1051,12 @@ it('keeps image generation alive while navigating to chat and back', async () =>
   vi.mocked(api.createImagineJob).mockReturnValue(generated.promise);
   await openApp();
   fireEvent.click(screen.getByRole('button', { name: 'Tạo ảnh', exact: true }));
-  await screen.findByRole('heading', { name: /Bạn tưởng tượng/ });
+  await screen.findByLabelText('Bức ảnh bạn muốn tạo');
   fireEvent.change(screen.getByLabelText('Bức ảnh bạn muốn tạo'), { target: { value: 'Mèo tím' } });
   fireEvent.submit(screen.getByLabelText('Bức ảnh bạn muốn tạo').closest('form')!);
   // Lúc yêu cầu còn đang gửi, ô ảnh chờ đã hiện sẵn với đúng số ảnh.
   await screen.findByText('Đang gửi yêu cầu…');
-  expect(screen.getByRole('button', { name: 'Ảnh 1 đang tạo' })).toBeTruthy();
+  expect(document.querySelectorAll('.generation-tile[data-pending="true"]')).toHaveLength(1);
   fireEvent.click(screen.getByRole('button', { name: 'Cuộc trò chuyện mới', exact: true }));
   const chat = screen.getByLabelText('Nhắn cho Peto');
   chat.focus();
@@ -1072,7 +1072,7 @@ it('keeps image generation alive while navigating to chat and back', async () =>
 it('giữ ảnh gốc và yêu cầu chỉnh sửa khi chuyển sang chat rồi quay lại', async () => {
   await openApp();
   fireEvent.click(screen.getByRole('button', { name: 'Tạo ảnh', exact: true }));
-  await screen.findByRole('heading', { name: /Bạn tưởng tượng/ });
+  await screen.findByLabelText('Bức ảnh bạn muốn tạo');
   fireEvent.change(screen.getByLabelText('Chọn ảnh để sửa'), { target: { files: [new File(['anh-gia'], 'anh-goc.png', { type: 'image/png' })] } });
   const prompt = await screen.findByLabelText('Bạn muốn sửa gì trong ảnh?');
   fireEvent.change(prompt, { target: { value: 'Đổi nền xanh' } });

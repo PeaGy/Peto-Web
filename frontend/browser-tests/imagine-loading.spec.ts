@@ -31,13 +31,6 @@ test('Tạo ảnh chỉ dùng Loading chính xuyên suốt tải module và thư
     releaseJobs();
     await expect(prompt).toBeVisible();
     await expect(loading).toHaveCount(0);
-    // Ô nhập đã được đo trước khi hiện, nên vùng ảnh chừa đúng chiều cao dock ngay từ đầu.
-    const dockSize = await page.locator('.imagine').evaluate(node => ({
-      measured: parseFloat((node as HTMLElement).style.getPropertyValue('--studio-dock-height')),
-      actual: (node.querySelector('.studio-dock') as HTMLElement).offsetHeight,
-    }));
-    expect(dockSize.measured).toBe(dockSize.actual);
-    expect(dockSize.actual).toBeGreaterThan(0);
     await noPageOverflow(page);
     const initialLoads = loads;
     if (!await page.locator('.sidebar').isVisible()) await page.getByRole('button', { name: 'Mở menu', exact: true }).click();

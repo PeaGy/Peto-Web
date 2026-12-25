@@ -1,0 +1,131 @@
+/* Trang chính của Tạo ảnh (25/12/2026, chủ web chọn mẫu "Ảnh của bạn trước"): ô nhập ở đầu trang, hàng mẫu, rồi lưới ảnh. */
+.imagine-gallery { flex: 1; min-height: 0; overflow-y: auto; padding: 0 max(24px, calc((100% - 752px) / 2)) 60px; scrollbar-gutter: stable; }
+.studio-dock.home { position: sticky; top: 0; bottom: auto; height: auto; padding: 14px 0 0; margin-top: 42px; }
+/* Thu gọn thì phần nhìn thấy nhỏ lại nhưng chỗ đứng giữ nguyên chiều cao, nên trang không giật và bấm xuyên được xuống ảnh. */
+.studio-dock.home.small { height: var(--dock-space, auto); }
+.studio-dock.home .imagine-composer { border-radius: 26px; box-shadow: 0 10px 26px -14px rgba(0, 0, 0, .55); }
+.studio-dock.home .error { background: var(--panel); }
+.studio-dock.home.stuck::before { content: ""; position: absolute; inset: 0 -4px auto; z-index: -1; height: 56px; background: linear-gradient(var(--bg) 20%, transparent); }
+.studio-dock textarea { font-size: 16px; }
+.studio-options .seg button { height: 34px; font-weight: 500; }
+.studio-options .seg button.on { background: var(--bg); color: var(--text); }
+.studio-options .studio-chip { padding: 0 11px; background: none; }
+/* Ô nhập nằm trên cùng nên các bảng chọn mở xuống. */
+.home .effort-options:is(.studio-menu-list, .studio-style-grid, .source-menu-list) { top: calc(100% + 8px); bottom: auto; transform-origin: top right; }
+.home .effort-options.source-menu-list { transform-origin: top left; }
+.home .effort-options.studio-style-grid, .library-composer .effort-options.studio-style-grid { left: auto; right: 0; }
+.studio-dock.small .imagine-composer { flex-direction: row; align-items: center; gap: 8px; padding: 6px; }
+.studio-dock.small .imagine-composer textarea { flex: 1; min-width: 0; min-height: 0; height: 24px; padding: 0; overflow: hidden; line-height: 24px; white-space: nowrap; field-sizing: fixed; }
+.studio-dock.small .imagine-controls { display: contents; }
+.studio-dock.small .source-collection { display: none; }
+.studio-dock.small .source-menu { order: -1; }
+.studio-dock.small .add-source-thumb { display: block; position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+
+.source-menu { position: relative; flex-shrink: 0; }
+.effort-options.source-menu-list { left: 0; width: 284px; }
+.source-menu-recent { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 2px 6px 6px; }
+.source-menu-recent button { padding: 0; border: 0; border-radius: 10px; overflow: hidden; aspect-ratio: 1; background: var(--panel-3); cursor: pointer; }
+.source-menu-recent img { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+.imagine-gallery h2 { margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -.01em; }
+.studio-templates { margin-top: 26px; }
+.studio-template-row { display: flex; gap: 10px; margin: 14px 0 0; padding-bottom: 4px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+.studio-template-row::-webkit-scrollbar { display: none; }
+.studio-template { position: relative; flex: none; width: 132px; height: 104px; padding: 0; overflow: hidden; border: 0; border-radius: 14px; background: var(--panel-2); cursor: pointer; }
+.studio-template img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.studio-template span { position: absolute; inset: auto 0 0; padding: 26px 11px 8px; background: linear-gradient(transparent, rgba(0, 0, 0, .7)); color: #fff; font: inherit; font-size: 13px; font-weight: 600; text-align: left; }
+/* Chưa có ảnh nào: các mẫu trải thành lưới để trang không trống. */
+.wall .studio-template-row { display: grid; grid-template-columns: repeat(3, 1fr); overflow: visible; }
+.wall .studio-template { width: auto; height: auto; aspect-ratio: 5 / 4; }
+.imagine-gallery .studio-template:focus-visible { outline-offset: -3px; }
+.studio-library-head { display: flex; align-items: center; gap: 16px; margin: 28px 0 14px; }
+.studio-library-head button { margin-left: auto; padding: 6px 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: 13.5px; font-weight: 500; cursor: pointer; }
+
+/* Vị trí từng ô tính từ bề rộng cột (cqw), nên lưới co theo khung mà không phải đo bằng JavaScript. */
+.feed { container-type: inline-size; }
+.feed-tiles { --gap: 8px; --cell: calc((100cqw - (var(--columns) - 1) * var(--gap)) / var(--columns)); position: relative; height: calc(var(--tallest) * var(--cell) + (var(--rows) - 1) * var(--gap)); margin: 0; padding: 0; list-style: none; }
+.feed-tiles > li { position: absolute; left: calc(var(--column) * (var(--cell) + var(--gap))); top: calc(var(--sum) * var(--cell) + var(--above) * var(--gap)); width: var(--cell); }
+
+/* Phiếu của một mẫu */
+.sheet { flex: 1; min-height: 0; display: flex; }
+.sheet-picture { position: relative; flex: 1; min-width: 0; display: grid; place-items: center; padding: 64px 48px 40px; }
+.sheet-picture img { display: block; width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+.sheet-back { position: absolute; top: 12px; left: 12px; }
+.sheet-form { flex: none; display: flex; flex-direction: column; width: 348px; min-height: 0; border-left: 1px solid var(--line); background: var(--panel); }
+.sheet-fields { flex: 1; min-height: 0; overflow-y: auto; padding: 20px 18px 24px; scrollbar-width: thin; }
+.sheet-fields h1 { margin: 0; font-size: 20px; font-weight: 650; letter-spacing: -.015em; }
+.sheet-hint { margin: 4px 0 0; color: var(--muted); font-size: 13.5px; line-height: 1.5; }
+.sheet-label { display: flex; justify-content: space-between; align-items: baseline; margin: 18px 0 8px; font-size: 13px; font-weight: 600; }
+.sheet-label small { color: var(--muted); font-size: 12px; font-weight: 400; }
+.sheet-fields :is(textarea, input:not([type="file"])) { box-sizing: border-box; display: block; width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 11px; outline: 0; background: var(--bg); color: var(--text); font: inherit; font-size: 14px; line-height: 1.5; resize: none; }
+.sheet-fields :is(textarea, input):focus-visible { border-color: var(--muted); }
+.sheet-photo { display: flex; align-items: center; gap: 8px; }
+.sheet-photo > img { width: 64px; height: 64px; border-radius: 11px; object-fit: cover; }
+.sheet .effort-options.source-menu-list { top: calc(100% + 8px); bottom: auto; }
+.sheet-problem { margin: 8px 0 0; color: var(--danger); font-size: 13px; }
+.sheet-styles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 8px; }
+.sheet-styles button { min-width: 0; padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-size: 12.5px; cursor: pointer; }
+.sheet-styles img { display: block; width: 100%; height: auto; aspect-ratio: 1; margin-bottom: 5px; border-radius: 11px; object-fit: cover; }
+.sheet-styles button[aria-pressed="true"] img { outline: 2px solid var(--text); outline-offset: 2px; }
+.sheet-styles button[aria-pressed="true"] { font-weight: 600; }
+.sheet-choices { display: flex; flex-wrap: wrap; gap: 7px; }
+.sheet-choices button { min-width: 40px; height: 34px; padding: 0 13px; border: 0; border-radius: 17px; background: var(--panel-2); color: var(--text); font: inherit; font-size: 13.5px; cursor: pointer; }
+.sheet-choices button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+.sheet-send { flex: none; padding: 10px 18px 16px; border-top: 1px solid var(--line); }
+.sheet-send p { margin: 0 0 8px; color: var(--muted); font-size: 12.5px; text-align: center; }
+.sheet-send button { display: block; width: 100%; min-height: 44px; border: 0; border-radius: 22px; background: var(--accent); color: var(--on-accent); font: inherit; font-size: 14.5px; font-weight: 600; cursor: pointer; }
+
+/* Thông tin lượt trong khung xem ảnh */
+.job-details { margin-top: 14px; }
+.job-details .imagine-meta { margin: 0 0 12px; }
+.job-details .imagine-meta time { margin-left: 0; }
+.job-details .job-sources { margin-bottom: 12px; }
+.job-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.job-actions button { min-height: 38px; padding: 0 8px; border: 0; border-radius: 10px; background: var(--panel-2); color: var(--text); font: inherit; font-size: 13.5px; font-weight: 500; cursor: pointer; }
+.workspace-mobile .workspace-delete { color: var(--danger); }
+
+@media (hover: hover) and (pointer: fine) {
+  .studio-template:hover img, .source-menu-recent button:hover img { filter: brightness(1.08); }
+  .studio-library-head button:hover { color: var(--text); }
+  .sheet-choices button:not([aria-pressed="true"]):hover, .job-actions button:hover:not(:disabled) { background: var(--panel-3); }
+}
+@media (min-width: 721px) and (max-width: 1080px) {
+  /* Thanh bên đang thu: chừa chỗ cho nút mở lại ở góc trái. */
+  .imagine-gallery { padding-left: 58px; padding-right: 58px; }
+  .sheet-picture { padding: 60px 20px 24px; }
+}
+@media (max-width: 720px) {
+  .imagine-gallery { padding: 0 14px calc(24px + env(safe-area-inset-bottom)); scrollbar-gutter: auto; }
+  .studio-dock.home { top: 0; margin-top: 50px; padding: 12px 0 0; }
+  /* Thu gọn thì đứng ngang hàng nút mở menu. */
+  .studio-dock.home.small .studio-composer-wrap { width: auto; margin-left: 50px; }
+  .studio-dock.home.small .imagine-composer { padding: 2px; }
+  /* Mở đủ khung khi đang cuộn thì nằm dưới nút mở menu; dời bằng transform nên trang không giật. */
+  .studio-dock.home.stuck:not(.small) .studio-composer-wrap { transform: translateY(46px); }
+  .studio-dock.home.stuck:not(.small)::before { height: 90px; background: linear-gradient(var(--bg) 60%, transparent); }
+  .imagine-composer { position: relative; }
+  .imagine-controls { gap: 5px; }
+  .studio-options { position: static; gap: 0; }
+  .studio-options .studio-chip { padding: 0 8px; font-size: 13.5px; }
+  .studio-options > .studio-menu:first-child { flex-shrink: 1; min-width: 0; }
+  .studio-options > .studio-menu:first-child .studio-chip { max-width: 100%; }
+  .studio-options > .studio-menu:first-child .studio-chip span { overflow: hidden; text-overflow: ellipsis; }
+  .home .effort-options.studio-style-grid { left: 0; right: 0; }
+  .studio-templates { margin-top: 22px; }
+  .studio-template-row { margin-left: -14px; margin-right: -14px; padding-left: 14px; padding-right: 14px; scroll-padding: 14px; }
+  .wall .studio-template-row { grid-template-columns: repeat(2, 1fr); }
+  .home .effort-options.source-menu-list { width: min(284px, calc(100vw - 28px)); }
+  .workspace-studio .studio-options { flex-wrap: nowrap; }
+  .sheet { flex-direction: column; overflow-y: auto; }
+  .sheet-picture { flex: none; height: 46vh; padding: 60px 14px 14px; }
+  .sheet-form { flex: 1 0 auto; width: auto; border-left: 0; border-top: 1px solid var(--line); }
+  .sheet-fields { overflow: visible; }
+  .sheet-send { position: sticky; bottom: 0; z-index: 2; padding-bottom: calc(12px + env(safe-area-inset-bottom)); background: var(--panel); }
+}
+@media (pointer: coarse) {
+  .studio-library-head button { min-height: 44px; padding: 0 4px; }
+  .sheet-choices button { height: 44px; border-radius: 22px; min-width: 48px; }
+  .job-actions { margin-bottom: 8px; }
+  .job-actions button { min-height: 44px; }
+  .sheet-fields :is(textarea, input:not([type="file"])) { font-size: 16px; }
+}

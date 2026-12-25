@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import {
   UnauthorizedError, createImagineJob, deleteImagineImage, deleteImagineJob, listImagineJobs, setImagineImageLiked,
@@ -9,7 +9,12 @@ import {
 import ImagineLibrary from "./ImagineLibrary";
 import EditHistory from "./EditHistory";
 import ImageWorkspace from "./ImageWorkspace";
-import GenerationPreview from './GenerationPreview';
+import ImagineFeed, { jobCount, type SubmissionPreview } from "./ImagineFeed";
+import SourceMenu from "./SourceMenu";
+import TemplateSheet, { emptySheet, type SheetDraft } from "./TemplateSheet";
+import { IMAGINE_TEMPLATES, imagineTemplate } from "./imagineTemplates";
+import { MAX_SOURCE_BYTES, readSourceFile, sourceFileProblem, type DraftSource } from "./draftSource";
+import "./studio.css";
 import type { ImageVersion } from "./ImageVersionRail";
 import StudioMenu from "./StudioMenu";
 import StyleMenu from "./StyleMenu";
@@ -28,8 +33,6 @@ const COUNT_KEY = "peto-imagine-n";
 const STYLE_KEY = "peto-imagine-style";
 // Một lượt chạy và ba lượt chờ, như mặc định PETO_IMAGINE_OWNER_QUEUE; máy chủ vẫn là nơi quyết định (báo 429).
 const MAX_PENDING = 4;
-const MAX_SOURCE_BYTES = 8 * 1024 * 1024;
-type DraftSource = { name: string; preview: string; draftId?: string; size?: number; upload?: { data: string }; imageId?: string };
 const RATIOS = ["auto", "1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3", "2:1", "1:2", "19.5:9", "9:19.5", "20:9", "9:20", "21:9", "5:2"];
 const COUNTS = [1, 2, 3, 4];
 const RATIO_HINTS: Record<string, string> = {
@@ -38,12 +41,6 @@ const RATIO_HINTS: Record<string, string> = {
   "2:1": "Banner", "1:2": "Ảnh dọc dài", "19.5:9": "Màn hình rộng", "9:19.5": "Điện thoại dài",
   "20:9": "Màn hình rộng", "9:20": "Điện thoại dài", "21:9": "Siêu rộng", "5:2": "Banner rộng",
 };
-const IDEAS = [
-  { label: "Một nhân vật", style: "character", prompt: "Mèo trắng đội mũ phù thủy màu tím, minh họa sách truyện, ánh sáng dịu và những ngôi sao nhỏ." },
-  { label: "Ảnh sản phẩm", style: "product", prompt: "Ảnh chụp sản phẩm: một cốc gốm trắng trên bàn gỗ sáng, nền tối giản, ánh sáng tự nhiên từ cửa sổ, bóng đổ mềm, chất liệu rõ nét." },
-  { label: "Áp phích", style: "poster", prompt: "Áp phích cho đêm nhạc tên “Mơ”, phong cách synthwave, mặt trời tím cam, bố cục thoáng với tiêu đề lớn ở phía trên, không thêm chữ khác." },
-];
-
 function readStored<T extends string>(key: string, allowed: T[], fallback: T): T {
   try {
     const value = localStorage.getItem(key);
@@ -52,34 +49,6 @@ function readStored<T extends string>(key: string, allowed: T[], fallback: T): T
 }
 function writeStored(key: string, value: string) {
   try { localStorage.setItem(key, value); } catch {}
-}
-function SparkleIcon() {
-  return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-    <path d="m12 3 1.8 6.2L20 11l-6.2 1.8L12 19l-1.8-6.2L4 11l6.2-1.8L12 3Z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
-    <path d="m19 16 .7 2.3L22 19l-2.3.7L19 22l-.7-2.3L16 19l2.3-.7L19 16Z" fill="currentColor" />
-  </svg>;
-}
-function ImagePlusIcon() {
-  return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-    <path d="M13 4H7a3 3 0 0 0-3 3v10a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-    <path d="m4.5 17 4.2-4.2a1.5 1.5 0 0 1 2.1 0L16 18" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-    <circle cx="9" cy="9" r="1.4" fill="currentColor" />
-    <path d="M18 3v6M15 6h6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-  </svg>;
-}
-function SlidersIcon() {
-  return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-    <path d="M4 8h9M17 8h3M4 16h3M11 16h9" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-    <circle cx="15" cy="8" r="2" stroke="currentColor" strokeWidth="1.8" />
-    <circle cx="9" cy="16" r="2" stroke="currentColor" strokeWidth="1.8" />
-  </svg>;
-}
-function PhotoIcon() {
-  return <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-    <rect x="3.5" y="3.5" width="17" height="17" rx="4" stroke="currentColor" strokeWidth="1.8" />
-    <circle cx="9" cy="9" r="1.5" fill="currentColor" />
-    <path d="m4 17 5-5 4 4 2.5-2.5L20 18" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
-  </svg>;
 }
 function ArrowUpIcon() {
   return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -113,47 +82,11 @@ function useCompact() {
   }, []);
   return compact;
 }
-function readSourceFile(file: File): Promise<DraftSource> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const preview = String(reader.result ?? "");
-      const data = preview.split(",")[1];
-      if (!data) return reject(new Error("Không đọc được ảnh. Bạn thử chọn lại nhé."));
-      resolve({ name: file.name, preview, draftId: crypto.randomUUID(), size: file.size, upload: { data } });
-    };
-    reader.onerror = () => reject(new Error("Không đọc được ảnh. Bạn thử chọn lại nhé."));
-    reader.readAsDataURL(file);
-  });
-}
-function IdeaArt({ style }: { style: string }) {
-  return <span className={"idea-art " + style} aria-hidden="true">
-    <svg viewBox="0 0 200 100" fill="none">
-      {style === "character" ? <>
-        <path d="M73 79V49l16 11h23l15-11v30c0 15-54 15-54 0Z" fill="#f2e5ff" />
-        <path d="m74 55 32-47 17 47H74Z" fill="#9872d4" />
-        <path d="M64 55h72" stroke="#c2a1f0" strokeWidth="6" strokeLinecap="round" />
-        <path d="M88 75h1m21 0h1" stroke="#4c365f" strokeWidth="4" strokeLinecap="round" />
-        <path d="m149 23 2 6 6 2-6 2-2 6-2-6-6-2 6-2 2-6Z" fill="#f6d398" />
-      </> : style === "product" ? <>
-        <ellipse cx="100" cy="84" rx="46" ry="6" fill="#242424" />
-        <path d="M120 40h10a14 14 0 0 1 0 28h-10" stroke="#d3ccbd" strokeWidth="6" />
-        <path d="M72 35h51v33a16 16 0 0 1-16 16H88a16 16 0 0 1-16-16Z" fill="#e9e2d3" />
-        <ellipse cx="97.5" cy="35" rx="25.5" ry="6" fill="#b8ab94" />
-        <path d="M89 23c-7-8 8-9 1-17M105 23c-7-8 8-9 1-17" stroke="#ded7cb" strokeOpacity=".5" strokeWidth="2" strokeLinecap="round" />
-      </> : <>
-        <circle cx="100" cy="42" r="30" fill="#ecaf8d" />
-        <path d="M67 41h66M66 48h68M68 55h64M71 62h58" stroke="#805887" strokeWidth="3" />
-        <path d="m0 100 69-27h62l69 27M100 73v27M82 73l-32 27m68-27 32 27M29 89h142M48 81h104" stroke="#d4a1d7" strokeWidth="1.2" />
-      </>}
-    </svg>
-  </span>;
-}
 const ratioLabel = (value: string) => value === "auto" ? "Tự động" : value;
 const qualityLabel = (value: string) => value === "low" ? "Nhanh" : "Chi tiết";
 type ImageView = { job: ImagineJob; index: number; original?: boolean; sourceIndex?: number; using?: boolean };
-type SubmissionPreview = Pick<ImagineJob, 'prompt' | 'quality' | 'resolution' | 'aspect_ratio'> & { n: number; sourceUrl?: string };
-const jobCount = (job: ImagineJob) => Math.min(4, Math.max(1, job.n ?? job.images.length));
+/** Điều đang chờ xác nhận xóa: cả lượt (lượt chưa có ảnh), hoặc riêng ảnh đang xem. */
+type DeleteTarget = { job: ImagineJob; image?: ImagineImage };
 
 export default function Imagine({ active, onUnauthorized, onOpenSidebar }: {
   active: boolean;
@@ -196,17 +129,21 @@ export default function Imagine({ active, onUnauthorized, onOpenSidebar }: {
   const workspaceRootId = lightbox && !lightbox.original ? lightbox.job.root_image_id || lightbox.job.images[lightbox.index]?.id : null;
   const rootJobs = jobs.filter(job => !job.root_image_id);
   const viewerOpen = !!lightbox;
-  const [deleteTarget, setDeleteTarget] = useState<ImagineJob | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
-  // Chỉ có tác dụng trên điện thoại: thanh thu gọn mở ra khi đang nhập hoặc chỉnh tùy chọn.
+  // Cuộn xuống thì ô nhập thu còn một dòng; bấm vào hoặc gõ thì mở lại đủ khung ngay tại chỗ.
+  const [scrolled, setScrolled] = useState(false);
   const [expanded, setExpanded] = useState(false);
+  const expandedAt = useRef(0);
+  const [sheets, setSheets] = useState<Record<string, SheetDraft>>({});
+  const template = imagineTemplate(new URLSearchParams(location.search).get("mau"));
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [likeError, setLikeError] = useState<string | null>(null);
   const [previewLikes, setPreviewLikes] = useState<Record<string, boolean>>({});
   const compact = useCompact();
   const dockRef = useRef<HTMLDivElement>(null);
-  const optionsRef = useRef<HTMLDivElement>(null);
+  const feedHeadRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const sourceStripRef = useRef<HTMLDivElement>(null);
@@ -294,19 +231,6 @@ export default function Imagine({ active, onUnauthorized, onOpenSidebar }: {
     if (lightboxValue.current?.job.images[lightboxValue.current.index]?.id === current.job.images[current.index].id) acceptRevision(result);
   }
 
-  useLayoutEffect(() => {
-    const dock = dockRef.current;
-    const stage = dock?.parentElement;
-    if (!dock || !stage || typeof ResizeObserver === "undefined") return;
-    const measure = () => {
-      if (dock.offsetHeight) stage.style.setProperty("--studio-dock-height", `${dock.offsetHeight}px`);
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(dock);
-    return () => observer.disconnect();
-  }, [active, loading, libraryOpen]);
-
   const loadJobs = useCallback(async () => {
     const version = ++loadVersion.current;
     setLoading(true);
@@ -372,10 +296,8 @@ export default function Imagine({ active, onUnauthorized, onOpenSidebar }: {
     if (inFlight.current || uncertainRequest || readingRef.current || files.length === 0) return;
     if (sources.length + files.length > 5) { setError("Mỗi lượt sửa nhận tối đa 5 ảnh tham chiếu."); return; }
     const chosen = Array.from(files);
-    if (chosen.some(file => !/^image\/(png|jpeg|webp)$/i.test(file.type) && !(file.type === "" && /\.(png|jpe?g|webp)$/i.test(file.name)))) {
-      setError("Peto nhận ảnh PNG, JPEG hoặc WebP để chỉnh sửa."); return;
-    }
-    if (chosen.some(file => file.size === 0 || file.size > MAX_SOURCE_BYTES)) { setError("Ảnh gốc phải có nội dung và không vượt quá 8 MB."); return; }
+    const problem = sourceFileProblem(chosen);
+    if (problem) { setError(problem); return; }
     if (chosen.reduce((total, file) => total + file.size, 0) + sources.reduce((total, image) => total + (image.size ?? 0), 0) > 16 * 1024 * 1024) {
       setError("Tổng ảnh tham chiếu không được vượt quá 16 MB."); return;
     }
@@ -386,7 +308,7 @@ export default function Imagine({ active, onUnauthorized, onOpenSidebar }: {
       const images = await Promise.all(chosen.map(readSourceFile));
       if (version !== sourceVersion.current) return;
       setSources(prev => [...prev, ...images]);
-      setExpanded(true);
+      openDock();
       if (activeRef.current) textareaRef.current?.focus();
     } catch (err) {
       if (version === sourceVersion.current) setError(err instanceof Error ? err.message : "Không đọc được ảnh.");
@@ -414,8 +336,8 @@ export default function Imagine({ active, onUnauthorized, onOpenSidebar }: {
     const fresh = images.filter(image => !sources.some(source => source.imageId === image.id));
     if (sources.length + fresh.length > 5) { setError("Mỗi lượt sửa nhận tối đa 5 ảnh tham chiếu."); return; }
     setSources(prev => [...prev, ...fresh.map(image => ({ name: "Ảnh trong thư viện", preview: image.url, imageId: image.id }))]);
-    setLibraryOpen(false); setExpanded(true); setError(null);
-    textareaRef.current?.focus();
+    flushSync(() => { setLibraryOpen(false); openDock(); setError(null); });
+    textareaRef.current?.focus({ preventScroll: true });
   }
   async function loadMore() {
     if (!hasMore || moreRef.current || !jobs.length) return;
@@ -446,7 +368,6 @@ export default function Imagine({ active, onUnauthorized, onOpenSidebar }: {
   // Hàng chờ (28/11/2026): lượt của mình chạy lần lượt theo thứ tự gửi, tối đa MAX_PENDING lượt chạy và chờ cùng lúc.
   const pendingOrder = jobs.filter(imaginePending).sort((a, b) => (a.created_at ?? 0) - (b.created_at ?? 0) || a.id.localeCompare(b.id));
   const queueFull = pendingOrder.length >= MAX_PENDING;
-  const waitingOrder = pendingOrder.filter(job => job.status === "queued");
   /** "Bỏ lượt": lượt chưa tới lượt chạy thì chưa gửi đi, bỏ ngay không tốn gì. Vừa kịp chạy thì máy chủ báo 409. */
   async function cancelQueued(job: ImagineJob) {
     if (cancellingId) return;
@@ -503,7 +424,7 @@ export default function Imagine({ active, onUnauthorized, onOpenSidebar }: {
     sourceVersion.current += 1; readingRef.current = false;
     flushSync(() => {
       setReadingSource(false); setSources(append ? [...sources, draft] : [draft]);
-      setSourceOrderChanged(append && sourceOrderChanged); setExpanded(true); setError(null);
+      setSourceOrderChanged(append && sourceOrderChanged); openDock(); setError(null);
       if (!append) {
         setPrompt(job.prompt); setQuality(job.quality); setResolution(job.resolution); setAspect("auto");
         // Dùng ảnh ngay trong khung xem, giữ canvas và thay ô sửa bằng bản nháp có ảnh đính kèm.
@@ -524,8 +445,7 @@ export default function Imagine({ active, onUnauthorized, onOpenSidebar }: {
       acceptRevision(result); setPrompt(text); setSources([draft]); setSourceOrderChanged(false);
       if (!result.root_image_id) { closeImage(); setLibraryOpen(false); }
       setQuality(job.quality); setResolution(job.resolution); setAspect(ratio); setCount(1);
-      if (isCompact()) setExpanded(false);
-      galleryRef.current?.scrollTo({ top: 0 });
+      setExpanded(false);
     } catch (error) {
       if (error instanceof UnauthorizedError) { onUnauthorized(); return; }
       if (error instanceof ImagineRequestUncertainError) {
@@ -573,18 +493,50 @@ export default function Imagine({ active, onUnauthorized, onOpenSidebar }: {
       setLikeError(err instanceof Error ? err.message : "Chưa lưu được lượt thích. Thử lại nhé.");
     }
   }
-  function openOptions() {
-    // Mở thanh ngay trong cú chạm rồi mới đặt focus, vì nút vừa bấm sẽ ẩn đi.
-    flushSync(() => setExpanded(true));
-    optionsRef.current?.querySelector<HTMLButtonElement>("button[aria-pressed='true']")?.focus();
+  /** Mở đủ ô nhập; nhớ vị trí cuộn để cuộn tiếp thì thu lại. */
+  function openDock() { expandedAt.current = galleryRef.current?.scrollTop ?? 0; setExpanded(true); }
+  function onGalleryScroll() {
+    const gallery = galleryRef.current;
+    // Khung đang ẩn (mở ảnh, mở tất cả ảnh) cũng báo cuộn về 0; bỏ qua để không nháy khi quay lại.
+    if (!gallery || !gallery.clientHeight) return;
+    // Giữ nguyên chiều cao chỗ đứng của ô nhập khi thu gọn, để nội dung bên dưới không nhảy.
+    if (!small && dockRef.current) dockRef.current.style.setProperty("--dock-space", `${dockRef.current.offsetHeight}px`);
+    setScrolled(gallery.scrollTop > 70);
+    if (expanded && Math.abs(gallery.scrollTop - expandedAt.current) > 90) {
+      setExpanded(false);
+      if (isCompact() && document.activeElement === textareaRef.current) textareaRef.current?.blur();
+    }
+  }
+  /** Đưa đầu lưới lên màn hình khi lượt vừa gửi nằm ngoài tầm nhìn. */
+  function revealFeed() {
+    const gallery = galleryRef.current, head = feedHeadRef.current;
+    if (!gallery || !head) return;
+    const frame = gallery.getBoundingClientRect(), box = head.getBoundingClientRect();
+    if (box.top >= frame.top + 60 && box.bottom + 160 <= frame.bottom) return;
+    gallery.scrollTo({ top: gallery.scrollTop + box.top - frame.top - (dockRef.current?.offsetHeight ?? 0) - 24 });
+  }
+  function openTemplate(id: string) {
+    setSheets(previous => previous[id] ? previous : { ...previous, [id]: emptySheet(imagineTemplate(id)!, count) });
+    const search = new URLSearchParams(window.location.search); search.set("mau", id);
+    navigate({ pathname: "/imagine", search: search.toString() }, { state: { fromStudio: true } });
+  }
+  function closeTemplate() {
+    if (!template) return;
+    const id = template.id;
+    if ((location.state as { fromStudio?: boolean } | null)?.fromStudio) navigate(-1);
+    else {
+      const search = new URLSearchParams(window.location.search); search.delete("mau");
+      navigate({ pathname: "/imagine", search: search.toString() }, { replace: true });
+    }
+    window.setTimeout(() => document.getElementById(`mau-${id}`)?.focus({ preventScroll: true }));
   }
   /** Mô tả gốc để làm biến thể: bản sửa trong lịch sử mang câu lệnh sửa, nên lấy mô tả của ảnh chính. */
   function variationPrompt(job: ImagineJob) {
     if (!job.root_image_id) return job.prompt;
     return workspace?.root_image_id === job.root_image_id ? workspace.root_job.prompt : job.prompt;
   }
-  async function generate(repeat?: ImagineJob, vary?: { job: ImagineJob; image: ImagineImage; count: number }) {
-    const text = (vary ? variationPrompt(vary.job) : repeat?.prompt ?? prompt).trim();
+  async function generate(repeat?: ImagineJob, vary?: { job: ImagineJob; image: ImagineImage; count: number }, sheet?: { prompt: string; draft: SheetDraft }) {
+    const text = (vary ? variationPrompt(vary.job) : repeat?.prompt ?? sheet?.prompt ?? prompt).trim();
     if (!text || inFlight.current || queueFull || uncertainRequest || loading || loadFailed || readingSource) return;
     if (repeat && (imaginePending(repeat) || repeat.status === 'failed' || repeat.status === 'unknown' || !repeat.images.length)) return;
     const references = repeat ? imagineSources(repeat) : [];
@@ -597,6 +549,10 @@ export default function Imagine({ active, onUnauthorized, onOpenSidebar }: {
       ? { prompt: text, quality: repeat.quality, resolution: repeat.resolution, aspect_ratio: repeat.aspect_ratio, n: jobCount(repeat),
         ...(references.length > 1 ? { source_images: references.map(image => ({ image_id: image.id })) }
           : references[0] ? { source_image_id: references[0].id } : {}), ...kept(repeat) }
+      : sheet
+      ? { prompt: text, quality, resolution, aspect_ratio: sheet.draft.aspect, n: sheet.draft.count,
+        ...(sheet.draft.photo?.upload ? { source_image: sheet.draft.photo.upload } : sheet.draft.photo?.imageId ? { source_image_id: sheet.draft.photo.imageId } : {}),
+        ...(sheet.draft.style ? { style: sheet.draft.style } : {}) }
       : { prompt: text, quality, resolution, aspect_ratio: aspect, n: count,
         ...(sources.length > 1 ? { source_images: sources.map(image => image.upload ?? { image_id: image.imageId! }) }
           : source?.upload ? { source_image: source.upload } : source?.imageId ? { source_image_id: source.imageId } : {}),
@@ -605,16 +561,18 @@ export default function Imagine({ active, onUnauthorized, onOpenSidebar }: {
     setError(null);
     setGenerating(true);
     // Điện thoại: gửi rồi thì thu thanh lại và ẩn bàn phím để thấy ảnh đang tạo.
-    const editing = !repeat && !vary && lightbox && !lightbox.original && lightbox.using ? lightbox.job.images[lightbox.index] : null;
+    const editing = !repeat && !vary && !sheet && lightbox && !lightbox.original && lightbox.using ? lightbox.job.images[lightbox.index] : null;
     if (editing && sources.length && (source.upload || source.imageId === editing.id)) request.edit_parent_image_id = editing.id;
     // Chụp cấu hình lượt gửi, không thay bản nháp khi tạo thêm từ lượt cũ.
-    setSubmissionPreview({ ...request, sourceUrl: vary ? vary.image.url : repeat ? references[0]?.url : source?.preview });
+    setSubmissionPreview({ ...request, sourceUrl: vary ? vary.image.url : repeat ? references[0]?.url : sheet ? sheet.draft.photo?.preview : source?.preview });
     if (editing) setSubmittingImageId(editing.id);
-    if (!editing) closeImage();
+    if (sheet) closeTemplate();
+    else if (!editing) closeImage();
     setLibraryOpen(false);
     const phone = isCompact();
-    if (phone) { setExpanded(false); textareaRef.current?.blur(); }
-    galleryRef.current?.scrollTo({ top: 0 });
+    setExpanded(false);
+    if (phone) textareaRef.current?.blur();
+    if (!editing) window.setTimeout(revealFeed);
     try {
       const job = await createImagineJob(request);
       acceptRevision(job);
@@ -629,20 +587,27 @@ export default function Imagine({ active, onUnauthorized, onOpenSidebar }: {
       setSubmissionPreview(null);
       setSubmittingImageId(null);
       // Focus lại trên điện thoại sẽ bật bàn phím lên giữa lúc người dùng đang xem ảnh.
-      if (activeRef.current && !phone) textareaRef.current?.focus();
+      if (activeRef.current && !phone && !sheet) textareaRef.current?.focus({ preventScroll: true });
     }
   }
   async function removeJob() {
     if (!deleteTarget || deleteInFlight.current) return;
-    const id = deleteTarget.id;
+    const { job, image } = deleteTarget;
     deleteInFlight.current = true;
     setDeleting(true);
     setDeleteError(null);
     try {
-      await deleteImagineJob(id);
-      const imageIds = deleteTarget.images.map(image => image.id);
-      setJobs((prev) => prev.filter((job) => job.id !== id && !imageIds.includes(job.root_image_id ?? '')));
-      setLightbox((current) => current?.job.id === id ? null : current);
+      if (image) {
+        await removeImages([image.id]);
+        // Xóa một bản sửa thì về ảnh chính; xóa ảnh chính thì các bản sửa đi theo nên đóng khung xem.
+        const root = job.root_image_id && workspace?.root_image_id === job.root_image_id ? workspace.root_job : null;
+        setWorkspace(previous => previous && { ...previous, jobs: previous.jobs.filter(item => item.id !== job.id) });
+        if (root) openImage({ job: root, index: Math.max(0, root.images.findIndex(item => item.id === job.root_image_id)) });
+        else closeImage();
+      } else {
+        await deleteImagineJob(job.id);
+        setJobs((prev) => prev.filter((item) => item.id !== job.id));
+      }
       setDeleteTarget(null);
     } catch (err) {
       if (err instanceof UnauthorizedError) return onUnauthorized();
@@ -654,17 +619,20 @@ export default function Imagine({ active, onUnauthorized, onOpenSidebar }: {
   }
   function reuse(job: ImagineJob) {
     sourceVersion.current += 1;
+    // Bấm từ khung xem: đóng khung trước để ô nhập ở trang chính hiện lại rồi mới nhận focus.
+    if (lightbox) flushSync(closeImage);
     setReadingSource(false);
     setSources(imagineSources(job).map(image => ({ name: "Ảnh gốc", preview: image.url, imageId: image.id })));
     setSourceOrderChanged(false);
-    setExpanded(true);
+    openDock();
     setPrompt(job.prompt);
     setQuality(job.quality);
     setResolution(job.resolution);
     setAspect(job.aspect_ratio);
     setCount(jobCount(job));
     setStyle(imagineStyle(job.style)?.value ?? null);
-    textareaRef.current?.focus();
+    galleryRef.current?.scrollTo({ top: 0 });
+    textareaRef.current?.focus({ preventScroll: true });
   }
   const lightboxImage = lightbox?.original ? imagineSources(lightbox.job)[lightbox.sourceIndex ?? 0] : lightbox?.job.images[lightbox.index];
   const imageVersions: ImageVersion[] = workspace && workspace.root_image_id === workspaceRootId ? [
@@ -678,28 +646,33 @@ export default function Imagine({ active, onUnauthorized, onOpenSidebar }: {
   // lightbox giữ bản chụp của lượt lúc mở, nên trạng thái thích phải đọc từ danh sách hiện tại.
   const listedImage = lightboxImage && jobs.flatMap(job => job.images).find(image => image.id === lightboxImage.id);
   const lightboxLiked = !!lightboxImage && (previewLikes[lightboxImage.id] ?? listedImage?.liked ?? lightboxImage.liked ?? false);
-  const latestImage = rootJobs.find((job) => job.images.length > 0)?.images[0];
+  const recentImages = rootJobs.flatMap(job => job.images).slice(0, 8);
   const controlsDisabled = generating || !!uncertainRequest || loading || loadFailed || readingSource;
   const usingImage = !!lightbox?.using;
-  // Như Grok: thanh thu gọn mời gõ, còn khung đang mở thì nói rõ cần nhập gì.
-  const showFull = expanded || !compact;
-  const placeholder = source
-    ? showFull ? "Nhập điều bạn muốn sửa trong ảnh" : "Gõ để sửa ảnh"
-    : showFull ? "Nhập để tạo hình ảnh" : "Gõ để tưởng tượng";
+  const atHome = !libraryOpen && !lightbox;
+  const small = atHome && scrolled && !expanded;
   const sendLabel = generating ? source ? "Đang sửa…" : "Đang tạo…" : source ? "Sửa ảnh" : "Tạo ảnh";
 
-  const studioOptions = <div ref={optionsRef} className="studio-options" role="group" aria-label="Tùy chọn tạo ảnh">
-    <div className="seg" role="group" aria-label="Mức chi tiết">
-      {(["low", "medium"] as const).map((value) => <button type="button" key={value} className={quality === value ? "on" : ""} aria-pressed={quality === value} disabled={controlsDisabled} data-tip={value === "low" ? "Tạo nhanh, phù hợp để thử ý tưởng" : "Dành thêm thời gian cho chi tiết"} onClick={() => setQuality(value)}>{qualityLabel(value)}</button>)}
-    </div>
-    <StudioMenu label="Số ảnh" value={count} icon={<PhotoIcon />} disabled={controlsDisabled} onChange={setCount}
-      options={COUNTS.map((n) => ({ value: n, label: `${n} ảnh` }))} />
-    <StudioMenu label="Tỉ lệ" value={aspect} icon={<RatioIcon value={aspect} />} disabled={controlsDisabled} onChange={setAspect}
-      columns={2} align="end" options={RATIOS.map((ratio) => ({ value: ratio, label: ratioLabel(ratio), description: ratio === "auto" && !source ? "Peto chọn khung hình" : RATIO_HINTS[ratio], icon: <RatioIcon value={ratio} /> }))} />
-    <StyleMenu value={style} disabled={controlsDisabled} onChange={setStyle} />
+  const studioOptions = <div className="studio-options" role="group" aria-label="Tùy chọn tạo ảnh">
+    {compact ? <StudioMenu label="Chất lượng và cỡ ảnh" value={`${quality}/${resolution}`} disabled={controlsDisabled}
+      onChange={value => { const [nextQuality, nextResolution] = value.split("/"); setQuality(nextQuality as ImagineQuality); setResolution(nextResolution as ImagineResolution); }}
+      options={(["low", "medium"] as const).flatMap(level => (["1k", "2k"] as const).map(size => ({ value: `${level}/${size}`, label: `${qualityLabel(level)} · ${size.toUpperCase()}` })))} /> : <>
+      <div className="seg" role="group" aria-label="Mức chi tiết">
+        {(["low", "medium"] as const).map((value) => <button type="button" key={value} className={quality === value ? "on" : ""} aria-pressed={quality === value} disabled={controlsDisabled} data-tip={value === "low" ? "Tạo nhanh, phù hợp để thử ý tưởng" : "Dành thêm thời gian cho chi tiết"} onClick={() => setQuality(value)}>{qualityLabel(value)}</button>)}
+      </div>
+      <div className="seg" role="group" aria-label="Độ phân giải">
+        {(["1k", "2k"] as const).map((value) => <button type="button" key={value} className={resolution === value ? "on" : ""} aria-pressed={resolution === value} disabled={controlsDisabled} onClick={() => setResolution(value)}>{value.toUpperCase()}</button>)}
+      </div>
+    </>}
+    <span className="studio-options-space" />
+    <StyleMenu value={style} disabled={controlsDisabled} iconOnly={compact} onChange={setStyle} />
+    <StudioMenu label="Số ảnh" value={count} icon={compact ? undefined : <StudioIcon name="variation" />} disabled={controlsDisabled} onChange={setCount} align="end"
+      options={COUNTS.map((n) => ({ value: n, label: `${n} ảnh`, short: `×${n}` }))} />
+    <StudioMenu label="Tỉ lệ" value={aspect} icon={compact && aspect !== "auto" ? undefined : <RatioIcon value={aspect} />} disabled={controlsDisabled} onChange={setAspect}
+      columns={2} align="end" options={RATIOS.map((ratio) => ({ value: ratio, label: ratioLabel(ratio), short: compact && ratio === "auto" ? "" : undefined, description: ratio === "auto" && !source ? "Peto chọn khung hình" : RATIO_HINTS[ratio], icon: <RatioIcon value={ratio} /> }))} />
   </div>;
 
-  const studioDock = <div ref={dockRef} className={"studio-dock" + (expanded ? " expanded" : "") + (usingImage ? " workspace-studio" : "")}>
+  const studioDock = <div ref={dockRef} className={"studio-dock" + (atHome ? " home" : "") + (atHome && scrolled ? " stuck" : "") + (small ? " small" : "") + (usingImage ? " workspace-studio" : "")}>
       {uncertainRequest && <div className="error" role="status">Chưa xác nhận được lượt vừa gửi. <button type="button" className="studio-text-button" disabled={checkingRequest} onClick={() => void checkUnconfirmed()}>{checkingRequest ? "Đang kiểm tra…" : "Kiểm tra lượt vừa gửi"}</button></div>}
       {error && <div className="error" role="alert">{error}<button type="button" className="dismiss-error" aria-label="Đóng thông báo" onClick={() => setError(null)}>×</button></div>}
       <form className={"composer-wrap studio-composer-wrap" + (draggingSource ? " dragging" : "")} onSubmit={(event) => { event.preventDefault(); void generate(); }}
@@ -708,11 +681,6 @@ export default function Imagine({ active, onUnauthorized, onOpenSidebar }: {
         onDragLeave={(event) => { event.preventDefault(); dragDepth.current = Math.max(0, dragDepth.current - 1); if (!dragDepth.current) setDraggingSource(false); }}
         onDrop={(event) => { event.preventDefault(); dragDepth.current = 0; setDraggingSource(false); void chooseSource(event.dataTransfer.files); }}>
         {draggingSource && <div className="drop-hint">Thả ảnh vào đây để Peto chỉnh sửa</div>}
-        {!usingImage && studioOptions}
-        {/* Nút thư viện (hiện ảnh mới nhất) và nút tùy chọn chỉ hiện ở thanh thu gọn trên điện thoại. */}
-        <button type="button" className="studio-library" aria-label="Mở thư viện ảnh" onClick={() => setLibraryOpen(true)}>
-          {latestImage ? <img src={latestImage.url} alt="" /> : <PhotoIcon />}
-        </button>
         <div className="composer imagine-composer">
           <input ref={fileRef} className="source-file-input" type="file" multiple accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp" aria-label="Chọn ảnh để sửa" disabled={controlsDisabled} onChange={(event) => { const files = Array.from(event.target.files ?? []); event.target.value = ""; void chooseSource(files); }} />
           {sources.length > 0 && <div className="source-collection">
@@ -724,28 +692,24 @@ export default function Imagine({ active, onUnauthorized, onOpenSidebar }: {
             <button type="button" className="source-remove" disabled={generating} aria-label={sources.length === 1 ? "Gỡ ảnh gốc" : `Gỡ ảnh ${index + 1}`} onClick={() => clearSource(index)}><StudioIcon name="close" /></button>
           </div>)}</div></div>}
           {/* Chỉ khóa gõ (không tắt) trong lúc gửi, để focus ở lại ô nhập và gõ được lượt chờ tiếp theo ngay. */}
-          <textarea id="image-prompt" ref={textareaRef} value={prompt} rows={2} aria-label={source ? "Bạn muốn sửa gì trong ảnh?" : "Bức ảnh bạn muốn tạo"} placeholder={placeholder}
-            readOnly={generating} aria-busy={generating || undefined} onFocus={() => setExpanded(true)} onChange={(event) => setPrompt(event.target.value)}
+          <textarea id="image-prompt" ref={textareaRef} value={prompt} rows={2} aria-label={source ? "Bạn muốn sửa gì trong ảnh?" : "Bức ảnh bạn muốn tạo"} placeholder={source ? "Tả điều bạn muốn sửa trong ảnh" : "Tả bức ảnh bạn muốn"}
+            readOnly={generating} aria-busy={generating || undefined} onFocus={openDock} onChange={(event) => { setPrompt(event.target.value); openDock(); }}
             onPaste={(event) => { if (event.clipboardData.files.length) { event.preventDefault(); void chooseSource(event.clipboardData.files); } }} onKeyDown={(event) => {
             if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void generate(); }
           }} />
           <div className="imagine-controls">
-            <button className="add-source" type="button" disabled={controlsDisabled || sources.length >= 5}
-              aria-label={readingSource ? "Đang đọc ảnh…" : source ? "Thêm ảnh tham chiếu" : "Thêm ảnh để chỉnh sửa"}
-              data-tip={readingSource ? "Đang đọc ảnh…" : (source ? "Thêm ảnh tham chiếu" : "Thêm ảnh để chỉnh sửa") + " · PNG, JPEG, WebP · tối đa 8 MB"}
-              onClick={() => fileRef.current?.click()}><ImagePlusIcon />{source && <img className="add-source-thumb" src={source.preview} alt="" />}</button>
-            {/* Chỗ cặp nút Ảnh/Video của Grok. Peto chưa làm video nên dùng cho độ phân giải. */}
-            <div className="seg" role="group" aria-label="Độ phân giải">
-              {(["1k", "2k"] as const).map((value) => <button type="button" key={value} className={resolution === value ? "on" : ""} aria-pressed={resolution === value} disabled={controlsDisabled} onClick={() => setResolution(value)}>{value.toUpperCase()}</button>)}
-            </div>
-            {usingImage && studioOptions}
+            <SourceMenu className="add-source" disabled={controlsDisabled || sources.length >= 5} recent={recentImages}
+              label={readingSource ? "Đang đọc ảnh…" : source ? "Thêm ảnh tham chiếu" : "Thêm ảnh để chỉnh sửa"}
+              tip={readingSource ? "Đang đọc ảnh…" : (source ? "Thêm ảnh tham chiếu" : "Thêm ảnh để chỉnh sửa") + " · PNG, JPEG, WebP · tối đa 8 MB"}
+              onUpload={() => fileRef.current?.click()} onPick={image => addLibrarySources([image])}>
+              <StudioIcon name="plus" />{source && <img className="add-source-thumb" src={source.preview} alt="" />}</SourceMenu>
+            {!small && studioOptions}
             <button type="submit" className="studio-send" aria-label={sendLabel} data-tip={queueFull && !generating ? `Đã có ${MAX_PENDING} lượt đang chạy và chờ` : true}
               disabled={!prompt.trim() || controlsDisabled || queueFull}>
               {generating ? <span aria-hidden="true"><LoadingIndicator variant="icon" label="Đang tạo ảnh" /></span> : <ArrowUpIcon />}
             </button>
           </div>
         </div>
-        <button type="button" className="studio-options-toggle" aria-label="Mở tùy chọn tạo ảnh" onClick={openOptions}><SlidersIcon /></button>
       </form>
     </div>;
 
@@ -753,67 +717,34 @@ export default function Imagine({ active, onUnauthorized, onOpenSidebar }: {
   if (loading) return active ? <LoadingIndicator variant="screen" label="Loading" /> : null;
 
   return <main className={'imagine' + (lightbox ? ' viewer-open' : '')} hidden={!active}>
-      <button type="button" hidden={!!lightbox || libraryOpen} className="menu-btn studio-menu-btn" aria-label="Mở menu" onClick={onOpenSidebar}>
+      <button type="button" hidden={!!lightbox || libraryOpen || !!template} className="menu-btn studio-menu-btn" aria-label="Mở menu" onClick={onOpenSidebar}>
         <SidebarIcon />
       </button>
 
-    <div className="imagine-gallery" ref={galleryRef} hidden={!!lightbox || libraryOpen}>
+    <div className="imagine-gallery" ref={galleryRef} hidden={!!lightbox || libraryOpen || !!template} onScroll={onGalleryScroll}>
+      <h1 className="sr-only">Tạo ảnh</h1>
+      {atHome && studioDock}
       {pollError && <p className="error" role="status">Đang mất kết nối. Peto sẽ kiểm tra lại lượt ảnh khi có mạng.</p>}
       {loadFailed && <div className="studio-load-error" role="alert"><p>Chưa tải được ảnh đã tạo.</p><button type="button" onClick={() => void loadJobs()}>Thử tải lại</button></div>}
-      {!loading && !loadFailed && rootJobs.length === 0 && !generating && <section className="studio-welcome">
-        <span className="studio-eyebrow"><SparkleIcon /> Góc sáng tạo của bạn</span>
-        <h1>{source ? "Giữ điều bạn thích." : "Bạn tưởng tượng."}<br /><span>{source ? "Sửa điều bạn muốn." : "Peto vẽ nên."}</span></h1>
-        <p>{source ? "Ảnh gốc đã sẵn sàng. Kể Peto nghe bạn muốn thay đổi gì." : "Kể Peto nghe về bức ảnh trong đầu bạn, hoặc thêm ảnh để chỉnh sửa."}</p>
-        {!source && <div className="studio-ideas">
-          {IDEAS.map((idea) => <button type="button" className="studio-idea" key={idea.style} onClick={() => { setPrompt(idea.prompt); textareaRef.current?.focus(); }}>
-            <IdeaArt style={idea.style} /><span><strong>{idea.label}</strong><span>{idea.prompt}</span></span>
-          </button>)}
-        </div>}
-      </section>}
-      {generating && submissionPreview && !submittingImageId && <section className="imagine-job">
-        <p className="imagine-prompt submitting-prompt">{submissionPreview.prompt}</p>
-        <GenerationPreview images={[]} count={submissionPreview.n} aspect={submissionPreview.aspect_ratio} sourceUrl={submissionPreview.sourceUrl}
-          pending paused={!active} status="Đang gửi yêu cầu…" prompt={submissionPreview.prompt} />
+      {!loadFailed && <section className={"studio-templates" + (rootJobs.length || generating ? "" : " wall")} aria-labelledby="studio-templates-title">
+        <h2 id="studio-templates-title">Bắt đầu từ mẫu</h2>
+        <div className="studio-template-row">{IMAGINE_TEMPLATES.map(item => <button key={item.id} type="button" id={`mau-${item.id}`} className="studio-template" onClick={() => openTemplate(item.id)}>
+          <img src={item.image} alt="" loading="lazy" /><span>{item.label}</span></button>)}</div>
       </section>}
       {jobs.some(job => job.root_image_id && imaginePending(job)) && <p className="workspace-history-status" role="status">Peto đang chỉnh sửa ảnh. Mở ảnh chính để xem lịch sử và kết quả.</p>}
-      {rootJobs.length > 0 && <div className="studio-library-head"><h1>Ảnh của bạn</h1><span>{rootJobs.length} lượt đã tải</span><button type="button" className="studio-text-button" onClick={() => setLibraryOpen(true)}>Thư viện</button></div>}
-      {rootJobs.map((job) => {
-        const jobStyle = imagineStyle(job.style);
-        const waiting = job.status === "queued";
-        // Số lượt của mình phải xong trước lượt này (đang chạy và đang chờ, gửi trước).
-        const ahead = pendingOrder.findIndex(item => item.id === job.id);
-        return <section key={job.id} data-job-id={job.id} className={"imagine-job" + (waiting ? " waiting" : "")}>
-        <div className="imagine-job-head">
-          <div className="imagine-job-copy"><p className="imagine-prompt">{job.prompt}</p><div className="imagine-meta">
-            <span>{qualityLabel(job.quality)}</span><span>{job.resolution.toUpperCase()}</span><span>{ratioLabel(job.aspect_ratio)}</span><span>{imaginePending(job) ? jobCount(job) : job.images.length} ảnh</span>
-            {jobStyle && <span className="imagine-style-tag"><img src={jobStyle.image} alt="" />{jobStyle.label}</span>}
-            {job.variation ? <span>Biến thể</span> : job.source_image && <span>Đã chỉnh sửa</span>}
-            {waiting && <span className="imagine-queue-tag">Đang chờ · thứ {waitingOrder.findIndex(item => item.id === job.id) + 1}</span>}
-            {job.created_at && <time dateTime={new Date(job.created_at * 1000).toISOString()}>{new Date(job.created_at * 1000).toLocaleDateString("vi-VN", { day: "numeric", month: "short" })}</time>}
-          </div></div>
-          <div className="imagine-job-actions">
-            {waiting ? <button type="button" disabled={cancellingId === job.id} aria-label={"Bỏ lượt đang chờ: " + job.prompt} onClick={() => void cancelQueued(job)}>{cancellingId === job.id ? "Đang bỏ…" : "Bỏ lượt"}</button> : <>
-            <button type="button" disabled={controlsDisabled} onClick={() => reuse(job)}>Dùng lại mô tả</button>
-            <button type="button" className="imagine-delete" disabled={imaginePending(job)} aria-label={"Xóa lượt ảnh: " + job.prompt} onClick={() => { setDeleteError(null); setDeleteTarget(job); }}>Xóa</button>
-            </>}
-          </div>
-        </div>
-        <div className="job-sources">{imagineSources(job).map((image, sourceIndex) => <button key={image.id} className="job-source" type="button" onClick={() => setLightbox({ job, index: 0, original: true, sourceIndex })}><img src={image.url} alt="" loading="lazy" /><span>{imagineSources(job).length === 1 ? "Xem ảnh gốc" : `Ảnh tham chiếu ${sourceIndex + 1}`}</span></button>)}</div>
-        {imagineSources(job).some(image => image.parent_job_id) && <EditHistory job={job} jobs={rootJobs} onOpen={openImage} onUnauthorized={onUnauthorized} />}
-        {(job.status === "failed" || job.status === "unknown") && <p className="error">{job.error || "Chưa có kết quả cho lượt này."}{job.status === "unknown" && " Lượt này không được tự gửi lại."}</p>}
-        <GenerationPreview images={job.images} count={jobCount(job)} aspect={job.aspect_ratio} sourceUrl={imagineSources(job)[0]?.url}
-          pending={imaginePending(job)} paused={!active || pollError || waiting} prompt={job.prompt}
-          status={pollError ? 'Đang kết nối lại…' : waiting ? (ahead > 0 ? `Chờ ${ahead} lượt phía trước` : 'Đang chờ đến lượt…') : `Đang tạo ${jobCount(job)} ảnh…`}
-          elapsed={waiting ? undefined : <JobElapsed createdAt={job.status === 'running' ? job.updated_at ?? job.created_at : job.created_at} />} onOpen={index => openImage({ job, index })} />
-        {job.images.length > 0 && (!job.status || job.status === 'complete') && <div className="imagine-result-actions">
-          <button type="button" disabled={controlsDisabled || queueFull} data-tip="Tạo lượt mới với cùng mô tả, ảnh tham chiếu và tùy chọn" onClick={() => void generate(job)}><SparkleIcon />Tạo thêm</button>
-        </div>}
-      </section>;
-      })}
+      {(rootJobs.length > 0 || generating) && <>
+        <div className="studio-library-head" ref={feedHeadRef}><h2>Ảnh của bạn</h2><button type="button" onClick={() => setLibraryOpen(true)}>Xem tất cả</button></div>
+        <ImagineFeed jobs={rootJobs} sending={generating && !submittingImageId ? submissionPreview : null} columns={compact ? 2 : 3} paused={!active} disconnected={pollError}
+          pendingOrder={pendingOrder} cancellingId={cancellingId} reuseDisabled={controlsDisabled} onOpen={(job, index) => openImage({ job, index })}
+          onCancel={job => void cancelQueued(job)} onReuse={reuse} onDelete={job => { setDeleteError(null); setDeleteTarget({ job }); }} />
+      </>}
       {hasMore && <button type="button" className="load-more" disabled={loadingMore} onClick={() => void loadMore()}>{loadingMore ? "Đang tải…" : "Xem ảnh cũ hơn"}</button>}
     </div>
 
-    {!libraryOpen && !lightbox && studioDock}
+    {template && !lightbox && !libraryOpen && <TemplateSheet key={template.id} template={template} draft={sheets[template.id] ?? emptySheet(template, count)} recent={recentImages}
+      blocked={controlsDisabled || queueFull} blockedReason={queueFull ? `Đã có ${MAX_PENDING} lượt đang chạy và chờ.` : uncertainRequest ? "Kiểm tra lượt vừa gửi ở trang Tạo ảnh trước đã nhé." : undefined}
+      summary={`${qualityLabel(quality)} · ${resolution.toUpperCase()}`} onChange={draft => setSheets(previous => ({ ...previous, [template.id]: draft }))}
+      onClose={closeTemplate} onCreate={draft => void generate(undefined, undefined, { prompt: template.build(draft), draft })} />}
 
     <ImagineLibrary composer={lightbox ? undefined : studioDock} open={active && libraryOpen} modal={compact} suspended={!!lightbox} jobs={rootJobs} onClose={() => setLibraryOpen(false)}
       onOpenImage={(job, index) => openImage({ job, index })} onDeleteImages={removeImages}
@@ -845,27 +776,40 @@ export default function Imagine({ active, onUnauthorized, onOpenSidebar }: {
         onUse={data => prepareWorkspaceSource(lightbox.job, lightboxImage, data, false)}
         onAdd={data => prepareWorkspaceSource(lightbox.job, lightboxImage, data, true)}
         onSubmit={(text, ratio, data) => submitWorkspaceEdit(lightbox.job, lightboxImage, text, ratio, data)}
-        onVary={lightbox.original ? undefined : count => void generate(undefined, { job: lightbox.job, image: lightboxImage, count })} varyBlocked={queueFull} />}
+        onVary={lightbox.original ? undefined : count => void generate(undefined, { job: lightbox.job, image: lightboxImage, count })} varyBlocked={queueFull}
+        details={lightbox.original ? undefined : <JobDetails job={lightbox.job} jobs={rootJobs} disabled={controlsDisabled} full={queueFull}
+          onReuse={reuse} onRepeat={job => void generate(job)} onOpen={value => value.original ? setLightbox(value) : openImage(value)} onUnauthorized={onUnauthorized} />}
+        onDelete={lightbox.original ? undefined : () => { setDeleteError(null); setDeleteTarget({ job: lightbox.job, image: lightboxImage }); }} />}
 
     </dialog>
     <dialog ref={deleteRef} className="confirm-dialog" aria-labelledby="delete-images-title" onCancel={(event) => { event.preventDefault(); if (!deleting) setDeleteTarget(null); }}>
-      <h2 id="delete-images-title">Xóa lượt ảnh này?</h2>
-      <p>{deleteTarget?.images.length} ảnh{deleteTarget?.source_image ? ", bản ảnh gốc đính kèm" : ""} và mô tả của lượt này sẽ bị xóa. Bạn không thể khôi phục sau khi xóa.</p>
-      <p className="delete-prompt-preview">{deleteTarget?.prompt}</p>
+      <h2 id="delete-images-title">{deleteTarget?.image ? "Xóa ảnh này?" : "Xóa lượt ảnh này?"}</h2>
+      <p>{!deleteTarget?.image ? "Mô tả của lượt này sẽ bị xóa." : deleteTarget.job.root_image_id ? "Chỉ bản sửa này bị xóa, ảnh chính vẫn còn." : "Các bản sửa của ảnh cũng bị xóa theo."} Bạn không thể khôi phục sau khi xóa.</p>
+      <p className="delete-prompt-preview">{deleteTarget?.job.prompt}</p>
       {deleteError && <p role="alert">{deleteError}</p>}
-      <div className="dialog-actions"><button type="button" autoFocus disabled={deleting} onClick={() => setDeleteTarget(null)}>Giữ lại</button><button type="button" className="danger-button" disabled={deleting} onClick={() => void removeJob()}>{deleting ? "Đang xóa…" : "Xóa ảnh"}</button></div>
+      <div className="dialog-actions"><button type="button" autoFocus disabled={deleting} onClick={() => setDeleteTarget(null)}>Giữ lại</button><button type="button" className="danger-button" disabled={deleting} onClick={() => void removeJob()}>{deleting ? "Đang xóa…" : deleteTarget?.image ? "Xóa ảnh" : "Xóa lượt"}</button></div>
     </dialog>
   </main>;
 }
 
-
-function JobElapsed({ createdAt }: { createdAt: number | null }) {
-  const [now, setNow] = useState(Date.now);
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(timer);
-  }, []);
-  if (!createdAt) return null;
-  const elapsed = Math.max(0, Math.floor(now / 1000 - createdAt));
-  return <span className="imagine-elapsed" aria-label={`Đã chờ ${elapsed} giây`}>{elapsed < 60 ? `${elapsed} giây` : `${Math.floor(elapsed / 60)} phút ${elapsed % 60} giây`}</span>;
+/** Thông tin và việc làm với lượt của ảnh đang xem; trước 25/12/2026 nằm ở đầu mỗi lượt trong dòng ảnh. */
+function JobDetails({ job, jobs, disabled, full, onReuse, onRepeat, onOpen, onUnauthorized }: {
+  job: ImagineJob; jobs: ImagineJob[]; disabled: boolean; full: boolean;
+  onReuse: (job: ImagineJob) => void; onRepeat: (job: ImagineJob) => void; onOpen: (view: ImageView) => void; onUnauthorized: () => void;
+}) {
+  const jobStyle = imagineStyle(job.style);
+  const references = imagineSources(job);
+  return <div className="job-details" data-job-id={job.id}>
+    <div className="imagine-meta">
+      {jobStyle && <span className="imagine-style-tag"><img src={jobStyle.image} alt="" />{jobStyle.label}</span>}
+      {job.variation ? <span>Biến thể</span> : references.length > 0 && <span>Đã chỉnh sửa</span>}
+      {job.created_at && <time dateTime={new Date(job.created_at * 1000).toISOString()}>{new Date(job.created_at * 1000).toLocaleDateString("vi-VN", { day: "numeric", month: "short", year: "numeric" })}</time>}
+    </div>
+    {references.length > 0 && <div className="job-sources">{references.map((image, sourceIndex) => <button key={image.id} className="job-source" type="button" onClick={() => onOpen({ job, index: 0, original: true, sourceIndex })}><img src={image.url} alt="" loading="lazy" /><span>{references.length === 1 ? "Xem ảnh gốc" : `Ảnh tham chiếu ${sourceIndex + 1}`}</span></button>)}</div>}
+    {references.some(image => image.parent_job_id) && <EditHistory job={job} jobs={jobs} onOpen={onOpen} onUnauthorized={onUnauthorized} />}
+    {!job.root_image_id && <div className="job-actions">
+      <button type="button" disabled={disabled} onClick={() => onReuse(job)}>Dùng lại mô tả</button>
+      <button type="button" disabled={disabled || full} data-tip="Tạo lượt mới với cùng mô tả, ảnh tham chiếu và tùy chọn" onClick={() => onRepeat(job)}>Tạo thêm</button>
+    </div>}
+  </div>;
 }

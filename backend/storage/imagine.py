@@ -127,7 +127,7 @@ async def list_imagine_jobs(owner: str, limit: int = 40, before: str | None = No
         placeholders = ",".join("?" * len(ids))
         cursor = await db.execute(
             f"""
-            SELECT id, job_id, mime, created_at, kind, liked, position, parent_image_id, parent_job_id
+            SELECT id, job_id, mime, created_at, kind, liked, position, parent_image_id, parent_job_id, width, height
               FROM imagine_images
              WHERE owner = ? AND job_id IN ({placeholders})
              ORDER BY position, created_at, id
@@ -140,6 +140,19 @@ async def list_imagine_jobs(owner: str, limit: int = 40, before: str | None = No
         for job in jobs:
             job["images"] = grouped.get(job["id"], [])
         return jobs
+
+
+async def imagine_image_paths(owner: str, image_ids: list[str]) -> dict[str, str]:
+    async with db_connection.connect() as db:
+        cursor = await db.execute(f"SELECT id, path FROM imagine_images WHERE owner = ? AND id IN ({','.join('?' * len(image_ids))})", [owner, *image_ids])
+        return {row[0]: row[1] for row in await cursor.fetchall()}
+
+
+async def set_imagine_image_sizes(owner: str, sizes: dict[str, tuple[int, int]]) -> None:
+    async with db_connection.connect() as db:
+        await db.executemany("UPDATE imagine_images SET width = ?, height = ? WHERE id = ? AND owner = ?",
+                             [(width, height, image_id, owner) for image_id, (width, height) in sizes.items()])
+        await db.commit()
 
 
 async def get_imagine_image(owner: str, image_id: str) -> dict | None:

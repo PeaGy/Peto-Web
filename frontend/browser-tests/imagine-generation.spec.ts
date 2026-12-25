@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { mockPeto, noPageOverflow } from './fixtures';
 import type { ImagineJob } from '../src/shared/api/api';
 
@@ -7,6 +7,12 @@ const picture = '<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="15
 const image = (id: string) => ({ id, mime: 'image/svg+xml', url: `/api/imagine/images/${id}` });
 const base: ImagineJob = { id: 'generation', prompt: 'Cốc trà bằng gốm trắng trên bàn gỗ', quality: 'medium', resolution: '2k', aspect_ratio: '2:3',
   created_at: Math.floor(Date.now() / 1000), n: 2, images: [], status: 'running' };
+
+/** Tạo thêm và Dùng lại mô tả nằm trong khung xem; trên điện thoại thì trong bảng Tùy chọn ảnh. */
+async function openDetails(page: Page, project: string) {
+  await page.getByRole('button', { name: /^Xem ảnh 2: / }).click();
+  if (project === 'mobile') await page.getByRole('button', { name: 'Tùy chọn ảnh', exact: true }).click();
+}
 
 test('giữ ô ảnh qua tải lại, đổi tab và lúc hiện kết quả; không gửi lại lượt', async ({ page }, testInfo) => {
   test.setTimeout(45000);
@@ -37,7 +43,7 @@ test('giữ ô ảnh qua tải lại, đổi tab và lúc hiện kết quả; kh
   if (testInfo.project.name === 'mobile') await page.getByRole('button', { name: 'Mở menu', exact: true }).click();
   await page.locator('.sidebar').getByRole('button', { name: 'Cuộc trò chuyện mới', exact: true }).click();
   await expect(page.locator('.imagine')).toBeHidden();
-  await expect(page.locator('.generation-preview')).toHaveAttribute('data-paused', 'true');
+  await expect(tiles.first()).toHaveAttribute('data-paused', 'true');
   await page.goBack();
   await expect(page.getByText('Đang tạo 2 ảnh…', { exact: true })).toBeVisible();
   done = true;
@@ -79,12 +85,13 @@ test('tạo thêm đúng cấu hình cũ, giữ bản nháp và tải lại ản
   expect(posts).toHaveLength(0);
   const input = page.getByLabel('Bức ảnh bạn muốn tạo');
   await input.fill('Bản nháp cho lần sau');
+  await openDetails(page, testInfo.project.name);
   await page.getByRole('button', { name: 'Tạo thêm', exact: true }).click();
   await expect(page.getByText('Đang gửi yêu cầu…', { exact: true })).toBeVisible();
   expect(posts).toHaveLength(1);
   expect(posts[0]).toMatchObject({ prompt: old.prompt, quality: 'medium', resolution: '2k', aspect_ratio: '2:3', n: 2, source_image_id: 'reference', background: true });
   expect(posts[0].edit_parent_image_id).toBeUndefined();
-  await expect(page.locator('.imagine-result-actions button')).toBeDisabled();
+  await expect(page.locator('.studio-send')).toBeDisabled();
   await expect(input).toHaveValue('Bản nháp cho lần sau');
   release();
   await expect(page.getByText('Đang tạo 2 ảnh…', { exact: true })).toBeVisible();
@@ -108,22 +115,6 @@ for (const [aspect, n] of [['9:20', 4], ['21:9', 2], ['1:1', 1]] as const) test(
   await noPageOverflow(page);
 });
 
-test('mẫu ảnh sản phẩm chỉ điền mô tả, không tự tạo ảnh', async ({ page }) => {
-  const state = await mockPeto(page);
-  let posts = 0;
-  await page.route('**/api/imagine', route => {
-    if (route.request().method() === 'POST') posts++;
-    return route.fulfill({ json: { jobs: [] } });
-  });
-  await page.goto('/imagine');
-  await page.getByRole('button', { name: /Ảnh sản phẩm/ }).click();
-  await expect(page.getByLabel('Bức ảnh bạn muốn tạo')).toHaveValue(/Ảnh chụp sản phẩm/);
-  await expect(page.getByLabel('Bức ảnh bạn muốn tạo')).toBeFocused();
-  await noPageOverflow(page);
-  expect(posts).toBe(0);
-  expect(state.posts).toBe(0);
-});
-
 test('mất kết nối chỉ dừng chuyển động, phục hồi ảnh bằng GET và không tạo lại', async ({ page }) => {
   await mockPeto(page);
   await page.emulateMedia({ reducedMotion: 'no-preference' });
@@ -138,7 +129,7 @@ test('mất kết nối chỉ dừng chuyển động, phục hồi ảnh bằng
   });
   await page.goto('/imagine');
   await expect(page.getByText('Đang kết nối lại…', { exact: true })).toBeVisible();
-  await expect(page.locator('.generation-preview')).toHaveAttribute('data-paused', 'true');
+  await expect(page.locator('.generation-tile').first()).toHaveAttribute('data-paused', 'true');
   await expect.poll(() => page.locator('.generation-drift > span').first().evaluate(node => node.getAnimations().every(a => a.playState === 'paused'))).toBe(true);
   connected = true;
   await expect(page.locator('.generation-tile').first()).toHaveAttribute('data-ready', 'true');
@@ -153,11 +144,13 @@ test('giao diện sáng ở 375px vẫn rõ, đủ vùng chạm và có focus b�
   await page.route('**/api/imagine**', route => new URL(route.request().url()).pathname.startsWith('/api/imagine/images/')
     ? route.fulfill({ contentType: 'image/svg+xml', body: picture }) : route.fulfill({ json: { jobs: [job] } }));
   await page.goto('/imagine');
-  await expect(page.getByRole('button', { name: 'Tạo thêm', exact: true })).toBeVisible();
+  await expect(page.locator('.generation-tile').first()).toHaveAttribute('data-ready', 'true');
   await page.evaluate(() => localStorage.setItem('peto-theme', 'light'));
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await expect(page.locator('.generation-tile').first()).toHaveAttribute('data-ready', 'true');
+  await page.screenshot({ path: testInfo.outputPath('home-light.png') });
+  await openDetails(page, testInfo.project.name);
   const more = page.getByRole('button', { name: 'Tạo thêm', exact: true });
   if (testInfo.project.name === 'mobile') expect((await more.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await more.focus();

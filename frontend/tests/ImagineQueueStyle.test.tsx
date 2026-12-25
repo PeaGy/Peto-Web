@@ -40,6 +40,8 @@ async function open() {
   await waitFor(() => expect(screen.queryByRole('status', { name: 'Loading' })).toBeNull());
   return view;
 }
+const view = () => fireEvent.click(screen.getByRole('button', { name: /^Xem ảnh 1: / }));
+const details = () => document.querySelector('.job-details') as HTMLElement;
 const section = (id: string) => document.querySelector(`[data-job-id="${id}"]`) as HTMLElement;
 
 it('chip Phong cách mở lưới ảnh mẫu, đi bằng phím, nhớ lựa chọn và gửi kèm mã phong cách', async () => {
@@ -83,13 +85,15 @@ it('phong cách đã lưu được đọc lại; mã lạ trong bộ nhớ thì 
 it('lượt có phong cách hiện nhãn; Tạo thêm và Dùng lại mô tả giữ phong cách của lượt đó', async () => {
   vi.mocked(api.listImagineJobs).mockResolvedValue([{ ...job, style: 'pixel' }]);
   await open();
-  expect(within(section('job-1')).getByText('Pixel')).toBeTruthy();
-  fireEvent.click(within(section('job-1')).getByRole('button', { name: 'Dùng lại mô tả' }));
+  view();
+  expect(within(details()).getByText('Pixel')).toBeTruthy();
+  fireEvent.click(within(details()).getByRole('button', { name: 'Dùng lại mô tả' }));
   expect(screen.getByRole('button', { name: 'Phong cách: Pixel' })).toBeTruthy();
   // Đổi phong cách của bản nháp không đổi phong cách của lượt cũ khi Tạo thêm.
   fireEvent.click(screen.getByRole('button', { name: 'Phong cách: Pixel' }));
   fireEvent.click(screen.getByRole('menuitemradio', { name: 'Manga' }));
-  fireEvent.click(within(section('job-1')).getByRole('button', { name: 'Tạo thêm', exact: true }));
+  view();
+  fireEvent.click(within(details()).getByRole('button', { name: 'Tạo thêm', exact: true }));
   await waitFor(() => expect(api.createImagineJob).toHaveBeenCalledWith(expect.objectContaining({ prompt: job.prompt, style: 'pixel' })));
 });
 
@@ -145,6 +149,7 @@ it('khung xem ảnh gốc của lượt sửa không có nút biến thể', asy
   const source = { id: 'source-1', mime: 'image/png', url: '/api/imagine/images/source-1' };
   vi.mocked(api.listImagineJobs).mockResolvedValue([{ ...job, source_image: source, source_images: [source] }]);
   await open();
+  view();
   fireEvent.click(screen.getByRole('button', { name: /Xem ảnh gốc/ }));
   const dialog = screen.getByRole('dialog', { name: 'Xem ảnh đã tạo' });
   expect(within(dialog).queryByRole('button', { name: /biến thể/ })).toBeNull();
@@ -154,8 +159,9 @@ it('lượt biến thể hiện nhãn Biến thể và Tạo thêm gửi lại �
   const source = { id: 'img-9', mime: 'image/png', url: '/api/imagine/images/img-9' };
   vi.mocked(api.listImagineJobs).mockResolvedValue([{ ...job, variation: true, source_image: source, source_images: [source] }]);
   await open();
-  expect(within(section('job-1')).getByText('Biến thể')).toBeTruthy();
-  expect(within(section('job-1')).queryByText('Đã chỉnh sửa')).toBeNull();
-  fireEvent.click(within(section('job-1')).getByRole('button', { name: 'Tạo thêm', exact: true }));
+  view();
+  expect(within(details()).getByText('Biến thể')).toBeTruthy();
+  expect(within(details()).queryByText('Đã chỉnh sửa')).toBeNull();
+  fireEvent.click(within(details()).getByRole('button', { name: 'Tạo thêm', exact: true }));
   await waitFor(() => expect(api.createImagineJob).toHaveBeenCalledWith(expect.objectContaining({ source_image_id: 'img-9', variation: true })));
 });

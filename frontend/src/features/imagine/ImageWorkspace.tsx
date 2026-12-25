@@ -35,13 +35,16 @@ const clamp = (n: number, min = 0, max = 1) => Math.max(min, Math.min(max, n));
 const MIN_ZOOM = .5;
 const MAX_ZOOM = 8;
 
-export default function ImageWorkspace({ job, image, index, original, liked, disabled, canAdd, alreadyAdded, likeError, draft, history, historyNotice, onSave, onClose, onNavigate, onLike, onUse, onAdd, onSubmit, onVary, varyBlocked = false, mobile = false, pending = false }: {
+export default function ImageWorkspace({ job, image, index, original, liked, disabled, canAdd, alreadyAdded, likeError, draft, history, historyNotice, onSave, onClose, onNavigate, onLike, onUse, onAdd, onSubmit, onVary, varyBlocked = false, details, onDelete, mobile = false, pending = false }: {
   job: ImagineJob; image: ImagineImage; index: number; original: boolean; liked: boolean; disabled: boolean; canAdd: boolean; alreadyAdded: boolean; likeError: string | null;
   onClose: () => void; onNavigate: (index: number) => void; onLike: () => void;
   /** Tạo biến thể từ ảnh đang xem (28/11/2026): một lượt mới trong dòng ảnh, ảnh này làm ảnh tham chiếu. */
   onVary?: (count: number) => void;
   /** Đã đủ lượt chạy và chờ: nút vẫn hiện nhưng tắt. */
   varyBlocked?: boolean;
+  /** Thông tin và việc làm với cả lượt: phong cách, ảnh gốc, Dùng lại mô tả, Tạo thêm. */
+  details?: ReactNode;
+  onDelete?: () => void;
   onUse: (data?: string) => void; onAdd: (data?: string) => void;
   onSubmit: (prompt: string, aspect: string, data?: string) => Promise<void>;
   draft?: { composer: ReactNode; aspect: string; onAspectChange: (value: string) => void; onAppendPrompt: (text: string) => void };
@@ -436,6 +439,7 @@ export default function ImageWorkspace({ job, image, index, original, liked, dis
           <p className="workspace-label">{job.resolution.toUpperCase()} · {job.quality === 'low' ? 'Nhanh' : 'Chi tiết'}</p>
           {!original && job.images.length > 1 && <div className="workspace-navigation"><button type="button" disabled={index === 0 || blocked} onClick={() => onNavigate(index - 1)}>← Trước</button><span>{index + 1}/{job.images.length}</span><button type="button" disabled={index === job.images.length - 1 || blocked} onClick={() => onNavigate(index + 1)}>Sau →</button></div>}
           {!original && imagineSources(job).length > 0 && <button type="button" className="workspace-wide" aria-pressed={comparing} onClick={() => setComparing(value => !value)}>So sánh trước / sau</button>}
+          {details}
         </>}
         {tool === 'palette' && <>
           <p className="workspace-label">Bảng màu</p>
@@ -463,7 +467,7 @@ export default function ImageWorkspace({ job, image, index, original, liked, dis
         {!original && variation()}
         <button type="button" className="workspace-wide" aria-label="Thêm làm tham chiếu" data-tip disabled={blocked || !canAdd || (alreadyAdded && !changed)} onClick={() => { if (!changed) onAdd(); else void execute(async () => onAdd(await editData())); }}><StudioIcon name="plus" /><span>Thêm làm tham chiếu</span></button>
         <button type="button" className="workspace-share" aria-label="Chia sẻ" data-tip disabled={blocked || !ready} onClick={() => void execute(share)}><StudioIcon name="share" /><span>Chia sẻ</span></button>
-        <div className="workspace-footer-actions">{!original && <button type="button" className={liked ? 'liked' : ''} aria-label="Thích" data-tip aria-pressed={liked} onClick={onLike}><StudioIcon name="heart" /></button>}<a href={src !== image.url ? src : `${image.url}?download=1`} download={src !== image.url ? 'peto-chinh-sua.png' : true} aria-label="Tải ảnh xuống" data-tip onClick={event => { if (strokes.length) { event.preventDefault(); void execute(download); } }}><StudioIcon name="download" /></a></div>
+        <div className="workspace-footer-actions">{!original && <button type="button" className={liked ? 'liked' : ''} aria-label="Thích" data-tip aria-pressed={liked} onClick={onLike}><StudioIcon name="heart" /></button>}<a href={src !== image.url ? src : `${image.url}?download=1`} download={src !== image.url ? 'peto-chinh-sua.png' : true} aria-label="Tải ảnh xuống" data-tip onClick={event => { if (strokes.length) { event.preventDefault(); void execute(download); } }}><StudioIcon name="download" /></a>{onDelete && <button type="button" aria-label="Xóa ảnh" data-tip disabled={blocked} onClick={onDelete}><StudioIcon name="trash" /></button>}</div>
         </>}
         {(notice || likeError) && <p className="workspace-notice" role="alert">{likeError ?? notice}</p>}
       </div>
@@ -500,6 +504,8 @@ export default function ImageWorkspace({ job, image, index, original, liked, dis
           <button type="button" className="workspace-wide" disabled={blocked} onClick={() => { closeSheet(); if (!changed) onUse(); else void execute(async () => onUse(await editData())); }}><StudioIcon name="brush" />Dùng ảnh này</button>
           {!original && variation(true)}
           <button type="button" className="workspace-wide" aria-label="Thêm làm tham chiếu" disabled={blocked || !canAdd || (alreadyAdded && !changed)} onClick={() => { closeSheet(); if (!changed) onAdd(); else void execute(async () => onAdd(await editData())); }}><StudioIcon name="plus" />Thêm làm tham chiếu</button>
+          {details}
+          {onDelete && <button type="button" className="workspace-wide workspace-delete" disabled={blocked} onClick={() => { closeSheet(); onDelete(); }}><StudioIcon name="trash" />Xóa ảnh</button>}
         </div>
       </div>
     </div>}
