@@ -32,6 +32,42 @@ async def reply(db, message_id, user_id, model='', effort=''):
         VALUES(?,?,?,?,?)''', (message_id, message_id, question, model, effort))
 
 
+async def _question_versions(db, conversation_id, scope, rows, owner):
+    """Các bản của một câu hỏi đã sửa, để ‹ › dưới tin người dùng quay lại được bản trước khi sửa.
+
+    ``conversations.fork`` chép nguyên ``created_at`` cả vào tin đã sửa, nên các bản của một câu hỏi chung mốc giờ gửi
+    (nhờ vậy tin sửa từ trước 26/12/2026 cũng có mũi tên). Cùng ``origin_id`` là cùng một bản nằm ở nhiều hội thoại: mở
+    hội thoại đang xem, không thì hội thoại dùng gần nhất.
+    """
+    asked = {row['id']: row['created_at'] for row in [row for row in rows if row['role'] == 'user'][-MAX_QUESTIONS:]}
+    if not asked:
+        return
+    times = sorted(set(asked.values()))
+    found = await (await db.execute(f'''WITH copies AS (
+        SELECT m.id AS message_id,c.id AS conversation_id,l.origin_id,m.created_at,
+            ROW_NUMBER() OVER (PARTITION BY m.created_at,l.origin_id
+                ORDER BY CASE WHEN c.id=? THEN 0 ELSE 1 END,c.updated_at DESC,c.id,m.id) AS copy_rank
+        FROM conversations c JOIN messages m ON m.conversation_id=c.id
+        JOIN chat_message_lineage l ON l.message_id=m.id
+        WHERE c.owner=? AND c.mode='chat' AND c.persona='assistant' AND c.archived=0
+            AND c.project_id IS ? AND c.branch_group=? AND m.role='user' AND m.created_at IN ({','.join('?' * len(times))})
+    ), choices AS (
+        SELECT *,ROW_NUMBER() OVER (PARTITION BY created_at
+            ORDER BY CASE WHEN conversation_id=? THEN 0 ELSE 1 END,origin_id DESC) AS family_rank
+        FROM copies WHERE copy_rank=1
+    ) SELECT * FROM choices WHERE family_rank<=? ORDER BY created_at,origin_id''',
+        (conversation_id, owner, scope['project_id'], scope['branch_group'], *times, conversation_id, MAX_VARIANTS))).fetchall()
+    families = {}
+    for item in found:
+        families.setdefault(item['created_at'], []).append(
+            {'conversation_id': item['conversation_id'], 'message_id': item['message_id']})
+    for row in rows:
+        family = families.get(asked[row['id']], []) if row['id'] in asked else []
+        index = next((i for i, choice in enumerate(family) if choice['message_id'] == row['id']), None)
+        if len(family) > 1 and index is not None:
+            row['question_variants'] = {'index': index, 'choices': family}
+
+
 async def decorate(owner, conversation_id, rows):
     """Public-history decoration only; this catalogue never expands the model's context.
 
@@ -39,13 +75,16 @@ async def decorate(owner, conversation_id, rows):
     conversation's response. Prefix copies are deduplicated by response origin, preferring the current copy.
     """
     assistant_ids = [row['id'] for row in rows if row['role'] == 'assistant'][-MAX_QUESTIONS:]
-    if not assistant_ids:
+    if not rows:
         return rows
     async with connection.connect() as db:
         db.row_factory = aiosqlite.Row
         scope = await (await db.execute('''SELECT branch_group,project_id FROM conversations
             WHERE id=? AND owner=? AND mode='chat' AND archived=0''', (conversation_id, owner))).fetchone()
         if not scope or not scope['branch_group']:
+            return rows
+        await _question_versions(db, conversation_id, scope, rows, owner)
+        if not assistant_ids:
             return rows
         marks = ','.join('?' * len(assistant_ids))
         current = await (await db.execute(f'''SELECT message_id,origin_id,question_origin_id FROM chat_message_lineage

@@ -90,6 +90,8 @@ export interface Message {
   quote_id?: number;
   quoted_source?: QuotedSource | null;
   reply_variants?: ReplyVariants;
+  /** Các bản của một câu hỏi đã sửa (chỉ ở tin người dùng). */
+  question_variants?: ReplyVariants;
   /** Cảm xúc Peto tự chọn cho câu trả lời Companion (emotion_tags.py), để nghe lại tin cũ thì nhân vật làm đúng mặt. */
   emotion?: string | null;
   /** Cảm xúc của câu ở vị trí 0; tin cũ có thể còn nhiều mốc UTF-16, Companion chỉ dùng mặt đầu tiên. */

@@ -182,6 +182,80 @@ async def test_inherited_prefix_dedup_edits_and_same_text_new_questions_are_not_
     assert 'reply_variants' not in copied[1]
 
 
+def versions(row):
+    """(vị trí bản đang xem, hội thoại của từng bản) của một câu hỏi đã sửa."""
+    family = row['question_variants']
+    return family['index'], [choice['conversation_id'] for choice in family['choices']]
+
+
+async def test_edited_question_can_go_back_to_every_earlier_version(client, model_spy):
+    cid = await db.create_conversation(TEST_OWNER, 'Edits')
+    await send(client, cid, 'Prefix')
+    question, _ = await send(client, cid, 'Question')
+    assert all('question_variants' not in row for row in await history(client, cid))
+    edit, _ = await send(client, cid, 'Edited once', branch=question['message']['id'])
+    first = edit['conversation_id']
+    again, _ = await send(client, first, 'Edited twice', branch=edit['message']['id'])
+    second = again['conversation_id']
+    for index, (where, text) in enumerate([(cid, 'Question'), (first, 'Edited once'), (second, 'Edited twice')]):
+        rows = await history(client, where)
+        assert rows[2]['content'] == text
+        assert versions(rows[2]) == (index, [cid, first, second])
+        assert rows[2]['question_variants']['choices'][index]['message_id'] == rows[2]['id']
+        assert 'question_variants' not in rows[0]              # câu trước đó không bị sửa
+        assert all('reply_variants' not in row for row in rows)
+
+
+async def test_regenerating_adds_no_question_version_and_going_back_opens_the_latest_used_chat(client, model_spy):
+    cid = await db.create_conversation(TEST_OWNER, 'Edits and retries')
+    question, _ = await send(client, cid, 'Question')
+    retry, _ = await send(client, cid, 'Question', branch=question['message']['id'])
+    assert 'question_variants' not in (await history(client, cid))[0]
+    edit, _ = await send(client, cid, 'Edited', branch=question['message']['id'])
+    edited = (await history(client, edit['conversation_id']))[0]
+    assert versions(edited) == (1, [retry['conversation_id'], edit['conversation_id']])
+    await send(client, cid, 'Follow-up')                       # nay hội thoại gốc mới là cái dùng gần nhất
+    assert versions((await history(client, edit['conversation_id']))[0]) == (1, [cid, edit['conversation_id']])
+    assert versions((await history(client, retry['conversation_id']))[0]) == (0, [retry['conversation_id'], edit['conversation_id']])
+
+
+async def test_editing_a_stopped_edit_keeps_the_way_back(client, model_spy):
+    cid = await db.create_conversation(TEST_OWNER, 'Stopped edit')
+    question, _ = await send(client, cid, 'Question')
+    branch, uid = await conversations.fork(TEST_OWNER, cid, question['message']['id'], 'Edited')
+    request = uuid.uuid4().hex
+    await chat_turns.reserve(TEST_OWNER, request)
+    await chat_turns.bind(TEST_OWNER, request, branch, uid)
+    # Lượt chưa có câu trả lời vẫn quay lại được bản cũ.
+    assert versions((await history(client, branch))[0]) == (1, [cid, branch])
+    await chat_turns.stop(TEST_OWNER, request)
+    await chat_turns.persist(TEST_OWNER, request, content='', state='stopped')
+    meta, _ = await send(client, branch, 'Edited again', branch=uid)
+    assert meta['conversation_id'] == branch
+    rows = await history(client, branch)
+    assert rows[0]['content'] == 'Edited again' and versions(rows[0]) == (1, [cid, branch])
+
+
+async def test_question_versions_stay_inside_the_owner_project_and_open_chats(client, model_spy, monkeypatch):
+    cid = await db.create_conversation(TEST_OWNER, 'Edit scope')
+    question, _ = await send(client, cid, 'Question')
+    edit, _ = await send(client, cid, 'Edited', branch=question['message']['id'])
+    other, _ = await send(client, cid, 'Edited otherwise', branch=question['message']['id'])
+    async with connection.connect() as sql:
+        await sql.execute("UPDATE conversations SET owner='someone-else' WHERE id=?", (other['conversation_id'],))
+        await sql.commit()
+    assert versions((await history(client, cid))[0]) == (0, [cid, edit['conversation_id']])
+    async with connection.connect() as sql:
+        await sql.execute('UPDATE conversations SET archived=1 WHERE id=?', (edit['conversation_id'],))
+        await sql.commit()
+    assert 'question_variants' not in (await history(client, cid))[0]
+    monkeypatch.setattr(chat_lineage, 'MAX_VARIANTS', 2)
+    for text in ('Second', 'Third'):
+        await send(client, cid, text, branch=question['message']['id'])
+    family = (await history(client, cid))[0]['question_variants']
+    assert len(family['choices']) == 2 and family['choices'][family['index']]['conversation_id'] == cid
+
+
 async def test_family_scope_excludes_other_owner_companion_archive_and_deleted_original(client, model_spy):
     cid = await db.create_conversation(TEST_OWNER, 'Scope')
     question, _ = await send(client, cid, 'Question')

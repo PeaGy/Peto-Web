@@ -6,13 +6,27 @@ import { clipboardHtml, printResponse, saveResponseMarkdown } from './responseEx
 import { useMessageCopy } from './useMessageCopy';
 import './messageUtilities.css';
 
-/** Zero-based selection within the sibling responses of the same user turn. */
+/** Zero-based selection within the sibling responses of the same user turn, or the versions of an edited question. */
 export interface ResponseVariants {
   index: number;
   count: number;
   onPrevious: () => void;
   onNext: () => void;
   loading?: boolean;
+}
+
+/** ‹ 1/2 › dưới câu trả lời đã tạo lại, hoặc dưới tin người dùng đã sửa. */
+export function VersionArrows({ variants, busy, group, previous, next }: {
+  variants: ResponseVariants; busy?: boolean; group: string; previous: string; next: string;
+}) {
+  if (variants.count < 2) return null;
+  return <div className="response-variants" role="group" aria-label={group} aria-busy={variants.loading || undefined}>
+    <button type="button" className="message-utility-button" aria-label={previous} data-tip onClick={variants.onPrevious}
+      disabled={busy || variants.index <= 0}><ChevronIcon /></button>
+    <span className="response-variant-count" aria-live="polite">{variants.index + 1}/{variants.count}</span>
+    <button type="button" className="message-utility-button" aria-label={next} data-tip onClick={variants.onNext}
+      disabled={busy || variants.index >= variants.count - 1}><ChevronIcon next /></button>
+  </div>;
 }
 
 function ResponseMore({ text, sources, contentRef, messageId }: {
@@ -127,13 +141,7 @@ export default function ResponseActions({ text, sources, messageId, contentRef, 
     {onRetry && <button type="button" className="message-utility-button" aria-label="Thử lại" data-tip onClick={onRetry} disabled={busy}><RetryIcon /></button>}
     {onRegenerate && messageId !== undefined && <button type="button" className="message-utility-button" aria-label="Tạo lại câu trả lời" data-tip
       onClick={() => onRegenerate(messageId)} disabled={busy}><RetryIcon /></button>}
-    {variants && variants.count > 1 && <div className="response-variants" role="group" aria-label="Phiên bản câu trả lời" aria-busy={variants.loading || undefined}>
-      <button type="button" className="message-utility-button" aria-label="Câu trả lời trước" data-tip onClick={variants.onPrevious}
-        disabled={busy || variants.index <= 0}><ChevronIcon /></button>
-      <span className="response-variant-count" aria-live="polite">{variants.index + 1}/{variants.count}</span>
-      <button type="button" className="message-utility-button" aria-label="Câu trả lời sau" data-tip onClick={variants.onNext}
-        disabled={busy || variants.index >= variants.count - 1}><ChevronIcon next /></button>
-    </div>}
+    {variants && <VersionArrows variants={variants} busy={busy} group="Phiên bản câu trả lời" previous="Câu trả lời trước" next="Câu trả lời sau" />}
     {canExport && <ResponseMore text={text} sources={sources} contentRef={contentRef} messageId={messageId} />}
     {stopped && <span className="message-stopped-tag">Đã dừng</span>}
   </div>;

@@ -342,7 +342,7 @@ export async function sendChatTurn(ctx: ChatTurnContext, revision?: ChatRevision
               if (row.local) return row;
               const saved = stored[index++];
               if (!saved || saved.role !== row.role || saved.content !== row.content) return revision ? { ...row, id: undefined } : row;
-              return { ...row, id: saved.id, reply_variants: saved.reply_variants, quoted_source: saved.quoted_source };
+              return { ...row, id: saved.id, reply_variants: saved.reply_variants, question_variants: saved.question_variants, quoted_source: saved.quoted_source };
             });
           });
         } catch { if (revision) writeReply(current => current.map(row => ({ ...row, id: undefined }))); }

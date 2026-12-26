@@ -2793,6 +2793,39 @@ describe('Grok UX integration — local model mocks only', () => {
     expect(api.deleteConversation).not.toHaveBeenCalled();
   });
 
+  it('sửa tin nhắn xong thì ‹ › dưới tin đó quay lại được câu hỏi và câu trả lời cũ', async () => {
+    const versions = [{ conversation_id: 'A', message_id: 10 }, { conversation_id: 'B', message_id: 30 }];
+    const before: api.Message[] = [{ id: 10, role: 'user', content: 'Câu hỏi gốc' }, { id: 20, role: 'assistant', content: 'Trả lời gốc', status: 'complete' }];
+    const after: api.Message[] = [{ id: 30, role: 'user', content: 'Câu hỏi đã sửa', question_variants: { index: 1, choices: versions } },
+      { id: 40, role: 'assistant', content: 'Trả lời mới', status: 'complete' }];
+    let edited = false;
+    vi.mocked(api.getMessages).mockImplementation(async id => id === 'B' ? after
+      : edited ? [{ ...before[0], question_variants: { index: 0, choices: versions } }, before[1]] : before);
+    vi.mocked(api.sendMessage).mockImplementation(async (payload, handlers) => {
+      expect(payload).toMatchObject({ conversationId: 'A', branchMessageId: 10, message: 'Câu hỏi đã sửa' });
+      edited = true;
+      handlers.onMeta?.('B', 'low', { id: 30, role: 'user', content: 'Câu hỏi đã sửa' }); handlers.onDelta?.('Trả lời mới'); handlers.onDone?.(40);
+    });
+    await openApp();
+    fireEvent.click(screen.getByRole('button', { name: 'A', exact: true }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Sửa tin nhắn' }));
+    expect(screen.queryByRole('group', { name: 'Phiên bản tin nhắn' })).toBeNull();
+    const box = screen.getByRole('textbox', { name: 'Sửa tin nhắn' });
+    fireEvent.change(box, { target: { value: 'Câu hỏi đã sửa' } });
+    fireEvent.submit(box.closest('form')!);
+    const group = await screen.findByRole('group', { name: 'Phiên bản tin nhắn' });
+    expect(group.textContent).toBe('2/2');
+    expect(group.closest('article')?.dataset.role).toBe('user');
+    expect(screen.queryByRole('group', { name: 'Phiên bản câu trả lời' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Bản trước của tin nhắn' }));
+    expect(await screen.findByText('Trả lời gốc')).toBeTruthy();
+    expect(screen.getByText('Câu hỏi gốc')).toBeTruthy();
+    await waitFor(() => expect(window.location.pathname).toBe('/chat/A'));
+    fireEvent.click(screen.getByRole('button', { name: 'Bản sau của tin nhắn' }));
+    expect(await screen.findByText('Trả lời mới')).toBeTruthy();
+    expect(api.sendMessage).toHaveBeenCalledOnce();
+  });
+
   it('preserves a scoped draft excerpt and sends it separately, then retains the stored quote after acceptance', async () => {
     sessionStorage.setItem(draftKey({ ownerId: 'acc-111', conversationId: 'A', projectId: null }), JSON.stringify({
       text: 'Giải thích thêm', quoted_source: { message_id: 20, text: 'Bản thứ nhất' },

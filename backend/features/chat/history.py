@@ -59,6 +59,8 @@ def _public_message(row: dict, companion: bool = False) -> dict:
         message['quoted_source'] = quote
     if not companion and row['role'] == 'assistant' and row.get('reply_variants'):
         message['reply_variants'] = row['reply_variants']
+    if not companion and row['role'] == 'user' and row.get('question_variants'):
+        message['question_variants'] = row['question_variants']
     if row.get("work"):
         # Nhật ký "Đang làm" lưu cùng câu trả lời: tải lại trang vẫn thấy Peto đã làm gì, mất bao lâu.
         if companion and isinstance(row['work'], dict) and 'player' in row['work']:

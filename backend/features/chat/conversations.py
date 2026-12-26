@@ -127,7 +127,7 @@ async def retry_in_place(owner, conversation_id, message_id, text, quoted_source
             ORDER BY (state='running') DESC, id DESC LIMIT 1""", (owner, conversation_id, message_id))).fetchone()
         if turn and turn['state'] == 'running':
             raise HTTPException(409, 'Lượt này vẫn đang chạy. Dừng hoặc kiểm tra lịch sử trước khi thử lại nhé.')
-        rows = await (await connection.execute('SELECT id, role, content, status, artifacts, quoted_source FROM messages WHERE conversation_id=? AND id>=? ORDER BY id',
+        rows = await (await connection.execute('SELECT id, role, content, status, artifacts, quoted_source, created_at FROM messages WHERE conversation_id=? AND id>=? ORDER BY id',
                                                (conversation_id, message_id))).fetchall()
         if not rows or rows[0]['id'] != message_id or rows[0]['role'] != 'user':
             await connection.rollback()
@@ -159,8 +159,9 @@ async def retry_in_place(owner, conversation_id, message_id, text, quoted_source
             if quote and any(row['id'] == quote['message_id'] for row in later):
                 quote = {**quote, 'message_id': None}
             now = time.time()
+            # Giữ giờ gửi của câu cũ như fork: chat_lineage nhận ra các bản của một câu hỏi đã sửa nhờ mốc này.
             cursor = await connection.execute("""INSERT INTO messages(conversation_id,role,content,created_at,quoted_source)
-                VALUES(?,'user',?,?,?)""", (conversation_id, text, now, chat_quotes.encode(quote)))
+                VALUES(?,'user',?,?,?)""", (conversation_id, text, rows[0]['created_at'], chat_quotes.encode(quote)))
             await connection.execute('UPDATE attachments SET message_id=? WHERE owner=? AND conversation_id=? AND message_id=?',
                                      (cursor.lastrowid, owner, conversation_id, message_id))
             await connection.execute('DELETE FROM messages WHERE id=? AND conversation_id=?', (message_id, conversation_id))
