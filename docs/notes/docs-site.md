@@ -34,6 +34,14 @@ Chat and Companion turn (not the Agent CLI).
   live fork on 2026-12-26 (build `db8296a8`, desktop and phone width). The Settings page says "Module", the card editor
   "Mô-đun". Speaking, hearing and own keys were not run (see `unverified.md`).
 
+- **Peto Web group** (2026-12-26). `tro-chuyen` had grown to 8,931 characters, so `context()` cut half of it off for Peto. It is
+  now a short guide, and its parts moved to `gui-tep`, `tao-tai-lieu`, `ve-so-do` and `lich-su`. New: `nghien-cuu-sau`,
+  `nhap-giong-noi`, `chia-se`, `ket-noi-github`, plus a usage section in `tai-khoan`. Facts were checked against the code.
+  - Titles attach articles too, so everyday requests must not equal a title: "Sơ đồ trong trò chuyện", not "Vẽ sơ đồ".
+  - `docs_api.search` puts an article whose title equals the query first ("giọng nói" also matches `nhap-giong-noi`).
+  - Checked in the mock app: after editing a question with new text, the old answer has no ‹ › arrows and the sidebar shows
+    only the newest version, so the old one is stored but unreachable. The article says so; change it if the UI does.
+
 - **Agent CLI group** (2026-12-24, `peto` 1.0). Six written articles describe the Rust `peto`: `cai-agent`, `dung-peto`,
   `lenh-agent`, `quyen`, `mcp` (MCP, skills, own keys) and `peto-cu` (the old Python CLI). The pages once generated from the
   Python CLI's `command_catalog.json`, the `trial` flag and the "CLI x.y.z" badge are gone. Addresses that moved
