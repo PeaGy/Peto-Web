@@ -9,7 +9,10 @@ export type PageQuote = { message_id: null; text: string; page: QuotedPage };
 export type DraftQuote = { message_id: number; text: string } | PageQuote;
 const sameQuote = (a?: DraftQuote, b?: DraftQuote) => JSON.stringify(a) === JSON.stringify(b);
 export type EditDraft = { messageId: number; text: string; requestId?: string; conflict?: true };
-type Draft = { text: string; files: DraftFile[]; revision: number; quote?: DraftQuote; edits: EditDraft[] };
+/** Tin đã bấm gửi mà còn chờ mạng: rời ô nhắn để gõ tiếp được, nhưng vẫn được lưu tới khi máy chủ nhận. */
+type HeldDraft = { text: string; files: DraftFile[]; quote?: DraftQuote };
+type Draft = { text: string; files: DraftFile[]; revision: number; quote?: DraftQuote; edits: EditDraft[]; held?: HeldDraft };
+const joinText = (...parts: string[]) => parts.filter(part => part.trim()).join('\n');
 export type DraftSnapshot = { key: string; revision: number; fileIds: string[]; quote?: DraftQuote };
 
 export const MAX_PAGE_QUOTE = 8000;
@@ -69,6 +72,12 @@ export class ChatDraftStore {
         if (saved && typeof saved === 'object') {
           if ('text' in saved && typeof saved.text === 'string') text = saved.text;
           if ('quoted_source' in saved) quote = safeQuote(saved.quoted_source);
+          // Tải lại trang lúc tin còn chờ mạng: không còn ai gửi hộ, trả tin về ô nhắn.
+          if ('held' in saved && saved.held && typeof saved.held === 'object') {
+            const held = saved.held as { text?: unknown; quoted_source?: unknown };
+            if (typeof held.text === 'string') text = joinText(held.text, text);
+            quote ??= safeQuote(held.quoted_source);
+          }
           if ('edit_drafts' in saved && Array.isArray(saved.edit_drafts)) {
             edits = saved.edit_drafts.map(safeEdit).filter(edit => edit !== undefined);
           } else if ('rejected_edit' in saved) {
@@ -133,10 +142,40 @@ export class ChatDraftStore {
     return { key, revision: draft.revision, fileIds: draft.files.map(file => file.id), ...(draft.quote ? { quote: { ...draft.quote } } : {}) };
   }
 
+  /** Cất tin đang chờ mạng ra khỏi ô nhắn. ``text`` là nháp lúc bấm gửi, kể cả khi ô nhắn đã được gõ câu khác. */
+  hold(snapshot: DraftSnapshot, text: string) {
+    const draft = this.drafts.get(snapshot.key);
+    if (!draft || draft.held) return;
+    draft.held = { text, files: draft.files.filter(file => snapshot.fileIds.includes(file.id)), quote: snapshot.quote };
+    if (draft.revision === snapshot.revision) draft.text = '';
+    if (snapshot.quote && sameQuote(draft.quote, snapshot.quote)) draft.quote = undefined;
+    draft.files = draft.files.filter(file => !snapshot.fileIds.includes(file.id));
+    draft.revision++;
+    this.dirty.add(snapshot.key);
+    this.flush();
+  }
+
+  /** Thôi chờ (bấm Dừng, gửi hỏng): tin về lại ô nhắn, đứng trước phần gõ thêm. */
+  release(snapshot: DraftSnapshot) {
+    const draft = this.drafts.get(snapshot.key);
+    if (!draft?.held) return;
+    draft.text = joinText(draft.held.text, draft.text);
+    draft.files = [...draft.held.files, ...draft.files];
+    draft.quote ??= draft.held.quote;
+    draft.held = undefined;
+    draft.revision++;
+    this.dirty.add(snapshot.key);
+    this.flush();
+  }
+
   accept(snapshot: DraftSnapshot, conversationId?: string) {
     // Không đọc lại storage ở đây: callback của phiên đã đóng không được hồi sinh nháp.
     const draft = this.drafts.get(snapshot.key);
     if (!draft) return;
+    if (draft.held) {
+      draft.held = undefined;
+      this.dirty.add(snapshot.key);
+    }
     if (draft.revision === snapshot.revision) {
       draft.text = '';
       draft.revision++;
@@ -179,9 +218,10 @@ export class ChatDraftStore {
     for (const key of this.dirty) {
       const draft = this.drafts.get(key);
       try {
-        if (draft && (draft.text || draft.quote || draft.edits.length)) {
+        if (draft && (draft.text || draft.quote || draft.edits.length || draft.held)) {
           this.storage().setItem(key, JSON.stringify({
             text: draft.text, quoted_source: draft.quote, edit_drafts: draft.edits.length ? draft.edits : undefined,
+            held: draft.held ? { text: draft.held.text, quoted_source: draft.held.quote } : undefined,
           }));
         }
         else this.storage().removeItem(key);
@@ -192,7 +232,7 @@ export class ChatDraftStore {
 
   releaseFiles() {
     for (const draft of this.drafts.values()) {
-      for (const file of draft.files) if (file.previewUrl) URL.revokeObjectURL(file.previewUrl);
+      for (const file of [...draft.files, ...draft.held?.files ?? []]) if (file.previewUrl) URL.revokeObjectURL(file.previewUrl);
       draft.files = [];
     }
   }
@@ -212,7 +252,7 @@ export class ChatDraftStore {
 
   private remove(matches: (key: string) => boolean) {
     for (const [key, draft] of this.drafts) if (matches(key)) {
-      for (const file of draft.files) if (file.previewUrl) URL.revokeObjectURL(file.previewUrl);
+      for (const file of [...draft.files, ...draft.held?.files ?? []]) if (file.previewUrl) URL.revokeObjectURL(file.previewUrl);
       this.drafts.delete(key);
       this.dirty.delete(key);
     }

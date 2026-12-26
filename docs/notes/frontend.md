@@ -200,12 +200,21 @@ dislike it reduce it here, like Claude's Appearance → Motion.
   (`loadVersion`, `listVersion`, `authVersion`) plus an `AbortController`; results are
   discarded unless the version still matches. Follow this pattern for any new fetch — fast
   conversation switching is a tested scenario.
-- **Offline notice.** `useReplyRecovery` shows "Bạn đang ngoại tuyến" from `navigator.onLine`, which Chrome on Android
+- **Notice box** (`shared/ui/Notice.tsx`, `notice.css`, 2026-12-27, "mẫu C" picked by the owner, after Claude): one rounded box,
+  exactly as wide as the composer, for everything said above it: offline, a failed turn, reply recovery, usage limits, and the
+  same in Imagine and Companion. The icon carries the tone (`warning` yellow, `danger` red, `info` grey); the text keeps the
+  normal colour. Never add a second style of banner there. `.error` is left only for the sign-in page.
+- **Network errors in Vietnamese** (`shared/api/request.ts`): `fetch` rejects with English "Failed to fetch", which reached the
+  screen. Every call to Peto's server goes through `apiFetch`, which throws `NetworkError` ("Mất kết nối. Bạn kiểm tra lại mạng
+  nhé."). It still extends `TypeError`, so `instanceof TypeError` checks keep working. New API files must use `apiFetch`. A 5xx
+  without a `detail` says the server is busy, not "Yêu cầu không hợp lệ".
+- **Offline notice.** `useReplyRecovery` shows "Mất kết nối…" from `navigator.onLine`, which Chrome on Android
   can leave false while the network works (the owner's phone, 2026-10-06, even after F5). While it says offline, the
   hook fetches `/api/auth/me` at once and every 10 s, and any response clears the notice. Playwright still answers
   mocked routes under `setOffline`, so `recovery.spec.ts` aborts that route while offline.
 - **Draft preservation.** The composer keeps text and files until the server acknowledges
-  the message (the `meta` event). Stop, error and disconnect all keep the draft.
+  the message (the `meta` event). Stop, error and disconnect all keep the draft. A message waiting for the network leaves the
+  composer but stays in the draft store (`held`); see "Messages wait for the network" in `chat.md`.
 - **Lint.** `npm run lint` runs oxlint with `.oxlintrc.json`, and CI runs it before the tests. `react/rules-of-hooks`
   is an error, `react/exhaustive-deps` a warning (52 at the start, left as they were). ESLint with typescript-eslint
   cannot run here: the project uses TypeScript 7, which has no JavaScript API, and typescript-eslint supports TS
@@ -699,7 +708,7 @@ motion on `/docs` and `/download`.
   the full-screen image viewer only fades. Closing stays instant.
 - **Sources panel** (`chat/sources.css`): enters like the Diagram panel beside it, 240ms, 16px from the right on desktop
   and 24px up as a phone sheet, with its backdrop fading.
-- **Notices above the composer** (`chat/replyRecovery.css`): the error with "Thử lại" and the reply-recovery line fade
+- **Notices above the composer** (`shared/ui/notice.css`): the error with "Thử lại" and the reply-recovery line fade
   in and rise 4px in 180ms. A text change in the same notice does not replay it.
 - **Tests:** `browser-tests/motion-polish.spec.ts` records `transitionrun`/`animationstart` on PC and phone in both
   Motion modes. The drawer stays visible while it slides closed, so "open the sidebar if it is not visible" skipped the

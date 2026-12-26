@@ -1,5 +1,6 @@
 /** Số liệu trang Quản trị (chỉ chủ web). Server trả số đã gộp; thiếu dữ liệu là null, không phải 0. */
 import { UnauthorizedError } from '../../shared/api/api';
+import { apiFetch } from '../../shared/api/request';
 
 export type AdminRange = '24h' | '7d' | '30d' | '90d';
 export type AdminService = 'xai' | 'openai' | 'anthropic';
@@ -87,7 +88,7 @@ export interface AdminChatMetrics {
 export class AdminForbiddenError extends Error {}
 
 export async function getAdminOverview(range: AdminRange, signal?: AbortSignal): Promise<AdminOverview> {
-  const response = await fetch(`/api/admin/overview?range=${range}`, { cache: 'no-store', signal });
+  const response = await apiFetch(`/api/admin/overview?range=${range}`, { cache: 'no-store', signal });
   if (response.status === 401) throw new UnauthorizedError();
   if (response.status === 404) throw new AdminForbiddenError('Không tìm thấy trang này.');
   if (!response.ok) {
@@ -140,17 +141,17 @@ async function adminJson<T>(response: Response, fallback: string): Promise<T> {
 }
 
 export async function getAdminUsage(signal?: AbortSignal): Promise<AdminUsage> {
-  return adminJson<AdminUsage>(await fetch('/api/admin/usage/accounts', { cache: 'no-store', signal }), 'Chưa tải được mức dùng.');
+  return adminJson<AdminUsage>(await apiFetch('/api/admin/usage/accounts', { cache: 'no-store', signal }), 'Chưa tải được mức dùng.');
 }
 
 export async function setAdminUsageTier(owner: string, tier: 'basic' | 'plus'): Promise<void> {
-  await adminJson(await fetch('/api/admin/usage/tier', {
+  await adminJson(await apiFetch('/api/admin/usage/tier', {
     method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ owner, tier }),
   }), 'Chưa đổi được hạng.');
 }
 
 export async function grantAdminUsageReset(owner: string, days = 7): Promise<void> {
-  await adminJson(await fetch('/api/admin/usage/resets', {
+  await adminJson(await apiFetch('/api/admin/usage/resets', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ owner, days }),
   }), 'Chưa tặng được lượt đặt lại.');
 }

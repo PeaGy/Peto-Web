@@ -1,59 +1,28 @@
-.reply-recovery {
-  /* Dock để chuột đi xuyên qua nền; thông báo phải tự nhận lại cú bấm. */
-  pointer-events: auto;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
-  margin: 0 0 8px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--panel);
-  color: var(--muted);
-  font-size: 13px;
-  line-height: 1.4;
-}
-.reply-recovery span { flex: 1; min-width: 0; }
-.reply-recovery button {
-  flex: none;
-  border: 0;
-  border-radius: 8px;
-  padding: 6px 8px;
-  background: var(--panel-2);
-  color: var(--text);
-  font: inherit;
-  cursor: pointer;
-}
-.reply-recovery button:disabled { opacity: .5; cursor: default; }
+/* Bản sửa tin chưa gửi xong: cùng khung và bề rộng với Notice (shared/ui/notice.css), thêm ô chữ và hàng nút. */
 .rejected-edit {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  width: min(900px, calc(100% - 24px));
-  box-sizing: border-box;
-  align-self: center;
+  pointer-events: auto; box-sizing: border-box; flex-shrink: 0; align-self: center;
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px;
+  width: min(656px, calc(100% - 40px)); margin: 0 auto; padding: 10px 12px 10px 16px;
+  border: 1px solid var(--line); border-radius: 16px; background: var(--panel); color: var(--text); font-size: 14px; line-height: 1.45;
 }
+.notice-box + .rejected-edit, .rejected-edit + .notice-box { margin-top: 8px; }
 .rejected-edit textarea {
-  width: 100%;
-  box-sizing: border-box;
-  padding: 6px 8px;
-  resize: vertical;
-  max-height: 25dvh;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--panel-2);
-  color: var(--text);
-  font: inherit;
+  width: 100%; box-sizing: border-box; padding: 6px 8px; resize: vertical; max-height: 25dvh;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); color: var(--text); font: inherit;
 }
 .rejected-edit-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.rejected-edit-actions button:last-child { margin-inline-start: auto; }
-.companion-panel .reply-recovery { margin: 0 14px 8px; }
-@media (max-width: 720px) {
-  .companion-panel .reply-recovery { background: var(--stage-surface); color: var(--stage-text); }
+.rejected-edit-actions button {
+  min-height: 36px; padding: 0 12px; border: 0; border-radius: 10px; background: var(--panel-2); color: var(--text);
+  font: inherit; font-weight: 500; cursor: pointer;
 }
+.rejected-edit-actions button:disabled { opacity: .5; cursor: default; }
+.rejected-edit-actions button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (hover: hover) and (pointer: fine) { .rejected-edit-actions button:hover:not(:disabled) { background: var(--panel-3); } }
+.rejected-edit-actions button:last-child { margin-inline-start: auto; }
+@media (max-width: 720px) { .rejected-edit { width: calc(100% - 32px); margin-bottom: 4px; } }
 
-/* Dòng báo trên ô nhắn (4/12/2026): báo lỗi kèm "Thử lại" và báo khôi phục câu trả lời hiện dần, nhích lên 4px trong
-   180ms thay vì bật ra. Đổi chữ trong cùng một dòng thì không chạy lại. Giảm chuyển động: chỉ hiện dần. */
-.chat-dock :is(.chat-error, .reply-recovery) { animation: dock-notice-in 180ms var(--ease-out); }
-@keyframes dock-notice-in { from { opacity: 0; transform: translateY(4px); } }
-@keyframes dock-notice-fade { from { opacity: 0; } }
-:root[data-motion="reduced"] .chat-dock :is(.chat-error, .reply-recovery) { animation-name: dock-notice-fade; }
+/* Khung chat của Companion: lề của khung, và màu của sân khấu trên điện thoại. */
+.companion-panel .notice-box { width: auto; align-self: stretch; margin: 0 14px 8px; }
+@media (max-width: 720px) {
+  .companion-panel .notice-box { background: var(--stage-surface); color: var(--stage-text); }
+}

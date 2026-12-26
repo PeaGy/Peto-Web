@@ -1,4 +1,5 @@
 import { UnauthorizedError } from '../../shared/api/api';
+import { apiFetch } from '../../shared/api/request';
 
 export interface DocumentSummary { id: string; conversation_id: string; title: string; version: number; created_at: number; format?: 'docx' | 'pdf' | 'pptx' | 'xlsx' | null; pages?: number | null; updated_at?: number; style?: DocumentStyle }
 export type DocumentStyle = 'report' | 'essay' | 'classic' | 'band' | 'minimal' | 'clean' | 'academic' | 'bold' | 'sheet' | 'workbook' | 'wordedit';
@@ -23,7 +24,7 @@ async function checked(response: Response) {
   return response;
 }
 async function json<T>(url: string, init?: RequestInit): Promise<T> {
-  return (await checked(await fetch(url, init))).json();
+  return (await checked(await apiFetch(url, init))).json();
 }
 export const listDocuments = (id: string, signal?: AbortSignal) => json<{ documents: DocumentSummary[] }>(`/api/documents?conversation_id=${encodeURIComponent(id)}`, { signal });
 export const getDocument = (id: string, version?: number, signal?: AbortSignal) => json<SavedDocument>(`/api/documents/${encodeURIComponent(id)}${version ? `?version=${version}` : ''}`, { signal });
@@ -88,7 +89,7 @@ export interface WordPreview { kind: 'word'; title: string; blocks: WordBlock[];
 export const getWordPreview = (id: string, version: number, signal?: AbortSignal) => json<WordPreview>(`/api/documents/${encodeURIComponent(id)}/word?version=${version}`, { signal });
 export const deleteDocument = (id: string) => json(`/api/documents/${encodeURIComponent(id)}`, { method: 'DELETE' });
 export async function downloadDocument(document: Pick<SavedDocument, 'id' | 'version'>, format: 'docx' | 'pdf') {
-  const response = await checked(await fetch(`/api/documents/${encodeURIComponent(document.id)}/export/${format}?version=${document.version}`));
+  const response = await checked(await apiFetch(`/api/documents/${encodeURIComponent(document.id)}/export/${format}?version=${document.version}`));
   return response.blob();
 }
 

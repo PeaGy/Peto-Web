@@ -117,7 +117,8 @@ test('đang bám đáy mà mở một mục trong tin nhắn thì khung thôi b�
 });
 
 test('nút xuống cuối: ba chấm khi Peto đang viết, rê chuột thành mũi tên, xong thì về mũi tên', async ({ page }, info) => {
-  await setup(page, 60);
+  // Viết chừng 9 giây: ngắn hơn thì lúc máy bận câu trả lời xong trước khi kịp đo ba chấm.
+  await setup(page, 150);
   await send(page);
   await expect.poll(async () => (await streamState(page)).sent).toBeGreaterThan(3);
   await page.locator('.messages').evaluate(container => { container.scrollTop = 0; });

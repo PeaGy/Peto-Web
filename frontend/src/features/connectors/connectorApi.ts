@@ -1,4 +1,5 @@
 import { UnauthorizedError } from '../../shared/api/api';
+import { apiFetch } from '../../shared/api/request';
 
 export interface Connector {
   id: 'github'; name: string; configured: boolean;
@@ -7,7 +8,7 @@ export interface Connector {
 }
 
 async function request<T>(path: string, method = 'GET', signal?: AbortSignal): Promise<T> {
-  const response = await fetch(`/api/connectors${path}`, { method, signal });
+  const response = await apiFetch(`/api/connectors${path}`, { method, signal });
   if (response.status === 401) throw new UnauthorizedError();
   const body = await response.json();
   if (!response.ok) throw new Error(typeof body.detail === 'string' ? body.detail : 'Chưa xử lý được kết nối. Hãy thử lại.');

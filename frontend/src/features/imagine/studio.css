@@ -4,7 +4,6 @@
 /* Thu gọn thì phần nhìn thấy nhỏ lại nhưng chỗ đứng giữ nguyên chiều cao, nên trang không giật và bấm xuyên được xuống ảnh. */
 .studio-dock.home.small { height: var(--dock-space, auto); }
 .studio-dock.home .imagine-composer { border-radius: 26px; box-shadow: 0 10px 26px -14px rgba(0, 0, 0, .55); }
-.studio-dock.home .error { background: var(--panel); }
 .studio-dock.home.stuck::before { content: ""; position: absolute; inset: 0 -4px auto; z-index: -1; height: 56px; background: linear-gradient(var(--bg) 20%, transparent); }
 .studio-dock textarea { font-size: 16px; }
 .studio-options .seg button { height: 34px; font-weight: 500; }

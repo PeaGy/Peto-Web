@@ -1,5 +1,6 @@
 import type { PlayerCommand, PlayerResult } from '../../features/companion/ytplayer/playerControl';
 import { normalizeWeb, type WebActivity } from '../../features/chat/sourceActivity';
+import { NetworkError, apiFetch, statusMessage } from './request';
 
 export type Role = "user" | "assistant";
 export type Effort = "auto" | "none" | "low" | "medium" | "high" | "xhigh" | "max";
@@ -256,11 +257,11 @@ export interface DiscordMemorySettings {
 }
 
 export async function getDiscordMemorySettings(signal?: AbortSignal): Promise<DiscordMemorySettings> {
-  return json(await fetch('/api/account/discord-memory', { signal, cache: 'no-store' }));
+  return json(await apiFetch('/api/account/discord-memory', { signal, cache: 'no-store' }));
 }
 
 export async function setDiscordMemorySettings(enabled: boolean): Promise<DiscordMemorySettings> {
-  return json(await fetch('/api/account/discord-memory', {
+  return json(await apiFetch('/api/account/discord-memory', {
     method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ enabled }),
   }));
 }
@@ -312,23 +313,23 @@ async function json<T>(response: Response): Promise<T> {
   if (response.status === 401) throw new UnauthorizedError();
   if (!response.ok) {
     const detail = await response.json().catch(() => null);
-    throw new Error(typeof detail?.detail === "string" ? detail.detail : `Yêu cầu không hợp lệ (${response.status}).`);
+    throw new Error(typeof detail?.detail === "string" ? detail.detail : statusMessage(response.status));
   }
   return response.json() as Promise<T>;
 }
 
 export async function getAuthState(): Promise<AuthState> {
-  const response = await fetch("/api/auth/me");
+  const response = await apiFetch("/api/auth/me");
   return json<AuthState>(response);
 }
 
 export async function logout(): Promise<void> {
-  await json(await fetch("/api/auth/logout", { method: "POST" }));
+  await json(await apiFetch("/api/auth/logout", { method: "POST" }));
 }
 
 /** Cài đặt → Tài khoản → Xóa tài khoản: xóa ngay mọi dữ liệu; máy chủ đòi đúng chữ "XÓA" và chặn tài khoản quản trị. */
 export async function deleteAccount(confirm: string): Promise<void> {
-  await json(await fetch("/api/account/delete", {
+  await json(await apiFetch("/api/account/delete", {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ confirm }),
   }));
 }
@@ -338,7 +339,7 @@ export const GOOGLE_LOGIN_URL = "/api/auth/google/login";
 export const GITHUB_LOGIN_URL = "/api/auth/github/login";
 
 const postJson = (url: string, body: unknown) =>
-  fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  apiFetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
 /** "Tiếp tục bằng email": máy chủ gửi thư có nút đăng nhập và đặt cho trình duyệt này một cookie yêu cầu, để nhận ra nơi
  * đã gõ email. Trả lời như nhau dù email đã có tài khoản hay chưa. */
@@ -374,7 +375,7 @@ export async function enterEmailCode(code: string): Promise<{ state: 'signed_in'
 /** Trang "Kiểm tra email của bạn" hỏi thư của trình duyệt này: `code` là đã được mở ở nơi khác, `signed_in` thì máy chủ
  * vừa đặt phiên cho trình duyệt này, `elsewhere` là đã đăng nhập ở nơi mở thư. */
 export async function emailLoginStatus(): Promise<{ state: 'waiting' | 'code' | 'signed_in' | 'elsewhere' | 'expired' }> {
-  return json(await fetch("/api/auth/email/status", { method: "POST" }));
+  return json(await apiFetch("/api/auth/email/status", { method: "POST" }));
 }
 
 /** Hồ sơ người dùng tự điền trong Cài đặt. Máy chủ ghép nó vào mọi lượt chat. */
@@ -393,12 +394,12 @@ export interface ProfileData {
 }
 
 export async function getProfile(): Promise<ProfileData> {
-  return json<ProfileData>(await fetch("/api/profile"));
+  return json<ProfileData>(await apiFetch("/api/profile"));
 }
 
 /** Lưu và trả về hồ sơ ĐÃ chuẩn hóa (máy chủ gộp khoảng trắng, cắt ký tự lạ). */
 export async function saveProfile(profile: Profile): Promise<Profile> {
-  const response = await fetch("/api/profile", {
+  const response = await apiFetch("/api/profile", {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(profile),
@@ -409,11 +410,11 @@ export async function saveProfile(profile: Profile): Promise<Profile> {
 export type AvatarInfo = { avatar_url: string; custom_avatar: boolean };
 
 export async function uploadAvatar(file: File): Promise<AvatarInfo> {
-  return json(await fetch('/api/profile/avatar', { method: 'PUT', headers: { 'Content-Type': file.type }, body: file }));
+  return json(await apiFetch('/api/profile/avatar', { method: 'PUT', headers: { 'Content-Type': file.type }, body: file }));
 }
 
 export async function resetAvatar(): Promise<AvatarInfo> {
-  return json(await fetch('/api/profile/avatar', { method: 'DELETE' }));
+  return json(await apiFetch('/api/profile/avatar', { method: 'DELETE' }));
 }
 
 export function browserTimezone(): string | undefined {
@@ -431,7 +432,7 @@ export interface AppInfo {
 
 /** Tên và avatar của Peto, lấy từ Discord application ở phía máy chủ. */
 export async function getAppInfo(): Promise<AppInfo> {
-  const response = await fetch("/api/app-info");
+  const response = await apiFetch("/api/app-info");
   if (!response.ok) return { name: "Peto", avatar_url: null };
   return (await response.json()) as AppInfo;
 }
@@ -440,7 +441,7 @@ export async function listConversations(offset = 0, limit = 50, query = '', filt
   conversations: Conversation[]; has_more: boolean;
 }> {
   const scope = filter?.projectId ? `&project_id=${encodeURIComponent(filter.projectId)}` : '';
-  const response = await fetch(`/api/conversations?offset=${offset}&limit=${limit}&q=${encodeURIComponent(query)}${scope}${filter?.archived ? '&archived=true' : ''}`, {signal});
+  const response = await apiFetch(`/api/conversations?offset=${offset}&limit=${limit}&q=${encodeURIComponent(query)}${scope}${filter?.archived ? '&archived=true' : ''}`, {signal});
   return json(response);
 }
 
@@ -448,21 +449,21 @@ export type ChatSelection = { model: string; effort: Effort };
 export type ConversationSettings = Partial<ChatSelection> & { project_id?: string | null; persona?: Persona; archived?: boolean; title?: string; pinned?: boolean; selection_notice?: string | null };
 
 export async function getConversationSettings(id: string, signal?: AbortSignal): Promise<ConversationSettings> {
-  return json(await fetch(`/api/conversations/${encodeURIComponent(id)}/settings`, { signal, cache: 'no-store' }));
+  return json(await apiFetch(`/api/conversations/${encodeURIComponent(id)}/settings`, { signal, cache: 'no-store' }));
 }
 
 export async function updateConversation(id: string, change: { title?: string; pinned?: boolean; project_id?: string | null; archived?: boolean; model?: string; effort?: Effort }): Promise<void> {
-  await json(await fetch(`/api/conversations/${id}`, {method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(change)}));
+  await json(await apiFetch(`/api/conversations/${id}`, {method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(change)}));
 }
 
 export async function conversationVersions(id: string): Promise<Conversation[]> {
-  const data = await json<{versions:Conversation[]}>(await fetch(`/api/conversations/${id}/versions`));
+  const data = await json<{versions:Conversation[]}>(await apiFetch(`/api/conversations/${id}/versions`));
   return data.versions;
 }
 
 export async function getMessages(conversationId: string, signal?: AbortSignal, onSettings?: (settings: ConversationSettings) => void, recoveryFor?: number): Promise<Message[]> {
   const query = recoveryFor === undefined ? '' : `?recovery_for=${encodeURIComponent(recoveryFor)}`;
-  const response = await fetch(`/api/conversations/${encodeURIComponent(conversationId)}/messages${query}`, { signal });
+  const response = await apiFetch(`/api/conversations/${encodeURIComponent(conversationId)}/messages${query}`, { signal });
   const data = await json<ConversationSettings & { messages: Message[] }>(response);
   onSettings?.(data);
   return data.messages;
@@ -473,7 +474,7 @@ export type ChatTurnReceipt =
   | { state: 'saved'; conversation_id: string; message_id: number; content: string };
 
 export async function getChatTurnReceipt(requestId: string, signal?: AbortSignal): Promise<ChatTurnReceipt> {
-  const response = await fetch(`/api/chat/turn?request_id=${encodeURIComponent(requestId)}`, { signal, cache: 'no-store' });
+  const response = await apiFetch(`/api/chat/turn?request_id=${encodeURIComponent(requestId)}`, { signal, cache: 'no-store' });
   return json(response);
 }
 
@@ -493,29 +494,29 @@ export interface SharedChat { title: string; updated_at: number; include_images:
 export const shareUrl = (id: string) => `${location.origin}/s/${id}`;
 
 export async function getShare(conversationId: string): Promise<ShareLink | null> {
-  return (await json<{ share: ShareLink | null }>(await fetch(`/api/conversations/${encodeURIComponent(conversationId)}/share`))).share;
+  return (await json<{ share: ShareLink | null }>(await apiFetch(`/api/conversations/${encodeURIComponent(conversationId)}/share`))).share;
 }
 
 export async function saveShare(conversationId: string, includeImages: boolean): Promise<ShareLink> {
-  return (await json<{ share: ShareLink }>(await fetch(`/api/conversations/${encodeURIComponent(conversationId)}/share`, {
+  return (await json<{ share: ShareLink }>(await apiFetch(`/api/conversations/${encodeURIComponent(conversationId)}/share`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ include_images: includeImages }),
   }))).share;
 }
 
 export async function listShares(signal?: AbortSignal): Promise<ShareLink[]> {
-  return (await json<{ shares: ShareLink[] }>(await fetch('/api/shares', { signal }))).shares;
+  return (await json<{ shares: ShareLink[] }>(await apiFetch('/api/shares', { signal }))).shares;
 }
 
 export async function deleteShare(id: string): Promise<void> {
-  await json(await fetch(`/api/shares/${encodeURIComponent(id)}`, { method: 'DELETE' }));
+  await json(await apiFetch(`/api/shares/${encodeURIComponent(id)}`, { method: 'DELETE' }));
 }
 
 export async function getSharedChat(id: string, signal?: AbortSignal): Promise<SharedChat> {
-  return json<SharedChat>(await fetch(`/api/shared/${encodeURIComponent(id)}`, { signal, cache: 'no-store' }));
+  return json<SharedChat>(await apiFetch(`/api/shared/${encodeURIComponent(id)}`, { signal, cache: 'no-store' }));
 }
 
 export async function deleteConversation(conversationId: string): Promise<void> {
-  const response = await fetch(`/api/conversations/${conversationId}`, {
+  const response = await apiFetch(`/api/conversations/${conversationId}`, {
     method: "DELETE",
   });
   await json<{ deleted: boolean }>(response);
@@ -569,7 +570,7 @@ export interface MemoryTellResult {
  */
 export async function checkProvider(provider: string, key: string, endpoint?: string, signal?: AbortSignal
 ): Promise<{ models: string[]; deployment: boolean }> {
-  return json(await fetch("/api/companion/providers/check", {
+  return json(await apiFetch("/api/companion/providers/check", {
     method: "POST",
     headers: { "Content-Type": "application/json", "X-Peto-Provider-Key": key },
     body: JSON.stringify({ provider, ...(endpoint ? { endpoint } : {}) }),
@@ -578,11 +579,11 @@ export async function checkProvider(provider: string, key: string, endpoint?: st
 }
 
 export async function getCompanionMemory(signal?: AbortSignal): Promise<CompanionMemoryState> {
-  return json(await fetch("/api/companion/memory", { signal }));
+  return json(await apiFetch("/api/companion/memory", { signal }));
 }
 
 export async function setCompanionMemoryEnabled(enabled: boolean): Promise<void> {
-  await json(await fetch("/api/companion/memory/settings", {
+  await json(await apiFetch("/api/companion/memory/settings", {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ enabled }),
@@ -590,7 +591,7 @@ export async function setCompanionMemoryEnabled(enabled: boolean): Promise<void>
 }
 
 export async function setPastChatsEnabled(past_chats: boolean): Promise<void> {
-  await json(await fetch("/api/companion/memory/settings", {
+  await json(await apiFetch("/api/companion/memory/settings", {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ past_chats }),
@@ -598,14 +599,14 @@ export async function setPastChatsEnabled(past_chats: boolean): Promise<void> {
 }
 
 export async function deleteCompanionMemory(id: number): Promise<void> {
-  await json(await fetch(`/api/companion/memory/${id}`, { method: "DELETE" }));
+  await json(await apiFetch(`/api/companion/memory/${id}`, { method: "DELETE" }));
 }
 
 /** Sửa tay một mục: tên (trừ mục cố định), dòng tóm tắt hay các ý. */
 export async function updateCompanionMemory(
   id: number, patch: { title?: string; summary?: string; details?: string[] },
 ): Promise<CompanionMemory> {
-  return json(await fetch(`/api/companion/memory/${id}`, {
+  return json(await apiFetch(`/api/companion/memory/${id}`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(patch),
@@ -616,7 +617,7 @@ export async function updateCompanionMemory(
 export async function createCompanionMemory(
   entry: Pick<CompanionMemory, "section" | "title" | "summary" | "details">,
 ): Promise<CompanionMemory> {
-  return json(await fetch("/api/companion/memory", {
+  return json(await apiFetch("/api/companion/memory", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(entry),
@@ -625,7 +626,7 @@ export async function createCompanionMemory(
 
 /** Ô "Bảo Peto…": Peto đổi trí nhớ theo lời người dùng (một lượt gọi model nhỏ trên máy chủ). */
 export async function tellCompanionMemory(text: string, entryId?: number): Promise<MemoryTellResult> {
-  return json(await fetch("/api/companion/memory/tell", {
+  return json(await apiFetch("/api/companion/memory/tell", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(entryId === undefined ? { text } : { text, entry_id: entryId }),
@@ -633,7 +634,7 @@ export async function tellCompanionMemory(text: string, entryId?: number): Promi
 }
 
 export async function clearCompanionMemory(): Promise<void> {
-  await json(await fetch("/api/companion/memory", { method: "DELETE" }));
+  await json(await apiFetch("/api/companion/memory", { method: "DELETE" }));
 }
 
 /** Một mạch Companion: mạch được hỏi, hoặc mạch đang mở của thẻ đang dùng; chưa có mạch thì conversation_id là null. */
@@ -641,7 +642,7 @@ export interface CompanionThread { conversation_id: string | null; card_id?: str
 
 export async function getCompanion(signal?: AbortSignal, conversationId?: string): Promise<CompanionThread> {
   const query = conversationId ? `?conversation_id=${encodeURIComponent(conversationId)}` : "";
-  return json(await fetch(`/api/companion${query}`, { signal }));
+  return json(await apiFetch(`/api/companion${query}`, { signal }));
 }
 
 /** Một dòng của danh sách hội thoại Companion (như sessions-list của AIRI): mọi thẻ, hoạt động gần nhất trước. */
@@ -651,12 +652,12 @@ export interface CompanionConversation {
 }
 
 export async function listCompanionConversations(signal?: AbortSignal): Promise<{ active_card: string; conversations: CompanionConversation[] }> {
-  return json(await fetch("/api/companion/conversations", { signal }));
+  return json(await apiFetch("/api/companion/conversations", { signal }));
 }
 
 /** "Hội thoại mới" cho thẻ (mặc định thẻ đang dùng); mạch mở bằng câu chào của thẻ nếu có. */
 export async function newCompanionConversation(cardId?: string): Promise<CompanionThread> {
-  return json(await fetch("/api/companion/conversations", {
+  return json(await apiFetch("/api/companion/conversations", {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ card_id: cardId ?? null }),
   }));
 }
@@ -664,11 +665,11 @@ export async function newCompanionConversation(cardId?: string): Promise<Compani
 /** Mở một mạch cũ: thẻ của mạch thành thẻ đang dùng. */
 /** Xóa một tin trong mạch Companion (Xóa trong menu tin nhắn, như AIRI). */
 export async function deleteCompanionMessage(messageId: number): Promise<void> {
-  await json<{ deleted: boolean }>(await fetch(`/api/companion/messages/${messageId}`, { method: "DELETE" }));
+  await json<{ deleted: boolean }>(await apiFetch(`/api/companion/messages/${messageId}`, { method: "DELETE" }));
 }
 
 export async function openCompanionConversation(conversationId: string): Promise<{ conversation_id: string; card_id: string }> {
-  return json(await fetch("/api/companion/active", {
+  return json(await apiFetch("/api/companion/active", {
     method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ conversation_id: conversationId }),
   }));
 }
@@ -683,40 +684,40 @@ export interface CompanionCard {
 export type CompanionCardFields = Partial<Omit<CompanionCard, "id" | "is_default" | "modified" | "created_at" | "updated_at">>;
 
 export async function listCompanionCards(signal?: AbortSignal): Promise<{ active_card: string; limit: number; cards: CompanionCard[] }> {
-  return json(await fetch("/api/companion/cards", { signal }));
+  return json(await apiFetch("/api/companion/cards", { signal }));
 }
 
 export async function setActiveCompanionCard(cardId: string): Promise<void> {
-  await json(await fetch("/api/companion/cards/active", {
+  await json(await apiFetch("/api/companion/cards/active", {
     method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ card_id: cardId }),
   }));
 }
 
 export async function createCompanionCard(fields: CompanionCardFields): Promise<CompanionCard> {
-  return json(await fetch("/api/companion/cards", {
+  return json(await apiFetch("/api/companion/cards", {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(fields),
   }));
 }
 
 export async function updateCompanionCard(cardId: string, fields: CompanionCardFields): Promise<CompanionCard> {
-  return json(await fetch(`/api/companion/cards/${encodeURIComponent(cardId)}`, {
+  return json(await apiFetch(`/api/companion/cards/${encodeURIComponent(cardId)}`, {
     method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(fields),
   }));
 }
 
 /** Xóa thẻ tự tạo cùng mọi hội thoại của nó; máy chủ trả thẻ đang dùng sau khi xóa. */
 export async function deleteCompanionCard(cardId: string): Promise<{ conversations_deleted: number; active_card: string }> {
-  return json(await fetch(`/api/companion/cards/${encodeURIComponent(cardId)}`, { method: "DELETE" }));
+  return json(await apiFetch(`/api/companion/cards/${encodeURIComponent(cardId)}`, { method: "DELETE" }));
 }
 
 /** Thẻ Peto mặc định về bản gốc của máy chủ. */
 export async function resetCompanionCard(): Promise<CompanionCard> {
-  return json(await fetch("/api/companion/cards/peto/reset", { method: "POST" }));
+  return json(await apiFetch("/api/companion/cards/peto/reset", { method: "POST" }));
 }
 
 /** Toàn bộ system prompt máy chủ sẽ gửi ở lượt kế tiếp của thẻ, và thẻ có dùng trí nhớ chung không. */
 export async function getCompanionCardPrompt(cardId: string, signal?: AbortSignal): Promise<{ prompt: string; memory: boolean }> {
-  return json(await fetch(`/api/companion/cards/${encodeURIComponent(cardId)}/prompt`, { signal }));
+  return json(await apiFetch(`/api/companion/cards/${encodeURIComponent(cardId)}/prompt`, { signal }));
 }
 
 export type ImagineQuality = "low" | "medium";
@@ -774,7 +775,7 @@ async function readImagine<T>(url: string, signal?: AbortSignal): Promise<T> {
   const timer = window.setTimeout(() => controller.abort(new DOMException('Chưa nhận được trạng thái ảnh. Peto sẽ kiểm tra lại.', 'TimeoutError')), 10_000);
   try {
     // Trạng thái và lịch sử thay đổi khi AI hoàn tất, không đọc lại bản đang chạy từ cache.
-    return await json<T>(await fetch(url, { signal: controller.signal, cache: 'no-store' }));
+    return await json<T>(await apiFetch(url, { signal: controller.signal, cache: 'no-store' }));
   } finally {
     window.clearTimeout(timer);
     signal?.removeEventListener('abort', abort);
@@ -787,7 +788,7 @@ export async function getImagineWorkspace(imageId: string, signal?: AbortSignal)
 
 export async function saveImagineRevision(imageId: string, data: string, operation: "crop" | "brush", requestId: string): Promise<ImagineJob> {
   let response: Response;
-  try { response = await fetch(`/api/imagine/images/${encodeURIComponent(imageId)}/revisions`, {
+  try { response = await apiFetch(`/api/imagine/images/${encodeURIComponent(imageId)}/revisions`, {
     method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ data: data.split(",")[1], operation, request_id: requestId }),
   }); } catch { throw new Error('Mất kết nối khi lưu bản chỉnh sửa. Bạn thử lưu lại nhé.'); }
@@ -823,7 +824,7 @@ export async function createImagineJob(payload: {
   const requestId = crypto.randomUUID();
   try { sessionStorage.setItem("peto-imagine-unconfirmed", requestId); } catch {}
   let response: Response;
-  try { response = await fetch("/api/imagine", {
+  try { response = await apiFetch("/api/imagine", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ ...payload, background: true, request_id: requestId }),
@@ -856,7 +857,7 @@ function clearImagineReceipt(requestId: string) {
   } catch {}
 }
 export async function checkImagineRequest(requestId: string): Promise<ImagineJob | null> {
-  const response = await fetch(`/api/imagine/requests/${encodeURIComponent(requestId)}`, { cache: 'no-store' });
+  const response = await apiFetch(`/api/imagine/requests/${encodeURIComponent(requestId)}`, { cache: 'no-store' });
   if (response.status === 404 || response.status === 410) {
     clearImagineReceipt(requestId);
     return null;
@@ -871,18 +872,18 @@ export async function getImagineJob(jobId: string, signal?: AbortSignal): Promis
 
 /** Xóa một lượt ảnh; lượt còn đang chờ (chưa gửi đi) thì đây là "Bỏ lượt". */
 export async function deleteImagineJob(jobId: string): Promise<void> {
-  const response = await fetch(`/api/imagine/${jobId}`, { method: "DELETE" });
+  const response = await apiFetch(`/api/imagine/${jobId}`, { method: "DELETE" });
   await json<{ deleted: boolean; cancelled?: boolean }>(response);
 }
 
 /** Xóa một ảnh trong thư viện. `job_deleted` báo đó là ảnh cuối nên cả lượt bị xóa theo. */
 export async function deleteImagineImage(imageId: string): Promise<{ job_deleted: boolean }> {
-  const response = await fetch(`/api/imagine/images/${imageId}`, { method: "DELETE" });
+  const response = await apiFetch(`/api/imagine/images/${imageId}`, { method: "DELETE" });
   return json<{ deleted: boolean; job_deleted: boolean }>(response);
 }
 
 export async function setImagineImageLiked(imageId: string, liked: boolean): Promise<boolean> {
-  const response = await fetch(`/api/imagine/images/${imageId}/like`, {
+  const response = await apiFetch(`/api/imagine/images/${imageId}/like`, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ liked }),
@@ -913,13 +914,13 @@ export interface AgentDevices {
 
 /** null: yêu cầu đã hết hạn hoặc đã được trả lời. */
 export async function getAgentDevice(userCode: string, signal?: AbortSignal): Promise<AgentDevicePending | null> {
-  const response = await fetch(`/api/agent/device/${encodeURIComponent(userCode)}`, { signal });
+  const response = await apiFetch(`/api/agent/device/${encodeURIComponent(userCode)}`, { signal });
   return response.status === 404 ? null : json<AgentDevicePending>(response);
 }
 
 /** false: yêu cầu đã hết hạn trước khi kịp trả lời. */
 export async function answerAgentDevice(userCode: string, allow: boolean): Promise<boolean> {
-  const response = await fetch(`/api/agent/device/${encodeURIComponent(userCode)}`, {
+  const response = await apiFetch(`/api/agent/device/${encodeURIComponent(userCode)}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ allow }),
@@ -949,25 +950,25 @@ export interface WeeklyUsage {
 }
 
 export async function getUsage(): Promise<WeeklyUsage> {
-  return json<WeeklyUsage>(await fetch("/api/usage"));
+  return json<WeeklyUsage>(await apiFetch("/api/usage"));
 }
 
 /** Dùng một lượt đặt lại: tuần và phiên mới tính từ bây giờ. Trả về mức dùng mới. */
 export async function applyUsageReset(id: number): Promise<WeeklyUsage> {
-  return json<WeeklyUsage>(await fetch(`/api/usage/resets/${id}/use`, { method: "POST" }));
+  return json<WeeklyUsage>(await apiFetch(`/api/usage/resets/${id}/use`, { method: "POST" }));
 }
 
 export async function listAgentDevices(): Promise<AgentDevices> {
-  return json<AgentDevices>(await fetch("/api/agent/devices"));
+  return json<AgentDevices>(await apiFetch("/api/agent/devices"));
 }
 
 /** Ngắt mọi máy Peto Agent của tài khoản (Cài đặt → Tài khoản → Ngắt mọi máy). */
 export async function revokeAllAgentDevices(): Promise<void> {
-  await json(await fetch("/api/agent/devices", { method: "DELETE" }));
+  await json(await apiFetch("/api/agent/devices", { method: "DELETE" }));
 }
 
 export async function revokeAgentDevice(deviceId: string): Promise<void> {
-  await json(await fetch(`/api/agent/devices/${encodeURIComponent(deviceId)}`, { method: "DELETE" }));
+  await json(await apiFetch(`/api/agent/devices/${encodeURIComponent(deviceId)}`, { method: "DELETE" }));
 }
 
 /**
@@ -987,7 +988,7 @@ export async function stopChat(requestId: string): Promise<StopChatResult> {
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), 15_000);
   try {
-    return await json<StopChatResult>(await fetch('/api/chat/stop', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    return await json<StopChatResult>(await apiFetch('/api/chat/stop', { method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ request_id: requestId }), signal: controller.signal }));
   } finally { window.clearTimeout(timer); }
 }
@@ -1020,7 +1021,7 @@ export async function sendMessage(
   handlers: ChatHandlers,
   signal?: AbortSignal,
 ): Promise<void> {
-  const response = await fetch("/api/chat", {
+  const response = await apiFetch("/api/chat", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -1051,7 +1052,7 @@ export async function sendMessage(
   if (response.status === 401) throw new UnauthorizedError();
   if (!response.ok) {
     const detail = await response.json().catch(() => null);
-    handlers.onError?.(typeof detail?.detail === "string" ? detail.detail : `Yêu cầu không hợp lệ (${response.status}).`, response.status);
+    handlers.onError?.(typeof detail?.detail === "string" ? detail.detail : statusMessage(response.status), response.status);
     return;
   }
   if (!response.body) {
@@ -1067,9 +1068,10 @@ export async function sendMessage(
   try {
     while (!ended) {
       signal?.throwIfAborted();
-      const { done, value } = await reader.read();
+      const { done, value } = await reader.read().catch(err => { throw err instanceof TypeError ? new NetworkError() : err; });
       signal?.throwIfAborted();
-      if (done) throw new Error("Kết nối bị ngắt trước khi Peto trả lời xong.");
+      // Luồng đóng mà chưa có sự kiện kết thúc cũng là mất kết nối.
+      if (done) throw new NetworkError();
       buffer += decoder.decode(value, { stream: true });
 
       // Mỗi sự kiện SSE kết thúc bằng một dòng trống.
@@ -1163,7 +1165,7 @@ export interface LiveEnvelope {
  */
 export async function watchChatLive(handlers: { onReady: () => void; onLive: (envelope: LiveEnvelope) => void },
   signal: AbortSignal): Promise<void> {
-  const response = await fetch('/api/chat/live', { signal, headers: { Accept: 'text/event-stream' } });
+  const response = await apiFetch('/api/chat/live', { signal, headers: { Accept: 'text/event-stream' } });
   if (response.status === 401) throw new UnauthorizedError();
   if (!response.ok || !response.body) throw new Error(`Không mở được đồng bộ trực tiếp (${response.status}).`);
   const reader = response.body.getReader();
@@ -1196,7 +1198,7 @@ export async function watchChatLive(handlers: { onReady: () => void; onLive: (en
 }
 
 export async function acknowledgePlayer(commandId: string, result: PlayerResult, signal: AbortSignal) {
-  const response = await fetch(`/api/companion/player/commands/${encodeURIComponent(commandId)}/result`, {
+  const response = await apiFetch(`/api/companion/player/commands/${encodeURIComponent(commandId)}/result`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(result), signal,
   });
   if (response.status === 401) throw new UnauthorizedError();
@@ -1207,7 +1209,7 @@ export async function acknowledgePlayer(commandId: string, result: PlayerResult,
 
 /** Lệnh cho lượt Nghiên cứu sâu đang chờ duyệt hay đang tra: Bắt đầu, Sửa kế hoạch (kèm góp ý), Hủy, Dừng. */
 export async function researchAction(requestId: string, action: ResearchAction, feedback = ''): Promise<void> {
-  const response = await fetch('/api/chat/research', {
+  const response = await apiFetch('/api/chat/research', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ request_id: requestId, action, feedback }),

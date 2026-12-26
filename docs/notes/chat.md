@@ -302,7 +302,8 @@ Order of operations inside `event_stream()`, and why:
    text collected so far, marked `status="incomplete"`. The UI renders that marker. Never
    change this to drop partial output.
 6. There is no automatic retry: a turn that timed out or failed may already have spent provider tokens, so it is
-   never repeated invisibly (`test_empty_timeout_does_not_repeat_paid_turn`). The UI offers "Thử lại".
+   never repeated invisibly (`test_empty_timeout_does_not_repeat_paid_turn`). The UI offers "Thử lại". A message the server
+   never received is different: the browser sends it when the network returns ("Messages wait for the network").
 
 A new conversation is also named here. The cut-from-first-message title (or "Ảnh: <file>" when there is no text) is only
 a fallback: after the reply closes, `titles.maybe_generate` makes a second, tiny provider call with the first turns and
@@ -733,6 +734,28 @@ with `--rates`, USD) ceiling before running, and adds per-model time-to-first-te
 `backend/evals/README.md`, "Bộ `chat-core`".
 
 # Dated log (newest first)
+
+## Messages wait for the network (2026-12-27, branch `error-notices`)
+
+The owner lost the network and found the message ugly ("Failed to fetch", a bar across the whole page). Claude, measured in
+Chrome with the network cut inside one tab, keeps the message in the chat, says it will send when you reconnect, and sends it.
+Peto now does the same (`chatTurn.ts`, `waitForNetwork`):
+
+- Sending while offline is allowed. If the network drops before `meta`, the message waits too. The notice says "Mất kết nối. Tin
+  sẽ gửi khi có mạng lại.", the composer is empty so the next message can be typed, and Dừng puts the text back in front of it.
+- **Never sent twice.** Back online, the browser first asks `GET /api/chat/turn` about the turn's `request_id` (skipped when
+  nothing was ever sent). `missing`: send again with the same id. `saved`: do not send, read the reply like a cut stream.
+  `pending`: ask again in 1.5 s. `chat_turns.reserve` refuses a second turn with the same id, and that 409 leads back to asking.
+  So this does not break "no automatic retry of a paid turn": only a message the server never received goes out again.
+- The browser can claim to be online while calls fail. `recovery.lost()` marks it offline, and the existing probe of
+  `/api/auth/me` clears it. If the probe succeeds at once but sending keeps failing, it gives up after three quick rounds with
+  "Chưa gửi được tin", and the text returns to the composer.
+- A reload while waiting puts the text back in the composer (`held` in `chatDrafts.ts`, session storage); files are lost, as with
+  any draft. Nothing is sent after a reload.
+- Not included: editing an old message keeps its own check (`useEditDraftCheck`), and Companion only has the new notice.
+- A chat that failed to open says so once, in the middle, and opens by itself when the network returns.
+- Tests: "gửi tin lúc mất mạng" in `App.test.tsx`, `recovery.spec.ts`, `chatDrafts.test.tsx`, `request.test.ts`. Also run against
+  a real local server with the reply cut after the message arrived: one POST, one stored message.
 
 ## Jump button with three dots (2026-12-26, branch `jump-button-dots`)
 
