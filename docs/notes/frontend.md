@@ -456,6 +456,19 @@ One panel with tabs on the right of Chat (`features/panel/`, 2026-12-23) holds d
 
 # Dated log (newest first)
 
+## Pull to refresh on phones (2026-12-26, branch `pull-to-refresh`)
+
+The owner noticed that pulling down reloads claude.ai but not Peto. `html, body { overscroll-behavior: none }` and `contain` on
+`.chat .messages` had blocked it on purpose since 2026-10. In `shared/styles/interactions.css`, touch devices
+(`hover: none` and `pointer: coarse`) now get `overscroll-behavior-y: auto` on the page and on the message list: both are needed,
+because the browser only reloads when the swipe chains from the inner scroller to the page. Desktop is unchanged.
+- It switches off through `html:has(…)` while a `<dialog>` or the sidebar is open, while unsent files are attached, while an
+  image prompt is being written, and during the "check your mail" and code steps of login: a reload would lose those. Composer
+  text is kept as a draft in `sessionStorage`, and a running answer continues on the server.
+- New overlays that are not a `<dialog>` must be added to that selector.
+- Chromium cannot simulate the gesture, so `browser-tests/pull-to-refresh.spec.ts` checks the computed values; the real swipe
+  needs a phone.
+
 ## Search: fewer false hits (2026-12-25, branch `search-fewer-false-hits`)
 
 Found while checking the new search box on the live site:
