@@ -2242,6 +2242,9 @@ describe('Bố cục màn hình trống', () => {
     window.matchMedia = originalMatchMedia;
   });
 
+  // Chỉ đếm hiệu ứng của ô nhắn: ba chấm trên nút xuống cuối (JumpButton) cũng gọi animate.
+  const moves = () => animate.mock.calls.filter((_, at) => (animate.mock.contexts[at] as Element).matches('.composer-wrap'));
+
   const send = (text: string) => {
     fireEvent.change(screen.getByPlaceholderText('Nhắn cho Peto…'), { target: { value: text } });
     fireEvent.click(screen.getByRole('button', { name: 'Gửi', exact: true }));
@@ -2261,17 +2264,17 @@ describe('Bố cục màn hình trống', () => {
   it('gửi tin đầu thì ô nhắn trượt từ giữa xuống đáy', async () => {
     await openApp();
     send('Chào Peto');
-    await waitFor(() => expect(animate).toHaveBeenCalledTimes(1));
-    expect(animate.mock.calls[0][0]).toEqual([{ transform: 'translateY(-300px)' }, { transform: 'none' }]);
-    expect(animate.mock.calls[0][1]).toMatchObject({ duration: 300 });
+    await waitFor(() => expect(moves()).toHaveLength(1));
+    expect(moves()[0][0]).toEqual([{ transform: 'translateY(-300px)' }, { transform: 'none' }]);
+    expect(moves()[0][1]).toMatchObject({ duration: 300 });
   });
 
   it('Chuyển động là Giảm thì chỉ hiện dần, không trượt', async () => {
     localStorage.setItem('peto-motion', 'reduced');
     await openApp();
     send('Chào Peto');
-    await waitFor(() => expect(animate).toHaveBeenCalledTimes(1));
-    expect(animate.mock.calls[0][0]).toEqual([{ opacity: 0 }, { opacity: 1 }]);
+    await waitFor(() => expect(moves()).toHaveLength(1));
+    expect(moves()[0][0]).toEqual([{ opacity: 0 }, { opacity: 1 }]);
   });
 
   it('mở hội thoại từ màn hình trống thì đổi ngay, không hiệu ứng', async () => {
