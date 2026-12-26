@@ -739,9 +739,12 @@ with `--rates`, USD) ceiling before running, and adds per-model time-to-first-te
 The owner sent a video of claude.ai: scrolled up during an answer, its round arrow turns into three moving orange dots,
 and back into an arrow on hover and at the end. From a running mock-up they chose dots in Peto's pink over the pixel
 indicator inside the button. Behaviour: "The jump button shows whether Peto is still writing" above.
-- **Motion rewritten 2026-12-27**: the owner found it jerky. The first timings were read frame by frame from a laggy video, so the
-  dots moved for 0.3 s and stood still for 0.5 s (59% of the loop). Keyframes are now only the ends of each beat with a sine
-  easing, so nothing ever stops. Do not copy holds from a screen recording.
+- **Motion rewritten 2026-12-27** (`jumpDots.ts`): the first version was read frame by frame from a laggy video and was wrong (dots
+  nudging sideways, standing still 59% of the time). Measured on claude.ai with the owner's go-ahead: Claude plays sprite strips
+  at 30 fps, and the dots ride a ring seen almost edge-on (near is big, far is small, the ring tilts up, then down) for two turns
+  in 3.67 s, gather into one shrinking dot, open again and breathe once. Peto computes the same kind of path itself (no Claude
+  image is used) and hands the frames to Web Animations, so it stays smooth while text streams. Reduced motion: still dots.
+  Tests: `jumpDots.test.ts`, `chat-turn-pin.spec.ts`.
 - Also fixed: on PC the "Dừng" button was 7 px taller than the send button, so the composer grew and shrank with every
   turn and moved the round button. Both are 30 px now.
 

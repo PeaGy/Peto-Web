@@ -125,7 +125,7 @@ test('nút xuống cuối: ba chấm khi Peto đang viết, rê chuột thành m
   const arrow = jump.locator('.jump-arrow'), dots = jump.locator('.jump-dots');
   await expect(dots).toHaveCSS('opacity', '1');
   await expect(arrow).toHaveCSS('opacity', '0');
-  // Ba chấm chuyển động liền mạch (27/12/2026): bản đầu đứng yên hơn nửa vòng nên trông giật.
+  // Ba chấm xoay liền mạch (27/12/2026, jumpDots.ts): bản đầu đứng yên hơn nửa vòng nên trông giật.
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await expect.poll(() => dots.locator('i').first().evaluate(dot => dot.getAnimations().length)).toBe(1);
   const still = await dots.locator('i').first().evaluate(dot => {
