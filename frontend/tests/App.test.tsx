@@ -2242,6 +2242,9 @@ describe('Bố cục màn hình trống', () => {
     window.matchMedia = originalMatchMedia;
   });
 
+  // Chỉ đếm hiệu ứng của ô nhắn: ba chấm trên nút xuống cuối (JumpButton) cũng gọi animate.
+  const moves = () => animate.mock.calls.filter((_, at) => (animate.mock.contexts[at] as Element).matches('.composer-wrap'));
+
   const send = (text: string) => {
     fireEvent.change(screen.getByPlaceholderText('Nhắn cho Peto…'), { target: { value: text } });
     fireEvent.click(screen.getByRole('button', { name: 'Gửi', exact: true }));
@@ -2261,17 +2264,17 @@ describe('Bố cục màn hình trống', () => {
   it('gửi tin đầu thì ô nhắn trượt từ giữa xuống đáy', async () => {
     await openApp();
     send('Chào Peto');
-    await waitFor(() => expect(animate).toHaveBeenCalledTimes(1));
-    expect(animate.mock.calls[0][0]).toEqual([{ transform: 'translateY(-300px)' }, { transform: 'none' }]);
-    expect(animate.mock.calls[0][1]).toMatchObject({ duration: 300 });
+    await waitFor(() => expect(moves()).toHaveLength(1));
+    expect(moves()[0][0]).toEqual([{ transform: 'translateY(-300px)' }, { transform: 'none' }]);
+    expect(moves()[0][1]).toMatchObject({ duration: 300 });
   });
 
   it('Chuyển động là Giảm thì chỉ hiện dần, không trượt', async () => {
     localStorage.setItem('peto-motion', 'reduced');
     await openApp();
     send('Chào Peto');
-    await waitFor(() => expect(animate).toHaveBeenCalledTimes(1));
-    expect(animate.mock.calls[0][0]).toEqual([{ opacity: 0 }, { opacity: 1 }]);
+    await waitFor(() => expect(moves()).toHaveLength(1));
+    expect(moves()[0][0]).toEqual([{ opacity: 0 }, { opacity: 1 }]);
   });
 
   it('mở hội thoại từ màn hình trống thì đổi ngay, không hiệu ứng', async () => {
@@ -2508,13 +2511,15 @@ describe('Chọn model', () => {
     return vi.mocked(api.sendMessage).mock.calls[0][0];
   };
 
-  it('nút "Peto · Tự động" trong ô nhập, bên trái micro, đổi sang 6 Luna, nhớ lựa chọn và gửi kèm tin nhắn', async () => {
+  it('nút "Peto · Tự động" ở hàng dưới ô nhập, đổi sang 6 Luna, nhớ lựa chọn và gửi kèm tin nhắn', async () => {
     signIn(MODELS);
     vi.mocked(api.sendMessage).mockImplementation(async (_payload, handlers) => handlers.onError?.('Giữ bản nháp'));
     await openApp();
-    // Mẫu B (24/11/2026): một nút gộp model và mức suy nghĩ nằm trong thanh của ô nhắn, không còn dòng dưới ô.
+    // Như Claude (27/12/2026): một nút gộp model và mức suy nghĩ, bên phải hàng dưới ô nhắn.
     const trigger = screen.getByRole('button', { name: 'Model: Peto, Mức suy nghĩ: Tự động' });
-    expect(trigger.closest('.composer-send')).not.toBeNull();
+    expect(trigger.closest('.composer-foot')).not.toBeNull();
+    // Chat mới chưa có câu trả lời nào nên chưa có dòng nhắc Peto là AI.
+    expect(screen.queryByRole('link', { name: 'Peto là AI và có thể trả lời sai.' })).toBeNull();
     expect(trigger.textContent).toBe('Peto · Tự động');
     expect(document.querySelector('.desktop-composer-settings, .desktop-model-settings')).toBeNull();
     fireEvent.click(trigger);

@@ -1,6 +1,6 @@
 @media (min-width: 721px) {
   .chat-layout > .chat { background: var(--panel); }
-  .chat > .chat-dock > .composer-wrap { width: min(696px, 100%); padding: 8px 20px 12px; }
+  .chat > .chat-dock > .composer-wrap { width: min(696px, 100%); padding: 8px 20px 8px; }
   /* Menu bật lên từ ô nhắn phải nằm trên nút "Tin mới nhất" (z-index 5) đứng ngay phía trên ô. Khung dưới không nhận
      chuột (pointer-events: none), nên nút đó vẫn bấm được. */
   .chat-layout > .chat > .chat-dock { z-index: 6; }
@@ -17,6 +17,22 @@
   }
   .chat-dock .composer textarea { flex: auto; min-height: 55px; padding: 4px 7px; line-height: 1.5; }
   .chat-dock .composer-bar { min-height: 30px; }
+  /* Trong cuộc trò chuyện, chữ còn vừa một hàng thì nút +, chữ và các nút bên phải đứng chung hàng (useOneLine.ts). Vẫn là
+     cùng các phần tử ở cả hai kiểu, nên ô chữ không mất con trỏ khi đổi. */
+  .chat-dock .composer.one-line { flex-direction: row; align-items: center; gap: 4px; }
+  .chat-dock .one-line .composer-bar { display: contents; }
+  .chat-dock .one-line textarea { order: 1; flex: 1 1 0; min-width: 0; min-height: 30px; }
+  .chat-dock .one-line .composer-send { order: 2; flex-shrink: 0; }
+
+  /* Hàng dưới ô nhắn: dòng nhắc hoặc chọn dự án bên trái, model bên phải. Nền che chữ tin nhắn cuộn phía sau; chừa thanh
+     cuộn ở mép phải. */
+  .composer-foot { display: flex; align-items: center; gap: 12px; min-height: 30px; padding: 4px 6px 0; }
+  .composer-foot > .ai-note { padding-left: 10px; }
+  .composer-foot > .chat-settings-menu { margin-left: auto; }
+  .chat:not(.empty-state) > .chat-dock::before {
+    content: ''; position: absolute; z-index: -1; inset: auto 12px 0 0; height: 78px;
+    background: linear-gradient(to top, var(--panel) calc(100% - 24px), transparent);
+  }
   .chat-dock :is(.composer-plus, .dictation-mic, .dictation-more) {
     width: 30px; height: 30px; border: 0; border-radius: 7px; background: transparent; color: var(--text);
   }
@@ -26,7 +42,6 @@
   .chat-dock .composer .stop { height: 30px; min-height: 0; padding: 0 12px; border-radius: 8px; }
   .chat-dock .send-text { display: none; }
 
-  /* Mẫu B (24/11/2026): chọn dự án cạnh nút +, một nút "Peto · Tự động" bên trái micro; không còn dòng dưới ô nhắn. */
   .chat-dock :is(.chat-settings-trigger, .composer-project-trigger) {
     display: inline-flex; align-items: center; gap: 5px; min-width: 0; height: 30px; padding: 0 8px;
     background: transparent; border: 0; border-radius: 7px; color: var(--text); font: inherit; font-size: 14px;
@@ -64,33 +79,33 @@
     .chat-dock :is(.composer-plus, .dictation-mic, .dictation-more):hover:not(:disabled) { background: var(--menu-hover); }
   }
 
-  .chat-dock .composer-tools .composer-sheet {
+  .chat-dock .composer-foot .composer-sheet {
     width: min(320px, 90vw); max-height: min(420px, 80dvh); padding: 10px;
     color: var(--text); border: 1px solid var(--line);
     border-radius: 14px; box-shadow: var(--menu-shadow); overflow: auto;
   }
-  .chat-dock .composer-tools .sheet-handle { display: none; }
-  .chat-dock .composer-tools .sheet-projects { height: min(285px, 35dvh); }
-  .chat-dock .composer-tools .sheet-option:hover { border-radius: 8px; background: var(--menu-hover); }
-  .chat-dock .composer-tools .composer-sheet::backdrop { background: rgb(0 0 0 / 16%); }
+  .chat-dock .composer-foot .sheet-handle { display: none; }
+  .chat-dock .composer-foot .sheet-projects { height: min(285px, 35dvh); }
+  .chat-dock .composer-foot .sheet-option:hover { border-radius: 8px; background: var(--menu-hover); }
+  .chat-dock .composer-foot .composer-sheet::backdrop { background: rgb(0 0 0 / 16%); }
   /* Chọn dự án trên máy tính là menu nổi trên nút (4/12/2026): mở và đóng như menu +, mọc từ góc dưới bên trái nút.
      display và overlay chuyển rời rạc để lúc đóng kịp mờ đi. Giảm chuyển động: chỉ còn mờ dần. */
-  .chat-dock .composer-tools .composer-sheet {
+  .chat-dock .composer-foot .composer-sheet {
     transform-origin: bottom left; opacity: 0; transform: scale(0.95);
     transition: opacity 180ms var(--ease-out), transform 180ms var(--ease-out),
       display 180ms allow-discrete, overlay 180ms allow-discrete;
   }
-  .chat-dock .composer-tools .composer-sheet[open] { opacity: 1; transform: none; }
-  @starting-style { .chat-dock .composer-tools .composer-sheet[open] { opacity: 0; transform: scale(0.95); } }
-  :root[data-motion="reduced"] .chat-dock .composer-tools .composer-sheet {
+  .chat-dock .composer-foot .composer-sheet[open] { opacity: 1; transform: none; }
+  @starting-style { .chat-dock .composer-foot .composer-sheet[open] { opacity: 0; transform: scale(0.95); } }
+  :root[data-motion="reduced"] .chat-dock .composer-foot .composer-sheet {
     transform: none; transition: opacity 180ms ease, display 180ms allow-discrete, overlay 180ms allow-discrete;
   }
   @supports (position-area: top) {
-    .chat-dock .composer-tools .composer-sheet {
+    .chat-dock .composer-foot .composer-sheet {
       position-anchor: --chat-project; position-area: top span-right;
       position-try-fallbacks: flip-block, flip-inline;
       inset: auto; margin: 4px 0; justify-self: start; max-height: min(420px, 100% - 8px);
     }
-    .chat-dock .composer-tools .composer-sheet::backdrop { background: transparent; }
+    .chat-dock .composer-foot .composer-sheet::backdrop { background: transparent; }
   }
 }

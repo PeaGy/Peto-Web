@@ -112,8 +112,8 @@ test('Companion giữ khoảng cách bóng chat khi khung điện thoại thấp
   }
 });
 
-test('máy tính: nút "Peto · Tự động" trong ô nhắn bên trái micro, menu nằm trên nút Tin mới nhất', async ({ page }, info) => {
-  // Mẫu B (24/11/2026): không còn dòng chọn model dưới ô nhắn để chữ tin nhắn lộ ra phía sau khi cuộn lên.
+test('máy tính: nút "Peto · Tự động" ở hàng dưới ô nhắn, menu nằm trên nút Tin mới nhất', async ({ page }, info) => {
+  // Như Claude (27/12/2026). Hàng này có nền riêng để chữ tin nhắn không lộ ra phía sau khi cuộn lên.
   test.skip(info.project.name !== 'pc', 'Điện thoại giữ dòng chọn model dưới ô nhắn.');
   await mockPeto(page, { long: true });
   await page.goto('/');
@@ -123,12 +123,15 @@ test('máy tính: nút "Peto · Tự động" trong ô nhắn bên trái micro, 
   await expect(page.locator('.bubble')).toHaveCount(40);
   const trigger = page.getByRole('button', { name: /Mức suy nghĩ: Tự động/ });
   await expect(trigger).toHaveText('Peto · Tự động');
-  const [box, button, mic] = await Promise.all([page.locator('.chat-dock .composer').boundingBox(), trigger.boundingBox(),
-    page.getByRole('button', { name: 'Nói để nhập', exact: true }).boundingBox()]);
-  expect(button!.x + button!.width).toBeLessThanOrEqual(mic!.x);
-  expect(Math.abs(button!.y + button!.height / 2 - (mic!.y + mic!.height / 2))).toBeLessThan(2);
-  expect(button!.y + button!.height).toBeLessThan(box!.y + box!.height);
+  const [box, button] = await Promise.all([page.locator('.chat-dock .composer').boundingBox(), trigger.boundingBox()]);
+  expect(button!.y).toBeGreaterThanOrEqual(box!.y + box!.height);
+  expect(button!.x + button!.width).toBeLessThanOrEqual(box!.x + box!.width);
+  const cover = await page.locator('.chat-dock').evaluate(dock => ({ top: dock.getBoundingClientRect().bottom - parseFloat(getComputedStyle(dock, '::before').height), bottom: dock.getBoundingClientRect().bottom }));
+  expect(cover.top + 24).toBeLessThanOrEqual(box!.y + box!.height);
+  expect(cover.bottom).toBeGreaterThanOrEqual(button!.y + button!.height);
   await expect(page.locator('.mobile-composer-settings')).toHaveCount(0);
+  // Cửa sổ hẹp thì menu phủ tới giữa cột chat, chỗ của nút Tin mới nhất.
+  await page.setViewportSize({ width: 800, height: 900 });
   await page.locator('.messages').evaluate(node => { node.scrollTop = node.scrollHeight - node.clientHeight - 400; });
   const jump = page.getByRole('button', { name: 'Tin mới nhất', exact: true });
   await expect(jump).toBeVisible();

@@ -71,10 +71,11 @@
 .panel-new-grid button:active { transform: scale(0.98); }
 .panel-new-grid strong { display: block; font-weight: 500; }
 .panel-new small { color: var(--muted); font-size: 12px; }
-.panel-new-icon { --kind: var(--kind-document); display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 10px; background: color-mix(in srgb, var(--kind) 16%, transparent); color: var(--kind); }
-.panel-new-icon.slides { --kind: var(--kind-slides); }
-.panel-new-icon.sheet { --kind: var(--kind-sheet); }
-.panel-new-icon.diagram { --kind: var(--kind-diagram); }
+/* Hai lớp: trang Tạo ảnh cũng có .sheet (studio.css), tải sau thì kéo dài ô biểu tượng Bảng tính. */
+.panel-new-grid .panel-new-icon { --kind: var(--kind-document); display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 10px; background: color-mix(in srgb, var(--kind) 16%, transparent); color: var(--kind); }
+.panel-new-grid .panel-new-icon.slides { --kind: var(--kind-slides); }
+.panel-new-grid .panel-new-icon.sheet { --kind: var(--kind-sheet); }
+.panel-new-grid .panel-new-icon.diagram { --kind: var(--kind-diagram); }
 .panel-new .text-field { margin: 0 0 8px; }
 .panel-new-files { display: grid; margin: 0 -10px; }
 .panel-new-files button { display: flex; align-items: center; gap: 12px; width: 100%; min-width: 0; min-height: 40px; padding: 8px 10px; border: 0; border-radius: 10px; background: none; font-size: 14px; }

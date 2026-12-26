@@ -19,10 +19,8 @@ function moveFocus(event: KeyboardEvent, list: HTMLButtonElement[]) {
 }
 
 /**
- * Một nút "Peto · Tự động ▾" trong ô nhắn, bên trái micro (máy tính; chủ web chọn mẫu B ngày 24/11/2026, kiểu Claude).
- *
- * Trước đó hai nút Model và Mức suy nghĩ nằm ở dòng dưới ô nhắn; khung dưới không có nền nên khi cuộn lên, chữ tin
- * nhắn lộ ra dưới hai nút. Menu gọn như của Claude (25/11/2026): các model, rồi một dòng "Mức suy nghĩ · Tự động ›"
+ * Một nút "Peto · Tự động ▾" ở hàng dưới ô nhắn, bên phải (máy tính; chủ web chọn theo Claude ngày 27/12/2026; từ 24/11 tới
+ * đó nó nằm trong ô nhắn vì hàng dưới không có nền nên chữ tin nhắn lộ ra; nay `.chat-dock::before` che). Menu gọn như của Claude (25/11/2026): các model, rồi một dòng "Mức suy nghĩ · Tự động ›"
  * mở menu phụ bên cạnh (bấm, rê chuột hoặc phím →). Chỉ có một model thì menu là danh sách mức suy nghĩ luôn.
  * Phím: mở ra thì con trỏ ở model đang chọn; ↑ ↓ Home End trong từng menu; → hoặc Enter mở menu phụ, ← hoặc Escape
  * quay về dòng Mức suy nghĩ; Escape ở menu chính trả về nút. Chọn xong thì đóng hết.

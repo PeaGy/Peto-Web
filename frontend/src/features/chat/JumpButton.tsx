@@ -1,7 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useReducedMotion } from '../../shared/motion';
+import { DOTS_LOOP, dotFrames } from './jumpDots';
 
 /** Nút ẩn thì còn trong trang chừng này để mờ đi (jumpButton.css: 140ms). */
 const LEAVE_MS = 160;
+/** Đường kính chấm trong jumpButton.css. */
+const DOT_PX = 4;
 
 /**
  * Nút tròn đưa về tin mới nhất, hiện khi đang ở xa đáy (26/12/2026, chủ web chọn "Ba chấm" theo video claude.ai). Bình
@@ -11,6 +15,15 @@ const LEAVE_MS = 160;
 export default function JumpButton({ show, busy, onJump }: { show: boolean; busy: boolean; onJump: (byKeyboard: boolean) => void }) {
   const [mounted, setMounted] = useState(show);
   const [pressed, setPressed] = useState(false);
+  const dots = useRef<HTMLSpanElement>(null);
+  const reduced = useReducedMotion();
+  const spinning = busy && show && mounted && !reduced;
+  useEffect(() => {
+    if (!spinning) return;
+    const running = [...dots.current?.children ?? []].map((dot, index) =>
+      dot.animate?.(dotFrames(index, DOT_PX), { duration: DOTS_LOOP, iterations: Infinity }));
+    return () => running.forEach(motion => motion?.cancel());
+  }, [spinning]);
   if (show && !mounted) setMounted(true);
   useEffect(() => {
     if (show) return;
@@ -26,7 +39,7 @@ export default function JumpButton({ show, busy, onJump }: { show: boolean; busy
       <span className="jump-arrow" aria-hidden="true">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M12 4v16m-7-7 7 7 7-7" /></svg>
       </span>
-      <span className="jump-dots" aria-hidden="true"><i /><i /><i /></span>
+      <span ref={dots} className="jump-dots" aria-hidden="true"><i /><i /><i /></span>
     </button>
   );
 }

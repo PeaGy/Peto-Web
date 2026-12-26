@@ -456,6 +456,28 @@ One panel with tabs on the right of Chat (`features/panel/`, 2026-12-23) holds d
 
 # Dated log (newest first)
 
+## Composer laid out like Claude's, "Peto là AI" note (2026-12-27, branch `composer-like-claude`)
+
+The owner asked for Claude's "Claude is AI and can make mistakes." line and picked mock-up A: copy Claude's whole composer layout.
+This replaces mock-up B of 2026-11-24 ("Composer pickers inside the box"), which had nothing under the box.
+- **Computer.** `.composer-foot` under the box: model button on the right (`ChatSettingsMenu`), and on the left the project
+  picker (new chats) or the note (`AiNote.tsx`, opens the "Câu trả lời của AI" part of the terms). In a conversation the box is
+  one row (`.composer.one-line`, `useOneLine.ts`) while the text fits; long text, a line break, files, links, a quote or
+  dictation bring back two rows. Both layouts use the same elements, so the caret survives the switch. Text width is measured
+  on a canvas, never the textarea's height: the two layouts have different widths, so a height check flips back and forth.
+- **Why there was nothing under the box before**: the dock has no background, so messages showed through. Now
+  `.chat-dock::before` paints the panel colour with a fade behind the row, leaving the scrollbar free.
+- **Where the note goes** depends on the width of the chat column, not the device: `useComposerDock` returns `narrow` below
+  696px (the composer's full width). Narrow or phone: under the last answer inside `.messages`, only when no reply is being
+  written. `endGap` counts it as the end of the chat. Phones keep the two-row box, as Claude does. Read-only chats show none.
+- `keepEnd` in `App.tsx` also runs when the note changes place: with reduced motion the panel opens at once and the note was added
+  after the scroll position had been kept, so the chat lost its end.
+- Claude's exact breakpoint is unknown; the owner's screenshots showed it under the answer at a 525px column and on phones.
+- Also fixed: the "Bảng tính" icon in the right panel's new tab stretched, because `studio.css` has a global `.sheet`.
+- Also fixed (older bug): leaving Chat for another page hid the dock, which then measured 0, so on return the last message sat
+  123px behind the composer. `useComposerDock` ignores a hidden dock.
+- Tests: `browser-tests/composer-one-line.spec.ts`, `layout.spec.ts` (row, cover and menu order), `App.test.tsx`.
+
 ## Pull to refresh on phones (2026-12-26, branch `pull-to-refresh`)
 
 The owner noticed that pulling down reloads claude.ai but not Peto. `html, body { overscroll-behavior: none }` and `contain` on
@@ -752,7 +774,7 @@ The owner's desktop composer (0385895) put the project, model and effort pickers
 has no background, so when the chat was scrolled up, message text showed through behind that row. From two mockups the
 owner picked B, like Claude:
 
-- Computer (≥721px): one button "Peto · Tự động ▾" (`ChatSettingsMenu.tsx`) inside the composer bar, left of the
+- (Moved under the box again on 2026-12-27, see the top section.) Computer (≥721px): one button "Peto · Tự động ▾" (`ChatSettingsMenu.tsx`) inside the composer bar, left of the
   microphone. Its menu has a "Model" group (only with two or more models) and a "Mức suy nghĩ" group, separated by a
   line; choosing closes it. Accessible name "Model: X, Mức suy nghĩ: Y", or "Mức suy nghĩ: Y" with a single model.
   Long labels end in "…" (max 240px).
