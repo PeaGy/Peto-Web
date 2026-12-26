@@ -125,6 +125,24 @@ test('nút xuống cuối: ba chấm khi Peto đang viết, rê chuột thành m
   const arrow = jump.locator('.jump-arrow'), dots = jump.locator('.jump-dots');
   await expect(dots).toHaveCSS('opacity', '1');
   await expect(arrow).toHaveCSS('opacity', '0');
+  // Ba chấm chuyển động liền mạch (27/12/2026): bản đầu đứng yên hơn nửa vòng nên trông giật.
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await expect.poll(() => dots.locator('i').first().evaluate(dot => dot.getAnimations().length)).toBe(1);
+  const still = await dots.locator('i').first().evaluate(dot => {
+    const motion = dot.getAnimations()[0], duration = Number(motion.effect!.getComputedTiming().duration);
+    motion.pause();
+    let last = '', count = 0;
+    for (let at = 0; at < duration; at += 50) {
+      motion.currentTime = at;
+      const now = getComputedStyle(dot).transform;
+      if (now === last) count++;
+      last = now;
+    }
+    motion.play();
+    return count;
+  });
+  expect(still).toBe(0);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   const composerHeight = () => page.locator('.chat-dock .composer').evaluate(node => node.getBoundingClientRect().height);
   const writing = await composerHeight();
   if (info.project.name === 'pc') {
