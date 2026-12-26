@@ -38,11 +38,13 @@ export function useChatDrafts(scope: DraftScope | null, authenticated: boolean |
   }, [store, key]);
   const clearDrafts = useCallback(() => { store.clear(); changed(); }, [store]);
   const acceptDraft = useCallback((snapshot: DraftSnapshot, conversationId?: string) => { store.accept(snapshot, conversationId); changed(); }, [store]);
+  const holdDraft = useCallback((snapshot: DraftSnapshot, text: string) => { store.hold(snapshot, text); changed(); }, [store]);
+  const releaseDraft = useCallback((snapshot: DraftSnapshot) => { store.release(snapshot); changed(); }, [store]);
   const removeConversationDraft = useCallback((id: string) => { store.removeConversation(id); changed(); }, [store]);
   const removeProjectDraft = useCallback((id: string) => { store.removeProject(id); changed(); }, [store]);
   const draft = key ? store.get(key) : null;
   return { draft: draft?.text ?? '', draftFiles: draft?.files ?? [], draftQuote: draft?.quote, editDrafts: draft?.edits ?? [],
     setDraft, setDraftFiles, setDraftQuote, saveEdit, resolveEdit,
     snapshotDraft: () => key ? store.snapshot(key) : null,
-    clearDrafts, acceptDraft, removeConversationDraft, removeProjectDraft };
+    clearDrafts, acceptDraft, holdDraft, releaseDraft, removeConversationDraft, removeProjectDraft };
 }

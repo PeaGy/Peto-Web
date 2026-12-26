@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { UnauthorizedError, applyUsageReset, getUsage, type WeeklyUsage } from "../../shared/api/api";
 import { clockLabel, percentLabel, resetLabel } from "./usageView";
+import { Notice } from "../../shared/ui/Notice";
 import "./usage.css";
 
 const WARN_KEY = "peto-usage-warn";
@@ -89,13 +90,11 @@ export default function UsageNotice({ refreshKey, onOpenUsage, onUnauthorized, o
       }
     }
     return (
-      <div className="usage-banner blocked" role="status">
-        <span className="usage-banner-dot" aria-hidden="true" />
-        <span className="usage-banner-text"><b>{title}.</b> {when}{reset ? " Bạn còn một lượt đặt lại." : ""}{failure ? ` ${failure}` : ""}</span>
-        {reset ? <button type="button" className="usage-banner-action primary" disabled={busy} onClick={() => void spend()}>
-          {busy ? "Đang đặt lại…" : "Dùng lượt đặt lại"}
-        </button> : <button type="button" className="usage-banner-action" onClick={onOpenUsage}>Xem mức dùng</button>}
-      </div>
+      <Notice tone="warning" className="usage-banner blocked" actions={reset ? <button type="button" className="primary" disabled={busy} onClick={() => void spend()}>
+        {busy ? "Đang đặt lại…" : "Dùng lượt đặt lại"}
+      </button> : <button type="button" onClick={onOpenUsage}>Xem mức dùng</button>}>
+        <b>{title}.</b> {when}{reset ? " Bạn còn một lượt đặt lại." : ""}{failure ? ` ${failure}` : ""}
+      </Notice>
     );
   }
 
@@ -108,11 +107,9 @@ export default function UsageNotice({ refreshKey, onOpenUsage, onUnauthorized, o
     try { localStorage.setItem(WARN_KEY, key); } catch { /* Trình duyệt chặn lưu: chỉ ẩn trong lần mở này. */ }
   }
   return (
-    <div className="usage-banner" role="status">
-      <span className="usage-banner-dot" aria-hidden="true" />
-      <span className="usage-banner-text">Bạn đã dùng <b>{percentLabel(usage.used_percent)}</b> mức tuần. Đặt lại lúc {resetLabel(usage.resets_at)}.</span>
-      <button type="button" className="usage-banner-action" onClick={onOpenUsage}>Xem mức dùng</button>
-      <button type="button" className="usage-banner-close" aria-label="Ẩn lời nhắc mức dùng" onClick={dismiss}>×</button>
-    </div>
+    <Notice tone="warning" className="usage-banner" onClose={dismiss} closeLabel="Ẩn lời nhắc mức dùng"
+      actions={<button type="button" onClick={onOpenUsage}>Xem mức dùng</button>}>
+      Bạn đã dùng <b>{percentLabel(usage.used_percent)}</b> mức tuần. Đặt lại lúc {resetLabel(usage.resets_at)}.
+    </Notice>
   );
 }

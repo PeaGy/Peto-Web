@@ -1,0 +1,44 @@
+/* Khung báo trên ô nhắn: xem Notice.tsx. Rộng bằng ô nhắn (696px trừ hai lề 20px). */
+.notice-box {
+  /* Dock để chuột đi xuyên qua nền; khung báo phải tự nhận lại cú bấm. */
+  pointer-events: auto;
+  box-sizing: border-box; flex-shrink: 0; align-self: center;
+  display: flex; align-items: center; gap: 10px;
+  width: min(656px, calc(100% - 40px)); min-height: 48px; margin: 0 auto; padding: 5px 6px 5px 16px;
+  border: 1px solid var(--line); border-radius: 16px; background: var(--panel); color: var(--text);
+  font-size: 14px; line-height: 1.45; overflow-wrap: anywhere;
+}
+.notice-box + .notice-box { margin-top: 8px; }
+.notice-icon { flex: none; color: var(--muted); }
+.notice-box[data-tone="warning"] .notice-icon { color: #d99a2b; }
+.notice-box[data-tone="danger"] .notice-icon { color: var(--danger); }
+.notice-text { flex: 1; min-width: 0; padding-block: 6px; }
+.notice-text b { font-weight: 600; }
+.notice-box button {
+  flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 36px; padding: 0 12px;
+  border: 0; border-radius: 10px; background: var(--panel-2); color: var(--text); font: inherit; font-weight: 500; white-space: nowrap; cursor: pointer;
+}
+.notice-box button.primary { background: var(--accent); color: var(--on-accent); }
+.notice-box button.notice-close { width: 36px; padding: 0; background: none; color: var(--muted); }
+.notice-box button:disabled { opacity: .5; cursor: default; }
+.notice-box button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (hover: hover) and (pointer: fine) {
+  .notice-box button:hover:not(:disabled, .primary) { background: var(--panel-3); }
+  .notice-box button.notice-close:hover { background: var(--panel-2); color: var(--text); }
+}
+@media (pointer: coarse) { .notice-box button { min-height: 44px; } .notice-box button.notice-close { width: 44px; } }
+@media (max-width: 720px) {
+  .notice-box { width: calc(100% - 32px); margin-bottom: 4px; }
+}
+/* Câu dài kèm nút trên màn hẹp: nút xuống dòng dưới, thẳng mép chữ; nút đóng ở lại góc. */
+@media (max-width: 480px) {
+  .notice-box:has(> .notice-text + button:not(.notice-close)) { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; column-gap: 10px; }
+  .notice-box > .notice-text + button:not(.notice-close) { grid-column: 2; grid-row: 2; justify-self: start; margin-bottom: 6px; }
+  .notice-box > .notice-close { grid-column: 3; grid-row: 1; }
+}
+
+/* Hiện dần, nhích lên 4px trong 180ms thay vì bật ra. Đổi chữ trong cùng một khung thì không chạy lại. */
+.notice-box { animation: dock-notice-in 180ms var(--ease-out); }
+@keyframes dock-notice-in { from { opacity: 0; transform: translateY(4px); } }
+@keyframes dock-notice-fade { from { opacity: 0; } }
+:root[data-motion="reduced"] .notice-box { animation-name: dock-notice-fade; }

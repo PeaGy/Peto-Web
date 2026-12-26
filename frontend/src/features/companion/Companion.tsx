@@ -37,6 +37,7 @@ import { sendsOnEnter, useSendMode } from './chat/sendMode';
 import { GalleryIcon, PaperclipIcon, SoundwaveIcon, StopSquareIcon } from './chat/chatIcons';
 import './chat/companionChat.css';
 import { disconnectStream, networkInterrupted, useReplyRecovery } from '../chat/useReplyRecovery';
+import { Notice } from '../../shared/ui/Notice';
 import { ReplyRecoveryNotice } from '../chat/ReplyRecoveryNotice';
 import {
   beginHold,
@@ -1159,10 +1160,7 @@ export default function Companion({ ownerId, active, appInfo, voice, characterMo
 
         <ReplyRecoveryNotice recovery={recovery} />
         {error && !recovery.pending && recovery.status !== 'failed' && (
-          <div className="error" role="alert">
-            {error}
-            <button type="button" className="dismiss-error" aria-label="Đóng thông báo" onClick={() => setError(null)}>×</button>
-          </div>
+          <Notice tone="danger" onClose={() => setError(null)}>{error}</Notice>
         )}
 
         <form

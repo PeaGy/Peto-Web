@@ -226,7 +226,6 @@
 @media (hover: hover) and (pointer: fine) { .companion-notice button:hover { background: var(--panel-3); } }
 .companion-notice button:active { transform: scale(0.97); }
 /* Lịch sử và ô nhắn: chat/companionChat.css (theo AIRI, 26/10/2026). */
-.companion-panel .error { margin: 0 14px 8px; }
 .companion-composer { position: relative; }
 .companion-image-status { margin: 0 0 6px; font-size: 12px; color: var(--stage-muted); text-align: center; }
 .companion-image-drafts {
@@ -303,7 +302,6 @@
   }
 
   /* Tin nhắn và ô nhắn điện thoại: chat/companionChat.css. */
-  .companion-panel .error { margin: 0 8px 6px; }
   .companion-message-images img { max-height: 150px; }
 }
 

@@ -1,4 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
+import { Notice } from "../../shared/ui/Notice";
 import { Dropdown } from '../../shared/ui/Dropdown';
 import type { ImagineImage, ImagineJob } from "../../shared/api/api";
 import MeasuredImage from "./MeasuredImage";
@@ -339,7 +340,7 @@ export default function ImagineLibrary({ open, modal = false, suspended = false,
         {hasMore && <button type="button" className="load-more library-load-more" disabled={loadingMore} onClick={onLoadMore}>{loadingMore ? "Đang tải…" : "Xem ảnh cũ hơn"}</button>}
       </div>
 
-      {notice && <div className="error library-notice" role="alert">{notice}<button type="button" className="dismiss-error" aria-label="Đóng thông báo" onClick={() => setNotice(null)}>×</button></div>}
+      {notice && <Notice tone="danger" className="library-notice" onClose={() => setNotice(null)}>{notice}</Notice>}
       {!modal && composer && !selecting && <div className="library-composer">{composer}</div>}
       {modal && (!selecting || picked.length > 0) && <div className="library-mobile-bottom">
         {selecting ? selectionActions : <>

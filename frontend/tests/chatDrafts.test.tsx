@@ -261,3 +261,19 @@ it('hook đổi hội thoại/đăng xuất không dùng nhầm quote hoặc h�
   act(() => result.current.acceptDraft(snapshot)); vi.runAllTimers();
   expect(sessionStorage.getItem(key())).toBeNull(); expect(result.current.draftQuote).toBeUndefined();
 });
+
+it('tin chờ mạng rời ô nhắn nhưng vẫn được lưu; tải lại trang thì về ô nhắn trước phần gõ thêm', () => {
+  const key = draftKey({ ownerId: 'u1', conversationId: 'A', projectId: null });
+  const store = new ChatDraftStore();
+  store.setText(key, 'Tin chờ');
+  const sent = store.snapshot(key);
+  store.hold(sent, 'Tin chờ');
+  expect(store.get(key).text).toBe('');
+  expect(new ChatDraftStore().get(key).text).toBe('Tin chờ');
+  store.setText(key, 'Gõ thêm');
+  store.flush();
+  expect(new ChatDraftStore().get(key).text).toBe('Tin chờ\nGõ thêm');
+  // Máy chủ nhận tin: chỉ còn phần gõ thêm.
+  store.accept(sent, 'A');
+  expect(new ChatDraftStore().get(key).text).toBe('Gõ thêm');
+});

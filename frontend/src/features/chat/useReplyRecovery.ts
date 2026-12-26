@@ -23,7 +23,28 @@ export function useReplyRecovery(options: Options) {
   const generation = useRef(0);
   const [ticket, setTicket] = useState<(InterruptedReply & { scope: string | null }) | null>(null);
   const [status, setStatus] = useState<Status>('idle');
-  const [online, setOnline] = useState(navigator.onLine);
+  const [online, setOnlineState] = useState(navigator.onLine);
+  // Bản đồng bộ của `online`: vòng gửi tin (chatTurn.ts) chạy ngoài React nên không đọc được state mới.
+  const onlineRef = useRef(online);
+  const waiters = useRef(new Set<() => void>());
+  const setOnline = useCallback((value: boolean) => {
+    onlineRef.current = value;
+    setOnlineState(value);
+    if (value) for (const wake of waiters.current) wake();
+  }, []);
+  const isOnline = useCallback(() => onlineRef.current, []);
+  /** Một lời gọi vừa hỏng vì mạng dù trình duyệt vẫn báo có mạng: coi là mất kết nối, việc dò bên dưới tự gỡ. */
+  const lost = useCallback(() => setOnline(false), [setOnline]);
+  /** Đợi tới khi có mạng; `signal` bị hủy thì ném lý do hủy. */
+  const whenOnline = useCallback((signal: AbortSignal) => new Promise<void>((resolve, reject) => {
+    const settle = (done: () => void) => { waiters.current.delete(wake); signal.removeEventListener('abort', stop); done(); };
+    const wake = () => settle(resolve);
+    const stop = () => settle(() => reject(signal.reason));
+    if (signal.aborted) return reject(signal.reason);
+    if (onlineRef.current) return resolve();
+    waiters.current.add(wake);
+    signal.addEventListener('abort', stop);
+  }), []);
   const [visible, setVisible] = useState(document.visibilityState !== 'hidden');
   const [revision, setRevision] = useState(0);
   const cancel = useCallback(() => {
@@ -53,7 +74,7 @@ export function useReplyRecovery(options: Options) {
       window.removeEventListener('online', connected);
       document.removeEventListener('visibilitychange', visibility);
     };
-  }, []);
+  }, [setOnline]);
 
   // navigator.onLine có lúc báo sai: Chrome Android giữ "ngoại tuyến" cả khi trang vừa tải từ mạng (F5 cũng không hết,
   // 6/10/2026). Báo ngoại tuyến thì hỏi máy chủ ngay rồi cứ 10 giây một lần; có phản hồi bất kỳ là có mạng.
@@ -73,7 +94,7 @@ export function useReplyRecovery(options: Options) {
     };
     void probe();
     return () => { stopped = true; clearTimeout(timer); };
-  }, [online]);
+  }, [online, setOnline]);
 
   useEffect(() => {
     if (!ticket) return;
@@ -146,6 +167,7 @@ export function useReplyRecovery(options: Options) {
   useEffect(() => { if (!ticket) setStatus('idle'); }, [options.scope, options.conversationId]);
   return {
     status, online, pending: status === 'waiting' || status === 'syncing' || status === 'continuing', interrupt, cancel,
+    isOnline, lost, whenOnline,
     retry: () => setRevision(value => value + 1),
   };
 }

@@ -236,7 +236,7 @@ test('chat không tồn tại hoặc không có quyền không hiện chat cũ v
     status: 404, json: { detail: 'Không tìm thấy hội thoại' },
   }));
   await page.goto('/chat/private-thread');
-  await expect(page.getByText('Chưa tải được nội dung hội thoại.', { exact: true })).toBeVisible();
+  await expect(page.getByText('Không tìm thấy hội thoại', { exact: true })).toBeVisible();
   await expect(page.locator('.table-scroll')).toHaveCount(0);
   await page.getByLabel('Nhắn cho Peto', { exact: true }).fill('Không gửi nhầm');
   await expect(page.getByRole('button', { name: 'Gửi', exact: true })).toBeDisabled();

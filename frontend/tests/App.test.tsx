@@ -664,7 +664,7 @@ it('mất luồng sau khi máy chủ nhận tin thì đồng bộ mà không g�
   await openApp();
   fireEvent.change(screen.getByLabelText('Nhắn cho Peto'), { target: { value: user.content } });
   fireEvent.click(screen.getByRole('button', { name: 'Gửi', exact: true }));
-  await screen.findByText('Đang kiểm tra phần trả lời đã lưu…');
+  await screen.findByText('Có mạng lại rồi, Peto đang lấy tiếp câu trả lời…');
   fireEvent.change(screen.getByLabelText('Nhắn cho Peto'), { target: { value: 'Bản nháp tiếp theo' } });
   await screen.findByText('Câu trả lời đã lưu đầy đủ');
   expect(api.sendMessage).toHaveBeenCalledOnce();
@@ -687,7 +687,7 @@ it('chủ động dừng câu đang trả lời không tự đồng bộ hoặc 
   expect(screen.getByText(written('Phần cần giữ'))).toBeTruthy();
   expect(screen.queryByText('Đã dừng. Phần đã trả lời được giữ lại.')).toBeNull();
   expect(api.getMessages).not.toHaveBeenCalled();
-  expect(screen.queryByText('Đang kiểm tra phần trả lời đã lưu…')).toBeNull();
+  expect(screen.queryByText('Có mạng lại rồi, Peto đang lấy tiếp câu trả lời…')).toBeNull();
   expect(api.sendMessage).toHaveBeenCalledOnce();
 });
 
@@ -909,7 +909,7 @@ it('dừng khi đang đọc tệp giữ bản nháp và bỏ trạng thái đang
   fireEvent.click(screen.getByRole('button', { name: 'Gửi', exact: true }));
   await screen.findByText('Đang đọc 1 tệp');
   fireEvent.click(screen.getByRole('button', { name: 'Dừng', exact: true }));
-  await screen.findByText('Đã dừng gửi. Bản nháp vẫn được giữ lại.');
+  await screen.findByText('Đã dừng gửi. Tin vẫn còn trong ô nhắn.');
   expect((screen.getByLabelText('Nhắn cho Peto') as HTMLTextAreaElement).value).toBe('Đọc tài liệu');
   expect(screen.queryByText('Đang đọc 1 tệp')).toBeNull();
   expect(screen.queryByText('Trạng thái đến muộn')).toBeNull();
@@ -1113,10 +1113,10 @@ describe('Conversation navigation', () => {
     vi.mocked(api.getMessages).mockRejectedValueOnce(new Error('Mạng lỗi')).mockResolvedValue([row('Đã tải lại')]);
     await openApp();
     fireEvent.click(screen.getByRole('button', { name: 'A', exact: true }));
-    await screen.findByText('Chưa tải được nội dung hội thoại.');
+    await screen.findByText('Mạng lỗi');
     fireEvent.change(screen.getByPlaceholderText('Nhắn cho Peto…'), {target: {value: 'Nháp'}});
     expect((screen.getByRole('button', { name: 'Gửi', exact: true }) as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.click(screen.getByRole('button', { name: 'Thử mở lại' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
     await screen.findByText('Đã tải lại');
     expect((screen.getByRole('button', { name: 'Gửi', exact: true }) as HTMLButtonElement).disabled).toBe(false);
   });
@@ -2865,4 +2865,122 @@ describe('Grok UX integration — local model mocks only', () => {
     await waitFor(() => expect(api.sendMessage).toHaveBeenCalledOnce());
     expect(vi.mocked(api.sendMessage).mock.calls[0][0]).toMatchObject({ branchMessageId: 10, conversationId: 'A' });
   });
+});
+
+describe('gửi tin lúc mất mạng (27/12/2026, theo Claude)', () => {
+  let online = false;
+  const input = () => screen.getByLabelText('Nhắn cho Peto') as HTMLTextAreaElement;
+  const send = (text: string) => {
+    fireEvent.change(input(), { target: { value: text } });
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi', exact: true }));
+  };
+  const cut = () => { online = false; act(() => { window.dispatchEvent(new Event('offline')); }); };
+  const back = () => { online = true; act(() => { window.dispatchEvent(new Event('online')); }); };
+  const answered: typeof api.sendMessage = async (payload, handlers) => {
+    handlers.onMeta?.('A', 'low', { id: 10, role: 'user', content: payload.message });
+    handlers.onDelta?.('Trời nắng');
+    handlers.onDone?.(11);
+  };
+  const HELD = 'Mất kết nối. Tin sẽ gửi khi có mạng lại.';
+  const bubbles = (text: string) => screen.queryAllByText(text).filter(node => node.closest('.bubble.user')).length;
+
+  beforeEach(() => {
+    online = true;
+    // Chỉ lời dò "có mạng chưa" đi qua fetch thật ở đây; các API khác đã giả lập.
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => {
+      if (!online) throw new TypeError('Failed to fetch');
+      return new Response('{}', { status: 200 });
+    });
+  });
+  afterEach(() => { vi.mocked(globalThis.fetch).mockRestore(); });
+
+  it('bấm gửi lúc đang mất mạng: giữ tin, ô nhắn trống để gõ tiếp, có mạng thì gửi đúng một lần', async () => {
+    vi.mocked(api.sendMessage).mockImplementation(answered);
+    await openApp();
+    cut();
+    await screen.findByText('Mất kết nối. Bạn kiểm tra lại mạng nhé.');
+    send('Mai có mưa không?');
+    await screen.findByText(HELD);
+    expect(api.sendMessage).not.toHaveBeenCalled();
+    expect(bubbles('Mai có mưa không?')).toBe(1);
+    expect(input().value).toBe('');
+    fireEvent.change(input(), { target: { value: 'Câu sau' } });
+    back();
+    await screen.findByText('Trời nắng');
+    expect(api.sendMessage).toHaveBeenCalledOnce();
+    // Chưa gửi lần nào thì không cần hỏi máy chủ.
+    expect(api.getChatTurnReceipt).not.toHaveBeenCalled();
+    expect(bubbles('Mai có mưa không?')).toBe(1);
+    expect(input().value).toBe('Câu sau');
+    expect(screen.queryByText(HELD)).toBeNull();
+  });
+
+  it('rớt mạng ngay lúc gửi: hỏi máy chủ trước, chưa tới thì gửi lại cùng mã lượt', async () => {
+    vi.mocked(api.sendMessage).mockImplementationOnce(async () => { online = false; throw new TypeError('Failed to fetch'); })
+      .mockImplementation(answered);
+    await openApp();
+    send('Chào');
+    await screen.findByText(HELD);
+    expect(screen.queryByText(/Failed to fetch/)).toBeNull();
+    back();
+    await screen.findByText('Trời nắng', undefined, { timeout: 4000 });
+    const [first, second] = vi.mocked(api.sendMessage).mock.calls.map(call => call[0].requestId);
+    expect(api.sendMessage).toHaveBeenCalledTimes(2);
+    expect(second).toBe(first);
+    expect(api.getChatTurnReceipt).toHaveBeenCalledWith(first, expect.any(AbortSignal));
+  });
+
+  it('tin đã tới máy chủ rồi mới rớt mạng thì không gửi lại, chỉ đọc câu trả lời', async () => {
+    vi.mocked(api.sendMessage).mockImplementationOnce(async () => { online = false; throw new TypeError('Failed to fetch'); });
+    vi.mocked(api.getChatTurnReceipt).mockResolvedValue({ state: 'saved', conversation_id: 'A', message_id: 10, content: 'Chào' });
+    vi.mocked(api.getMessages).mockResolvedValue([{ id: 10, role: 'user', content: 'Chào', turn_state: 'complete' },
+      { id: 11, role: 'assistant', content: 'Chào bạn nha', status: 'complete', reply_to: 10 }]);
+    await openApp();
+    send('Chào');
+    await screen.findByText(HELD);
+    back();
+    await screen.findByText('Chào bạn nha', undefined, { timeout: 4000 });
+    expect(api.sendMessage).toHaveBeenCalledOnce();
+    expect(bubbles('Chào')).toBe(1);
+    expect(input().value).toBe('');
+    expect(window.location.pathname).toBe('/chat/A');
+  });
+
+  it('bấm Dừng lúc chờ mạng: tin về lại ô nhắn trước phần gõ thêm và không tự gửi nữa', async () => {
+    vi.mocked(api.sendMessage).mockImplementation(answered);
+    await openApp();
+    cut();
+    send('Tin chờ');
+    await screen.findByText(HELD);
+    fireEvent.change(input(), { target: { value: 'Gõ thêm' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Dừng', exact: true }));
+    await screen.findByText('Đã dừng gửi. Tin vẫn còn trong ô nhắn.');
+    expect(input().value).toBe('Tin chờ\nGõ thêm');
+    expect(bubbles('Tin chờ')).toBe(0);
+    back();
+    await waitFor(() => expect(screen.queryByText(/^Mất kết nối/)).toBeNull());
+    expect(api.sendMessage).not.toHaveBeenCalled();
+    expect(api.stopChat).not.toHaveBeenCalled();
+  });
+
+  it('mở hội thoại hỏng vì mất mạng thì chỉ báo một lần, có mạng lại tự mở', async () => {
+    await openApp();
+    cut();
+    vi.mocked(api.getMessages).mockRejectedValueOnce(new TypeError('Failed to fetch')).mockResolvedValue([row('Nội dung A')]);
+    fireEvent.click(screen.getByRole('button', { name: 'A', exact: true }));
+    await screen.findByText('Chưa mở được cuộc trò chuyện này.');
+    expect(document.querySelector('.chat-error')).toBeNull();
+    back();
+    await screen.findByText('Nội dung A');
+  });
+
+  it('có mạng mà gửi mãi không được thì thôi thử, báo lỗi và trả tin về ô nhắn', async () => {
+    vi.mocked(api.sendMessage).mockRejectedValue(new TypeError('Failed to fetch'));
+    await openApp();
+    send('Tin kẹt');
+    await screen.findByText('Chưa gửi được tin. Bạn thử lại nhé.', undefined, { timeout: 12000 });
+    expect(vi.mocked(api.sendMessage).mock.calls.length).toBeLessThanOrEqual(5);
+    expect(input().value).toBe('Tin kẹt');
+    expect(screen.getByRole('button', { name: 'Thử lại', exact: true })).toBeTruthy();
+  }, 20000);
 });

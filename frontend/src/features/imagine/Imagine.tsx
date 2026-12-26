@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Notice } from "../../shared/ui/Notice";
 import { flushSync } from "react-dom";
 import {
   UnauthorizedError, createImagineJob, deleteImagineImage, deleteImagineJob, listImagineJobs, setImagineImageLiked,
@@ -673,8 +674,9 @@ export default function Imagine({ active, onUnauthorized, onOpenSidebar }: {
   </div>;
 
   const studioDock = <div ref={dockRef} className={"studio-dock" + (atHome ? " home" : "") + (atHome && scrolled ? " stuck" : "") + (small ? " small" : "") + (usingImage ? " workspace-studio" : "")}>
-      {uncertainRequest && <div className="error" role="status">Chưa xác nhận được lượt vừa gửi. <button type="button" className="studio-text-button" disabled={checkingRequest} onClick={() => void checkUnconfirmed()}>{checkingRequest ? "Đang kiểm tra…" : "Kiểm tra lượt vừa gửi"}</button></div>}
-      {error && <div className="error" role="alert">{error}<button type="button" className="dismiss-error" aria-label="Đóng thông báo" onClick={() => setError(null)}>×</button></div>}
+      {uncertainRequest && <Notice tone="warning" actions={<button type="button" disabled={checkingRequest} onClick={() => void checkUnconfirmed()}>{checkingRequest ? "Đang kiểm tra…" : "Kiểm tra lượt vừa gửi"}</button>}>
+        {error ?? 'Chưa xác nhận được lượt vừa gửi.'}</Notice>}
+      {error && !uncertainRequest && <Notice tone="danger" onClose={() => setError(null)}>{error}</Notice>}
       <form className={"composer-wrap studio-composer-wrap" + (draggingSource ? " dragging" : "")} onSubmit={(event) => { event.preventDefault(); void generate(); }}
         onDragEnter={(event) => { if (!event.dataTransfer.types.includes("Files") || generating) return; event.preventDefault(); dragDepth.current += 1; setDraggingSource(true); }}
         onDragOver={(event) => { if (event.dataTransfer.types.includes("Files")) event.preventDefault(); }}
@@ -724,7 +726,7 @@ export default function Imagine({ active, onUnauthorized, onOpenSidebar }: {
     <div className="imagine-gallery" ref={galleryRef} hidden={!!lightbox || libraryOpen || !!template} onScroll={onGalleryScroll}>
       <h1 className="sr-only">Tạo ảnh</h1>
       {atHome && studioDock}
-      {pollError && <p className="error" role="status">Đang mất kết nối. Peto sẽ kiểm tra lại lượt ảnh khi có mạng.</p>}
+      {pollError && <Notice tone="warning" className="studio-offline">Mất kết nối. Peto sẽ kiểm tra lại lượt ảnh khi có mạng.</Notice>}
       {loadFailed && <div className="studio-load-error" role="alert"><p>Chưa tải được ảnh đã tạo.</p><button type="button" onClick={() => void loadJobs()}>Thử tải lại</button></div>}
       {!loadFailed && <section className={"studio-templates" + (rootJobs.length || generating ? "" : " wall")} aria-labelledby="studio-templates-title">
         <h2 id="studio-templates-title">Bắt đầu từ mẫu</h2>

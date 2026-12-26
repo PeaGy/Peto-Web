@@ -1,27 +1,39 @@
+import { useEffect } from 'react';
+import { Notice, type NoticeTone } from '../../shared/ui/Notice';
 import type { useReplyRecovery } from './useReplyRecovery';
 import { useMessageCopy } from './useMessageCopy';
 import './replyRecovery.css';
 
-export function ReplyRecoveryNotice({ recovery }: { recovery: ReturnType<typeof useReplyRecovery> }) {
-  const text = !recovery.online ? 'Bạn đang ngoại tuyến. Bản nháp và phần trả lời đang có được giữ lại.'
-    : recovery.status === 'waiting' || recovery.status === 'syncing' ? 'Đang kiểm tra phần trả lời đã lưu…'
-    : recovery.status === 'continuing' ? 'Kết nối vừa bị ngắt nhưng Peto vẫn đang trả lời. Câu trả lời sẽ hiện đủ khi xong.'
-    : recovery.status === 'recovered' ? 'Đã đồng bộ câu trả lời từ máy chủ.'
-    : recovery.status === 'partial' ? 'Đã đồng bộ phần trả lời được lưu. Lượt này chưa hoàn tất.'
-    : recovery.status === 'failed' ? 'Chưa lấy được câu trả lời đã lưu. Phần chữ đang có vẫn được giữ lại.' : null;
+/** Báo xong việc thì tự ẩn sau chừng này; vẫn đóng sớm được. */
+const DONE_MS = 6000;
+
+/** Khung báo mạng trên ô nhắn. ``held``: tin vừa gửi đang chờ có mạng (chatTurn.ts), Companion không có hàng chờ này. */
+export function ReplyRecoveryNotice({ recovery, held = false }: { recovery: ReturnType<typeof useReplyRecovery>; held?: boolean }) {
+  const { online, status, cancel } = recovery;
+  useEffect(() => {
+    if (!online || status !== 'recovered') return;
+    const timer = setTimeout(cancel, DONE_MS);
+    return () => clearTimeout(timer);
+  }, [online, status, cancel]);
+  const [tone, text]: [NoticeTone, string | null] = held ? ['info', 'Mất kết nối. Tin sẽ gửi khi có mạng lại.']
+    : !online && recovery.pending ? ['warning', 'Mất kết nối. Câu trả lời sẽ hiện tiếp khi có mạng lại.']
+    : !online ? ['warning', 'Mất kết nối. Bạn kiểm tra lại mạng nhé.']
+    : status === 'waiting' || status === 'syncing' ? ['info', 'Có mạng lại rồi, Peto đang lấy tiếp câu trả lời…']
+    : status === 'continuing' ? ['info', 'Peto vẫn đang trả lời. Câu trả lời sẽ hiện đủ khi xong.']
+    : status === 'recovered' ? ['info', 'Đã lấy lại đủ câu trả lời.']
+    : status === 'partial' ? ['info', 'Đã lấy lại phần Peto viết được. Câu trả lời này chưa xong.']
+    : status === 'failed' ? ['danger', 'Chưa lấy lại được câu trả lời. Phần đang có vẫn được giữ.'] : ['info', null];
   if (!text) return null;
-  return <div className="reply-recovery" role="status">
-    <span>{text}</span>
-    {recovery.online && recovery.status === 'failed' && <button type="button" onClick={recovery.retry}>Kiểm tra lại</button>}
-    {recovery.online && !recovery.pending && <button type="button" aria-label="Đóng thông báo đồng bộ" onClick={recovery.cancel}>×</button>}
-  </div>;
+  // Một khung giữ nguyên suốt các bước, chỉ đổi chữ: không nháy và trình đọc màn hình đọc đúng phần đổi.
+  return <Notice tone={tone} className="reply-recovery" onClose={online && !held && !recovery.pending ? cancel : undefined} closeLabel="Đóng thông báo đồng bộ"
+    actions={online && status === 'failed' && <button type="button" onClick={recovery.retry}>Kiểm tra lại</button>}>{text}</Notice>;
 }
 
 export function EditDraftNotice({ text, message, action, onDiscard }: {
   text: string; message: string; action?: { label: string; run: () => void; disabled?: boolean }; onDiscard: () => void;
 }) {
   const copy = useMessageCopy();
-  return <div className="reply-recovery rejected-edit">
+  return <div className="rejected-edit">
     <span role="status">{message}</span>
     {text && <textarea aria-label="Bản sửa chưa gửi" value={text} rows={2} readOnly />}
     <div className="rejected-edit-actions">

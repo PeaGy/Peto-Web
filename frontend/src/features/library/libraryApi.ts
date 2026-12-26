@@ -1,5 +1,6 @@
 import { listConversations, UnauthorizedError, type Conversation } from '../../shared/api/api';
 import type { DocumentStyle, DocumentSummary } from '../documents/documentApi';
+import { apiFetch } from '../../shared/api/request';
 
 /** Các trang của Thư viện, mỗi trang một đường dẫn (routes.ts). `archived` là thẻ Trò chuyện đang lọc cuộc đã lưu trữ. */
 export type LibraryTab = 'recent' | 'chats' | 'archived' | 'documents' | 'images';
@@ -18,7 +19,7 @@ export async function loadLibrary(tab: LibraryTab, query: string, offset: number
     return { more: page.has_more, items: page.conversations.map(chat => ({ kind: 'chat', id: chat.id, title: chat.title, at: chat.updated_at,
       place: '', conversation_id: chat.id, chat })) };
   }
-  const response = await fetch(`/api/library?tab=${tab}&offset=${offset}&limit=${limit}&q=${encodeURIComponent(query)}`, { signal });
+  const response = await apiFetch(`/api/library?tab=${tab}&offset=${offset}&limit=${limit}&q=${encodeURIComponent(query)}`, { signal });
   if (response.status === 401) throw new UnauthorizedError();
   if (!response.ok) throw new Error('Không tải được Thư viện');
   const page = await response.json() as { items: LibraryItem[]; has_more: boolean };

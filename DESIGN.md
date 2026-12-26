@@ -170,7 +170,7 @@ padding inside cards and dialogs is 16–24px.
 | --- | --- |
 | 6px | Inline code |
 | 7–8px | Small in-row buttons (copy, edit), action-menu items, Dropdown options, conversation rows |
-| 9–10px | Settings navigation items (9); icon buttons, inputs, secondary buttons, error notices, attachments in the composer (10) |
+| 9–10px | Settings navigation items (9); icon buttons, inputs, secondary buttons, attachments in the composer (10) |
 | 11px | Segmented control frame |
 | 12px | Sent images and file cards in messages, code blocks, tables, web source cards, Dropdown lists, **all action menus** |
 | 14px | User bubble |
@@ -471,9 +471,10 @@ below their label while switches stay on the right.
 
 ### Notices, errors, loading
 
-- **Error** `.error`: `--danger` border and text, `--panel` background, radius 10. Dismiss button `.dismiss-error`
-  36×36. Add `.chat-error-retry` when retrying is possible.
-- **Plain notice** `.notice`: `--muted` text, `--line` border.
+- **Notice above a composer** `Notice` (`shared/ui/Notice.tsx`): `--line` border, `--panel` background, radius 16, exactly as
+  wide as the composer, 8px above it. `--text` text at 14px; only the icon is coloured: `warning` (offline, near a limit),
+  `danger` (what you just did failed), `info` (Peto is handling it). One short sentence, at most one button plus close.
+- Say a problem once. Never show a raw browser or English error.
 - **Form errors**: 12–13px `--danger`, right under the field.
 - **Empty**: `.empty-hint`, 13px `--muted`.
 - **Loading a page of known shape** (Settings): draw every label, title and button at once and wrap only the missing data

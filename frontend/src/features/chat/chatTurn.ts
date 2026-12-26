@@ -2,9 +2,10 @@ import type { Dispatch, RefObject, SetStateAction } from 'react';
 import type { NavigateFunction } from 'react-router';
 import { chatRoute } from '../../app/routes';
 import {
-  UnauthorizedError, getMessages, sendMessage, stopChat,
+  UnauthorizedError, getChatTurnReceipt, getMessages, sendMessage, stopChat,
   type ChatAttachment, type ChatSelection, type Message, type OutgoingAttachment, type StopChatResult, type WebSearchMode,
 } from '../../shared/api/api';
+import { NetworkError } from '../../shared/api/request';
 import { fileToBase64, isImageFile } from './attachments';
 import type { EditDraft } from './chatDrafts';
 import { focusComposerIfOwned } from './ChatReplyStatus';
@@ -21,11 +22,15 @@ import { closeWork } from './WorkTimeline';
 export type ChatRevision = { target: Message; text: string; inlineEdit?: boolean };
 export type ActiveReply = { id: string | null; messages: Message[]; projectId: string | null;
   selection: ChatSelection; retry?: ChatRevision; error?: string };
-export type StopTicket = { requestId: string; dispatched: boolean; promise?: Promise<StopChatResult | null> };
+export type StopTicket = { requestId: string; dispatched: boolean; promise?: Promise<StopChatResult | null>;
+  /** Đã bấm Dừng, kể cả khi lệnh dừng không tới được máy chủ. */
+  wanted?: boolean;
+  /** Tin đang chờ có mạng: sự kiện mất mạng không cắt lượt nữa. */
+  held?: boolean };
 
 type Drafts = ReturnType<typeof useChatDrafts>;
 type SetState<T> = Dispatch<SetStateAction<T>>;
-export type ChatTurnContext = Pick<Drafts, 'draft' | 'draftFiles' | 'editDrafts' | 'snapshotDraft' | 'acceptDraft' | 'resolveEdit' | 'saveEdit'> & {
+export type ChatTurnContext = Pick<Drafts, 'draft' | 'draftFiles' | 'editDrafts' | 'snapshotDraft' | 'acceptDraft' | 'holdDraft' | 'releaseDraft' | 'resolveEdit' | 'saveEdit'> & {
   abortRef: RefObject<AbortController | null>;
   authVersion: RefObject<number>;
   composerBoxRef: RefObject<HTMLDivElement | null>;
@@ -65,6 +70,8 @@ export type ChatTurnContext = Pick<Drafts, 'draft' | 'draftFiles' | 'editDrafts'
   setDocumentRefresh: SetState<number>;
   setEditTarget: SetState<Message | null>;
   setError: SetState<string | null>;
+  /** Tin vừa gửi đang chờ có mạng (khung báo trên ô nhắn). */
+  setHeld: SetState<boolean>;
   setMessages: SetState<Message[]>;
   setNotice: SetState<string | null>;
   setRetryAvailable: SetState<boolean>;
@@ -75,18 +82,31 @@ export type ChatTurnContext = Pick<Drafts, 'draft' | 'draftFiles' | 'editDrafts'
   setStreaming: SetState<boolean>;
 };
 
+/** Mất mạng mà việc dò lại thấy có mạng ngay: chỉ thử lại chừng này lần, để không gửi mãi một tin không gửi nổi. */
+const QUICK_RETRIES = 3;
+const RECEIPT_POLL_MS = 1500;
+const isLost = (err: unknown) => err instanceof TypeError || (err instanceof DOMException && err.name === 'NetworkError');
+const pause = (ms: number, signal: AbortSignal) => new Promise<void>((resolve, reject) => {
+  if (signal.aborted) return reject(signal.reason);
+  const stop = () => { clearTimeout(timer); reject(signal.reason); };
+  const timer = setTimeout(() => { signal.removeEventListener('abort', stop); resolve(); }, ms);
+  signal.addEventListener('abort', stop, { once: true });
+});
+
 export async function sendChatTurn(ctx: ChatTurnContext, revision?: ChatRevision) {
   const { abortRef, acceptDraft, activeProjectId, authVersion, canResumeEdit, chatSelection, chosenModel,
     composerBoxRef, composerFrom, conversationId, conversationIdRef, draft, draftFiles, editDrafts, effectiveEffort,
-    emptyChat, handleUnauthorized, isSelectedReply, loadFailed, loadingConversation, messages, navigate, nearBottom,
-    readOnly, recovery, refreshConversations, replyRef, resolveEdit, retryRevision, saveEdit, setConversationId,
-    setDocumentRefresh, setEditTarget, setError, setMessages, setNotice, setRetryAvailable, setShowJump,
+    emptyChat, handleUnauthorized, holdDraft, isSelectedReply, loadFailed, loadingConversation, messages, navigate, nearBottom,
+    readOnly, recovery, refreshConversations, releaseDraft, replyRef, resolveEdit, retryRevision, saveEdit, setConversationId,
+    setDocumentRefresh, setEditTarget, setError, setHeld, setMessages, setNotice, setRetryAvailable, setShowJump,
     closeSources, setStopping, setStreaming, snapshotDraft, stopTicketRef, textareaRef, viewRef, webSearch } = ctx;
   // Nghiên cứu sâu chỉ cho câu hỏi mới: sửa lại tin cũ thì gửi như chat thường.
   const research = Boolean(ctx.research) && !revision;
   const text = revision ? revision.text.trim() : messageText(draft);
   const hasAttachments = revision ? Boolean(revision.target.attachments?.length) : draftFiles.length > 0;
-  if ((!text && !hasAttachments) || readOnly || abortRef.current || loadingConversation || loadFailed || !recovery.online || recovery.pending) return;
+  if ((!text && !hasAttachments) || readOnly || abortRef.current || loadingConversation || loadFailed || recovery.pending) return;
+  // Sửa tin cũ có đường đối chiếu riêng (useEditDraftCheck) nên không vào hàng chờ mạng.
+  if (revision?.inlineEdit && !recovery.online) return;
 
   const pending = revision ? [] : draftFiles;
   const sentDraft = revision ? null : snapshotDraft();
@@ -144,9 +164,10 @@ export async function sendChatTurn(ctx: ChatTurnContext, revision?: ChatRevision
   replyRef.current = reply;
   setMessages(reply.messages);
 
-  const controller = new AbortController();
+  // Mất mạng thì bộ hủy của lần gửi đó đã bị cắt, nên lần sau dùng bộ mới.
+  let controller = new AbortController();
   abortRef.current = controller;
-  const stopTicket = { requestId, dispatched: false } as NonNullable<typeof stopTicketRef.current>;
+  const stopTicket: StopTicket = { requestId, dispatched: false };
   stopTicketRef.current = stopTicket;
   let activeId = conversationId;
   let accepted = false;
@@ -199,6 +220,61 @@ export async function sendChatTurn(ctx: ChatTurnContext, revision?: ChatRevision
       step.kind === 'wait' ? { ...step, label: 'Đang chuẩn bị câu trả lời…' } : step) } } : last);
   };
 
+  const setWaitLabel = (label: string) => updateReply(last => last.work ? { ...last, work: { ...last.work, steps: last.work.steps.map(step =>
+    step.kind === 'wait' ? { ...step, label } : step) } } : last);
+
+  /** Mất mạng trước khi máy chủ xác nhận tin: giữ tin, đợi có mạng, rồi hỏi máy chủ lượt này tới chưa. Trả true khi cần
+   * gửi lại (cùng mã lượt, nên hai bản có tới cả hai thì máy chủ cũng chỉ nhận một). */
+  let dispatched = false;
+  let quick = 0;
+  const waitForNetwork = async (): Promise<boolean> => {
+    // Vừa bấm Dừng thì mất mạng: coi như đã dừng, đừng tự gửi lại.
+    if (stopTicket.promise) await stopTicket.promise;
+    if (stopTicket.wanted && !controller.signal.aborted) controller.abort();
+    stopTicket.dispatched = false;
+    if (controller.signal.aborted && !networkInterrupted(controller)) throw controller.signal.reason;
+    controller = new AbortController();
+    abortRef.current = controller;
+    stopTicket.held = true;
+    recovery.lost();
+    setHeld(true);
+    setWaitLabel('Đang chờ có mạng lại…');
+    if (sentDraft) holdDraft(sentDraft, draft);
+    try {
+      for (;;) {
+        const since = Date.now();
+        await recovery.whenOnline(controller.signal);
+        if (session !== authVersion.current) return false;
+        if (Date.now() - since < 2000) {
+          quick += 1;
+          if (quick > QUICK_RETRIES) throw new Error('Chưa gửi được tin. Bạn thử lại nhé.');
+          await pause(quick * 1000, controller.signal);
+        } else quick = 0;
+        if (!dispatched) return true;
+        let receipt;
+        try {
+          receipt = await getChatTurnReceipt(requestId, controller.signal);
+        } catch (err) {
+          if (!isLost(err) || controller.signal.aborted) throw err;
+          recovery.lost();
+          continue;
+        }
+        if (receipt.state === 'missing') return true;
+        if (receipt.state === 'saved') {
+          const asked = reply.messages.at(-2);
+          acceptMessage(receipt.conversation_id, effectiveEffort, { ...asked, id: receipt.message_id, role: 'user', content: receipt.content });
+          // Tin đã tới từ lần trước: phần còn lại là đọc câu trả lời, như khi luồng bị ngắt giữa chừng.
+          throw new NetworkError();
+        }
+        if (receipt.state !== 'pending') throw new Error('Chưa gửi được tin. Bạn thử lại nhé.');
+        await pause(RECEIPT_POLL_MS, controller.signal);
+      }
+    } finally {
+      stopTicket.held = false;
+      if (session === authVersion.current) setHeld(false);
+    }
+  };
+
   try {
     const attachments: OutgoingAttachment[] = await Promise.all(
       pending.map(async (item) => ({
@@ -209,11 +285,14 @@ export async function sendChatTurn(ctx: ChatTurnContext, revision?: ChatRevision
     );
 
     await chatSelection.waitForSave(conversationId);
-    if (session !== authVersion.current || controller.signal.aborted) return;
-    stopTicket.dispatched = true;
+    if (session !== authVersion.current || (controller.signal.aborted && !networkInterrupted(controller))) return;
     // Nhãn Nghiên cứu sâu chỉ dùng cho một tin, như ChatGPT.
     if (research) ctx.clearResearch?.();
-    await sendMessage(
+    const canHold = !revision?.inlineEdit;
+    let again = false;
+    /** Máy chủ báo lượt này đã được nhận: bản gửi trước tới trễ hơn lần hỏi, hỏi lại thay vì báo lỗi. */
+    let received = false;
+    const deliver = () => sendMessage(
       {
         requestId: stopTicket.requestId,
         message: text,
@@ -232,10 +311,7 @@ export async function sendChatTurn(ctx: ChatTurnContext, revision?: ChatRevision
         // Máy chủ đang đủ lượt chạy: dòng chờ nói rõ đang xếp hàng thay vì "chờ máy chủ" chung chung (2/12/2026).
         onQueue: (position) => {
           if (accepted || controller.signal.aborted) return;
-          const label = position === 1 ? 'Peto đang bận, sắp tới lượt bạn…'
-            : `Peto đang bận, bạn đứng thứ ${position}…`;
-          updateReply(last => last.work ? { ...last, work: { ...last.work, steps: last.work.steps.map(step =>
-            step.kind === 'wait' ? { ...step, label } : step) } } : last);
+          setWaitLabel(position === 1 ? 'Peto đang bận, sắp tới lượt bạn…' : `Peto đang bận, bạn đứng thứ ${position}…`);
         },
         onStopped: () => { serverStopped = true; },
         onDelta: (chunk) => updateReply(last => ({ ...last, content: last.content + chunk })),
@@ -270,6 +346,10 @@ export async function sendChatTurn(ctx: ChatTurnContext, revision?: ChatRevision
         },
         onError: (message, status) => {
           if (session !== authVersion.current) return;
+          if (!accepted && again && status === 409) {
+            received = true;
+            return;
+          }
           if (!accepted && status === 404 && pendingEdit) {
             resolveEdit(pendingEdit, { ...pendingEdit, requestId: previousEdit?.requestId, conflict: true });
             return;
@@ -286,13 +366,30 @@ export async function sendChatTurn(ctx: ChatTurnContext, revision?: ChatRevision
       },
       controller.signal,
     );
+    for (;;) {
+      if (canHold && !recovery.isOnline()) {
+        if (!await waitForNetwork()) return;
+        setWaitLabel('Đang gửi và chờ máy chủ…');
+      }
+      stopTicket.dispatched = true;
+      dispatched = true;
+      received = false;
+      try {
+        await deliver();
+        if (!received) break;
+      } catch (err) {
+        if (!canHold || accepted || !(isLost(err) || networkInterrupted(controller))) throw err;
+      }
+      again = true;
+      if (!await waitForNetwork()) return;
+      setWaitLabel('Đang gửi và chờ máy chủ…');
+    }
   } catch (err) {
     if (err instanceof UnauthorizedError) {
       handleUnauthorized();
     } else if (!controller.signal.aborted) {
       interrupted = true;
-      const message = err instanceof Error ? err.message : "Mất kết nối tới máy chủ";
-      reply.error = accepted ? message : `${message} Bản nháp được giữ lại; kiểm tra lịch sử trước khi gửi lại nếu kết nối bị ngắt.`;
+      reply.error = err instanceof Error ? err.message : 'Chưa gửi được tin. Bạn thử lại nhé.';
       if (session === authVersion.current && isSelectedReply(reply)) {
         setError(reply.error);
         setRetryAvailable(accepted || !pendingEdit);
@@ -307,6 +404,12 @@ export async function sendChatTurn(ctx: ChatTurnContext, revision?: ChatRevision
     if (session === authVersion.current) {
       if (!accepted && pendingEdit && !previousEdit?.requestId && (!stopTicket.dispatched || serverStopped || stopResult?.stopped)) {
         resolveEdit(pendingEdit, { messageId: pendingEdit.messageId, text: pendingEdit.text });
+      }
+      if (!accepted && sentDraft) releaseDraft(sentDraft);
+      if (stoppedByUser && !accepted && dispatched && !serverStopped && !stopResult) {
+        // Dừng lúc chờ mạng, mà lần gửi trước có thể đã tới máy chủ: có mạng thì báo dừng, để Peto khỏi trả lời.
+        ctx.ownRequests.current.delete(requestId);
+        void recovery.whenOnline(new AbortController().signal).then(() => stopChat(requestId)).catch(() => {});
       }
       if (stoppedByUser && isSelectedReply(reply)) {
         reply.error = undefined;
@@ -329,7 +432,7 @@ export async function sendChatTurn(ctx: ChatTurnContext, revision?: ChatRevision
         });
       }
       // Dừng sau khi máy chủ đã nhận tin thì bong bóng tự ghi "Đã dừng"; chỉ lượt chưa kịp gửi mới cần dòng báo.
-      if (stoppedByUser && !accepted && isSelectedReply(reply)) setNotice("Đã dừng gửi. Bản nháp vẫn được giữ lại.");
+      if (stoppedByUser && !accepted && isSelectedReply(reply)) setNotice("Đã dừng gửi. Tin vẫn còn trong ô nhắn.");
       if (activeId || !accepted) void refreshConversations();
       if (accepted && activeId && (revision || (completed && !reply.messages.at(-1)?.id))) {
         // Fetch stable IDs for edit/regenerate; preserve the local progress log.
@@ -370,11 +473,13 @@ export function stopChatTurn(ctx: Pick<ChatTurnContext, 'stopTicketRef' | 'abort
   const controller = abortRef.current;
   if (!controller || ticket?.promise) return;
   setStopping(true);
+  if (ticket) ticket.wanted = true;
   if (!ticket?.dispatched) { controller.abort(); return; }
   const session = authVersion.current;
   ticket.promise = stopChat(ticket.requestId).then(result => {
     if (result.stopped) controller.abort();
     else if (session === authVersion.current) setStopping(false);
+    if (!result.stopped) ticket.wanted = false;
     return result;
   }).catch(() => {
     ticket.promise = undefined;

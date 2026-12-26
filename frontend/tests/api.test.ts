@@ -188,7 +188,7 @@ it('bỏ qua nhịp ": ping" máy chủ gửi để giữ kết nối khi Peto l
 it('reports a truncated stream instead of treating it as complete', async () => {
   vi.stubGlobal('fetch', vi.fn(async () => new Response(event({type:'delta',text:'Nửa câu'}))));
   const onDone = vi.fn();
-  await expect(sendMessage({message:'hi',conversationId:null,effort:'auto'}, {onDone})).rejects.toThrow('Kết nối bị ngắt');
+  await expect(sendMessage({message:'hi',conversationId:null,effort:'auto'}, {onDone})).rejects.toThrow('Mất kết nối');
   expect(onDone).not.toHaveBeenCalled();
 });
 

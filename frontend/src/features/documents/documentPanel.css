@@ -71,14 +71,6 @@
     max-height: 45dvh;
   }
   .chat-dock .attach-rail { flex-shrink: 0; }
-  .chat-dock > .error {
-    pointer-events: auto;
-    background: var(--panel);
-    margin: 6px 12px;
-    max-height: 18dvh;
-    overflow-y: auto;
-    flex-shrink: 0;
-  }
   .chat-dock .composer-note { background: var(--bg); border-radius: 8px; padding: 4px 8px; }
   .chat > .jump-latest {
     position: absolute;
@@ -97,11 +89,6 @@
     padding-inline: max(20px, calc((100% - 900px) / 2));
   }
   .chat-dock > .composer-wrap { padding: 12px 20px 20px; }
-  .chat-dock > .error {
-    width: min(900px, calc(100% - 40px));
-    align-self: center;
-    margin: 6px 20px;
-  }
 
   /* Keep the greeting and composer together before the first message. */
   .chat.empty-state > .messages {

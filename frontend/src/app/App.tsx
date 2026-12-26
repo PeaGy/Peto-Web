@@ -23,6 +23,7 @@ import ProjectChatHeader from '../features/projects/ProjectChatHeader';
 import { ConversationTitleButton, ShareButton } from './ChatHeaderActions';
 import ComposerProjectPicker from '../features/projects/ComposerProjectPicker';
 import { ChatMessage } from '../features/chat/ChatMessage';
+import { Notice } from '../shared/ui/Notice';
 import { disconnectStream, useReplyRecovery } from '../features/chat/useReplyRecovery';
 import { ReplyRecoveryNotice } from '../features/chat/ReplyRecoveryNotice';
 import { Greeting } from '../features/chat/Greeting';
@@ -200,7 +201,7 @@ function AppContent() {
   const rootContext = newChatContext(location.state, auth?.user?.id ?? '');
   const draftConversationId = view === 'chat' ? routedConversationId : conversationId;
   const { draft, setDraft, draftFiles, setDraftFiles, draftQuote, setDraftQuote, editDrafts, saveEdit, resolveEdit,
-    snapshotDraft, acceptDraft, clearDrafts,
+    snapshotDraft, acceptDraft, holdDraft, releaseDraft, clearDrafts,
     removeConversationDraft, removeProjectDraft } = useChatDrafts(auth?.authenticated && auth.user ? {
       ownerId: auth.user.id, conversationId: draftConversationId,
       projectId: view === 'chat' && !routedConversationId ? rootContext.projectId : activeProjectId,
@@ -208,6 +209,7 @@ function AppContent() {
   const latestEdit = editDrafts.at(-1);
   const [showJump, setShowJump] = useState(false);
   const [stopping, setStopping] = useState(false);
+  const [held, setHeld] = useState(false);
   const [theme, setTheme] = useState<ThemeChoice>(readStoredTheme);
   const [motion, setMotion] = useState<MotionChoice>(readMotionChoice);
   const { characterMotion, changeCharacterMotion, characters, characterIds, sceneRequest, playerRequest, setPlayerRequest,
@@ -457,7 +459,7 @@ function AppContent() {
     scope: auth?.authenticated ? auth.user?.id ?? 'authenticated' : null,
     conversationId, enabled: Boolean(auth?.authenticated) && view === 'chat',
     busy: streaming || loadingConversation,
-    onDisconnect: () => disconnectStream(abortRef.current),
+    onDisconnect: () => { if (!stopTicketRef.current?.held) disconnectStream(abortRef.current); },
     onUnauthorized: handleUnauthorized,
     onRecovered: (stored, complete) => {
       setMessages(stored);
@@ -466,6 +468,15 @@ function AppContent() {
       void refreshConversations();
     },
   });
+
+  // Mở hội thoại hỏng lúc mất mạng: có mạng lại thì tự mở lại, khỏi phải bấm.
+  const wasOnline = useRef(recovery.online);
+  useEffect(() => {
+    const back = recovery.online && !wasOnline.current;
+    wasOnline.current = recovery.online;
+    if (back && loadFailed && conversationIdRef.current) void loadConversation(conversationIdRef.current);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- chỉ chạy lúc mạng đổi
+  }, [recovery.online]);
 
   const { editCheck, canResumeEdit, checkAgain } = useEditDraftCheck({ latestEdit, routedConversationId, conversationId, view, auth,
     recovery, streaming, loadingConversation, editTarget, resolveEdit, navigate, refreshConversations, handleUnauthorized, authVersion,
@@ -924,7 +935,8 @@ function AppContent() {
       }
       if (err instanceof UnauthorizedError) return handleUnauthorized();
       setLoadFailed(true);
-      setError(err instanceof Error ? err.message : "Không mở được hội thoại");
+      // Câu của máy chủ (cuộc đã xóa chẳng hạn) thì giữ; mất mạng thì hiện câu chung ở giữa trang.
+      setError(err instanceof Error && !(err instanceof TypeError) ? err.message : null);
     } finally {
       if (version === loadVersion.current) {
         setLoadingConversation(false);
@@ -1012,9 +1024,9 @@ function AppContent() {
   const turn: ChatTurnContext = {
     abortRef, acceptDraft, activeProjectId, authVersion, canResumeEdit, chatSelection, chosenModel,
     composerBoxRef, composerFrom, conversationId, conversationIdRef, draft, draftFiles, editDrafts, effectiveEffort,
-    emptyChat, handleUnauthorized, isSelectedReply, loadFailed, loadingConversation, messages, navigate, nearBottom,
-    readOnly, recovery, refreshConversations, replyRef, resolveEdit, retryRevision, saveEdit, setConversationId,
-    setDocumentRefresh, setEditTarget, setError, setMessages, setNotice, setRetryAvailable, setShowJump,
+    emptyChat, handleUnauthorized, holdDraft, isSelectedReply, loadFailed, loadingConversation, messages, navigate, nearBottom,
+    readOnly, recovery, refreshConversations, releaseDraft, replyRef, resolveEdit, retryRevision, saveEdit, setConversationId,
+    setDocumentRefresh, setEditTarget, setError, setHeld, setMessages, setNotice, setRetryAvailable, setShowJump,
     closeSources, setStopping, setStreaming, snapshotDraft, stopTicketRef, textareaRef, viewRef, webSearch, ownRequests,
     liveResync: live.resync, research: research && chosenModel === 'peto', clearResearch: () => setResearch(false),
     onPageSuggestion: setSuggestedPage,
@@ -1124,7 +1136,7 @@ function AppContent() {
     }
     return controls;
   }
-  const canSend = (draft.trim().length > 0 || draftFiles.length > 0) && !streaming && !remoteReply && !loadingConversation && !loadFailed && recovery.online && !recovery.pending && !usageBlocked;
+  const canSend = (draft.trim().length > 0 || draftFiles.length > 0) && !streaming && !remoteReply && !loadingConversation && !loadFailed && !recovery.pending && !usageBlocked;
 
   // Chừa đủ chỗ cho menu rộng 196px và cao tối đa ~250px (mục 44px trên màn cảm ứng), cách mép 8px.
   function menuPosition(rect:DOMRect) {return {left:Math.max(8,Math.min(rect.left,window.innerWidth-204)),top:Math.max(8,Math.min(rect.bottom+6,window.innerHeight-262))};}
@@ -1271,8 +1283,8 @@ function AppContent() {
         onKeyDown={event => { if (/^(Arrow|Page|Home|End| )/.test(event.key)) userScrolled.current = true; }}>
           {loadingConversation && <div className="loading-chat"><LoadingIndicator label="Đang mở hội thoại" /></div>}
           {loadFailed && <div className="loading-chat" role="alert">
-            <p>Chưa tải được nội dung hội thoại.</p>
-            <button className="load-more" onClick={() => conversationId && void openConversation(conversationId)}>Thử mở lại</button>
+            <p>{error ?? 'Chưa mở được cuộc trò chuyện này.'}</p>
+            <button className="load-more" onClick={() => conversationId && void openConversation(conversationId)}>Thử lại</button>
           </div>}
           {emptyChat && (
             <div className="welcome">
@@ -1318,24 +1330,16 @@ function AppContent() {
         }} />
 
         <div className="chat-dock" ref={chatDockRef}>
-        <ReplyRecoveryNotice recovery={recovery} />
+        <ReplyRecoveryNotice recovery={recovery} held={held && Boolean(replyRef.current && isSelectedReply(replyRef.current))} />
         {latestEdit && draftConversationId && !streaming && editTarget?.id !== latestEdit.messageId
           && editDraftNotice(latestEdit, draftConversationId, noticeContext)}
-        {error && error !== usageBlocked && !recovery.pending && recovery.status !== 'failed' && (
-          <div className="error chat-error" role="alert">
-            <span className="chat-error-message">{error}</span>
-            {retryAvailable && <button type="button" className="chat-error-retry" disabled={streaming || loadingConversation} onClick={() => void submit(retryRevision.current)}>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M6.1 7a7 7 0 0 1 11.7-1.1L20 9M4 15l2.2 3.1A7 7 0 0 0 17.9 17"/></svg>
-              Thử lại
-            </button>}
-            <button type="button" className="dismiss-error" aria-label="Đóng thông báo" onClick={() => { setError(null); setRetryAvailable(false); }}>×</button>
-          </div>
+        {error && !loadFailed && error !== usageBlocked && !recovery.pending && recovery.status !== 'failed' && (
+          <Notice tone="danger" className="chat-error" onClose={() => { setError(null); setRetryAvailable(false); }}
+            actions={retryAvailable && <button type="button" className="chat-error-retry" disabled={streaming || loadingConversation}
+              onClick={() => void submit(retryRevision.current)}>Thử lại</button>}>{error}</Notice>
         )}
 
-        {notice && <div className="error notice" role="status">
-          {notice}
-          <button type="button" className="dismiss-error" aria-label="Đóng thông báo trạng thái" onClick={() => setNotice(null)}>×</button>
-        </div>}
+        {notice && <Notice tone="info" onClose={() => setNotice(null)} closeLabel="Đóng thông báo trạng thái">{notice}</Notice>}
 
         {auth?.authenticated && view === 'chat' && !archived && !legacyRoleplay && (
           <UsageNotice refreshKey={`${streaming}:${error ?? ''}`} onOpenUsage={() => openFromAccountMenu('muc-dung', false)}
