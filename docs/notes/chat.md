@@ -312,15 +312,21 @@ only attachments is passed as "[Only attachments, no text: image.png]", so the t
 The mock provider recognises the request by `titles.TITLE_MARKER`; provider spies in tests
 must filter it out or they capture the title call instead of the chat call.
 
-`effort` is `auto` by default and resolved by `ai/routing.choose_effort`. Since G2.2 (2026-11-18) markers match
-whole words on lowercased, unaccented text ("thanh toán" is not math, "rapid" does not contain "api"; bare "toán" is
-no longer a marker, only "bài toán", "giải toán", "toán học"…). Order: a short greeting or thanks with no files is
-always `low`; multi-step reasoning markers give `high`; math (including expressions and trig, checked on the accented
-text so "và/hoặc" is not a division) or technical markers give `medium`; writing, comparing or reviewing markers
+`effort` is `auto` by default and resolved by `ai/routing.choose_effort` . Since G2.2 (2026-11-18) markers match
+whole words ("thanh toán" is not math, "rapid" does not contain "api"; bare "toán" is
+no longer a marker, only "bài toán", "giải toán", "toán học"…). Since 2026-12-26 a phrase must match with its exact
+accents or be typed with none at all: folding everything first turned "chúng mình đi ăn gì" into "chứng minh" (`high`)
+and "danh giá" into "đánh giá". Order: a short greeting or thanks with no files is
+always `low`; multi-step reasoning markers and proofs give `high`; math or technical markers give `medium`; writing, comparing or reviewing markers
 ("bài luận", "phân tích", "so sánh", "ưu nhược", "đánh giá", "review", "essay", "compare"…) or a length of
 500+ words ("1500 chữ") give `medium`; in the Chat tab only, any attached or selected project file, document mode,
 a message of 600+ characters or a code block (fence or indented line) give `medium`; otherwise `low`. Companion
 passes no files or document flag. Tests: `tests/test_effort_routing.py` (the audit's #8 table, greetings, signals).
+- **Proofs**: "chứng minh" except identity papers (chứng minh thư, chứng minh nhân dân, giấy/số chứng minh). Unaccented
+  "chung minh" is usually "chúng mình", so it needs a clear follower ("rang", "dinh ly", "bat dang thuc"…).
+- **Trig** needs an angle or variable (sin x, tan 45, cos(2x), sinx) or "hàm sin"; "tan làm" and "đi cos" are not math.
+- **Expressions**: links are removed first; both sides of `+ * ^` must be a number, a one-letter variable or f(x). A lone "/"
+  is a date, 24/7 or km/h unless a calculation is asked for ("tính 3/4", "3/4 bằng mấy").
 
 **Time limits stop a stuck turn, not a busy one** (2026-10-05). Before, `RESPONSE_TIMEOUTS` (180/300/480 s by effort)
 capped the whole turn, and an Excel edit was cut at 5 minutes while Peto was still working.
