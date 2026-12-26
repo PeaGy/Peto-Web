@@ -135,6 +135,10 @@ def _attached(question):
     ('viết skill cho Agent thế nào', 'mcp'),
     ('phím tắt peto-moi', 'lenh-agent'),
     ('Peto sửa nhầm tệp thì lùi tệp thế nào', 'quyen'),
+    # Câu hỏi người mới mà trước 26/12/2026 không bài nào trả lời (Yui đọc thử).
+    ('Peto có miễn phí không', 'tai-khoan'),
+    ('gửi được bao nhiêu tệp một lần', 'gui-tep'),
+    ('dùng thử Peto trên điện thoại được không', 'bat-dau'),
 ])
 def test_context_finds_the_article_by_title_or_keyword(question, slug):
     assert _attached(question)[0] == slug
@@ -182,6 +186,8 @@ def test_context_finds_the_article_by_title_or_keyword(question, slug):
     'GitHub Actions báo lỗi khi deploy',
     'Đề tài này cần nghiên cứu sâu hơn phần nào',
     'Vẽ sơ đồ use case cho quán cà phê',
+    'website miễn phí để học toán',
+    'giảm dung lượng file PDF',
 ])
 def test_context_ignores_everyday_questions(question):
     assert _attached(question) == []

@@ -43,6 +43,9 @@ Chat and Companion turn (not the Agent CLI).
 - **Writing style** (2026-12-26, agreed with the owner after a rewrite sample). Short sentences, numbered steps for actions,
   bold only for buttons and labels, arrows for paths ("Cài đặt → Trí nhớ"), no slogans, semicolons or mid-sentence
   parentheses. `bat-dau`, `tai-khoan`, `lam-slide`, `lam-bang-tinh`, `tao-anh`, `du-an` and `khac-phuc` were rewritten that way.
+  Icon-only buttons are described by shape and place ("nút mũi tên ở góc phải ô nhắn"), never by their hidden label, and any
+  article that sends people to the sidebar says how to open it on a phone. Yui read all 26 guides as a newcomer on
+  2026-12-26 (29 points); each was checked against the code or the live site before editing.
   The legal pages keep their own tone: change them only for facts, when a feature stores or sends data in a new way.
 
 - **Agent CLI group** (2026-12-24, `peto` 1.0). Six written articles describe the Rust `peto`: `cai-agent`, `dung-peto`,

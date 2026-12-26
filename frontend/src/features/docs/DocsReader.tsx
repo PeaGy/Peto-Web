@@ -83,7 +83,7 @@ function Article({ page, previous, next }: { page: Page; previous?: Page; next?:
     <div className="docs-help">
       <Icon name="help" size={18} />
       <p>Vẫn vướng ở một bước? Gửi ảnh chụp lỗi lên <a href={DISCORD} target="_blank" rel="noreferrer">Discord</a>
-        {page.group === 'Agent CLI' ? ', kèm phiên bản (`peto --version`).' : '.'}</p>
+        {page.group === 'Agent CLI' ? <>, kèm kết quả của lệnh <code>peto --version</code>.</> : '.'}</p>
     </div>
     <nav className="docs-pager" aria-label="Bài trước và bài tiếp theo">
       {previous ? <a href={pageHref(previous)} className="docs-pager-previous"><small>← Bài trước</small><span>{previous.title}</span></a> : <span />}
