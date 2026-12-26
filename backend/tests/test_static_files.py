@@ -104,8 +104,8 @@ async def test_docs_pages_carry_their_text_for_readers_without_javascript(site_c
     snapshot = reader_text(page)
     # Trình duyệt ẩn chữ này bằng CSS khi #root có nội dung, như màn khởi động.
     assert '#root:not(:empty)~#page-text{display:none}' in page and page.index('id="root"') < page.index('id="page-text"')
-    assert f'<h1>{article["title"]}</h1>' in snapshot and '<h2>Chọn cách bạn muốn bắt đầu</h2>' in snapshot
-    assert '<strong>Trò chuyện</strong>' in snapshot and '<a href="/docs/khac-phuc/">' in snapshot
+    assert f'<h1>{article["title"]}</h1>' in snapshot and '<h2>Gửi tin đầu tiên</h2>' in snapshot
+    assert '<strong>Trò chuyện:</strong>' in snapshot and '<a href="/docs/khac-phuc/">' in snapshot
     assert '<link rel="alternate" type="text/markdown" href="/api/docs/bat-dau.md" />' in page
     home = (await site_client.get('/docs/')).text
     assert home.count('<a href="/docs/') == len(docs_api.pages()) and 'text/markdown' not in home

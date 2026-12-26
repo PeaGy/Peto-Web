@@ -40,6 +40,11 @@ Chat and Companion turn (not the Agent CLI).
   - Titles attach articles too, so everyday requests must not equal a title: "Sơ đồ trong trò chuyện", not "Vẽ sơ đồ".
   - `docs_api.search` puts an article whose title equals the query first ("giọng nói" also matches `nhap-giong-noi`).
 
+- **Writing style** (2026-12-26, agreed with the owner after a rewrite sample). Short sentences, numbered steps for actions,
+  bold only for buttons and labels, arrows for paths ("Cài đặt → Trí nhớ"), no slogans, semicolons or mid-sentence
+  parentheses. `bat-dau`, `tai-khoan`, `lam-slide`, `lam-bang-tinh`, `tao-anh`, `du-an` and `khac-phuc` were rewritten that way.
+  The legal pages keep their own tone: change them only for facts, when a feature stores or sends data in a new way.
+
 - **Agent CLI group** (2026-12-24, `peto` 1.0). Six written articles describe the Rust `peto`: `cai-agent`, `dung-peto`,
   `lenh-agent`, `quyen`, `mcp` (MCP, skills, own keys) and `peto-cu` (the old Python CLI). The pages once generated from the
   Python CLI's `command_catalog.json`, the `trial` flag and the "CLI x.y.z" badge are gone. Addresses that moved
