@@ -30,8 +30,9 @@ Chat and Companion turn (not the Agent CLI).
   `/companion/`, and `khoa-rieng` (own API keys, Ollama) was added. AIRI's docs were used for facts and structure only:
   that repository has no licence file, so no text or images were copied. Character card keywords moved from `companion` to
   `nhan-vat`. The AIRI Companion's own turns go through `/api/companion/v1`, which attaches no docs, so these articles
-  reach users through the site and Chat. Labels were read from AIRI's public code and `companion.md`, not from the live
-  fork: compare them there before trusting them (see `unverified.md`).
+  reach users through the site and Chat. Labels, menus and the provider lists were compared with the
+  live fork on 2026-12-26 (build `db8296a8`, desktop and phone width). The Settings page says "Module", the card editor
+  "Mô-đun". Speaking, hearing and own keys were not run (see `unverified.md`).
 
 - **Agent CLI group** (2026-12-24, `peto` 1.0). Six written articles describe the Rust `peto`: `cai-agent`, `dung-peto`,
   `lenh-agent`, `quyen`, `mcp` (MCP, skills, own keys) and `peto-cu` (the old Python CLI). The pages once generated from the
