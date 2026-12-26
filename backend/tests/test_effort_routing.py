@@ -2,6 +2,8 @@
 
 Bảng ví dụ lấy từ mục 3 #8 của bản audit 10/11/2026: trước đây khớp chuỗi con nên câu cần nghĩ bị xếp thấp, câu thường
 bị xếp vừa."""
+import time
+
 import pytest
 
 from ai.routing import choose_effort, looks_like_math
@@ -35,6 +37,44 @@ def test_effort_follows_whole_words(text, expected):
 
 
 @pytest.mark.parametrize('text', [
+    # Bỏ dấu rồi mới so thì "chúng mình" thành "chứng minh" và câu tán gẫu bị nghĩ ở mức cao (phiên bot báo, 26/12/2026).
+    'chúng mình đi ăn gì đây', 'tối nay chúng mình xem phim gì', 'Chúng mình chia tay rồi', 'chung minh di an gi day',
+    # Giấy tờ, không phải bài chứng minh.
+    'mình mất chứng minh thư rồi', 'làm lại chứng minh nhân dân ở đâu', 'số chứng minh của mình là gì',
+    # Các từ khóa khác cùng lỗi: đánh giá, đại số, bài toán.
+    'gia đình danh giá', 'áo này dài so với mình', 'bài toàn lỗi chính tả',
+    # "tan", "cos" là chữ thường khi không có góc hay biến.
+    'mấy giờ tan làm vậy', 'tan học về muộn', 'tan 5h chiều', 'đi cos ở fes', 'đi cos 2 ngày ở fes',
+    # Ngày tháng, tên riêng, link.
+    'hẹn ngày 25/12 nhé', 'mai tính sau, hẹn 25/12 nha', 'quán mở 24/7 không', 'nghe AC/DC chưa', 'chạy 60km/h',
+    'truyện 18+ hay', 'nhóm 4+ người', 'cơm + trà bao nhiêu tiền', 'vui quá =))', 'yêu c =))',
+    'xem https://youtube.com/watch?v=abc nè', 'xem youtu.be/abc?t=1 nè',
+])
+def test_everyday_words_are_not_math(text):
+    assert not looks_like_math(text)
+    assert choose_effort(text) == 'low'
+
+
+@pytest.mark.parametrize('text', [
+    'chứng minh định lý Pytago', 'Chứng minh rằng n chia hết cho 3', 'chứng mình rằng a + b lớn hơn 0',
+    'chung minh rang tong hai so le la so chan', 'chung minh dinh ly pytago', 'chung minh bat dang thuc nay',
+])
+def test_proofs_get_high_effort(text):
+    assert looks_like_math(text)
+    assert choose_effort(text) == 'high'
+
+
+@pytest.mark.parametrize('text', [
+    'giải phương trình x + 1 = 2', 'sin x = 1/2', 'tan 45 bằng mấy', 'cos(2x) là gì', 'cos²x tính sao', 'sinx cosx',
+    'sin 30 độ', 'đồ thị hàm cos', 'tính 3/4', '3/4 bằng bao nhiêu', '3x+2=5', 'E=mc^2', 'f(x) = 2x', '(a+b)^2', '5*6',
+    'x² + 1', 'a ≥ b',
+])
+def test_formulas_without_keywords_are_still_math(text):
+    assert looks_like_math(text)
+    assert choose_effort(text) == 'medium'
+
+
+@pytest.mark.parametrize('text', [
     'chào', 'chào cậu', 'Chào bạn!', 'xin chào Peto', 'hello', 'hi', 'hey peto', 'cảm ơn nha', 'cám ơn bạn', 'oke',
     'thanks!', 'chúc ngủ ngon',
 ])
@@ -51,6 +91,13 @@ def test_signals_that_do_not_depend_on_keywords():
     assert choose_effort('đọc thử đoạn này ' * 50) == 'medium'                  # tin dài
     assert choose_effort('sao chạy không được\n```\nprint(1)\n```') == 'medium'  # khối code
     assert choose_effort('đoạn này sai ở đâu:\n    x = foo()') == 'medium'      # code thụt lề
+
+
+@pytest.mark.parametrize('piece', ['a.b-', 'a.', 'tính ', 'chứng minh ', '1 ', '1+', 'x(', 'cos ', 'cos 2', 'www.', '(', 'a/'])
+def test_very_long_messages_are_read_quickly(piece):
+    started = time.perf_counter()
+    choose_effort(piece * (60_000 // len(piece)))
+    assert time.perf_counter() - started < 2
 
 
 def test_vietnamese_slash_is_not_a_division():
