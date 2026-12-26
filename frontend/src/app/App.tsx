@@ -1097,7 +1097,7 @@ function AppContent() {
 
   submitRevisionRef.current = submit;
   function replyControls(message: Message) {
-    const family = validReplyVariants(message.reply_variants, conversationId, message.id);
+    const family = validReplyVariants(message.role === 'user' ? message.question_variants : message.reply_variants, conversationId, message.id);
     if (!family) return undefined;
     let controls = variantControls.current.get(family);
     if (!controls) {

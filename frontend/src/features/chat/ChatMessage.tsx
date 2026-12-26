@@ -18,7 +18,7 @@ import './researchCard.css';
 import type { Message, WebSource } from '../../shared/api/api';
 import CodeBlock from './CodeBlock';
 import MarkdownTable from './MarkdownTable';
-import ResponseActions, { type ResponseVariants } from './ResponseActions';
+import ResponseActions, { VersionArrows, type ResponseVariants } from './ResponseActions';
 import { CheckIcon, CopyIcon } from './messageUtilityIcons';
 import { useMessageCopy } from './useMessageCopy';
 import { mergeDisplaySources } from './sourceActivity';
@@ -184,6 +184,7 @@ export const ChatMessage = memo(function ChatMessage({ message, live, writing, o
               {!writing && !editor && message.role === 'user' && <span className="user-message-actions">
                 {message.id && <button type="button" aria-label="Sửa tin nhắn" data-tip disabled={actionsDisabled} data-revise={message.id}><EditIcon /></button>}
                 {message.content.trim() && <UserMessageCopy text={message.content} />}
+                {variants && <VersionArrows variants={variants} busy={actionsDisabled} group="Phiên bản tin nhắn" previous="Bản trước của tin nhắn" next="Bản sau của tin nhắn" />}
               </span>}
             </article>);
 });

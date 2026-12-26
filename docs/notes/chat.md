@@ -523,6 +523,15 @@ summary ticker, and a phase bar sized by time spent.
     2026-11-22: one row is one chat, so deleting it removes the older replies too). Companion conversations have no
     group and are unaffected. Model and effort stay per version. Tests: `tests/test_branch_sidebar.py`,
     `frontend/tests/conversationVersions.test.ts`.
+  - **‹ › under an edited question** (since 2026-12-26, like ChatGPT and Claude). An edit forks the chat too, but its answers
+    belong to a different question, so they never joined the answer arrows; with one sidebar row per group the old version
+    was stored but unreachable. `chat_lineage._question_versions` now puts `question_variants` on user messages.
+    - Versions of one question share `messages.created_at` inside a `branch_group`: `fork` copies it even to the edited
+      question, and `retry_in_place` keeps it when a stopped question is replaced. **Do not give an edited question a new
+      time.** No new column was needed, and edits made before this date get their arrows too.
+    - Same `origin_id` = same version living in several chats (retries, later edits); the arrow opens the chat being
+      viewed, else the most recently used one. At most 20 versions; same owner, project and archive rules as answers.
+    - The arrows (`VersionArrows`, shared with answers) stay visible without hovering, unlike Sửa and Sao chép.
   - **‹ › swaps the answer in place** (since 2026-11-22, like ChatGPT and Claude). The arrows used to navigate to the
     other version's route, which blanked the chat, showed "Đang mở hội thoại", reloaded every message and scrolled to
     the answer. Now `openReplyVariant` records the answer's offset from the top of `.messages` (`variantSwap`),
