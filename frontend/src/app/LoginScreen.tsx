@@ -11,6 +11,8 @@ import { PlaneArt } from './LoginArt';
 type LoginScreenProps = {
   auth: AuthState;
   authError: string | null;
+  /** Đang đăng nhập cho Peto Agent (liên kết ?agent_code=): tiêu đề nói rõ để không tưởng mở nhầm trang. */
+  forAgent?: boolean;
   /** Bấm một lối OAuth: nhớ bookmark chat trước khi trang chuyển đi. */
   onSignIn?: () => void;
   /** Đã đăng nhập bằng email: App đọc lại trạng thái, không chuyển trang. */
@@ -31,7 +33,7 @@ const POLL_FOR_MS = 15 * 60 * 1000;
  * Gõ email → "Kiểm tra email của bạn" → bấm nút trong thư. Mở thư ở chính trình duyệt này thì trang tự vào; mở ở nơi
  * khác thì nơi đó hiện mã 6 số (EmailLinkScreen) và trang này tự chuyển sang ô "Nhập mã".
  */
-export default function LoginScreen({ auth, authError, onSignIn, onSignedIn }: LoginScreenProps) {
+export default function LoginScreen({ auth, authError, forAgent, onSignIn, onSignedIn }: LoginScreenProps) {
   const providers = auth.providers;
   const emailEnabled = auth.login_configured && providers?.email === true;
   const oauth = [
@@ -174,7 +176,7 @@ export default function LoginScreen({ auth, authError, onSignIn, onSignedIn }: L
   return (
     <div className="login">
       <div className="login-column">
-        <h1>Trò chuyện cùng Peto</h1>
+        <h1>{forAgent ? 'Đăng nhập để kết\u00a0nối Peto\u00a0Agent' : 'Trò chuyện cùng Peto'}</h1>
         <div className="login-card">
           <img className="login-peek" src="/account-assets/peto-head.webp" width="112" height="76" alt="" draggable={false} />
           <div ref={panelRef} key={step} className={round || waiting ? 'login-step login-step-in' : 'login-step'}>

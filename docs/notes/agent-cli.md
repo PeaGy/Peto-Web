@@ -33,12 +33,23 @@ sends the whole conversation to `POST /api/agent/step`, the backend makes exactl
 results in the next step. The server stores no conversation (`store=False`), and the xAI credential never leaves it.
 
 - **Login** is a device-code flow in `features/agent/api.py`. `device/start` returns a `XXXX-XXXX` code; the user opens
-  `/?agent_code=…`, where `AgentConnectDialog.tsx` keeps the code in `sessionStorage` across OAuth redirects; `POST
+  `/?agent_code=…`, where `app/agentCode.ts` keeps the code in `sessionStorage` across OAuth redirects; `POST
   device/{code}` allows or denies; `device/token` hands the CLI a `peto_…` token exactly once. The fixed routes must stay
   declared before `/device/{user_code}`. Pending codes live in RAM for 10 minutes, so this needs the single-process
   backend, like the voice relay. Only the token's SHA-256 is stored (`agent_devices`), and tokens unused for
   `PETO_AGENT_TOKEN_IDLE_DAYS` stop working. Settings → Tài khoản → "Máy chạy Peto Agent" (`AgentDevices.tsx`, since 2026-12-11; before, a
   Settings → Peto Agent section) lists devices in a Claude-style table and revokes one (⋯) or all (`DELETE /devices`).
+- **Approval page** (`app/AgentConnectScreen.tsx`, 2026-12-26, owner picked the mock-up; it replaced the small dialog over
+  Chat). Full-screen `<dialog>`, so the app behind mounts normally and is ready when it closes. Screens: ask, connected (like
+  Claude's "Finish sign-in in the app"), refused, expired, network error with retry. `LoginScreen` gets `forAgent` and says
+  "Đăng nhập để kết nối Peto Agent".
+  - The ask screen shows the account with "Đổi" (signs out, keeps the code), the machine name, `requested_at` from
+    `GET device/{code}`, and the code in small print. Only `peto-cu` prints a code to compare; the desktop app and `peto` 1.x
+    never show one, so the page asks people to allow only a sign-in they just started. Escape does not dismiss it.
+  - "Mở Peto Agent" opens `dsh://open`, which the desktop app registers; shown on Windows only. The page cannot tell the app
+    from the terminal (`device/start` sends only a name), so the text says "Quay lại Peto Agent".
+  - A 404 on GET or POST means expired or already answered. The code is forgotten as soon as it is answered.
+  - Tests: `AgentConnect.test.tsx`, two cases in `App.test.tsx`, `browser-tests/agent-connect.spec.ts`.
 - **Every signed-in account can use the agent** (Discord, Google, GitHub). Guests could not until guest login was
   removed; `device_auth` still refuses a token whose owner no longer parses.
 - **Usage, no step cap (since 2026-12-11).** The owner removed the daily step cap (`PETO_AGENT_DAILY_STEPS`) and the

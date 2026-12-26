@@ -144,6 +144,31 @@
 .login-support { margin: 0; color: var(--muted); font-size: 13px; text-align: center; }
 .login-support a { color: inherit; text-underline-offset: 2px; }
 
+/* Trang cho phép Peto Agent (AgentConnectScreen): cùng khung với trang mở từ thư, là một <dialog> phủ kín màn hình. */
+.agent-connect {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  background: var(--bg);
+  color: var(--text);
+}
+.agent-connect h1:focus { outline: none; }
+.agent-connect-card { width: 100%; border-radius: 16px; background: var(--panel); }
+.agent-connect-row { display: flex; align-items: center; gap: 12px; padding: 14px 16px; }
+.agent-connect-row + .agent-connect-row { border-top: 1px solid var(--line); }
+.agent-connect-row p { flex: 1; min-width: 0; margin: 0; line-height: 1.4; }
+.agent-connect-row strong, .agent-connect-row p span { display: block; overflow-wrap: anywhere; }
+.agent-connect-row strong { font-weight: 600; }
+.agent-connect-row p span { color: var(--muted); font-size: 13px; }
+.agent-connect-row .account-avatar { flex: none; }
+.agent-connect-icon { display: grid; place-items: center; flex: none; width: 36px; height: 36px; color: var(--muted); }
+.agent-connect-answers { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%; }
+
 .login-art { justify-self: center; color: var(--text); }
 .login-art-fill { fill: color-mix(in srgb, currentColor 24%, transparent); stroke: none; }
 .login-art-sand { stroke-dasharray: 2.5 2.5; animation: login-sand 1.1s linear infinite; }

@@ -735,18 +735,18 @@ it('không xử lý lại Markdown của lịch sử khi gõ bản nháp', async
   expect((screen.getByRole('textbox', { name: 'Nhắn cho Peto' }) as HTMLTextAreaElement).value).toBe('Tin nhắn mới');
 });
 
-it('liên kết của peto login mở hộp cho phép kết nối sau khi vào app', async () => {
+it('liên kết đăng nhập của Peto Agent mở trang cho phép, xong thì vào app như thường', async () => {
   window.history.replaceState(null, '', '/?agent_code=kxmt-4p2q');
-  vi.mocked(api.getAgentDevice).mockResolvedValue({ user_code: 'KXMT-4P2Q', name: 'DESKTOP-BINH', expires_in: 500 });
-  vi.mocked(api.answerAgentDevice).mockResolvedValue();
+  vi.mocked(api.getAgentDevice).mockResolvedValue({ user_code: 'KXMT-4P2Q', name: 'DESKTOP-BINH', requested_at: 1, expires_in: 500 });
+  vi.mocked(api.answerAgentDevice).mockResolvedValue(true);
   await openApp();
-  const dialog = await screen.findByRole('dialog', { name: 'Kết nối Peto Agent?' });
+  const dialog = await screen.findByRole('dialog', { name: 'Cho Peto Agent dùng tài khoản này?' });
   expect(window.location.search).toBe('');
   fireEvent.click(await within(dialog).findByRole('button', { name: 'Cho phép' }));
-  await within(dialog).findByText(/đã dùng được Peto Agent/);
+  await within(dialog).findByText(/Quay lại Peto Agent/);
   expect(api.answerAgentDevice).toHaveBeenCalledWith('KXMT-4P2Q', true);
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Xong' }));
-  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Đã kết nối' })).toBeNull());
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Về Peto Web' }));
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Đã kết nối Peto Agent' })).toBeNull());
   expect(sessionStorage.getItem('peto-agent-code')).toBeNull();
 });
 
@@ -1700,16 +1700,17 @@ describe('Màn hình đăng nhập', () => {
     expect(localStorage.getItem('peto-last-login')).toBe('google');
   });
 
-  it('mã agent_code của peto login vẫn còn sau khi đăng nhập bằng email', async () => {
+  it('đăng nhập cho Peto Agent: tiêu đề nói rõ, và mã vẫn còn sau khi đăng nhập bằng email', async () => {
     window.history.replaceState(null, '', '/?agent_code=kxmt-4p2q');
     chuaDangNhap({ discord: true, email: true });
-    vi.mocked(api.getAgentDevice).mockResolvedValue({ user_code: 'KXMT-4P2Q', name: 'DESKTOP-BINH', expires_in: 500 });
+    vi.mocked(api.getAgentDevice).mockResolvedValue({ user_code: 'KXMT-4P2Q', name: 'DESKTOP-BINH', requested_at: 1, expires_in: 500 });
     render(<App />);
+    expect(await screen.findByRole('heading', { name: /^Đăng nhập để kết\snối Peto\sAgent$/ })).toBeTruthy();
     await sendTo();
     vi.mocked(api.emailLoginStatus).mockResolvedValue({ state: 'signed_in' });
     vi.mocked(api.getAuthState).mockResolvedValue(signedInState());
     askNow();
-    expect(await screen.findByRole('dialog', { name: 'Kết nối Peto Agent?' })).toBeTruthy();
+    expect(await screen.findByRole('dialog', { name: 'Cho Peto Agent dùng tài khoản này?' })).toBeTruthy();
   });
 
   it('trang mở từ nút trong thư (cùng trình duyệt): xóa token khỏi địa chỉ, báo tab đang chờ, vào thẳng Peto', async () => {

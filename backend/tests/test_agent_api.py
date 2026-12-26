@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import json
 import re
+import time
 import tomllib
 import uuid
 
@@ -178,6 +179,7 @@ async def test_device_flow_issues_token_once(client, anon_client):
     info = await client.get(f"/api/agent/device/{body['user_code'].replace('-', '').lower()}")
     assert info.status_code == 200
     assert info.json()["name"] == "DESKTOP-BINH"
+    assert abs(info.json()["requested_at"] - time.time()) < 60  # trang cho phép hiện giờ yêu cầu
     assert (await client.post(f"/api/agent/device/{body['user_code']}", json={"allow": True})).json()["allowed"] is True
 
     issued = await anon_client.post("/api/agent/device/token", json={"device_code": body["device_code"]})

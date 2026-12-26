@@ -891,10 +891,12 @@ export async function setImagineImageLiked(imageId: string, liked: boolean): Pro
   return data.liked;
 }
 
-/** Máy đang chờ được cho phép dùng Peto Agent, theo mã mà lệnh peto login in ra. */
+/** Máy đang chờ được cho phép dùng Peto Agent, theo mã trong liên kết đăng nhập. */
 export interface AgentDevicePending {
   user_code: string;
   name: string;
+  /** Lúc máy bấm đăng nhập, tính bằng giây. */
+  requested_at: number;
   expires_in: number;
 }
 
@@ -909,16 +911,22 @@ export interface AgentDevices {
   devices: AgentDevice[];
 }
 
-export async function getAgentDevice(userCode: string, signal?: AbortSignal): Promise<AgentDevicePending> {
-  return json<AgentDevicePending>(await fetch(`/api/agent/device/${encodeURIComponent(userCode)}`, { signal }));
+/** null: yêu cầu đã hết hạn hoặc đã được trả lời. */
+export async function getAgentDevice(userCode: string, signal?: AbortSignal): Promise<AgentDevicePending | null> {
+  const response = await fetch(`/api/agent/device/${encodeURIComponent(userCode)}`, { signal });
+  return response.status === 404 ? null : json<AgentDevicePending>(response);
 }
 
-export async function answerAgentDevice(userCode: string, allow: boolean): Promise<void> {
-  await json(await fetch(`/api/agent/device/${encodeURIComponent(userCode)}`, {
+/** false: yêu cầu đã hết hạn trước khi kịp trả lời. */
+export async function answerAgentDevice(userCode: string, allow: boolean): Promise<boolean> {
+  const response = await fetch(`/api/agent/device/${encodeURIComponent(userCode)}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ allow }),
-  }));
+  });
+  if (response.status === 404) return false;
+  await json(response);
+  return true;
 }
 
 /** Mức dùng trong tuần (Cài đặt → Mức dùng). Chỉ phần trăm, không số tiền; thời điểm tính bằng giây. */
