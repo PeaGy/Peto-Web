@@ -1,16 +1,26 @@
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { isReducedMotion } from '../../shared/motion';
+
+/** Cột chat hẹp hơn mức này thì ô nhắn (rộng tối đa 696px) bị bóp lại, và dòng nhắc Peto là AI chuyển lên dưới câu trả lời. */
+const FULL_COMPOSER = 696;
 
 /** Ô nhắn ở đáy tab Trò chuyện: đo chiều cao phần dưới cho CSS, và trượt ô nhắn từ giữa màn hình xuống khi gửi tin đầu.
  * Tách khỏi App.tsx (G3.3, 13/11/2026); thân các hiệu ứng giữ nguyên. */
 export function useComposerDock(emptyChat: boolean, authenticated: boolean | undefined, view: string) {
   const composerRef = useRef<HTMLFormElement>(null);
   const chatDockRef = useRef<HTMLDivElement>(null);
+  const [narrow, setNarrow] = useState(false);
   useEffect(() => {
     const dock = chatDockRef.current;
     const chat = dock?.parentElement;
     if (!dock || !chat || typeof ResizeObserver === 'undefined') return;
-    const measure = () => chat.style.setProperty('--chat-dock-height', `${dock.getBoundingClientRect().height}px`);
+    const measure = () => {
+      const { width, height } = dock.getBoundingClientRect();
+      // Đang ở trang khác thì khung bị ẩn, đo ra 0: giữ số cũ, kẻo phần chừa dưới cùng mất và lúc quay lại tin cuối nằm sau ô nhắn.
+      if (!height) return;
+      chat.style.setProperty('--chat-dock-height', `${height}px`);
+      setNarrow(width < FULL_COMPOSER);
+    };
     const observer = new ResizeObserver(measure);
     observer.observe(dock);
     measure();
@@ -47,5 +57,5 @@ export function useComposerDock(emptyChat: boolean, authenticated: boolean | und
       { duration: 300, easing: easing || "ease-in-out" },
     );
   }, [emptyChat]);
-  return { composerRef, chatDockRef, composerBoxRef, composerFrom };
+  return { composerRef, chatDockRef, composerBoxRef, composerFrom, narrow };
 }

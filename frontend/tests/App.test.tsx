@@ -2508,13 +2508,15 @@ describe('Chọn model', () => {
     return vi.mocked(api.sendMessage).mock.calls[0][0];
   };
 
-  it('nút "Peto · Tự động" trong ô nhập, bên trái micro, đổi sang 6 Luna, nhớ lựa chọn và gửi kèm tin nhắn', async () => {
+  it('nút "Peto · Tự động" ở hàng dưới ô nhập, đổi sang 6 Luna, nhớ lựa chọn và gửi kèm tin nhắn', async () => {
     signIn(MODELS);
     vi.mocked(api.sendMessage).mockImplementation(async (_payload, handlers) => handlers.onError?.('Giữ bản nháp'));
     await openApp();
-    // Mẫu B (24/11/2026): một nút gộp model và mức suy nghĩ nằm trong thanh của ô nhắn, không còn dòng dưới ô.
+    // Như Claude (27/12/2026): một nút gộp model và mức suy nghĩ, bên phải hàng dưới ô nhắn.
     const trigger = screen.getByRole('button', { name: 'Model: Peto, Mức suy nghĩ: Tự động' });
-    expect(trigger.closest('.composer-send')).not.toBeNull();
+    expect(trigger.closest('.composer-foot')).not.toBeNull();
+    // Chat mới chưa có câu trả lời nào nên chưa có dòng nhắc Peto là AI.
+    expect(screen.queryByRole('link', { name: 'Peto là AI và có thể trả lời sai.' })).toBeNull();
     expect(trigger.textContent).toBe('Peto · Tự động');
     expect(document.querySelector('.desktop-composer-settings, .desktop-model-settings')).toBeNull();
     fireEvent.click(trigger);

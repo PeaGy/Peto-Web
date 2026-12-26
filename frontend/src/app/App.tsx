@@ -44,6 +44,8 @@ import { useCompanionShell } from './useCompanionShell';
 import { useSearchShortcut } from './useSearchShortcut';
 import { useSettingsMenu } from './useSettingsMenu';
 import Composer from "../features/chat/Composer";
+import AiNote from '../features/chat/AiNote';
+import { useCompact } from '../shared/useCompact';
 import { printConversation, saveConversationMarkdown } from "../features/chat/responseExport";
 import { opensDisclosure } from "../features/chat/disclosure";
 import ChatFileDropZone from '../features/chat/ChatFileDropZone';
@@ -651,7 +653,8 @@ function AppContent() {
   const effortOptions = EFFORTS.filter(item => item.value === 'auto' || supportedEfforts.includes(item.value));
   const effectiveEffort = effortOptions.some(item => item.value === effort) ? effort : 'auto';
 
-  const { composerRef, chatDockRef, composerBoxRef, composerFrom } = useComposerDock(emptyChat, auth?.authenticated, view);
+  const { composerRef, chatDockRef, composerBoxRef, composerFrom, narrow: narrowChat } = useComposerDock(emptyChat, auth?.authenticated, view);
+  const noteInMessages = useCompact() || narrowChat;
   // Bàn phím điện thoại (25/11/2026): khung tin nhắn thấp lại và ô nhắn nhảy lên trên bàn phím, nhưng vị trí cuộn đứng
   // yên, nên cuối tin nhắn cuối đang thấy bị ô nhắn che. ``endVisible`` nhớ cuối tin nhắn cuối có đang thấy (ngay trên ô
   // nhắn) không, đo lúc cuộn và sau mỗi lần vẽ; khung hay ô nhắn đổi cỡ mà nó đang thấy thì cuộn vừa đủ để nó lại nằm
@@ -662,7 +665,7 @@ function AppContent() {
   const notedWidth = useRef(0);
   const endGap = useCallback(() => {
     const container = messagesRef.current;
-    const last = container ? [...container.querySelectorAll<HTMLElement>(':scope > article')].at(-1) : undefined;
+    const last = container ? [...container.querySelectorAll<HTMLElement>(':scope > article, :scope > .ai-note')].at(-1) : undefined;
     if (!container || !last) return null;
     const box = composerBoxRef.current?.getBoundingClientRect();
     const bottom = Math.min(container.getBoundingClientRect().bottom, box && box.height ? box.top : Infinity) - 8;
@@ -673,6 +676,18 @@ function AppContent() {
     notedWidth.current = messagesRef.current?.offsetWidth ?? 0;
   }, [endGap]);
   useLayoutEffect(noteEnd, [messages, streaming, conversationId, noteEnd]);
+  const keepEnd = useCallback(() => {
+    const container = messagesRef.current, gap = endGap();
+    if (container && endVisible.current && gap !== null && gap < 0) {
+      container.scrollTop += Math.ceil(-gap);
+      nearBottom.current = container.scrollHeight - container.scrollTop - container.clientHeight < 80;
+      setShowJump(!nearBottom.current);
+    }
+    noteEnd();
+  }, [endGap, noteEnd]);
+  // Cột chat hẹp lại thì dòng nhắc Peto là AI chen vào dưới tin cuối, có khi sau lúc `settle` đã giữ chỗ (27/12/2026, khung
+  // bên phải mở tức thì khi giảm chuyển động). Giữ lại ngay lúc vẽ, trước khi sự kiện cuộn kịp coi là đã rời đáy.
+  useLayoutEffect(keepEnd, [noteInMessages, keepEnd]);
   useEffect(() => {
     const dock = chatDockRef.current;
     // Bàn phím điện thoại, ô soạn tin cao lên (nhiều dòng, thông báo ngoại tuyến; trên điện thoại padding dưới của khung
@@ -682,13 +697,7 @@ function AppContent() {
     let frame = 0;
     const settle = () => {
       fitTurn();
-      const container = messagesRef.current, gap = endGap();
-      if (container && endVisible.current && gap !== null && gap < 0) {
-        container.scrollTop += Math.ceil(-gap);
-        nearBottom.current = container.scrollHeight - container.scrollTop - container.clientHeight < 80;
-        setShowJump(!nearBottom.current);
-      }
-      noteEnd();
+      keepEnd();
     };
     const schedule = () => {
       cancelAnimationFrame(frame);
@@ -704,7 +713,7 @@ function AppContent() {
       window.visualViewport?.removeEventListener('resize', schedule);
       cancelAnimationFrame(frame);
     };
-  }, [chatDockRef, fitTurn, endGap, noteEnd, view, auth?.authenticated]);
+  }, [chatDockRef, fitTurn, keepEnd, view, auth?.authenticated]);
 
   // /admin chỉ dành cho chủ web; tài khoản khác gõ thẳng địa chỉ thì về trang chủ (API cũng trả 404 cho họ).
   useEffect(() => {
@@ -1290,6 +1299,8 @@ function AppContent() {
                 ? () => void submit({ target: messages[index - 1], text: messages[index - 1].content }) : undefined}
               onPreview={panelActions.openDocument} />
           ))}
+          {/* Chờ viết xong mới hiện, để không bị đẩy xuống liên tục. */}
+          {noteInMessages && !readOnly && !streaming && !replyVisible && !loadingConversation && messages.at(-1)?.role === 'assistant' && <AiNote />}
           <div ref={bottomRef} />
           <div ref={turnRoomRef} className="turn-room" aria-hidden="true" />
           <QuoteSelection key={`${auth.user?.id}:${conversationId}`} containerRef={messagesRef}
@@ -1337,6 +1348,7 @@ function AppContent() {
           <span>Hội thoại nhập vai cũ chỉ còn để xem</span>
           <button type="button" disabled={streaming} onClick={() => newConversation()}>Bắt đầu hội thoại mới</button>
         </div> : <Composer
+          inChat={!emptyChat} aiNote={!emptyChat && !noteInMessages}
           projectPicker={emptyChat && !routedConversationId && !conversationId && <ComposerProjectPicker state={projectState} activeId={activeProjectId}
             disabled={streaming || deleting || projectBusy} onSelect={id => id ? newProjectChat(id) : newConversation()} onCreate={openCreateProject} />}
           contextKey={JSON.stringify([auth.user?.id, draftConversationId, rootContext.projectId])}

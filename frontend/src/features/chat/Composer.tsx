@@ -19,6 +19,8 @@ import { isPastedTextFile, LONG_PASTE_CHARS, pasteAtSelection, pastedTextFile } 
 import PastedTextPreview from './PastedTextPreview';
 import DictationMenu from './DictationMenu';
 import DictationWave from './DictationWave';
+import AiNote from './AiNote';
+import { useOneLine } from './useOneLine';
 import { appendSpeech, useChatDictation } from './useChatDictation';
 
 const ACCEPT =
@@ -49,6 +51,10 @@ function MicIcon() {
 }
 
 interface ComposerProps {
+  /** Cuộc đã có tin nhắn. Trên máy tính ô nhắn khi đó gom về một hàng; chat mới giữ hai hàng. */
+  inChat: boolean;
+  /** Hiện dòng nhắc Peto là AI dưới ô nhắn (máy tính, cột chat đủ rộng). */
+  aiNote: boolean;
   projectPicker?: ReactNode;
   draft: string;
   onDraftChange: (value: string) => void;
@@ -96,6 +102,7 @@ interface ComposerProps {
  * nhận chung, còn chọn tệp và dán ảnh vẫn dùng cùng luồng thêm đính kèm.
  */
 export default function Composer({
+  inChat, aiNote,
   draft, onDraftChange, files, onAddFiles, onRemoveFile,
   streaming, stopping, canSend, onSubmit, onStop,
   effort, efforts, onEffortChange, webSearch, onToggleWeb, menuDisabled, research = false, onResearchChange,
@@ -116,6 +123,8 @@ export default function Composer({
   const dictation = useChatDictation(text, (value) => onDraftChange(joinDraft(value, links)), contextKey);
   const listening = dictation.phase !== 'off';
   const shown = dictation.interim ? appendSpeech(text, dictation.interim) : text;
+  const oneLine = useOneLine(boxRef, shown,
+    !compact && inChat && !listening && !quote && !files.length && !links.length && !converted, streaming);
   // Bấm Gửi khi đang nghe: chốt cả phần đang nghe dở vào nháp, đợi App nhận nháp mới rồi mới gửi.
   const [sendAfterDictation, setSendAfterDictation] = useState(false);
   useEffect(() => {
@@ -144,7 +153,7 @@ export default function Composer({
         submit();
       }}
     >
-      <div className="composer" ref={boxRef}>
+      <div className={oneLine ? 'composer one-line' : 'composer'} ref={boxRef}>
         {quote && <QuoteExcerpt quote={quote} onJump={onJumpQuote} onOpenPage={onOpenPage} onRemove={onRemoveQuote} />}
         {(files.length > 0 || links.length > 0) && (
           <AttachmentRail count={files.length + links.length}>
@@ -268,8 +277,6 @@ export default function Composer({
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
               </button>
             </span>}
-            {/* Máy tính (mẫu B, 24/11/2026): chọn dự án nằm cạnh nút +, không còn dòng nào dưới ô nhắn. */}
-            {!compact && projectPicker}
           </div>
 
           <div className="composer-send">
@@ -287,8 +294,6 @@ export default function Composer({
                   strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7" /></svg>
               </button>
             </> : <>
-              {!compact && <ChatSettingsMenu key={contextKey} model={model} models={models} onModelChange={onModelChange}
-                effort={effort} efforts={efforts} onEffortChange={onEffortChange} disabled={streaming || menuDisabled} />}
               {dictation.supported && <div className="dictation-group">
                 <button type="button" className="dictation-mic" aria-label="Nói để nhập" data-tip="Nói để nhập"
                   onClick={dictation.start}>
@@ -309,9 +314,14 @@ export default function Composer({
           </div>
         </div>
       </div>
-      {compact && <div className="mobile-composer-settings">
+      {compact ? <div className="mobile-composer-settings">
         {projectPicker}
         <MobileChatSettings key={contextKey} model={model} models={models} onModelChange={onModelChange}
+          effort={effort} efforts={efforts} onEffortChange={onEffortChange} disabled={streaming || menuDisabled} />
+      </div> : <div className="composer-foot">
+        {/* Máy tính, như Claude (27/12/2026, thay mẫu B ngày 24/11): chat mới thì chọn dự án, có tin rồi thì dòng nhắc. */}
+        {projectPicker || (aiNote && <AiNote />)}
+        <ChatSettingsMenu key={contextKey} model={model} models={models} onModelChange={onModelChange}
           effort={effort} efforts={efforts} onEffortChange={onEffortChange} disabled={streaming || menuDisabled} />
       </div>}
       {compact && dictation.error ? (
