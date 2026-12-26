@@ -45,7 +45,7 @@ async def served(client, monkeypatch):
         await asyncio.wait_for(asyncio.shield(running), 15)
         return time.monotonic() - started
 
-    yield SimpleNamespace(web=web, stop=stop)
+    yield SimpleNamespace(web=web, stop=stop, server=server)
     server.should_exit = server.force_exit = True
     await running
     await web.aclose()
@@ -93,10 +93,13 @@ async def test_a_turn_about_to_end_is_allowed_to_finish(served, monkeypatch):
         yield "xong rồi."
 
     monkeypatch.setattr(MockProvider, "stream", stream)
+    # Hạn như máy chủ thật: hạn ngắn của ``served`` chỉ dư 0,3 giây để lưu, máy đang bận là lượt bị cắt oan.
+    monkeypatch.setattr(shutdown, "FINISH_SECONDS", 4)
+    served.server.config.timeout_graceful_shutdown = 5
     request_id = uuid.uuid4().hex
     task, opened = reading(served.web, "POST", "/api/chat", json={"message": "Kể đi", "request_id": request_id})
     await opened.wait()
-    await served.stop()
+    assert await served.stop() < 4                          # xong thì tắt luôn, không ngồi đợi hết hạn
     assert '"done"' in await task
     turn = await chat_turns.get(TEST_OWNER, request_id)
     assert turn["state"] == "complete"
