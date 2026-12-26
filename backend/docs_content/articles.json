@@ -13,7 +13,7 @@
       "huong dan dung peto",
       "bat dau dung peto"
     ],
-    "body": "## Chọn cách bạn muốn bắt đầu\nPeto có bốn không gian: **Trò chuyện**, **Tạo ảnh**, **Companion** và **Agent CLI**. Bạn có thể bắt đầu trên web, rồi cài Agent khi muốn làm việc với một dự án trên máy.\n\n## Trò chuyện trên web\n[Mở Peto](/), đăng nhập nếu cần, chọn **Trò chuyện** và gửi lời nhắn đầu tiên. Bạn có thể hỏi bài, nhờ giải thích code hoặc làm rõ một ý tưởng.\n\nMuốn Peto dựa vào tài liệu của bạn? Đính kèm tệp cùng câu hỏi cụ thể. Xem [trò chuyện và tệp đính kèm](/docs/tro-chuyen/).\n\n## Một người bạn trên sân khấu\nVào **Companion** để trò chuyện cùng nhân vật. Chọn nhân vật và bối cảnh; cấu hình giọng nói nếu bạn muốn nghe Peto trả lời. [Khám phá Companion](/docs/companion/).\n\n## Làm việc với dự án\nPeto Agent chạy trong thư mục bạn chọn trên máy Windows, dưới dạng ứng dụng hoặc dòng lệnh. Nó có thể đọc code, đề xuất sửa và chạy kiểm tra sau khi được cấp quyền. [Cài Peto Agent](/docs/cai-agent/).\n\n> Docs mô tả tính năng của bản đang được máy chủ phục vụ. Nếu giao diện hoặc lệnh khác hướng dẫn, hãy kiểm tra phiên bản trước."
+    "body": "## Chọn cách bạn muốn bắt đầu\nPeto có bốn không gian: **Trò chuyện**, **Tạo ảnh**, **Companion** và **Agent CLI**. Bạn có thể bắt đầu trên web, rồi cài Agent khi muốn làm việc với một dự án trên máy.\n\n## Trò chuyện trên web\n[Mở Peto](/), đăng nhập nếu cần, chọn **Trò chuyện** và gửi lời nhắn đầu tiên. Bạn có thể hỏi bài, nhờ giải thích code hoặc làm rõ một ý tưởng.\n\nMuốn Peto dựa vào tài liệu của bạn? Đính kèm tệp cùng câu hỏi cụ thể. Xem [Gửi tệp và ảnh cho Peto](/docs/gui-tep/).\n\n## Một người bạn trên sân khấu\nVào **Companion** để trò chuyện cùng nhân vật. Chọn nhân vật và bối cảnh; cấu hình giọng nói nếu bạn muốn nghe Peto trả lời. [Khám phá Companion](/docs/companion/).\n\n## Làm việc với dự án\nPeto Agent chạy trong thư mục bạn chọn trên máy Windows, dưới dạng ứng dụng hoặc dòng lệnh. Nó có thể đọc code, đề xuất sửa và chạy kiểm tra sau khi được cấp quyền. [Cài Peto Agent](/docs/cai-agent/).\n\n> Docs mô tả tính năng của bản đang được máy chủ phục vụ. Nếu giao diện hoặc lệnh khác hướng dẫn, hãy kiểm tra phiên bản trước."
   },
   {
     "slug": "tai-khoan",
@@ -46,36 +46,88 @@
       "tat tri nho",
       "bao peto nho",
       "peto nho ve toi",
-      "ket noi agent"
+      "ket noi agent",
+      "muc dung peto",
+      "xem muc dung",
+      "het muc dung",
+      "het luot dung",
+      "gioi han su dung peto"
     ],
-    "body": "## Đăng nhập\nPeto hỗ trợ đăng nhập bằng Google, Discord, GitHub hoặc email. Các lựa chọn thực tế hiển thị trên trang đăng nhập.\n\n- **Bằng email, không cần mật khẩu:** gõ email, bấm **Tiếp tục bằng email**, mở thư Peto vừa gửi rồi bấm **Đăng nhập**. Email mới thì Peto tạo tài khoản luôn.\n- **Mở thư ở máy hoặc trình duyệt khác:** trang mở ra hiện mã 6 số. Nhập mã đó ở nơi bạn vừa gõ email, hoặc bấm **Đăng nhập ở đây** để vào ngay trên máy đang mở thư.\n- Thư dùng được một lần, trong 10 phút. Nhận nhiều thư thì mở thư mới nhất. Không thấy thư thì xem cả mục Spam.\n- Đừng đưa mã 6 số cho ai: ai có mã thì vào được tài khoản của bạn.\n\nGoogle, GitHub và email cùng một địa chỉ email đã xác minh là cùng một tài khoản Peto. Tài khoản Discord luôn riêng.\n\n## Kết nối Agent\nMở ứng dụng Peto Agent rồi bấm **Sign in**, hoặc gõ `peto` trong terminal rồi bấm **Enter**. Trình duyệt mở trang kết nối: kiểm tra đúng là máy của bạn rồi mới chọn **Cho phép**. Ứng dụng và `peto` trên cùng một máy dùng chung lần đăng nhập này.\n\nTrong **Cài đặt → Tài khoản**, phần **Máy chạy Peto Agent** liệt kê các máy đã kết nối kèm lần dùng gần nhất; bấm **Ngắt** để ngắt một máy, hoặc **Ngắt mọi máy**.\n\n## Dữ liệu khi dùng AI\nNội dung bạn gửi, tệp được đọc và kết quả công cụ có thể đi qua máy chủ Peto tới dịch vụ AI để xử lý. Không dán khóa API, mật khẩu hoặc thông tin không muốn chia sẻ vào cuộc trò chuyện.\n\nLịch sử Agent được lưu trên máy. Skills trong dự án và cấu hình MCP cá nhân không phải tài liệu công khai của trang docs.\n\n## Trí nhớ\nPeto tự ghi lại điều bạn kể trong Trò chuyện để lần sau nhớ cách bạn muốn được xưng hô, bạn là ai và việc bạn đang làm. Xem trong **Cài đặt → Trí nhớ**. [Companion](/docs/companion/) không đọc và không ghi phần trí nhớ này.\n\n- Trí nhớ chia thành các mục trong ba nhóm: **Bạn** (Cách trả lời, Hồ sơ), **Chủ đề** (sở thích, thói quen, kế hoạch) và **Lĩnh vực** (mỗi dự án, môn học hay công việc một mục).\n- Bấm một mục để xem các ý, **Sửa** tay (mỗi dòng một ý) hoặc **Xóa**. Xóa nhầm thì bấm **Hoàn tác** ngay.\n- Gõ vào ô ở đầu phần **Peto đang nhớ** để bảo Peto nhớ điều mới; trong một mục, gõ để bảo Peto đổi hay bỏ một ý.\n- Tắt **Ghi nhớ từ trò chuyện** thì Peto không ghi thêm và không dùng các mục trí nhớ ở đây. Peto không ghi mật khẩu, số tài khoản, giấy tờ, địa chỉ nhà hay chi tiết sức khỏe.\n\n## Trí nhớ từ bot Discord\nNếu đăng nhập bằng Discord, vào **Cài đặt → Trí nhớ → Trí nhớ từ bot Discord** để bật hoặc tắt việc Peto đọc trí nhớ từ bot ở lượt mới. Lựa chọn lưu theo tài khoản và dùng trên các thiết bị. Tắt không xóa trí nhớ của bot, nội dung hội thoại đã có hay các mục trí nhớ đã lưu tại Peto. Đây là tùy chọn độc lập với **Ghi nhớ từ trò chuyện** ở cùng mục.\n\n## Cần trợ giúp?\nMô tả lỗi, thiết bị và thao tác gây lỗi trong [Discord](https://discord.gg/776G5z2pm9). Che thông tin cá nhân trước khi gửi ảnh chụp hoặc log."
+    "body": "## Đăng nhập\nPeto hỗ trợ đăng nhập bằng Google, Discord, GitHub hoặc email. Các lựa chọn thực tế hiển thị trên trang đăng nhập.\n\n- **Bằng email, không cần mật khẩu:** gõ email, bấm **Tiếp tục bằng email**, mở thư Peto vừa gửi rồi bấm **Đăng nhập**. Email mới thì Peto tạo tài khoản luôn.\n- **Mở thư ở máy hoặc trình duyệt khác:** trang mở ra hiện mã 6 số. Nhập mã đó ở nơi bạn vừa gõ email, hoặc bấm **Đăng nhập ở đây** để vào ngay trên máy đang mở thư.\n- Thư dùng được một lần, trong 10 phút. Nhận nhiều thư thì mở thư mới nhất. Không thấy thư thì xem cả mục Spam.\n- Đừng đưa mã 6 số cho ai: ai có mã thì vào được tài khoản của bạn.\n\nGoogle, GitHub và email cùng một địa chỉ email đã xác minh là cùng một tài khoản Peto. Tài khoản Discord luôn riêng.\n\n## Mức dùng\nTrò chuyện, Companion, Tạo ảnh và Peto Agent dùng chung một mức. Xem ở **Cài đặt → Mức dùng**:\n- **Phiên hiện tại:** phần đã dùng trong phiên 5 giờ.\n- **Tuần này:** phần đã dùng trong tuần, và dùng vào đâu.\n\nHết mức thì Peto báo giờ dùng lại được. Mức suy nghĩ cao, Nghiên cứu sâu và tệp dài tốn nhiều hơn câu hỏi thường.\n\n## Kết nối Agent\nMở ứng dụng Peto Agent rồi bấm **Sign in**, hoặc gõ `peto` trong terminal rồi bấm **Enter**. Trình duyệt mở trang kết nối: kiểm tra đúng là máy của bạn rồi mới chọn **Cho phép**. Ứng dụng và `peto` trên cùng một máy dùng chung lần đăng nhập này.\n\nTrong **Cài đặt → Tài khoản**, phần **Máy chạy Peto Agent** liệt kê các máy đã kết nối kèm lần dùng gần nhất; bấm **Ngắt** để ngắt một máy, hoặc **Ngắt mọi máy**.\n\n## Dữ liệu khi dùng AI\nNội dung bạn gửi, tệp được đọc và kết quả công cụ có thể đi qua máy chủ Peto tới dịch vụ AI để xử lý. Không dán khóa API, mật khẩu hoặc thông tin không muốn chia sẻ vào cuộc trò chuyện.\n\nLịch sử Agent được lưu trên máy. Skills trong dự án và cấu hình MCP cá nhân không phải tài liệu công khai của trang docs.\n\n## Trí nhớ\nPeto tự ghi lại điều bạn kể trong Trò chuyện để lần sau nhớ cách bạn muốn được xưng hô, bạn là ai và việc bạn đang làm. Xem trong **Cài đặt → Trí nhớ**. [Companion](/docs/companion/) không đọc và không ghi phần trí nhớ này.\n\n- Trí nhớ chia thành các mục trong ba nhóm: **Bạn** (Cách trả lời, Hồ sơ), **Chủ đề** (sở thích, thói quen, kế hoạch) và **Lĩnh vực** (mỗi dự án, môn học hay công việc một mục).\n- Bấm một mục để xem các ý, **Sửa** tay (mỗi dòng một ý) hoặc **Xóa**. Xóa nhầm thì bấm **Hoàn tác** ngay.\n- Gõ vào ô ở đầu phần **Peto đang nhớ** để bảo Peto nhớ điều mới; trong một mục, gõ để bảo Peto đổi hay bỏ một ý.\n- Tắt **Ghi nhớ từ trò chuyện** thì Peto không ghi thêm và không dùng các mục trí nhớ ở đây. Peto không ghi mật khẩu, số tài khoản, giấy tờ, địa chỉ nhà hay chi tiết sức khỏe.\n\n## Trí nhớ từ bot Discord\nNếu đăng nhập bằng Discord, vào **Cài đặt → Trí nhớ → Trí nhớ từ bot Discord** để bật hoặc tắt việc Peto đọc trí nhớ từ bot ở lượt mới. Lựa chọn lưu theo tài khoản và dùng trên các thiết bị. Tắt không xóa trí nhớ của bot, nội dung hội thoại đã có hay các mục trí nhớ đã lưu tại Peto. Đây là tùy chọn độc lập với **Ghi nhớ từ trò chuyện** ở cùng mục.\n\n## Cần trợ giúp?\nMô tả lỗi, thiết bị và thao tác gây lỗi trong [Discord](https://discord.gg/776G5z2pm9). Che thông tin cá nhân trước khi gửi ảnh chụp hoặc log."
   },
   {
     "slug": "tro-chuyen",
-    "title": "Trò chuyện & tệp đính kèm",
+    "title": "Trò chuyện với Peto",
     "group": "Peto Web",
-    "description": "Đặt câu hỏi, chọn mức suy nghĩ, làm việc với tài liệu, tạo tệp Word có trang bìa và vẽ sơ đồ.",
+    "description": "Đặt câu hỏi, chọn model và mức suy nghĩ, tìm web, sửa tin nhắn và thử lại.",
     "keywords": [
       "chat",
-      "tep",
-      "dinh kem",
-      "tep dinh kem",
-      "gui tep",
-      "tai tep len",
+      "cach hoi peto",
       "muc suy nghi",
       "chon model",
       "doi model",
-      "nguon tham khao",
-      "trang thu vien",
-      "tim lai tai lieu cu",
-      "tim lai anh cu",
+      "doi sang luna",
+      "doi sang haiku",
       "cuoc tro chuyen moi",
-      "tai so do",
-      "xuat so do",
-      "trang bia",
-      "kieu trinh bay"
+      "tat tim web",
+      "bat tim web",
+      "tat tim kiem web",
+      "bat tim kiem web",
+      "nguon tham khao",
+      "sua tin nhan",
+      "sua cau hoi da gui",
+      "phien ban cau tra loi",
+      "them vao cau hoi"
     ],
-    "body": "## Một câu hỏi rõ ràng\nGửi mục tiêu và thông tin liên quan trong cùng lời nhắn. Với lỗi code, kèm thông báo lỗi và phần code cần kiểm tra; với bài viết, nói rõ đối tượng đọc và độ dài mong muốn.\n\n## Chọn model và mức suy nghĩ\nCác lựa chọn phụ thuộc tài khoản và model. Mức thấp phù hợp câu hỏi nhanh; mức cao dành cho việc cần phân tích kỹ, có thể tốn thêm thời gian và hạn mức.\n\n## Đính kèm tệp\nDùng nút **+** trong ô nhập để thêm tệp được hỗ trợ. Hệ thống sẽ báo khi vượt giới hạn số tệp hoặc dung lượng. Nói rõ bạn muốn tóm tắt, so sánh hay tìm thông tin gì trong tệp.\n\n## Peto đọc tài liệu thế nào?\nPDF có chữ được đọc kèm số trang gốc. Trang PDF chỉ có ảnh scan được nhận dạng chữ (OCR) trên máy chủ khi đã cài bộ nhận dạng. Word (.docx) đọc phần thân văn bản, bảng, công thức Word (gõ bằng Alt+=) và số thứ tự a), b)… Word tự đánh; công thức MathType kiểu cũ và hình trong Word chưa đọc được, trạng thái sẽ báo để bạn gửi kèm ảnh chụp. Excel (.xlsx) đọc từng trang tính, công thức và kết quả đã lưu; tệp chữ/code/log được đọc và có thể tra thêm bằng công cụ khi dài.\n\n- Dưới tệp đã gửi có trạng thái **Đã đọc chữ**, **Đã đọc bằng OCR**, **Đọc được một phần** hoặc **Chưa đọc được**. Với PDF, số như **2/3 trang** cho biết Peto đã lấy được chữ ở 2 trong 3 trang; bấm vào trạng thái để xem chi tiết.\n- OCR mặc định nhận dạng tối đa **8 trang scan mỗi tệp**, trong tối đa **30 giây**. Nếu còn thiếu, chia nhỏ PDF hoặc gửi bản có lớp chữ/Word. Trang lỗi, PDF có mật khẩu và tệp quá phức tạp đều được báo rõ; Peto không suy đoán phần chưa đọc.\n- Chữ từ scan có thể nhầm dấu, số hoặc thứ tự cột. Đối chiếu bản gốc khi cần trích chính xác. Đọc chữ không đồng nghĩa hiểu được ảnh/biểu đồ hay giữ nguyên bố cục. Muốn hỏi về một hình, gửi riêng hình đó dưới dạng ảnh trong chat.\n- Nội dung đọc được được lưu cùng tệp để hỏi tiếp; không chạy lại OCR cho mỗi câu hỏi. Nếu OCR chưa có trên máy chủ, trạng thái sẽ báo và bạn vẫn có thể gửi PDF có chữ hoặc Word.\n\n## Tạo tệp Word và PDF\nNhờ Peto \"tạo file Word\" hoặc \"xuất PDF\" kèm nội dung cần viết. Thẻ tài liệu hiện ngay trong chat để xem từng trang và tải về.\n\n- **Kiểu trình bày:** có ba kiểu cho bài nộp ở trường, kiểu nào cũng theo cách trình bày quen dùng: khổ A4, Times New Roman 13, giãn dòng 1,5, lề trái 3 cm. **Khung đôi** hợp với đồ án tốt nghiệp và khóa luận, **Dải màu** với báo cáo môn học và đồ án nhóm, **Tối giản** với tiểu luận, lời giải và tài liệu đơn giản. Peto tự chọn theo loại bài; muốn kiểu khác thì nói, ví dụ \"dùng kiểu Dải màu\". Bài nghị luận giữ mẫu riêng.\n- **Trang bìa:** báo cáo, đồ án, tiểu luận có trang bìa ghi trường, khoa, môn, đề tài, giảng viên, nhóm và bảng thành viên kèm MSSV. Gửi các thông tin này khi nhờ viết. Thiếu dòng nào thì bìa để dòng chấm cho bạn tự điền: Peto không tự đặt tên trường, tên người hay MSSV.\n- **Chú thích và chỗ dán ảnh:** bảng có chú thích \"Bảng 1. …\", hình có \"Hình 1. …\", tự đánh số. Khi báo cáo cần ảnh chụp màn hình bạn chưa gửi, Peto chừa một khung nét đứt \"Chỗ dán ảnh chụp màn hình\" kèm sẵn chú thích; mở tệp bằng Word rồi dán ảnh vào khung.\n- **Ảnh:** gửi ảnh trong cuộc trò chuyện rồi nói ảnh nào đặt ở đâu, ví dụ \"chèn ảnh thứ hai vào phần Kết quả\". Peto chỉ chèn ảnh bạn đã gửi, không lấy ảnh trên mạng.\n- **Mục lục:** nhờ \"có mục lục\". Bản PDF có sẵn số trang, và bản Word ghi sẵn số trang theo bản PDF. Khi mở bản Word, Word hỏi có cập nhật các trường không: chọn **Có** để số trang khớp đúng bản Word.\n- **Slide PowerPoint:** xem [Làm slide với Peto](/docs/lam-slide/).\n- **Bảng tính Excel:** xem [Làm bảng tính Excel với Peto](/docs/lam-bang-tinh/).\n- **Danh sách:** mục đánh số là danh sách thật của Word, thêm hay bớt mục thì số tự đánh lại.\n- **Công thức toán:** nhờ \"giải và xuất file Word\" là lời giải có công thức Word thật (phân số, căn, tổng, tích phân, hệ phương trình, ma trận…): bấm vào công thức là sửa được như gõ bằng Alt+=, chép sang tệp khác vẫn giữ nguyên. Bản PDF vẽ cùng công thức.\n- Khi tự sửa nội dung trong bảng tài liệu, ảnh viết là `![chú thích](anh-2)`, khung chừa ảnh là `![chú thích](khung-anh)`, mục lục là một dòng `[TOC]` và chú thích bảng là một dòng `Bảng: tên bảng` ngay trên bảng. Thông tin bìa nằm ở đầu nội dung, giữa hai dòng `---`: mỗi dòng một mục như `trường: …` hay `giảng viên: …`, còn `thành viên:` theo sau là từng dòng `- Họ tên | MSSV`. Sửa ở đó rồi lưu là bìa đổi theo.\n\n## Vẽ sơ đồ\nNhờ Peto vẽ và mô tả điều cần có, ví dụ \"vẽ sơ đồ lớp cho hệ thống thư viện: độc giả, sách, phiếu mượn\" hoặc \"vẽ sơ đồ tuần tự khi đặt hàng\". Sơ đồ hiện thành một thẻ nhỏ trong câu trả lời; bấm vào thẻ để mở lớn ở bảng bên phải. Nút **‹ ›** trên bảng chuyển giữa các sơ đồ của cuộc trò chuyện.\n\n- **Loại sơ đồ:** lưu đồ, sơ đồ lớp, tuần tự, hoạt động, trạng thái, ERD, Gantt, sơ đồ tư duy. Sơ đồ use case chỉ là bản gần đúng, vì công cụ vẽ (Mermaid) chưa có loại này.\n- **Xem:** kéo để di chuyển, cuộn chuột hoặc chụm hai ngón để phóng to, chọn **Vừa khung** để thấy cả sơ đồ. Tab **Mã** hiện mã Mermaid để sao chép.\n- **Tải về:** nút **Tải** có ảnh PNG nền trắng (dán vào Word hay slide), ảnh SVG (phóng to vẫn nét) và PDF khổ A4 (in hay nộp bài). Bản tải về luôn nền sáng, kể cả khi web đang dùng nền tối.\n- **Sơ đồ hoạt động có làn:** nói rõ các làn, ví dụ \"sơ đồ hoạt động mượn sách, phân làn Độc giả, Thủ thư, Hệ thống\". Mỗi làn là một cột dọc.\n- **Sửa tay:** nút **draw.io** mở sơ đồ trên trang draw.io thành các hình sửa được: kéo lại vị trí, chỉnh chữ, rồi xuất PDF từ đó.\n- **Muốn đổi gì** thì nói với Peto, ví dụ \"thêm lớp Tác giả\" hay \"xếp theo chiều ngang\", Peto sẽ vẽ lại. Thẻ báo chưa vẽ được thì nhờ Peto sửa mã sơ đồ.\n\n## Cuộc trò chuyện dài\nMở cuộc mới khi đổi chủ đề lớn. Nút mũi tên tròn phía trên ô nhập giúp trở lại tin mới nhất khi đang đọc lịch sử.\n\n## Sửa tin nhắn\nRê chuột vào tin đã gửi và chọn biểu tượng bút chì bên dưới. Sửa ngay trong tin nhắn rồi chọn **Gửi**, hoặc **Hủy** để giữ nguyên. Trên thiết bị cảm ứng, biểu tượng sửa luôn hiển thị. Peto tạo một phiên bản hội thoại mới từ lượt đó, giữ nguyên bản cũ và các tin nhắn phía sau trong bản cũ. Riêng câu hỏi cuối mà câu trả lời đã bị dừng hoặc lỗi giữa chừng thì gửi lại ngay trong cuộc trò chuyện đó, không tạo bản mới. Bạn có thể mở lại bản cũ từ lịch sử hội thoại ở thanh bên. Tệp đính kèm đi cùng lịch sử được giữ trong bản mới.\n\n## Tìm và quản lý lịch sử\nChọn **Tìm kiếm** ở thanh bên (hoặc nhấn Ctrl+K) để mở **Tìm kiếm hội thoại**. Bạn có thể tìm cả tiêu đề lẫn nội dung tin nhắn, có thể nhập không dấu. Rê chuột vào một cuộc trò chuyện để hiện nút **⋯**. Menu **⋯** có **Đổi tên**, **Ghim/Bỏ ghim**, **Chuyển vào dự án**, **Lưu trữ** và **Xóa hội thoại**. Xem [Dự án trên Peto Web](/docs/du-an/) để gom chat theo công việc. Trên điện thoại, nút **⋯** luôn hiện cạnh hội thoại. Trên điện thoại, nhấn giữ một hội thoại cũng mở menu này; trên máy tính thì bấm chuột phải, hoặc kéo hội thoại lên nhóm **Đã ghim** để ghim và kéo xuống **Gần đây** để bỏ ghim. Các phiên bản hội thoại cũng xuất hiện trong lịch sử.\n\n## Khi Peto đang xử lý hoặc gặp lỗi\nMở dòng trạng thái phía trên câu trả lời để xem các bước đang thực hiện. Bấm **Dừng** thì câu trả lời ghi \"Đã dừng theo yêu cầu của bạn.\", phần đã viết được giữ lại, và nút **Thử lại** ngay dưới đó hỏi lại câu này trong cùng cuộc trò chuyện. Nếu gặp lỗi, nút **Thử lại** cho phép gửi lại yêu cầu. Khi máy chủ chưa nhận tin, nội dung trong ô soạn vẫn được giữ. Nếu kết nối mất trước khi xác nhận, hãy kiểm tra lịch sử theo thông báo trước khi gửi lại.\n\n## Nguồn tham khảo\nKhi Peto tra web, nguồn được trích dẫn và các kết quả tìm kiếm có thể xuất hiện dưới câu trả lời. Kết quả tìm được không đồng nghĩa tất cả đều được dùng để chứng minh câu trả lời.\n\n## Lưu trữ hội thoại\nChọn **⋯ → Lưu trữ** để ẩn chat đã xong khỏi **Gần đây** và folder dự án. Nội dung, tệp đính kèm và trạng thái ghim vẫn được giữ.\n\nVào **Cài đặt → Dữ liệu và kết nối → Đã lưu trữ** để tìm theo tiêu đề hoặc nội dung, mở chat để đọc, **Khôi phục** hoặc **Xóa**. Khi đọc chat đã lưu trữ, chọn **Khôi phục để tiếp tục** trước khi gửi tin mới. Khôi phục đưa chat về dự án cũ; nếu dự án đã bị xóa thì chat trở về **Gần đây**.\n\n**Lưu trữ không xóa dữ liệu và không giảm dung lượng.** Xóa vĩnh viễn cần xác nhận và xóa cả tệp đính kèm. Mục lưu trữ chỉ dành cho tab Trò chuyện, không ảnh hưởng Companion.\n\n## Tìm lại tài liệu và ảnh ở Thư viện\nChọn **Thư viện** ở thanh bên để xem mọi thứ ở một chỗ. Thẻ **Gần đây** gom tất cả theo ngày; **Trò chuyện**, **Tài liệu** và **Ảnh** lọc theo loại. Ô **Tìm trong thư viện** tìm theo tên, không cần gõ dấu.\n\n- Bấm một tài liệu để mở nó ngay trong cuộc trò chuyện đã tạo ra nó.\n- Bấm một ảnh để xem lớn, rồi chọn **Mở cuộc trò chuyện** hoặc **Mở ở Tạo ảnh**.\n- Ở thẻ **Trò chuyện**, bấm **Đang dùng** rồi chọn **Đã lưu trữ** để xem các cuộc đã cất; menu **⋯** của từng cuộc có **Khôi phục**.\n- Thanh bên hiện 50 cuộc gần nhất; bấm **Xem tất cả** ở cuối để xem các cuộc cũ hơn. Cuộc có tài liệu hoặc ảnh có thêm một biểu tượng nhỏ."
+    "body": "## Đặt câu hỏi\nGửi mục tiêu và thông tin liên quan trong cùng một tin. Hỏi lỗi code thì kèm thông báo lỗi và đoạn code. Nhờ viết bài thì nói rõ ai đọc và dài bao nhiêu.\n\nKhi đổi sang chủ đề khác hẳn, bấm **Cuộc trò chuyện mới** để Peto không lẫn chuyện cũ.\n\n## Chọn model và mức suy nghĩ\nBấm nút **Peto · Tự động** trong ô nhắn. Trên điện thoại, nút này nằm ngay dưới ô nhắn.\n\n- **Peto:** model mặc định, dùng được mọi tính năng.\n- **6 Luna** của OpenAI và **Haiku 5.5** của Claude: trả lời nhanh, chỉ hiện khi máy chủ có bật.\n\nBạn có thể đổi model giữa cuộc trò chuyện. Mỗi cuộc nhớ lựa chọn riêng của nó.\n\n**Mức suy nghĩ** càng cao thì Peto nghĩ càng kỹ, nhưng bạn chờ lâu hơn và tốn mức dùng hơn. Để **Tự động** thì Peto chọn theo câu hỏi.\n\n## Tìm web và nguồn\nPeto tự tìm web khi câu hỏi cần thông tin mới. Muốn tắt, bấm **+** rồi chọn **Tắt tìm kiếm web**.\n\nBấm vào số nguồn trong câu trả lời để mở trang gốc. Có nguồn không có nghĩa là mọi ý đều đúng, nên hãy mở nguồn khi thông tin quan trọng. Cần một báo cáo đầy đủ thì dùng [Nghiên cứu sâu](/docs/nghien-cuu-sau/).\n\n## Theo dõi Peto đang làm gì\nDòng trạng thái phía trên câu trả lời cho biết Peto đang nghĩ, tìm web hay đọc tệp. Bấm vào để xem từng bước.\n\nBạn cứ cuộn lên đọc lại trong lúc chờ. Nút tròn phía trên ô nhắn hiện ba chấm khi Peto còn đang viết, và bấm vào là về tin mới nhất. Rời trang hay mất mạng thì Peto vẫn viết tiếp, mở lại là thấy.\n\n## Dừng, thử lại và gặp lỗi\n- Bấm **Dừng** để ngắt. Phần đã viết được giữ lại.\n- Bấm **Thử lại** dưới câu trả lời để Peto viết bản khác. Dùng mũi tên **‹ ›** để xem lại các bản.\n- Khi mất kết nối, tin bạn đang soạn vẫn còn. Đọc thông báo trước khi gửi lại để không gửi hai lần.\n\n## Sửa tin đã gửi\nRê chuột vào tin rồi bấm biểu tượng bút chì. Trên điện thoại, biểu tượng này luôn hiện. Sửa xong bấm **Gửi**, hoặc **Hủy** để giữ nguyên.\n\nPeto trả lời lại từ tin đó, các tin phía sau không còn hiện. Nếu muốn giữ cả câu trả lời cũ, hãy hỏi thêm trong tin mới thay vì sửa.\n\n## Hỏi về một đoạn trong câu trả lời\nBôi đen đoạn chữ rồi bấm **Thêm vào câu hỏi**. Đoạn đó nằm trên ô nhắn để bạn hỏi tiếp, dài nhất 2.000 ký tự.\n"
+  },
+  {
+    "slug": "gui-tep",
+    "title": "Gửi tệp và ảnh cho Peto",
+    "group": "Peto Web",
+    "description": "Loại tệp Peto đọc được, cách xem tệp đã đọc đủ chưa và những phần chưa đọc được.",
+    "keywords": [
+      "tep",
+      "dinh kem file",
+      "dinh kem tep",
+      "dinh kem anh",
+      "gui tep",
+      "gui anh cho peto",
+      "gui file cho peto",
+      "tai tep len",
+      "peto doc file nao",
+      "peto doc duoc file nao",
+      "peto doc file word",
+      "peto doc file pdf",
+      "doc duoc mot phan",
+      "chua doc duoc",
+      "pdf scan"
+    ],
+    "body": "## Đính kèm\nBấm **+** trong ô nhắn rồi chọn **Thêm ảnh hoặc tệp**. Bạn cũng có thể kéo tệp vào khung chat hoặc dán ảnh. Nếu quá nhiều tệp hay tệp quá lớn, Peto báo ngay.\n\nNói rõ bạn cần gì, ví dụ \"tóm tắt chương 2\" hay \"tìm chỗ hai bản khác nhau\".\n\n## Peto đọc được gì?\n- **Ảnh:** JPEG, PNG, WebP, GIF.\n- **PDF:** chữ kèm số trang. Trang scan được nhận dạng chữ, tối đa 8 trang mỗi tệp.\n- **Word (.docx):** chữ, bảng, công thức gõ bằng Alt+=, số thứ tự câu và hình chèn trong bài.\n- **Excel (.xlsx, .xlsm):** dữ liệu, công thức, ghi chú, biểu đồ và bảng tổng hợp. Xem [Làm bảng tính Excel](/docs/lam-bang-tinh/).\n- **Tệp chữ, code và log:** đọc trực tiếp. Tệp dài thì Peto tìm thêm trong tệp khi cần.\n\n## Tệp đã đọc đủ chưa?\nĐọc đủ thì dưới tệp không có dòng nào thêm. Nếu có, bấm vào dòng đó để xem chi tiết:\n- **Đã đọc bằng OCR:** chữ lấy từ trang scan, có thể nhầm dấu, số hoặc cột. Hãy đối chiếu bản gốc khi cần chính xác.\n- **Đọc được một phần:** còn trang, hình hoặc công thức Peto chưa xem được. Ví dụ \"2/3 trang\" là thiếu một trang.\n- **Chưa đọc được:** Peto không lấy được nội dung.\n\nPeto không đoán phần chưa đọc được.\n\n## Khi Peto đọc thiếu\n- **PDF scan dài:** chia thành nhiều tệp nhỏ, hoặc gửi bản có chữ chọn được.\n- **Tệp có mật khẩu:** bỏ mật khẩu rồi gửi lại.\n- **Tệp .doc hoặc .xls cũ:** mở bằng Word hay Excel, lưu thành .docx hoặc .xlsx.\n- **Công thức MathType và biểu đồ trong Word:** chụp màn hình phần đó rồi gửi ảnh.\n- **Hỏi về hình trong PDF:** gửi riêng hình đó dưới dạng ảnh.\n\n## Nhờ Peto sửa tệp của bạn\nPeto sửa thẳng được tệp [Word](/docs/tao-tai-lieu/) và [Excel](/docs/lam-bang-tinh/) bạn gửi, rồi trả lại một bản mới. Tệp gốc không đổi.\n"
+  },
+  {
+    "slug": "tao-tai-lieu",
+    "title": "Tạo tài liệu Word và PDF",
+    "group": "Peto Web",
+    "description": "Nhờ Peto viết báo cáo, sửa thẳng trên trang, tải về, và điền vào tệp Word có sẵn.",
+    "keywords": [
+      "word",
+      "peto tao file word",
+      "tao file word the nao",
+      "file word peto",
+      "tai file word",
+      "peto xuat pdf",
+      "sua tai lieu peto",
+      "trang bia",
+      "kieu trinh bay",
+      "khung dan anh",
+      "hoi peto tren trang",
+      "goi y cua peto",
+      "phien ban tai lieu",
+      "peto sua file word",
+      "sua thang vao file word"
+    ],
+    "body": "## Nhờ Peto viết\nNhắn \"tạo file Word\" hoặc \"xuất PDF\" kèm nội dung. Tài liệu hiện thành thẻ trong chat, bấm vào để mở ở khung bên phải.\n\nMuốn tự viết từ đầu, mở khung bên phải, bấm **Thẻ mới** rồi chọn **Tài liệu**.\n\n## Kiểu trình bày\nCác kiểu cho bài nộp đều dùng khổ A4, Times New Roman 13, giãn dòng 1,5, lề trái 3 cm:\n- **Khung đôi:** đồ án tốt nghiệp, khóa luận.\n- **Dải màu:** báo cáo môn học, đồ án nhóm.\n- **Tối giản:** tiểu luận, lời giải, tài liệu đơn giản.\n\nPeto tự chọn theo loại bài. Muốn đổi thì nhắn, ví dụ \"dùng kiểu Dải màu\".\n\n## Trang bìa, ảnh và mục lục\n- **Trang bìa:** gửi tên trường, môn, đề tài, giảng viên, tên và MSSV các thành viên. Thiếu mục nào thì bìa chừa dòng chấm, Peto không tự bịa.\n- **Ảnh:** gửi ảnh vào chat rồi nói đặt ở đâu, ví dụ \"chèn ảnh thứ hai vào phần Kết quả\". Chưa có ảnh thì Peto chừa sẵn khung để bạn dán vào Word.\n- **Mục lục:** nhắn \"có mục lục\". Khi mở bằng Word, chọn **Có** nếu Word hỏi cập nhật, để số trang đúng.\n- **Công thức:** là công thức Word thật, bấm vào sửa được.\n\n## Sửa ngay trên trang\nMở tài liệu rồi gõ thẳng vào trang, Peto tự lưu. Bấm **Chèn** hoặc gõ `/` để thêm bảng, ảnh, công thức hay mục lục. Bấm vào thẻ **Trang bìa** để sửa thông tin bìa.\n\nChọn chế độ **Bản Word** để xem đúng trang sẽ tải về.\n\n## Nhờ Peto sửa một đoạn\n1. Bôi đen đoạn cần sửa rồi bấm **Hỏi Peto**. Không bôi đen thì Peto xem cả tài liệu.\n2. Viết yêu cầu, ví dụ \"viết gọn lại\".\n3. Xem gợi ý ngay trên trang, bấm **Nhận** hoặc **Bỏ**.\n\nTài liệu chỉ đổi khi bạn bấm **Nhận**.\n\n## Tải về và xem bản cũ\nBấm **Tải xuống** để lấy Word hoặc PDF. Muốn xem bản cũ, bấm nút ba chấm trên thẻ của tài liệu rồi chọn **Lịch sử phiên bản**. Peto giữ tối đa 20 bản.\n\n## Điền vào tệp Word có sẵn\nGửi tệp .docx rồi nhắn \"giải bài và viết thẳng vào file\". Peto trả lại bản mới, mọi chỗ thêm và xóa đều là dấu sửa của Word. Mở bằng Word để chấp nhận hoặc từ chối từng chỗ.\n\nPeto chưa vẽ được hình hay mạch điện vào tệp, và không sửa tệp .doc cũ.\n"
   },
   {
     "slug": "lam-slide",
@@ -110,7 +162,59 @@
       "doc file excel",
       "gui file excel"
     ],
-    "body": "## Nhờ Peto lập bảng tính\nNhắn nội dung bảng cần lập, ví dụ \"lập bảng điểm lớp 10A1, tính điểm trung bình hệ số 1–2–3 và xếp loại, thêm trang thống kê có biểu đồ\". Peto tạo tệp Excel thật (XLSX) và hiện lưới xem ngay trong chat. Có số liệu thì gửi kèm trong lời nhắn hoặc tệp CSV. Peto không bịa số liệu; khi cần bảng mẫu, Peto nói rõ đó là mẫu.\n\n## Công thức thật, tính sẵn kết quả\nCột tính và hàng tổng dùng công thức Excel thật như SUM, AVERAGE, IF, COUNTIF, SUMIF, VLOOKUP, ROUND. Peto tính sẵn kết quả, nên trình xem nhanh trên điện thoại vẫn thấy đúng số; Excel tự tính lại khi mở tệp. Công thức nào ra lỗi (chia cho 0, dò không thấy…) thì Peto sửa trước khi tạo tệp.\n\n## Trong tệp có gì\n- Hàng tên cột tô màu, cố định khi cuộn, có nút lọc; các hàng xen màu cho dễ đọc.\n- Số tiền, phần trăm, ngày tháng có định dạng sẵn. Máy cài tiếng Việt hiện 1.500.000 ₫, máy cài tiếng Anh hiện 1,500,000 ₫.\n- Biểu đồ Excel thật (cột, thanh ngang, đường, tròn) lấy số từ bảng: đổi số thì biểu đồ đổi theo.\n- In ra vừa khổ A4, trang nào cũng lặp lại hàng tên cột, có tiêu đề và số trang.\n\n## Xem và tải\nBấm thẻ để mở lưới ở bảng bên phải, giống mở bằng Excel. Bấm một ô để xem công thức của ô đó ở thanh trên cùng; bấm **Công thức** để hiện công thức trong mọi ô; đổi trang tính ở các tab bên dưới. Trên máy tính có thể đi giữa các ô bằng phím mũi tên. Tải XLSX để mở bằng Excel, Google Sheets hay WPS.\n\n## Sửa bảng tính\nNhắn Peto điều cần đổi, ví dụ \"thêm cột ghi chú\" hay \"từ 8,5 mới xếp loại Giỏi\". Peto tạo phiên bản mới, bản cũ vẫn còn trong danh sách phiên bản. Chưa sửa ô trực tiếp trên web.\n\n## Gửi tệp Excel cho Peto đọc\nĐính kèm tệp .xlsx (hoặc .xlsm) bằng nút **+** rồi hỏi, ví dụ \"ai điểm cao nhất?\", \"tổng chi tháng này bao nhiêu?\" hay \"công thức cột F có đúng không?\".\n- Peto đọc từng trang tính theo địa chỉ ô thật, công thức (gom theo vùng chép xuống) và kết quả Excel đã lưu trong tệp. Peto không chạy macro.\n- Tệp dài: Peto đọc sẵn phần đầu và phần cuối mỗi trang tính, khi cần sẽ tìm thêm trong tệp.\n- Chưa xem được biểu đồ, hình ảnh, màu ô và ghi chú trong ô. Tệp .xls cũ hoặc đang đặt mật khẩu thì mở bằng Excel, lưu lại thành .xlsx rồi gửi.\n- Muốn sửa hay thêm cột vào tệp của bạn: Peto đọc rồi tạo tệp Excel mới. Màu, định dạng riêng và biểu đồ của tệp gốc không được giữ.\n\n## Giới hạn\nMỗi bảng tính tối đa 5 trang tính; mỗi trang 20 cột, 300 hàng dữ liệu; tổng cộng 4.000 ô và 8 biểu đồ. Bảng lớn hơn thì chia thành nhiều tệp."
+    "body": "## Nhờ Peto lập bảng tính\nNhắn nội dung bảng cần lập, ví dụ \"lập bảng điểm lớp 10A1, tính điểm trung bình hệ số 1–2–3 và xếp loại, thêm trang thống kê có biểu đồ\". Peto tạo tệp Excel thật (XLSX) và hiện lưới xem ngay trong chat. Có số liệu thì gửi kèm trong lời nhắn hoặc tệp CSV. Peto không bịa số liệu; khi cần bảng mẫu, Peto nói rõ đó là mẫu.\n\n## Công thức thật, tính sẵn kết quả\nCột tính và hàng tổng dùng công thức Excel thật như SUM, AVERAGE, IF, COUNTIF, SUMIF, VLOOKUP, ROUND. Peto tính sẵn kết quả, nên trình xem nhanh trên điện thoại vẫn thấy đúng số; Excel tự tính lại khi mở tệp. Công thức nào ra lỗi (chia cho 0, dò không thấy…) thì Peto sửa trước khi tạo tệp.\n\n## Trong tệp có gì\n- Hàng tên cột tô màu, cố định khi cuộn, có nút lọc; các hàng xen màu cho dễ đọc.\n- Số tiền, phần trăm, ngày tháng có định dạng sẵn. Máy cài tiếng Việt hiện 1.500.000 ₫, máy cài tiếng Anh hiện 1,500,000 ₫.\n- Biểu đồ Excel thật (cột, thanh ngang, đường, tròn) lấy số từ bảng: đổi số thì biểu đồ đổi theo.\n- In ra vừa khổ A4, trang nào cũng lặp lại hàng tên cột, có tiêu đề và số trang.\n\n## Xem và tải\nBấm thẻ để mở lưới ở bảng bên phải, giống mở bằng Excel. Bấm một ô để xem công thức của ô đó ở thanh trên cùng; bấm **Công thức** để hiện công thức trong mọi ô; đổi trang tính ở các tab bên dưới. Trên máy tính có thể đi giữa các ô bằng phím mũi tên. Tải XLSX để mở bằng Excel, Google Sheets hay WPS.\n\n## Sửa bảng tính\nNhắn Peto điều cần đổi, ví dụ \"thêm cột ghi chú\" hay \"từ 8,5 mới xếp loại Giỏi\". Peto tạo phiên bản mới, bản cũ vẫn còn trong danh sách phiên bản. Chưa sửa ô trực tiếp trên web.\n\n## Gửi tệp Excel cho Peto đọc\nĐính kèm tệp .xlsx (hoặc .xlsm) bằng nút **+** rồi hỏi, ví dụ \"ai điểm cao nhất?\", \"tổng chi tháng này bao nhiêu?\" hay \"công thức cột F có đúng không?\".\n- Peto đọc từng trang tính theo địa chỉ ô thật, công thức (gom theo vùng chép xuống) và kết quả Excel đã lưu trong tệp. Peto không chạy macro.\n- Tệp dài: Peto đọc sẵn phần đầu và phần cuối mỗi trang tính, khi cần sẽ tìm thêm trong tệp.\n- Peto đọc cả ghi chú trong ô, biểu đồ và bảng tổng hợp. Chưa xem được hình ảnh và màu ô. Tệp .xls cũ hoặc đang đặt mật khẩu thì mở bằng Excel, lưu lại thành .xlsx rồi gửi.\n\n## Nhờ Peto sửa tệp Excel của bạn\nGửi tệp rồi nói điều cần đổi, ví dụ \"thêm cột Xếp loại\" hay \"sửa điểm của Lan thành 9\". Peto sửa trên một bản mới, giữ nguyên định dạng, biểu đồ và macro của những phần không đụng tới. Tệp gốc không đổi.\n\nMở thẻ để xem danh sách thay đổi, bấm một dòng là tới đúng ô đã sửa.\n\n## Giới hạn\nMỗi bảng tính Peto lập từ đầu có tối đa 5 trang tính; mỗi trang 20 cột, 300 hàng dữ liệu; tổng cộng 4.000 ô và 8 biểu đồ. Bảng lớn hơn thì chia thành nhiều tệp."
+  },
+  {
+    "slug": "ve-so-do",
+    "title": "Sơ đồ trong trò chuyện",
+    "group": "Peto Web",
+    "description": "Nhờ Peto vẽ lưu đồ, sơ đồ lớp, tuần tự, ERD, Gantt rồi tải về hoặc sửa tay.",
+    "keywords": [
+      "tai so do",
+      "xuat so do",
+      "phong to so do",
+      "peto ve so do",
+      "peto ve duoc so do",
+      "so do draw.io",
+      "so do peto ve"
+    ],
+    "body": "## Nhờ Peto vẽ\nMô tả điều cần có, ví dụ \"vẽ sơ đồ lớp cho hệ thống thư viện: độc giả, sách, phiếu mượn\". Sơ đồ hiện thành thẻ trong câu trả lời, bấm vào để mở lớn ở khung bên phải.\n\nPeto vẽ được lưu đồ, sơ đồ lớp, tuần tự, hoạt động, trạng thái, ERD, Gantt và sơ đồ tư duy. Sơ đồ use case chỉ gần đúng, vì công cụ vẽ chưa có loại này.\n\nVới sơ đồ hoạt động có làn, nói rõ từng làn: \"phân làn Độc giả, Thủ thư, Hệ thống\".\n\n## Xem\nKéo để di chuyển, cuộn chuột hoặc chụm hai ngón để phóng to. Bấm **Vừa khung** để thấy cả sơ đồ. Nút **‹ ›** chuyển giữa các sơ đồ trong cuộc trò chuyện.\n\n## Tải về\nBấm **Tải xuống** rồi chọn:\n- **Ảnh PNG:** nền trắng, dán vào Word hay slide.\n- **Ảnh SVG:** phóng to bao nhiêu cũng nét.\n- **PDF:** khổ A4, để in hay nộp bài.\n\n## Sửa\nNhắn Peto điều cần đổi, ví dụ \"thêm lớp Tác giả\" hay \"xếp theo chiều ngang\". Thẻ báo chưa vẽ được thì nhờ Peto sửa lại.\n\nMuốn kéo từng hình bằng tay, bấm **draw.io** để mở sơ đồ trên trang draw.io. Thẻ **Mã** cho bạn chép mã Mermaid.\n"
+  },
+  {
+    "slug": "nghien-cuu-sau",
+    "title": "Nghiên cứu sâu và báo cáo",
+    "group": "Peto Web",
+    "description": "Nhờ Peto lập kế hoạch, tra nhiều nguồn và viết báo cáo có trích dẫn.",
+    "keywords": [
+      "che do nghien cuu sau",
+      "nut nghien cuu sau",
+      "bat nghien cuu sau",
+      "dung nghien cuu sau",
+      "nghien cuu sau la gi",
+      "nghien cuu sau o dau",
+      "peto nghien cuu sau",
+      "deep research",
+      "ke hoach nghien cuu cua peto"
+    ],
+    "body": "## Khi nào nên dùng?\nDùng khi bạn cần so sánh nhiều lựa chọn, tổng hợp một chủ đề hoặc muốn có báo cáo kèm nguồn. Câu hỏi nhanh thì cứ hỏi thường, Peto vẫn tự tìm web.\n\nMột lượt mất vài phút và tốn mức dùng hơn hẳn một câu hỏi thường.\n\n## Bắt đầu\n1. Chọn model **Peto**. Luna và Haiku chưa có tính năng này.\n2. Bấm **+** trong ô nhắn, chọn **Nghiên cứu sâu**.\n3. Viết câu hỏi thật cụ thể, ví dụ \"so sánh ba mẫu xe điện dưới 700 triệu cho gia đình bốn người, tính cả tiền sạc mỗi tháng\".\n4. Bấm **Gửi**.\n\nLựa chọn này chỉ áp dụng cho tin vừa gửi. Muốn bỏ trước khi gửi, bấm **×** trên nhãn Nghiên cứu sâu.\n\n## Duyệt kế hoạch\nPeto đưa ra các bước định làm trước khi tìm:\n- **Bắt đầu:** chạy ngay. Nếu bạn không bấm gì, Peto tự bắt đầu sau 60 giây.\n- **Sửa:** nói điều cần đổi rồi bấm **Cập nhật kế hoạch**. Bạn sửa được tối đa ba lần.\n- **Hủy:** bỏ lượt này.\n\n## Trong lúc Peto tìm\nThẻ nghiên cứu cho biết bước đang làm, số nguồn và thời gian. Bấm nút dừng trên thẻ nếu bạn muốn Peto viết bản ngắn từ những gì đã tìm được.\n\n## Đọc và tải báo cáo\nBáo cáo hiện thành một thẻ trong câu trả lời, trích tối đa 30 nguồn.\n- **Xem toàn bộ trong chat** mở hết báo cáo tại chỗ.\n- **Word** và **PDF** tải báo cáo về máy.\n- Nút mở rộng đưa báo cáo sang khung bên phải, nơi bạn [sửa được như tài liệu thường](/docs/tao-tai-lieu/).\n\nBáo cáo vẫn có thể sai hoặc dùng nguồn cũ. Hãy mở nguồn gốc trước khi dùng số liệu cho việc quan trọng.\n"
+  },
+  {
+    "slug": "nhap-giong-noi",
+    "title": "Nhập bằng giọng nói",
+    "group": "Peto Web",
+    "description": "Nói thay vì gõ trong Trò chuyện, đổi micro và ngôn ngữ nghe.",
+    "keywords": [
+      "noi de nhap",
+      "nhap bang giong noi",
+      "nhap giong noi",
+      "noi thay vi go",
+      "micro tro chuyen",
+      "doi micro",
+      "ngon ngu nghe",
+      "khong co nut micro",
+      "micro khong nghe duoc"
+    ],
+    "body": "## Nói để nhập\n1. Bấm nút micro **Nói để nhập** trong ô nhắn. Lần đầu, trình duyệt sẽ xin quyền dùng micro.\n2. Nói bình thường, chữ hiện dần trong ô nhắn.\n3. Bấm **✓** để giữ chữ, hoặc **✕** để bỏ phần vừa nói.\n4. Đọc lại, sửa nếu cần rồi bấm **Gửi**.\n\nĐang nghe mà bấm **Enter** thì tin được gửi luôn.\n\n## Đổi ngôn ngữ hoặc micro\nBấm mũi tên nhỏ cạnh nút micro. Chọn micro trong danh sách, hoặc bấm **Ngôn ngữ** để đổi tiếng. Lựa chọn mới có tác dụng từ lần nghe sau.\n\nChỉ Chrome và Edge bản mới trên máy tính chọn được micro. Ở trình duyệt khác và trên điện thoại, Peto dùng micro mặc định của máy.\n\n## Khi không dùng được\n- **Không thấy nút micro:** trình duyệt chưa hỗ trợ, ví dụ Firefox. Hãy dùng Chrome, Edge hoặc Safari.\n- **Bị chặn quyền micro:** bấm biểu tượng ổ khóa cạnh địa chỉ trang rồi cho phép micro.\n- **Có tiếng mà không ra chữ:** kiểm tra lại ngôn ngữ nghe, micro mặc định và mạng.\n\n## Âm thanh đi đâu?\nTrình duyệt tự chuyển lời nói thành chữ, và có thể gửi âm thanh tới dịch vụ của hãng làm trình duyệt. Chrome gửi tới Google. Máy chủ Peto không nhận âm thanh, chỉ nhận chữ khi bạn gửi tin.\n\nMuốn nói chuyện với nhân vật và nghe trả lời, xem [Giọng nói trong Companion](/docs/giong-noi/).\n"
   },
   {
     "slug": "tao-anh",
@@ -129,6 +233,80 @@
       "thu vien anh"
     ],
     "body": "## Viết mô tả\nMở **Tạo ảnh**. Mô tả chủ thể, bối cảnh, phong cách và bố cục. Ví dụ:\n\n> Một căn phòng nhỏ cạnh cửa sổ vào buổi tối, ánh đèn vàng ấm, tranh minh họa dịu nhẹ, khung hình ngang.\n\n## Bắt đầu từ mẫu\nHàng mẫu dưới ô nhập có sẵn áp phích, ảnh đại diện, thiệp chúc và vài kiểu khác. Bấm một mẫu, điền các ô rồi bấm nút tạo; Peto chỉ vẽ khi bạn bấm nút đó.\n\n## Chọn cách tạo\nXem các tùy chọn tốc độ, độ chi tiết, số ảnh, kích thước và tỷ lệ đang có trong ô nhập. Lựa chọn khả dụng có thể thay đổi theo cấu hình dịch vụ.\n\n## Dùng ảnh tham chiếu\nNếu muốn tạo dựa trên một hình có sẵn, dùng nút thêm ảnh và nói rõ yếu tố nào cần giữ hoặc thay đổi.\n\n## Thư viện\nẢnh của bạn nằm ngay dưới hàng mẫu, ảnh mới ở trên cùng. Bấm **Xem tất cả** để tìm và lọc trong thư viện. Mở một ảnh để tải về, sửa, dùng lại mô tả hoặc tạo thêm; kiểm tra kỹ trước khi xóa kết quả bạn muốn giữ."
+  },
+  {
+    "slug": "lich-su",
+    "title": "Tìm và quản lý cuộc trò chuyện",
+    "group": "Peto Web",
+    "description": "Tìm lại chat cũ, ghim, đổi tên, lưu trữ, tải về và dùng trang Thư viện.",
+    "keywords": [
+      "tim kiem hoi thoai",
+      "tim lai chat cu",
+      "tim lai cuoc tro chuyen",
+      "ghim cuoc tro chuyen",
+      "ghim hoi thoai",
+      "doi ten hoi thoai",
+      "xoa hoi thoai",
+      "luu tru hoi thoai",
+      "khoi phuc hoi thoai",
+      "tai ca cuoc tro chuyen",
+      "xuat cuoc tro chuyen",
+      "trang thu vien",
+      "tim lai tai lieu cu",
+      "tim lai anh cu"
+    ],
+    "body": "## Tìm chat cũ\nBấm **Tìm kiếm** ở thanh bên hoặc nhấn **Ctrl+K**. Peto tìm trong cả tên lẫn nội dung tin nhắn, gõ không dấu cũng được.\n\n## Nhờ Peto tìm giúp\nBạn cũng có thể hỏi thẳng, ví dụ \"hôm trước bạn chỉ mình sửa lỗi Excel thế nào?\". Peto tìm trong các cuộc trò chuyện cũ rồi cho biết lấy từ cuộc nào.\n\nTrong một dự án, Peto chỉ tìm các cuộc của dự án đó. Các cuộc đã lưu trữ không được tìm. Muốn tắt, vào **Cài đặt → Trí nhớ → Tìm trong cuộc trò chuyện cũ**.\n\n## Ghim, đổi tên, xóa\nRê chuột vào một cuộc trò chuyện ở thanh bên rồi bấm **⋯**. Trên điện thoại, bấm **⋯** hoặc nhấn giữ. Menu có **Đổi tên**, **Ghim**, **Chuyển vào dự án**, **Lưu trữ** và **Xóa hội thoại**.\n\nTrên máy tính, bạn còn kéo được cuộc trò chuyện lên **Đã ghim** để ghim, kéo xuống **Gần đây** để bỏ ghim.\n\nXóa là xóa hẳn, kể cả tệp đính kèm và mọi bản trả lời của cuộc đó. Nếu chỉ muốn dọn thanh bên, hãy lưu trữ.\n\n## Lưu trữ\nChọn **⋯ → Lưu trữ**. Cuộc trò chuyện rời khỏi thanh bên nhưng vẫn còn nguyên.\n\nXem lại ở **Cài đặt → Dữ liệu và kết nối → Đã lưu trữ**. Bấm **Khôi phục** để đưa cuộc đó về chỗ cũ. Muốn nhắn tiếp thì phải khôi phục trước.\n\n## Tải cuộc trò chuyện\nTrong menu **⋯**, chọn **Tải Markdown**. Với cuộc đang mở, bạn còn có **In / lưu PDF**.\n\nMuốn gửi cho người khác xem, dùng [link chia sẻ](/docs/chia-se/).\n\n## Thư viện\nBấm **Thư viện** ở thanh bên để xem mọi thứ ở một chỗ. Chọn **Gần đây**, **Trò chuyện**, **Tài liệu** hoặc **Ảnh** để lọc, hoặc gõ vào ô **Tìm trong thư viện**.\n\n- Bấm một tài liệu để mở nó trong cuộc trò chuyện đã tạo ra nó.\n- Bấm một ảnh để xem lớn, rồi chọn **Mở cuộc trò chuyện** hoặc **Mở ở Tạo ảnh**.\n- Ở mục **Trò chuyện**, đổi **Đang dùng** thành **Đã lưu trữ** để xem các cuộc đã cất.\n\nThanh bên hiện 50 cuộc gần nhất. Bấm **Xem tất cả** để xem các cuộc cũ hơn.\n"
+  },
+  {
+    "slug": "chia-se",
+    "title": "Chia sẻ cuộc trò chuyện",
+    "group": "Peto Web",
+    "description": "Tạo link cho người khác xem, cập nhật hoặc xóa link.",
+    "keywords": [
+      "chia se cuoc tro chuyen",
+      "chia se hoi thoai",
+      "chia se doan chat",
+      "chia se chat",
+      "tao link chia se",
+      "xoa link chia se",
+      "cap nhat link chia se",
+      "gui link chat",
+      "link chia se cua peto"
+    ],
+    "body": "## Tạo link\n1. Mở cuộc trò chuyện rồi bấm **Chia sẻ** ở góc trên bên phải.\n2. Đánh dấu **Kèm ảnh bạn đã gửi** nếu muốn người xem thấy ảnh. Mặc định là không kèm.\n3. Bấm **Tạo link**, rồi **Chép link**.\n\nAi có link cũng xem được, không cần đăng nhập. Người xem không nhắn tiếp được vào cuộc trò chuyện của bạn.\n\n## Người xem thấy gì?\n- Nguyên văn tin nhắn và câu trả lời tính đến lúc bạn tạo link, cùng các nguồn đã dẫn.\n- Tệp bạn gửi và tài liệu Peto làm chỉ hiện tên, không tải được.\n- Trí nhớ, hồ sơ và các bước Peto làm không có trong link.\n\nHãy đọc lại trước khi gửi. Nếu trong chat có tên, số điện thoại hay chuyện riêng thì người xem cũng thấy.\n\n## Cập nhật link\nTin nhắn sau đó không tự vào link. Bấm **Chia sẻ → Cập nhật link** để thêm chúng. Địa chỉ link giữ nguyên.\n\n## Ngừng chia sẻ\nBấm **Chia sẻ → Xóa link**. Link ngừng hoạt động ngay, nhưng người đã xem có thể đã lưu lại nội dung.\n\nXem mọi link đang mở ở **Cài đặt → Dữ liệu và kết nối → Link chia sẻ**. Xóa một cuộc trò chuyện cũng xóa link của nó.\n"
+  },
+  {
+    "slug": "du-an",
+    "title": "Dự án trên Peto Web",
+    "group": "Peto Web",
+    "description": "Gom các hội thoại cùng một công việc vào một dự án có trang riêng.",
+    "keywords": [
+      "du an peto",
+      "tao du an",
+      "chuyen chat vao du an",
+      "folder du an",
+      "thu muc du an",
+      "doi ten du an",
+      "xoa du an"
+    ],
+    "body": "## Tạo và mở dự án\nChọn **Dự án** ở thanh bên để mở trang Dự án. Bấm **Dự án mới**, đặt tên rồi chọn **Lưu**; một chat mới trong dự án sẽ mở ra. Bấm một dự án trong danh sách để xem các chat bên trong.\n\n## Hội thoại trong dự án\nTrên trang của dự án, bấm một chat để mở, hoặc bấm **Cuộc trò chuyện mới** để bắt đầu chat khác. Tên dự án của chat đang mở nằm ở góc trái phía trên khung chat; bấm vào đó để về trang của dự án.\n\nMở menu **⋯** của một chat, chọn **Chuyển vào dự án** rồi chọn nơi lưu. Khi chưa có dự án, đặt **Tên dự án mới** ngay trong hộp rồi chọn **Tạo và chuyển**. Nếu đã có dự án, bạn vẫn có thể chọn **+ Tạo dự án mới** tại đây. Nút **Chuyển** chỉ bật khi nơi lưu khác hiện tại. Chọn **Ngoài dự án · Gần đây** để đưa chat ra ngoài.\n\nChat trong dự án vẫn hiện ở **Gần đây**, có thêm biểu tượng thư mục, và tìm được bằng **Tìm kiếm** ở thanh bên. Khi bạn sửa một tin nhắn cũ, chat vẫn nằm trong dự án đó.\n\n## Đính kèm tài liệu\nDùng nút **+** trong ô nhập để gửi tệp trực tiếp trong chat, rồi nói rõ điều bạn muốn Peto đọc hoặc xử lý. Xem [Gửi tệp và ảnh cho Peto](/docs/gui-tep/). Khi bạn nhắc chuyện cũ, Peto chỉ tìm trong các chat cùng dự án.\n\n## Đổi tên và xóa\nTrên trang Dự án, dùng **⋯** cạnh tên dự án để đổi tên hoặc xóa. Xóa dự án giữ các hội thoại và tệp đã gửi trong chat, các chat không còn thuộc dự án nào. Hướng dẫn và tài liệu dùng chung đã lưu từ giao diện dự án cũ sẽ bị xóa cùng dự án sau khi xác nhận. Tối đa 50 dự án cho mỗi tài khoản.\n\n## Phạm vi\nDự án trên web dùng để tổ chức chat của tài khoản đang đăng nhập. Nó chưa đồng bộ thư mục, skills hoặc MCP của Agent CLI trên máy. Companion và Tạo ảnh có không gian riêng."
+  },
+  {
+    "slug": "ket-noi-github",
+    "title": "Kết nối GitHub với Peto",
+    "group": "Peto Web",
+    "description": "Cho Peto đọc repo và log GitHub Actions của bạn trong Trò chuyện.",
+    "keywords": [
+      "github",
+      "ket noi github o dau",
+      "ket noi github voi peto",
+      "noi github voi peto",
+      "peto doc repo",
+      "peto doc github",
+      "peto xem github",
+      "ngat ket noi github"
+    ],
+    "body": "## Kết nối\n1. Mở **Cài đặt → Dữ liệu và kết nối**.\n2. Ở dòng **GitHub**, bấm **Kết nối**.\n3. Trên trang GitHub, chọn các repo cho Peto đọc rồi cho phép.\n\nNếu nút **Kết nối** không bấm được, máy chủ Peto chưa bật tính năng này.\n\n## Hỏi về repo\nNói rõ tên repo và việc cần làm, ví dụ \"xem repo web-ban-hang, vì sao GitHub Actions lần cuối bị lỗi?\" hay \"tìm chỗ xử lý đăng nhập trong repo này\".\n\nPeto chỉ đọc: tệp, danh sách lần chạy và log. Peto không sửa tệp, không bình luận và không chạy lại workflow. Muốn Peto sửa code trên máy bạn, dùng [Peto Agent](/docs/cai-agent/).\n\n## Không thấy repo?\nBấm **Quản lý → Quản lý repo** rồi thêm repo đó trên trang GitHub.\n\n## Ngắt kết nối\nBấm **Quản lý → Ngắt kết nối** rồi xác nhận. Nội dung đã có trong chat vẫn còn. Muốn gỡ hẳn quyền, gỡ ứng dụng Peto trong cài đặt GitHub.\n"
   },
   {
     "slug": "companion",
@@ -383,22 +561,6 @@
       "nhan vat khong xuat hien"
     ],
     "body": "## Không nhận ra lệnh peto\nĐóng hẳn ứng dụng terminal rồi mở lại. Tab mới của một terminal cũ có thể vẫn giữ PATH cũ. Nếu còn lỗi, chạy lại lệnh cài ở [Cài Peto Agent](/docs/cai-agent/).\n\n## CLI thiếu một lệnh trong docs\nDocs viết cho `peto` 1.0 trở lên. Gõ `peto --version` để xem bản đang dùng, rồi `/update` trong peto để lên bản mới.\n\n## MCP không kết nối được\nGõ `/mcp`, chọn máy chủ đó để thử kết nối hoặc khởi động lại, và `/doctor` để xem lỗi. Kiểm tra địa chỉ, hoặc chương trình của máy chủ đã cài trên máy chưa. Xem [Mở rộng Peto Agent](/docs/mcp/).\n\n## Skill không xuất hiện\nKiểm tra tệp nằm ở `.agents/skills/<tên>/SKILL.md` và có đủ `name`, `description` ở đầu. Gõ `/skills` để xem danh sách.\n\n## Nhân vật không xuất hiện\nĐợi tải xong model, kiểm tra cảnh báo nhập ZIP và thử model mẫu. Nếu model nhập chỉ có ở một máy, đó có thể là do thư viện lưu cục bộ trên trình duyệt.\n\n## Báo lỗi sao cho dễ xử lý?\nGửi thao tác tái hiện, điều bạn mong đợi, thông báo lỗi, phiên bản CLI (nếu có) và ảnh đã che thông tin riêng tư vào [Discord hỗ trợ](https://discord.gg/776G5z2pm9)."
-  },
-  {
-    "slug": "du-an",
-    "title": "Dự án trên Peto Web",
-    "group": "Peto Web",
-    "description": "Gom các hội thoại cùng một công việc vào một dự án có trang riêng.",
-    "keywords": [
-      "du an peto",
-      "tao du an",
-      "chuyen chat vao du an",
-      "folder du an",
-      "thu muc du an",
-      "doi ten du an",
-      "xoa du an"
-    ],
-    "body": "## Tạo và mở dự án\nChọn **Dự án** ở thanh bên để mở trang Dự án. Bấm **Dự án mới**, đặt tên rồi chọn **Lưu**; một chat mới trong dự án sẽ mở ra. Bấm một dự án trong danh sách để xem các chat bên trong.\n\n## Hội thoại trong dự án\nTrên trang của dự án, bấm một chat để mở, hoặc bấm **Cuộc trò chuyện mới** để bắt đầu chat khác. Tên dự án của chat đang mở nằm ở góc trái phía trên khung chat; bấm vào đó để về trang của dự án.\n\nMở menu **⋯** của một chat, chọn **Chuyển vào dự án** rồi chọn nơi lưu. Khi chưa có dự án, đặt **Tên dự án mới** ngay trong hộp rồi chọn **Tạo và chuyển**. Nếu đã có dự án, bạn vẫn có thể chọn **+ Tạo dự án mới** tại đây. Nút **Chuyển** chỉ bật khi nơi lưu khác hiện tại. Chọn **Ngoài dự án · Gần đây** để đưa chat ra ngoài.\n\nChat trong dự án vẫn hiện ở **Gần đây**, có thêm biểu tượng thư mục, và tìm được bằng **Tìm kiếm** ở thanh bên. Sửa tin nhắn tạo một nhánh mới trong cùng dự án.\n\n## Đính kèm tài liệu\nDùng nút **+** trong ô nhập để gửi tệp trực tiếp trong chat, rồi nói rõ điều bạn muốn Peto đọc hoặc xử lý. Xem [hướng dẫn trò chuyện](/docs/tro-chuyen/) để biết thêm về đính kèm. Folder không tự chia sẻ lịch sử giữa các chat.\n\n## Đổi tên và xóa\nTrên trang Dự án, dùng **⋯** cạnh tên dự án để đổi tên hoặc xóa. Xóa dự án giữ các hội thoại và tệp đã gửi trong chat, các chat không còn thuộc dự án nào. Hướng dẫn và tài liệu dùng chung đã lưu từ giao diện dự án cũ sẽ bị xóa cùng dự án sau khi xác nhận. Tối đa 50 dự án cho mỗi tài khoản.\n\n## Phạm vi\nDự án trên web dùng để tổ chức chat của tài khoản đang đăng nhập. Nó chưa đồng bộ thư mục, skills hoặc MCP của Agent CLI trên máy. Companion và Tạo ảnh có không gian riêng."
   },
   {
     "slug": "dieu-khoan",

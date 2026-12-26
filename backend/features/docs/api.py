@@ -38,6 +38,8 @@ def search(query, limit=6):
         body = fold(page['body'])
         score = sum(4 * bool(re.search(r'(?<!\w)' + re.escape(t) + r'(?!\w)', title)) +
                     bool(re.search(r'(?<!\w)' + re.escape(t) + r'(?!\w)', body)) for t in terms)
+        if score and fold(page['title']) == fold(query).strip():
+            score += 4      # gõ đúng tên một bài thì bài đó đứng đầu, trước các bài chỉ có chữ ấy trong tiêu đề
         if score:
             scored.append((score, page))
     return [page for _, page in sorted(scored, key=lambda x: -x[0])[:limit]]
