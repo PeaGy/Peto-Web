@@ -2,7 +2,8 @@
 .chat .bubble.user { position:relative; margin-bottom:32px; }
 /* Sửa và Sao chép chỉ hiện khi rê chuột; ‹ 1/2 › của tin đã sửa luôn hiện, để biết còn bản khác. */
 .user-message-actions { position:absolute; top:100%; right:0; display:flex; gap:2px; padding-top:3px; margin:0; pointer-events:none; }
-.user-message-actions>button { opacity:0; }
+/* Chỉ ẩn lúc không rê chuột, đừng đặt lại opacity:1 khi hiện: nút bị khóa phải giữ độ mờ của nó. */
+@media (hover: hover) and (pointer: fine) { .bubble.user:not(:hover,:focus-within) .user-message-actions>button { opacity:0; } }
 .user-message-actions .response-variants { pointer-events:auto; }
 .user-message-actions button,.conv-hover-actions button { display:grid; place-items:center; width:32px; height:32px; padding:0; border:0; border-radius:8px; background:transparent; color:var(--muted); cursor:pointer; flex-shrink:0; }
 .user-message-actions button { border-radius:50%; }
@@ -10,7 +11,6 @@
 .user-message-copy.done { color:var(--text); }
 @media (hover: hover) and (pointer: fine) { .user-message-actions button:hover:not(:disabled),.conv-hover-actions button:hover { background:var(--panel-2); color:var(--text); } }
 .bubble.user:hover .user-message-actions,.bubble.user:focus-within .user-message-actions { pointer-events:auto; }
-.bubble.user:hover .user-message-actions>button,.bubble.user:focus-within .user-message-actions>button { opacity:1; }
 .bubble.user.editing,.bubble.user.chat-user-message.editing { width:100%; max-width:100%; box-sizing:border-box; padding:16px; border-radius:14px; background:var(--user); align-items:stretch; }
 .inline-message-editor textarea { display:block; width:100%; resize:vertical; box-sizing:border-box; border:0; outline:none; background:transparent; color:var(--text); font:inherit; line-height:1.6; min-height:80px; max-height:45dvh; }
 .inline-message-editor>div { display:flex; justify-content:flex-end; gap:8px; margin-top:12px; }
@@ -42,7 +42,7 @@
 }
 @keyframes sheet-up { from { transform:translateY(100%); } }
 @keyframes sheet-fade { from { opacity:0; } }
-@media (hover:none), (pointer:coarse) { .user-message-actions>button,.conv-hover-actions { opacity:1; } .user-message-actions,.conv-hover-actions { pointer-events:auto; } .conv .conv-open { padding-right:44px; } .conv .folder-icon { display:none; } .conv .conv-media { display:block; } .user-message-actions button,.conv-hover-actions button { width:36px; height:36px; } }
+@media (hover:none), (pointer:coarse) { .conv-hover-actions { opacity:1; } .user-message-actions,.conv-hover-actions { pointer-events:auto; } .conv .conv-open { padding-right:44px; } .conv .folder-icon { display:none; } .conv .conv-media { display:block; } .user-message-actions button,.conv-hover-actions button { width:36px; height:36px; } }
 @media (max-width:720px) {
   .conv-hover-actions { opacity:1; pointer-events:auto; }
   .conv .conv-open { padding-right:44px; }
