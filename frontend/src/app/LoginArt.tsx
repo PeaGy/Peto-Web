@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-/** Ba hình vẽ tay của luồng đăng nhập bằng email, cùng nét với quả lê trong thư (public/account-assets/mail-pear.gif). */
+/** Các hình vẽ tay của luồng đăng nhập, cùng nét với quả lê trong thư (public/account-assets/mail-pear.gif). */
 function Art({ children }: { children: ReactNode }) {
   return <svg className="login-art" width="88" height="88" viewBox="0 0 64 64" fill="none" stroke="currentColor"
     strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{children}</svg>;
@@ -25,6 +25,17 @@ export function LockArt() {
       6.1-7.2.4-14.3.3-21.3 0-3.9-.2-5.9-2.3-6.1-6-.3-5-.3-10 0-14.9Z" />
     <path d="M22.2 26.8c-.4-3-.4-5.7.1-8.3 1-5.3 4.7-8.7 9.9-8.7 5.3 0 9 3.5 9.8 8.8.4 2.6.3 5.4 0 8.1" />
     <path d="M24.2 40.6h.01M32.1 40.4h.01M40 40.7h.01" strokeWidth="4.8" />
+  </Art>;
+}
+
+/** Máy tính: Peto Agent đã được cho phép (dấu tích), hoặc bị từ chối (dấu chéo). */
+export function ComputerArt({ refused = false }: { refused?: boolean }) {
+  return <Art>
+    <path className="login-art-fill" d="M9.2 12.4c15-.9 30.6-.8 45.7.1.5 9.4.4 19-.1 28.4-15 .8-30.4.8-45.4.1-.6-9.5-.6-19.2-.2-28.6Z" />
+    <path d="M9.2 12.4c15-.9 30.6-.8 45.7.1.5 9.4.4 19-.1 28.4-15 .8-30.4.8-45.4.1-.6-9.5-.6-19.2-.2-28.6Z" />
+    <path d="M27.4 41.6c-.2 3.6-1.6 6.7-5.2 9.6 6.6.5 13.4.4 20-.1-3.6-2.8-5.1-5.9-5.4-9.6" />
+    {refused ? <path d="M26.3 21.3c3.7 3.6 7.5 7.3 11.5 10.8M37.6 21.1c-3.9 3.6-7.7 7.3-11.2 11.2" strokeWidth="2.8" />
+      : <path d="M23.8 27.2c2 1.9 3.9 3.9 5.7 6.1 3.4-5 7-9.4 11.3-13.5" strokeWidth="2.8" />}
   </Art>;
 }
 

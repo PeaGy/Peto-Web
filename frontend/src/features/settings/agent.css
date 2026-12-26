@@ -1,9 +1,3 @@
-/* ---------- Peto Agent: hộp cho phép kết nối và danh sách máy trong Cài đặt → Tài khoản ---------- */
-.confirm-dialog .agent-code {
-  margin: 14px 0 0; padding: 10px; border-radius: 10px; background: var(--panel-2); color: var(--text);
-  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 20px; letter-spacing: 0.12em; text-align: center;
-}
-.agent-device-name { color: var(--text); font-weight: 600; }
-.dialog-actions .agent-allow { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+/* ---------- Peto Agent: danh sách máy trong Cài đặt → Tài khoản ---------- */
 .agent-devices .settings-row-label { overflow-wrap: anywhere; }
 .agent-devices code { font-size: 12px; }

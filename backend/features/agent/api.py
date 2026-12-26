@@ -55,7 +55,7 @@ from core.rate_limit import AdmissionDenied, FairAdmission
 logger = logging.getLogger("peto_web.agent")
 router = APIRouter(prefix="/api/agent", tags=["agent"])
 
-CODE_NOT_FOUND = "Mã kết nối không đúng hoặc đã hết hạn. Chạy lại peto login để lấy mã mới."
+CODE_NOT_FOUND = "Yêu cầu kết nối này không đúng hoặc đã hết hạn. Đăng nhập lại từ Peto Agent để có yêu cầu mới."
 CODE_TTL_SECONDS = 600
 POLL_INTERVAL_SECONDS = 3
 MAX_PENDING_CODES = 50
@@ -192,6 +192,7 @@ async def device_start(body: DeviceStart) -> dict:
     pending_codes[device_code] = {
         "user_code": user_code,
         "name": _clean_name(body.name),
+        "requested_at": time.time(),
         "expires_at": time.monotonic() + CODE_TTL_SECONDS,
         "status": "pending",
         "owner": None,
@@ -238,6 +239,7 @@ async def device_info(user_code: str, owner: str = Depends(web_owner)) -> dict:
     return {
         "user_code": entry["user_code"],
         "name": entry["name"],
+        "requested_at": entry["requested_at"],
         "expires_in": max(0, int(entry["expires_at"] - time.monotonic())),
     }
 

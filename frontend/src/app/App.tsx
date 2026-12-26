@@ -1,6 +1,8 @@
 import { usePreferencesPersistence } from './usePreferencesPersistence';
 import LoginScreen from './LoginScreen';
 import EmailLinkScreen from './EmailLinkScreen';
+import AgentConnectScreen from './AgentConnectScreen';
+import { forgetAgentCode, takeAgentCode } from './agentCode';
 import { forgetEmailToken, takeEmailToken } from './emailLink';
 import { loginFinished, loginStarted } from './lastLogin';
 import { forgetChatLogin, rememberChatLogin, rememberCompanionLogin, takeChatLogin } from './chatLoginReturn';
@@ -34,7 +36,6 @@ import '../shared/styles/styles.css';
 import { DiagramContext } from "../features/diagrams/DiagramCard";
 import { diagramBlocks } from "../features/diagrams/diagrams";
 import { loadCompanion, loadImagine, loadSettings, preload, usePreloadWhenIdle } from './lazyViews';
-import AgentConnectDialog, { forgetAgentCode, takeAgentCode } from "../features/settings/AgentConnectDialog";
 import AccountMenu from "./AccountMenu";
 import SettingsDialog, { CLOSED_SETTINGS, type SettingsSection } from "../features/settings/SettingsDialog";
 import { takeSettingsLink } from "../features/settings/settingsLink";
@@ -120,7 +121,7 @@ function AppContent() {
   const [authError, setAuthError] = useState<string | null>(null);
   // Trang mở từ nút đăng nhập trong thư (/#email_token=…).
   const [emailToken, setEmailToken] = useState<string | null>(takeEmailToken);
-  // Liên kết do peto login in ra mang ?agent_code=; mã được giữ qua lúc đăng nhập chuyển hướng.
+  // Nút đăng nhập của Peto Agent mở liên kết mang ?agent_code=; mã được giữ qua lúc đăng nhập chuyển hướng.
   const [agentCode, setAgentCode] = useState<string | null>(takeAgentCode);
   const [connectorResult] = useState<string | null>(takeConnectorResult);
   // Liên kết ?settings=<mục> (Peto Agent bản desktop mở ?settings=agent): mở Cài đặt ở mục đó sau khi vào app.
@@ -755,7 +756,7 @@ function AppContent() {
   }
 
   if (!auth.authenticated) {
-    return <LoginScreen auth={auth} authError={authError} onSignIn={rememberChatLogin} onSignedIn={signedInByEmail} />;
+    return <LoginScreen auth={auth} authError={authError} forAgent={agentCode !== null} onSignIn={rememberChatLogin} onSignedIn={signedInByEmail} />;
   }
 
   async function openConversation(id: string) {
@@ -1072,16 +1073,20 @@ function AppContent() {
     });
   }
 
+  async function leaveAccount() {
+    await logout();
+    handleUnauthorized();
+    setAuthError(null);
+    // URL chat/ảnh thuộc tài khoản vừa thoát. Để nguyên thì bấm đăng nhập sẽ ghi nhớ nó làm đích quay về, và
+    // tài khoản khác đăng nhập vào gặp "Không tìm thấy hội thoại" (chủ web gặp khi đổi Google ↔ Discord, 2026-10-11).
+    // Hết phiên giữa chừng (handleUnauthorized riêng) vẫn giữ URL để đăng nhập lại đúng chỗ.
+    forgetChatLogin();
+    navigate('/', { replace: true });
+  }
+
   async function signOut() {
     try {
-      await logout();
-      handleUnauthorized();
-      setAuthError(null);
-      // URL chat/ảnh thuộc tài khoản vừa thoát. Để nguyên thì bấm đăng nhập sẽ ghi nhớ nó làm đích quay về, và
-      // tài khoản khác đăng nhập vào gặp "Không tìm thấy hội thoại" (chủ web gặp khi đổi Google ↔ Discord, 2026-10-11).
-      // Hết phiên giữa chừng (handleUnauthorized riêng) vẫn giữ URL để đăng nhập lại đúng chỗ.
-      forgetChatLogin();
-      navigate('/', { replace: true });
+      await leaveAccount();
     } catch {
       setError("Chưa đăng xuất được. Thử lại nhé.");
     }
@@ -1393,7 +1398,7 @@ function AppContent() {
         />
       )}
       <SettingsDialog view={settings} onView={setSettings} onClose={closeSettings} render={renderSettings} />
-      {agentCode && <AgentConnectDialog code={agentCode}
+      {agentCode && <AgentConnectScreen code={agentCode} user={auth.user} onSwitchAccount={leaveAccount}
         onClose={() => { forgetAgentCode(); setAgentCode(null); }} onUnauthorized={handleUnauthorized} />}
       {renderConversationDialogs({ renameTarget, renameText, setRenameText, metadataBusy, setRenameTarget, changeConversation, searchOpen,
         auth, setSearchOpen, openFound, startNewChat, askNewChat, handleUnauthorized, conversationMenu, setConversationMenu, setMoveTarget, setProjectError,
