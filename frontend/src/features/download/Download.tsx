@@ -194,7 +194,9 @@ function Faq({ releases }: { releases: string | null }) {
         một lần. Các phiên làm việc và cài đặt của bạn vẫn giữ nguyên.
         {releases && <> <a className="dl-link" href={releases} target="_blank" rel="noreferrer">Xem mọi bản phát hành<Icon name="external" size={14} /></a></>}</> },
     { q: 'Dùng song song với DeepSeek Harness được không?',
-      a: 'Được. Peto Agent giữ dữ liệu riêng ở ~/.peto-agent và không gửi thống kê sử dụng, nhật ký phiên hay nội dung phản hồi về máy chủ của DeepSeek.' },
+      a: 'Được. Peto Agent giữ dữ liệu riêng ở ~/.peto-agent và không gửi thống kê sử dụng hay nội dung phản hồi về máy chủ của DeepSeek. '
+        + 'Riêng khi bạn tự thêm khóa API DeepSeek và dùng model của họ, bản 0.4.0-rc.1.20261227.1 trở về trước gửi kèm nhật ký phiên '
+        + 'và danh sách plugin đang bật cho DeepSeek. Nhật ký phiên tắt được ở Settings → General.' },
     { q: 'Có bản cho macOS không?', a: 'Sắp có. Hiện có bản Windows 10/11 64-bit và Peto Agent CLI.' },
   ];
   return <div className="dl-faq">
