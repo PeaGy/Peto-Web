@@ -33,6 +33,10 @@ two small ones, "+1" for the rest, the site name in a corner and "Ảnh từ web
 - **Grid.** `webImageData.ts` (remark plugin, site names, joining image lines) and `WebImages.tsx`. Three slots are held
   while the answer is being written, so the text below does not jump. Failed photos drop out and the spare ones move up.
   The viewer is `ChatImageViewer` with `origin` (link to the original).
+- **On a phone** (2026-12-27, branch `web-images-swipe`, after the owner's video of Claude): the grid is 5:6, and the viewer
+  keeps only a close button on top; the site name (link to the original), the title (always two lines high, so photos do
+  not jump) and "‹ 1/4 ›" sit below the photo, over a dark layer that lets the chat show faintly. Extra photos behind "+1"
+  are fetched when the viewer opens. Swiping is described in `frontend.md` with `ChatImageViewer`.
 - Mock: a message containing `__images__` answers with four real photos.
 - Tried on real Grok, three questions: photos came unasked for "GT3 RS khác Turbo S chỗ nào" (0.075 USD in all, two page
   searches and three image searches), and "chèn ảnh từ Google vào chat được không" got a plain yes.

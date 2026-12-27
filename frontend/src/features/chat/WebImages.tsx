@@ -9,6 +9,13 @@ import './webImages.css';
 
 const SHOWN = 3;
 
+/** Tên bài trong trình xem: bỏ phần tên trang ở cuối, vì tên trang đã đứng riêng. */
+function pageTitle(image: WebImage): string {
+  const site = imageSite(image);
+  const cut = image.title.lastIndexOf('|');
+  return (cut > 0 && image.title.slice(cut + 1).trim() === site ? image.title.slice(0, cut).trim() : image.title) || site;
+}
+
 function ImageLink({ url, alt }: { url: string; alt: string }) {
   const href = safeSourceUrl(url);
   return href ? <a href={href} {...NEW_TAB}>{alt || imageSite({ url: href, title: '' })}</a> : <>{alt}</>;
@@ -38,8 +45,13 @@ export default function WebImages({ items, images, writing, inline = false }: {
   const waiting = writing ? Math.max(0, SHOWN - found.length) : 0;
   const slots = Math.min(SHOWN, found.length + waiting);
   const extra = found.length - SHOWN;
-  const files: ChatAttachment[] = found.map(image => ({ id: image.url, name: image.title || imageSite(image), mime: 'image/webp', kind: 'image',
+  const files: ChatAttachment[] = found.map(image => ({ id: image.url, name: pageTitle(image), mime: 'image/webp', kind: 'image',
     size: 0, url: `${image.src}?size=l` }));
+  const open = (index: number) => {
+    // Ảnh ngoài khung ("+1") chưa ai tải: lấy sẵn để vuốt tới là có ngay.
+    for (const file of files.slice(SHOWN)) new Image().src = file.url;
+    setViewing(index);
+  };
   return <>
     {slots > 0 && <span className={`web-images${inline ? ' inline' : ''}`} data-count={slots} role="group" aria-label="Ảnh từ web">
       <span className="web-images-grid">
@@ -47,7 +59,7 @@ export default function WebImages({ items, images, writing, inline = false }: {
           const more = index === SHOWN - 1 && extra > 0;
           const site = imageSite(image);
           return <button type="button" key={image.url} className="web-image" title={image.title || site}
-            aria-label={`Xem ảnh: ${image.title || site}${more ? `, còn ${extra} ảnh nữa` : ''}`} onClick={() => setViewing(index)}>
+            aria-label={`Xem ảnh: ${image.title || site}${more ? `, còn ${extra} ảnh nữa` : ''}`} onClick={() => open(index)}>
             <img src={image.src} alt="" decoding="async" className={ready.has(image.url) ? `ready${ready.get(image.url) ? ' tall' : ''}` : undefined}
               onLoad={event => {
                 const { naturalWidth, naturalHeight } = event.currentTarget;
