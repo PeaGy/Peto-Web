@@ -735,6 +735,18 @@ with `--rates`, USD) ceiling before running, and adds per-model time-to-first-te
 
 # Dated log (newest first)
 
+## Stray jump button, chat list error in the middle (2026-12-27, branch `offline-notice-fix`)
+
+Found while checking `error-notices` on the live site:
+
+- The first message of every new chat showed the round jump button although nothing was below. Pinning marked the view as "not
+  at the end" and waited for a scroll event to correct it; with nothing to scroll there is none. The layout effect in `App.tsx`
+  now measures the real distance while the view stands at the pinned place (`turnPin.top`), and once more when the turn ends.
+  So the button also appears once a pinned reply grows past the screen, which it did not do before in older chats.
+- Offline, "Không tải được danh sách hội thoại" could replace the sentence about the chat that did not open, because both used
+  `error`. The chat has its own `loadError` now, the list stays quiet while `navigator.onLine` is false, and it is loaded again
+  when the network returns.
+
 ## Messages wait for the network (2026-12-27, branch `error-notices`)
 
 The owner lost the network and found the message ugly ("Failed to fetch", a bar across the whole page). Claude, measured in

@@ -58,7 +58,8 @@ export function useRefreshConversations(list: ListState, options: {
     } catch (err) {
       if (version !== listVersion.current) return;
       if (err instanceof UnauthorizedError) handleUnauthorized();
-      else setError(LIST_ERROR);
+      // Đang mất mạng thì khung "Mất kết nối" đã nói rồi; có mạng lại App tự tải danh sách.
+      else if (!(err instanceof TypeError && !navigator.onLine)) setError(LIST_ERROR);
     } finally {
       if (version === listVersion.current) setLoadingList(false);
     }
