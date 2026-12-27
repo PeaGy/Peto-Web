@@ -107,6 +107,9 @@
 .chat-image-previous, .chat-image-next { position: absolute; top: 50%; background: #303030d9; }
 .chat-image-previous { left: max(12px, env(safe-area-inset-left, 0px)); }
 .chat-image-next { right: max(12px, env(safe-area-inset-right, 0px)); }
+/* Tên trang của ảnh từ web, mở ảnh gốc. */
+.chat-image-origin { max-width: 200px; padding: 8px 10px; overflow: hidden; color: #c9c9c9; font-size: 13px; text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
+.chat-image-origin:hover { color: #fff; text-decoration: underline; }
 @media (hover: hover) and (pointer: fine) {
   .chat-image-control:hover:not(:disabled), .chat-image-action:hover { background: #454545; }
 }
@@ -118,6 +121,8 @@
 @media (max-width: 720px) {
   .chat-image-toolbar { gap: 8px; }
   .chat-image-title > svg { display: none; }
+  /* Thanh trên để dành cho tên ảnh: tên trang xuống giữa mép dưới. */
+  .chat-image-origin { position: absolute; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); right: 0; left: 0; z-index: 1; width: fit-content; max-width: 80%; margin: 0 auto; padding: 10px 16px; border-radius: 20px; background: #303030; color: #ececec; }
   /* Thanh trên không đủ chỗ cho nút có chữ: đặt nó ở giữa mép dưới. Căn bằng margin, không bằng transform: lúc đang bấm,
      interactions.css đổi transform của mọi nút, nút sẽ nhảy khỏi ngón tay. */
   .chat-image-action { position: absolute; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); right: 0; left: 0; z-index: 1; width: fit-content; margin: 0 auto; }

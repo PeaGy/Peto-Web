@@ -17,6 +17,7 @@ os.environ["PETO_MEMORY_GATEWAY_TOKEN"] = ""
 os.environ["PETO_WEB_DB"] = str(_TMP_DIR / "test.db")
 os.environ["PETO_XAI_TOKEN_PATH"] = str(_TMP_DIR / "xai_tokens.json")
 os.environ["PETO_UPLOAD_DIR"] = str(_TMP_DIR / "uploads")
+os.environ["PETO_WEB_IMAGE_DIR"] = str(_TMP_DIR / "web-images")
 os.environ["PETO_AI_PROVIDER"] = "mock"
 # /api/agent/me hỏi bản peto mới nhất ở GitHub Releases; test không gọi mạng.
 os.environ["PETO_DESKTOP_RELEASES_REPO"] = ""

@@ -8,7 +8,9 @@ export type WebSearchMode = "auto" | "on" | "off";
 /** Tab gửi tin: Companion có persona và mạch trò chuyện riêng. */
 export type ConversationMode = "chat" | "companion";
 export interface WebSource {
-  url: string; title: string; kind?: 'citation' | 'result';
+  url: string; title: string; kind?: 'citation' | 'result' | 'image';
+  /** Chỉ ảnh từ web (`kind: 'image'`): đường dẫn đã ký trên máy chủ Peto. */
+  src?: string;
   access?: 'search' | 'page' | 'tool'; partial?: boolean;
   /** Explicit provider IDs; unrelated to source-array order. Absent in legacy history. */
   citation_ids?: string[];

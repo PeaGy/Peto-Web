@@ -47,6 +47,13 @@ XAI_MAX_OUTPUT_TOKENS = _env_int("XAI_MAX_OUTPUT_TOKENS", 8192, 128, 32000)
 XAI_AGENT_MAX_OUTPUT_TOKENS = _env_int("PETO_XAI_AGENT_MAX_OUTPUT_TOKENS", 128000, 1024, 500000)
 DEFAULT_TIMEZONE = os.getenv("PETO_DEFAULT_TIMEZONE", "Asia/Ho_Chi_Minh").strip()
 WEB_SEARCH_ENABLED = os.getenv("PETO_WEB_SEARCH_ENABLED", "true").strip().lower() in {"1", "true", "yes"}
+# Peto (Grok) tìm ảnh trên web và hiện trong câu trả lời ở tab Trò chuyện (27/12/2026). Ảnh tải về qua máy chủ, giữ trong
+# một thư mục đệm; đầy thì bỏ tệp cũ nhất.
+WEB_IMAGES_ENABLED = os.getenv("PETO_WEB_IMAGES_ENABLED", "true").strip().lower() in {"1", "true", "yes"}
+WEB_IMAGE_DIR = Path(os.getenv("PETO_WEB_IMAGE_DIR", str(BASE_DIR / "data" / "web_images")))
+# Địa chỉ liên hệ (trang web hay email) gửi kèm khi tải ảnh. Wikimedia từ chối bên tải ảnh không ghi; trống thì ảnh của họ không hiện.
+WEB_IMAGE_CONTACT = os.getenv("PETO_WEB_IMAGE_CONTACT", "").strip()
+WEB_IMAGE_CACHE_BYTES = _env_int("PETO_WEB_IMAGE_CACHE_MB", 300, 20, 5000) * 1024 * 1024
 # Peto (xAI) chạy mã Python trong sandbox của xAI để tính toán ở tab Trò chuyện (thí điểm 21/10/2026, chỉ có chữ in ra,
 # không có tệp). Tính phí theo lượt chạy ở xAI. false: tắt cho mọi người mà không cần sửa code.
 XAI_CODE_EXECUTION = os.getenv("PETO_XAI_CODE_EXECUTION", "true").strip().lower() in {"1", "true", "yes"}

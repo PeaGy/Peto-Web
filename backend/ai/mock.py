@@ -82,6 +82,14 @@ Trên Windows XP, mở hộp thoại Run và nhập:
 ![Cửa sổ Local Security Settings](khung-anh)
 """
 
+# "__images__": câu trả lời có ảnh từ web, đúng dạng Grok trả về ngày 27/12/2026. Bản chạy thử tải ảnh thật qua máy chủ.
+WEB_PHOTOS = (
+    ('Porsche 911 Turbo S Cabriolet | Porsche USA', 'https://a.storyblok.com/f/322327/5760x2850/487d3ceaf7/cz26w11ox0001-911-turbo-s-cabrio-side-desktop.jpg/m/2560x1440/smart/filters:format(webp)'),
+    ('Porsche 911 Turbo S | Porsche USA', 'https://a.storyblok.com/f/322327/5760x2850/bfd3b7659e/cz26w10ox0002-911-turbo-s-rear-desktop.jpg/m/2560x1440/smart/filters:format(webp)'),
+    ('2024 Porsche 911 Review, Pricing, and Specs', 'https://hips.hearstapps.com/hmg-prod/images/2023-porsche-911-dakar-123-66855c7d1c9c4.jpg?crop=0.564xw:0.476xh;0.311xw,0.383xh&resize=1600:*'),
+    ('Highlight features of the Porsche 911 GT3 S/C.', 'https://a.storyblok.com/f/322327/3200x1800/b159726a0f/911-gt3-s-c-features.jpg/m/2560x1440/smart/filters:format(webp)'),
+)
+
 # "__sodo__": câu trả lời có sơ đồ lớp, tuần tự, hoạt động và hoạt động có làn, để bản chạy thử xem được thẻ sơ đồ và
 # bảng bên phải.
 DIAGRAM_SAMPLE = """Đây là bốn sơ đồ cho hệ thống thư viện:
@@ -561,6 +569,20 @@ class MockProvider(ChatProvider):
                 "Nhà cung cấp AI đang lỗi (giả lập). Thử lại sau nhé.",
                 retryable=True,
             )
+        if "__images__" in last_user:
+            yield StreamChunk("search", "searching")
+            await asyncio.sleep(0.3)
+            yield StreamChunk("search", "completed")
+            sources: tuple[dict, ...] = ({'url': 'https://newsroom.porsche.com/en_US/products/911.html', 'title': 'Porsche Newsroom', 'kind': 'result'},)
+            yield "Có chứ, vài chiếc 911 cho bạn đây:\n\n"
+            for title, url in WEB_PHOTOS:
+                for start in range(0, len(line := f"![{title}]({url})\n"), 40):
+                    await asyncio.sleep(0.01)
+                    yield line[start:start + 40]
+                sources = (*sources, {'url': url, 'title': title, 'kind': 'image'})
+                yield StreamChunk("sources", sources=sources)
+            yield "\nHai chiếc đầu là bản Turbo S. Bạn muốn xem riêng dòng nào không?"
+            return
         if "__slow__" in last_user:
             await asyncio.sleep(3600)
 

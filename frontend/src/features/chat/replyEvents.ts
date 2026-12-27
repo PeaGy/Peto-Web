@@ -41,7 +41,8 @@ export function withResearch(last: Message, research: ResearchState): Message {
 }
 
 export function withSources(last: Message, sources: Sources): Message {
-  return { ...last, sources: safeSources(sources) };
+  // Ảnh từ web đi cùng danh sách nguồn; safeSources chỉ giữ trang.
+  return { ...last, sources: [...safeSources(sources), ...sources.filter(source => source?.kind === 'image')] };
 }
 
 export function withSourceActivity(last: Message, web: Web): Message {

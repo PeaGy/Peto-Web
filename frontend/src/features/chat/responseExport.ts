@@ -19,7 +19,7 @@ export function downloadBlob(blob: Blob, filename: string): void {
 function exportSources(sources: WebSource[] | undefined): WebSource[] {
   const seen = new Set<string>();
   return (sources ?? []).filter(source => {
-    if (!safeSourceUrl(source.url) || seen.has(source.url)) return false;
+    if (!safeSourceUrl(source.url) || source.kind === 'image' || seen.has(source.url)) return false;
     seen.add(source.url);
     return true;
   }).slice(0, 200);
@@ -100,6 +100,20 @@ export function printableResponse(root: HTMLElement, target: Document = document
     const source = node as Element;
     const tag = source.localName.toLowerCase();
     if (DROP_TAGS.has(tag) || source.matches('[data-export-exclude],.katex-html,.table-actions,.code-actions,.code-collapsed-summary,.user-fold-toggle')) return;
+    const web = source.getAttribute('data-web-images');
+    if (web) {
+      // Ảnh từ web: bản in và bản dán chỉ giữ tên và địa chỉ, không kéo ảnh của trang khác theo.
+      for (const image of JSON.parse(web) as { url: string; alt: string }[]) {
+        const href = safeSourceUrl(image.url);
+        const line = target.createElement('p');
+        const link = target.createElement('a');
+        link.textContent = `Ảnh: ${image.alt || image.url}`;
+        if (href) link.setAttribute('href', href);
+        line.appendChild(href ? link : target.createTextNode(image.alt));
+        parent.appendChild(line);
+      }
+      return;
+    }
     if (tag === 'img') {
       const alt = source.getAttribute('alt');
       if (alt) parent.appendChild(target.createTextNode(alt));
