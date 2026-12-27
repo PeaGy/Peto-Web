@@ -1602,9 +1602,14 @@ describe('Màn hình đăng nhập', () => {
   }
 
   /** Giả một tab khác báo: trang đang chờ hỏi máy chủ ngay thay vì đợi vài giây. */
-  function askNow() {
+  async function askNow() {
+    const asked = vi.mocked(api.emailLoginStatus).mock.calls.length;
     const channel = new BroadcastChannel('peto-auth');
-    channel.postMessage('signed-in');
+    // Báo lại tới khi trang chịu hỏi: máy bận thì một lần báo có thể tới muộn hoặc rơi đúng lúc trang chưa nghe (27/12/2026).
+    await waitFor(() => {
+      channel.postMessage('signed-in');
+      expect(vi.mocked(api.emailLoginStatus).mock.calls.length).toBeGreaterThan(asked);
+    }, { timeout: 5000, interval: 100 });
     channel.close();
   }
 
@@ -1631,7 +1636,7 @@ describe('Màn hình đăng nhập', () => {
 
     vi.mocked(api.emailLoginStatus).mockResolvedValue({ state: 'signed_in' });
     vi.mocked(api.getAuthState).mockResolvedValue(signedInState());
-    askNow();
+    await askNow();
     await screen.findByLabelText('Nhắn cho Peto', { exact: true });
     expect(window.location.pathname).toBe('/chat/A');
     expect(localStorage.getItem('peto-last-login')).toBe('email');
@@ -1642,7 +1647,7 @@ describe('Màn hình đăng nhập', () => {
     render(<App />);
     await sendTo();
     vi.mocked(api.emailLoginStatus).mockResolvedValue({ state: 'code' });
-    askNow();
+    await askNow();
     expect(await screen.findByRole('heading', { name: 'Nhập mã' })).toBeTruthy();
     const input = screen.getByLabelText('Mã 6 số') as HTMLInputElement;
     await waitFor(() => expect(document.activeElement).toBe(input));
@@ -1674,7 +1679,7 @@ describe('Màn hình đăng nhập', () => {
     render(<App />);
     await sendTo();
     vi.mocked(api.emailLoginStatus).mockResolvedValue(answer);
-    askNow();
+    await askNow();
     if (answer.state === 'code') {
       vi.mocked(api.enterEmailCode).mockResolvedValue({ state: 'expired', message: text });
       fireEvent.change(await screen.findByLabelText('Mã 6 số'), { target: { value: '111111' } });
@@ -1709,7 +1714,7 @@ describe('Màn hình đăng nhập', () => {
     await sendTo();
     vi.mocked(api.emailLoginStatus).mockResolvedValue({ state: 'signed_in' });
     vi.mocked(api.getAuthState).mockResolvedValue(signedInState());
-    askNow();
+    await askNow();
     expect(await screen.findByRole('dialog', { name: 'Cho Peto Agent dùng tài khoản này?' })).toBeTruthy();
   });
 
