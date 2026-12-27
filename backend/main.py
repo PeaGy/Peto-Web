@@ -31,6 +31,7 @@ from features.docs import api as docs_api
 from core.lifespan import lifespan
 from features.chat import api as chat_api
 from features.chat import sharing as chat_sharing
+from features.chat import web_images as web_images_api
 from features.companion import api as companion_api
 from features.projects import api as project_api
 from features.library import api as library_api
@@ -79,6 +80,7 @@ app.include_router(docs_api.router)
 
 app.include_router(chat_api.router)
 app.include_router(chat_sharing.router)
+app.include_router(web_images_api.router)
 app.include_router(project_api.router)
 app.include_router(library_api.router)
 app.include_router(connector_api.router)

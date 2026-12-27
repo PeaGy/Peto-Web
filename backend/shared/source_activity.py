@@ -38,6 +38,8 @@ def display_sources(value: object) -> list[dict]:
         return []
     found: dict[str, dict] = {}
     for raw in value[:MAX_INPUT_SOURCES]:
+        if isinstance(raw, dict) and raw.get('kind') == 'image':
+            continue  # Ảnh hiện ngay trong câu trả lời, không phải một trang nguồn.
         normalized = normalize_sources([raw])
         if not normalized:
             continue

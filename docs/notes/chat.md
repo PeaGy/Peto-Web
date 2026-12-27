@@ -6,6 +6,41 @@ Moved out of `CLAUDE.md` on 2026-11-12 (G0.2). Write new notes for this area her
 
 # Current behavior
 
+### Photos from the web (2026-12-27, branch `web-images`)
+
+The owner asked for what Claude does: real photos inside an answer. They picked mock-up A, a grid with one large photo and
+two small ones, "+1" for the rest, the site name in a corner and "Ảnh từ web" below.
+
+- **Search.** Grok only, Chat only: `capabilities.select(image_search=True)` adds `enable_image_search` to the hosted
+  `web_search` tool. Same price per call as page search. `ResponsesProvider.image_search` is False, so Luna and Haiku get
+  `NO_WEB_IMAGES_PROMPT` (suggest the Peto model). Companion and side calls pass `images=None`: no photo text at all.
+  `WEB_IMAGES_PROMPT` tells Grok to show photos on its own when seeing the thing matters.
+- **What Grok returns** (real answer, 2026-12-27): `![page title](image URL)` lines in the text, each covered by a
+  `url_citation` whose title is `img-1`, `img-2`…. The page behind a photo is not given. Image searches are
+  `web_search_call` items with ids starting `is_`.
+- **Only marked photos are shown.** `shared/web_images.found_image` turns such an annotation into a source of
+  `kind: "image"` with a signed `src`. Any other `![…](…)` becomes a text link. Without this, a hostile page could make Peto
+  write an image address that carries the chat text to its server. Do not relax it.
+- **Images are not sources.** They travel in `message.sources` but `safeSources`, `display_sources`, the "N nguồn" count,
+  exports and the history sent back to the model all skip them.
+- **Fetching** (`features/chat/web_images.py`, `GET /api/web-images/{signature}/{token}?size=s|l`). The browser never contacts
+  the site (CSP blocks it, and the site would see the reader's address). Public route: the signature is the permission, so
+  shared chats work. The network layer resolves the host and connects only to public addresses, on every redirect. Limits:
+  12 s, 12 MB, 40 million pixels, two pictures decoded at a time, 3 redirects, ports 80/443, no SVG. Pillow redraws the picture as WebP (900 and 1920 px)
+  into a disk cache. A failure is remembered for two minutes.
+- **Wikimedia refuses the download** (403) from a client without contact details. `PETO_WEB_IMAGE_CONTACT` adds one to the
+  User-Agent; empty by default because it would name the owner's site to every image host. Other sites work without it.
+- **Grid.** `webImageData.ts` (remark plugin, site names, joining image lines) and `WebImages.tsx`. Three slots are held
+  while the answer is being written, so the text below does not jump. Failed photos drop out and the spare ones move up.
+  The viewer is `ChatImageViewer` with `origin` (link to the original).
+- Mock: a message containing `__images__` answers with four real photos.
+- Tried on real Grok, three questions: photos came unasked for "GT3 RS khác Turbo S chỗ nào" (0.075 USD in all, two page
+  searches and three image searches), and "chèn ảnh từ Google vào chat được không" got a plain yes.
+- Not done: Luna. OpenAI documents image search at 10 USD per 1,000 calls, not confirmed for this model.
+
+The same day, the promise detector learned "để Peto lật/giở/mở/đọc… xem…": Peto had ended a turn with "Để Peto lật docs xem
+chat có nhét ảnh Google vào được không đã~", and only one word was allowed between "để Peto" and "xem".
+
 ### Chat summary limit is 60 seconds (2026-12-25, branch `chat-summary-timeout`)
 
 `PETO_CHAT_SUMMARY_TIMEOUT_SECONDS` went from 20 to 60, its maximum. On the VPS, 53 of 74 summaries since 2026-11-04 hit the

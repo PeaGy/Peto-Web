@@ -15,7 +15,8 @@ export function safeSources(sources: WebSource[] | undefined): WebSource[] {
   const rank = { search: 1, tool: 2, page: 3 };
   for (const source of (Array.isArray(sources) ? sources : []).slice(0, 300)) {
     const safeUrl = safeSourceUrl(source?.url);
-    if (!safeUrl) continue;
+    // Ảnh hiện ngay trong câu trả lời (webImageData.ts), không phải một trang nguồn.
+    if (!safeUrl || source.kind === 'image') continue;
     const url = new URL(safeUrl);
     const item: WebSource = { url: safeUrl, title: typeof source.title === 'string' && source.title.trim()
       ? source.title.trim().slice(0, 200) : url.hostname };

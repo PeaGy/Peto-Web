@@ -26,7 +26,7 @@ from openai import (
 
 from core import usage_events
 from core import config
-from core.config import MAX_HISTORY_IMAGES, XAI_API_BASE, XAI_MAX_OUTPUT_TOKENS, XAI_MODEL, WEB_SEARCH_ENABLED
+from core.config import MAX_HISTORY_IMAGES, XAI_API_BASE, XAI_MAX_OUTPUT_TOKENS, XAI_MODEL, WEB_IMAGES_ENABLED, WEB_SEARCH_ENABLED
 from ai.xai_auth import XaiAuth, XaiAuthError
 from shared.attachment_tools import NAMES as FILE_TOOLS, current_files
 from shared.time_tools import execute_tool
@@ -35,6 +35,7 @@ from features.documents.tools import current_session
 from features.connectors.tools import current_session as github_session_context, NAMES as GITHUB_TOOLS
 from shared.web_search import normalize_sources, search_context, citation_ids
 from shared.source_activity import display_sources
+from shared.web_images import found_image, without_images
 from shared import chat_history_tools, past_chat_tools
 from features.companion import player_tools
 from features.chat.context_budget import enforce as enforce_chat_budget, side_output_cap
@@ -88,6 +89,8 @@ _LOOKUP = (r"(?:tra(?: cứu| lại)?|lục|tìm|kiểm(?: tra)?|check|search|go
            r"so lại|rà|dò|soát|xác minh|verify|đọc lại)")
 _SEARCH_PROMISE = re.compile(
     rf"\bđể {_SELF}(?: \w+)? (?:{_LOOKUP}|xem)\b"
+    # "Để Peto lật docs xem chat có nhét ảnh Google vào được không đã~" (27/12/2026): động từ mở tài liệu rồi mới tới "xem".
+    rf"|\bđể {_SELF}(?: \w+)? (?:lật|giở|mở|ngó|dòm|đọc|coi)(?: \w+){{0,4}} (?:xem|coi|đã)\b"
     rf"|\b{_SELF} (?:sẽ |đi |thử |đang |phải |cần )?{_LOOKUP}\b"
     rf"|\b(?:sẽ|đang|đi|thử|phải|cần) (?:\w+ )?{_LOOKUP}\b"
     rf"|\b(?:chờ|đợi) (?:mình|tớ|tí|chút|xíu|lát)\b[^.!?\n]{{0,25}}\b{_LOOKUP}\b"
@@ -137,12 +140,16 @@ def _clip(value) -> str:
     return " ".join(str(value or "").split())[:500] or "không rõ lý do"
 
 
+def _annotation_source(annotation: dict, text: str) -> dict:
+    return found_image(annotation, text) or {**annotation, 'kind': 'citation', 'citation_ids': citation_ids(annotation, text)}
+
+
 def _item_source_candidates(item: dict) -> list[dict]:
     candidates = []
     if item.get("type") == "message":
         for part in item.get("content") or []:
             if part.get("type") == "output_text":
-                candidates.extend({**annotation, "kind": "citation", 'citation_ids': citation_ids(annotation, part.get('text') or '')}
+                candidates.extend(_annotation_source(annotation, part.get('text') or '')
                                   for annotation in part.get("annotations") or []
                                   if isinstance(annotation, dict) and annotation.get("type") == "url_citation")
     elif item.get("type") == "web_search_call":
@@ -226,7 +233,7 @@ def build_input_payload(messages: list[ChatMessage]) -> list[dict]:
                 )
         if message.content:
             parts.append({"type": text_type, "text": message.content})
-        sources = normalize_sources(message.sources)
+        sources = without_images(normalize_sources(message.sources))
         if message.role == "assistant" and sources:
             parts.append({"type": "output_text", "text": "[Nguồn tham khảo của câu trả lời trước, không phải kết quả tra mới]\n" + json.dumps(sources, ensure_ascii=False)})
         if not parts:
@@ -295,6 +302,8 @@ class ResponsesProvider(ChatProvider):
     # Dịch vụ chạy mã Python phía mình (``code_interpreter``) đã được thử thật qua đúng đường kết nối của Peto. Chỉ xAI
     # (phép thử 21/10/2026); OpenAI chưa thử, khóa riêng của người dùng chỉ ở Companion.
     code_interpreter = False
+    # Dịch vụ tìm được ảnh trên web và viết ảnh vào câu trả lời (shared/web_images.py). Chỉ xAI (thử thật 27/12/2026).
+    image_search = False
     auth_error_message = "Kết nối AI của Peto đã hết hạn. Người quản trị cần đăng nhập lại."
     rate_limit_message = "Peto đang nhận nhiều yêu cầu quá. Đợi chút rồi thử lại nha."
     _client: AsyncOpenAI
@@ -412,7 +421,9 @@ class _ResponsesRun:
                     if message.role == "user" and message.runtime:
                         item["content"].append({"type": "input_text", "text": message.runtime})
         self.search_enabled = self.tools_enabled and WEB_SEARCH_ENABLED and self.web_search != "off"
-        self.instructions = f"{system_prompt}\n\n{search_context(self.web_search, self.search_enabled)}"
+        # None: không phải tab Trò chuyện (Companion, lần gọi phụ) hay máy chủ tắt; lời dặn tìm web không nhắc tới ảnh.
+        self.image_search = p.image_search if self.chat_turn and self.search_enabled and WEB_IMAGES_ENABLED else None
+        self.instructions = f"{system_prompt}\n\n{search_context(self.web_search, self.search_enabled, self.image_search)}"
         # Only Web Chat owns a display catalogue. Companion/Agent keep their existing protocol.
         self.activity_enabled = request_context.current.get() is not None
         self.document_session = current_session.get()
@@ -518,6 +529,7 @@ class _ResponsesRun:
                 self.github_state, self.github_reason = await self.github_session.availability()
             self.plan = capabilities.select(documents=self.document_session, files=self.files, history=self.chat_history,
                 github_state=self.github_state, github_reason=self.github_reason, search_enabled=self.search_enabled,
+                image_search=bool(self.image_search),
                 web_search=self.web_search, tools_enabled=self.tools_enabled, finalizing=self.finalizing,
                 required_search=self.required_search(),
                 search_fallback=self.search_fallback, code_reason=self.code_reason, past_chats=self.past_chats,
@@ -735,13 +747,12 @@ class _ResponsesRun:
         elif event_type == "response.output_text.annotation.added":
             annotation = _dump(event.annotation)
             if annotation.get("type") == "url_citation":
+                source = _annotation_source(annotation, ''.join(self.written))
                 if self.activity_enabled:
-                    display = display_sources([{**annotation, 'kind': 'citation',
-                        'citation_ids': citation_ids(annotation, ''.join(self.written))}])
+                    display = display_sources([source])
                     if display:
                         yield StreamChunk('source_activity', info={'sources': display})
-                merged = normalize_sources([*self.sources, {**annotation, "kind": "citation",
-                                                          'citation_ids': citation_ids(annotation, ''.join(self.written))}])
+                merged = normalize_sources([*self.sources, source])
                 if merged != self.sources:
                     self.sources = merged
                     yield StreamChunk("sources", sources=tuple(self.sources))
@@ -1059,6 +1070,7 @@ class XAIProvider(ResponsesProvider):
     name = "xai"
     service = "xAI"
     code_interpreter = True
+    image_search = True
     # Tài liệu xAI (Responses API): prompt_cache_key được chuyển thành x-grok-conv-id, định tuyến về máy chủ có cache.
     prompt_cache_key = True
 

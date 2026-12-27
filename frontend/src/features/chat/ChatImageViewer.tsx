@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as Reac
 import type { ChatAttachment } from '../../shared/api/api';
 import { boundImageView, fitImageScale, INITIAL_IMAGE_VIEW, transformImageView, type ImagePoint, type ImageSize, type ImageView } from './imageView';
 import ImageZoomMenu from './ImageZoomMenu';
+import { NEW_TAB } from '../../shared/ui/newTab';
 import './chatImageViewer.css';
 
 const EMPTY_SIZE: ImageSize = { width: 0, height: 0 };
@@ -17,10 +18,13 @@ function ViewerIcon({ name }: { name: 'image' | 'download' | 'close' | 'previous
   </svg>;
 }
 
-export default function ChatImageViewer({ images, index, onIndexChange, onClose, action }: {
+export default function ChatImageViewer({ images, index, onIndexChange, onClose, action, origin, label = 'Xem ảnh đính kèm' }: {
   images: ChatAttachment[]; index: number; onIndexChange: (index: number) => void; onClose: () => void;
   /** Nút thêm của nơi mở ảnh, như "Mở cuộc trò chuyện" ở Thư viện. */
   action?: { label: string; run: () => void };
+  /** Ảnh lấy từ web: tên trang và địa chỉ gốc của ảnh đang xem. */
+  origin?: { label: string; href: string };
+  label?: string;
 }) {
   const file = images[index];
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -130,7 +134,7 @@ export default function ChatImageViewer({ images, index, onIndexChange, onClose,
   function select(next: number) {
     if (next >= 0 && next < images.length) onIndexChange(next);
   }
-  return <dialog ref={dialogRef} className="chat-image-viewer" aria-label="Xem ảnh đính kèm" onCancel={event => { event.preventDefault(); onClose(); }}
+  return <dialog ref={dialogRef} className="chat-image-viewer" aria-label={label} onCancel={event => { event.preventDefault(); onClose(); }}
     onKeyDown={event => {
       if (event.key === 'Tab') {
         const controls = [...event.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled):not([tabindex="-1"]), a[href]')];
@@ -149,9 +153,10 @@ export default function ChatImageViewer({ images, index, onIndexChange, onClose,
         {images.length > 1 && <small>{index + 1}/{images.length}</small>}
       </div>
       <div className="chat-image-controls">
+        {origin && <a className="chat-image-origin" href={origin.href} {...NEW_TAB} title="Mở ảnh gốc">{origin.label}</a>}
         {action && <button type="button" className="chat-image-action" onClick={action.run}>{action.label}</button>}
         <ImageZoomMenu scale={view.scale} fit={view.fit} disabled={!ready} onZoom={zoom} onFit={fit} />
-        <a className="chat-image-control" href={file.url} download={file.name} data-tip aria-label="Tải ảnh xuống"><ViewerIcon name="download" /></a>
+        <a className="chat-image-control" href={file.url} download={origin ? `${file.name.replace(/[\\/:*?"<>|]+/g, ' ').trim()}.webp` : file.name} data-tip aria-label="Tải ảnh xuống"><ViewerIcon name="download" /></a>
         <button type="button" className="chat-image-control" data-tip aria-label="Đóng ảnh" onClick={onClose}><ViewerIcon name="close" /></button>
       </div>
     </header>

@@ -6,6 +6,8 @@ from hashlib import sha256
 import re
 from urllib.parse import urlsplit
 
+from shared.web_images import MAX_IMAGES, signed_src
+
 MAX_SOURCES = 30
 ACCESS_RANK = {'search': 1, 'tool': 2, 'page': 3}
 MAX_CITATION_IDS = 24
@@ -57,6 +59,7 @@ def normalize_sources(items: object) -> list[dict]:
     if not isinstance(items, (list, tuple)):
         return []
     sources: list[dict] = []
+    images: dict[str, dict] = {}
     seen: set[str] = set()
     for item in items:
         if not isinstance(item, dict):
@@ -70,6 +73,12 @@ def normalize_sources(items: object) -> list[dict]:
                 continue
             parsed.port
         except ValueError:
+            continue
+        if item.get('kind') == 'image':
+            title = item.get('title')
+            title = ' '.join(title.split())[:200] if isinstance(title, str) else ''
+            if url not in images or title and images[url]['title'] == parsed.hostname:
+                images[url] = {'url': url, 'title': title or parsed.hostname, 'kind': 'image', 'src': signed_src(url)}
             continue
         if url in seen:
             existing = next(source for source in sources if source['url'] == url)
@@ -104,12 +113,14 @@ def normalize_sources(items: object) -> list[dict]:
         seen.add(url)
     # Cited pages must not be crowded out by the search result list.
     sources.sort(key=lambda source: source.get("kind") != "citation")
-    return sources[:MAX_SOURCES]
+    return sources[:MAX_SOURCES] + list(images.values())[:MAX_IMAGES]
 
 
-def search_context(mode: str, enabled: bool) -> str:
-    """Luật tìm web của lượt này: lượt Companion đọc thành tiếng có bản riêng, không chèn nguồn hay đường dẫn."""
+def search_context(mode: str, enabled: bool, images: bool | None = None) -> str:
+    """Luật tìm web của lượt này: lượt Companion đọc thành tiếng có bản riêng, không chèn nguồn hay đường dẫn.
+
+    ``images``: tab Trò chuyện và model này tìm được ảnh hay không; None là nơi khác, không nói gì về ảnh."""
     if spoken_reply.get() and enabled and mode != "off":
         return SPOKEN_SEARCH_CONTEXT
     from prompts.chat import search_prompt
-    return search_prompt(mode, enabled)
+    return search_prompt(mode, enabled, images)

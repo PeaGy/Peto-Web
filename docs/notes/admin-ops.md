@@ -257,6 +257,12 @@ Variables that only a deploy script reads are documented in `.env.example` but a
 `XaiAuth` prefers OAuth tokens (`backend/data/xai_tokens.json`), refreshes them on expiry,
 and falls back to `XAI_API_KEY` if refresh fails or no token file exists.
 
+Photos from the web (2026-12-27, `chat.md`): `PETO_WEB_IMAGES_ENABLED` (default on) turns them off for new answers,
+`PETO_WEB_IMAGE_DIR` (default `backend/data/web_images`) and `PETO_WEB_IMAGE_CACHE_MB` (300) set the disk cache. The folder
+can be deleted at any time: photos are fetched again. It is not part of backups. Addresses are signed with
+`PETO_SESSION_SECRET`; stored messages keep the original address and are signed again when read, so changing the secret only
+breaks photos on chats that were already shared (their snapshot keeps the old signature).
+
 ### Database
 
 aiosqlite, WAL mode, connection per operation. `init_db()` creates tables with

@@ -1,10 +1,10 @@
 import remend, { isWithinCodeBlock, isWithinMathBlock } from 'remend';
 import { pendingCitationStart } from './Citations';
+import { unfinishedImageStart } from './webImageData';
 
 // Link và ảnh do Peto tự xử lý (remend đổi chúng thành địa chỉ giả `streamdown:`); công thức `$$` để nguyên, vì đóng sớm
 // một công thức viết dở làm KaTeX báo lỗi đỏ nhấp nháy.
 const OPTIONS = { links: false, images: false, katex: false } as const;
-const PARTIAL_IMAGE = /!\[[^[\]\r\n]*\]\([^)\s]*$/;
 const PARTIAL_LINK = /\[([^[\]\r\n]*)\]\([^)\s]*$/;
 // Dấu mở chưa có chữ nào sau nó (`**` đầu tên tin kế tiếp): remend không có gì để bọc nên để nguyên, và nó hiện thô.
 // Thấy trên Grok thật ngày 5/12/2026: 4 trong 521 lần vẽ của một câu trả lời dài lộ `**` ở cuối.
@@ -31,12 +31,13 @@ function untouchable(text: string, index: number): boolean {
  * Khoảng trắng cuối được giữ, vì `remend` cắt nó đi. Chỉ dùng khi đang chạy: chữ đã xong không đi qua hàm này.
  */
 export function healStreamingMarkdown(text: string): string {
-  const cut = pendingCitationStart(text);
+  let cut = pendingCitationStart(text);
+  if (cut > 0 && text[cut - 1] === '!') cut = -1; // `![` là ảnh đang viết, không phải dấu trích nguồn.
   const citation = cut < 0 ? '' : text.slice(cut);
   let head = cut < 0 ? text : text.slice(0, cut);
-  const image = PARTIAL_IMAGE.exec(head);
-  const link = image ? null : PARTIAL_LINK.exec(head);
-  if (image && !untouchable(head, image.index)) head = head.slice(0, image.index);
+  const image = unfinishedImageStart(head);
+  const link = image >= 0 ? null : PARTIAL_LINK.exec(head);
+  if (image >= 0 && !untouchable(head, image)) head = head.slice(0, image);
   else if (link && !untouchable(head, link.index)) head = head.slice(0, link.index) + link[1];
   const body = head.trimEnd();
   let healed = remend(body, OPTIONS);

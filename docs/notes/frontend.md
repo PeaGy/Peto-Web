@@ -338,6 +338,7 @@ dislike it reduce it here, like Claude's Appearance → Motion.
   upload limits, the composer and the payload are unchanged. `MessageAttachments.test.tsx` and the mocked
   `browser-tests/chat-attachments.spec.ts` cover mixed attachments, long filenames, maximum file count, receipt
   layout stability, editing, refresh, themes and desktop/mobile layout without paid API calls.
+- Photos from the web inside an answer: `features/chat/WebImages.tsx`, described in `chat.md` ("Photos from the web").
 - Clicking a Chat image opens `ChatImageViewer.tsx`, a native modal over the current chat, without changing the URL
   or browser history. Close/Escape restores the trigger's focus without scrolling. The viewer provides original
   image downloads, fit-to-window and 25–800% zoom presets, wheel zoom, mouse drag, two-pointer pinch/pan, and

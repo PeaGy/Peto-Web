@@ -46,7 +46,7 @@ class ToolPlan:
 
 def select(*, documents, files, history, github_state, github_reason, search_enabled, web_search,
            tools_enabled, finalizing, required_search, search_fallback=False, code_reason='provider_unsupported',
-           past_chats=None, page_text=False):
+           past_chats=None, page_text=False, image_search=False):
     """``code_reason`` None nghĩa là dịch vụ của vòng này chạy mã được; không thì là lý do không có (Luna, Haiku:
     provider_unsupported; công tắc máy chủ tắt: server_disabled). ``page_text``: vòng Grok chỉ viết chữ cho trang, không có công cụ nào."""
     def entry(name, schemas, enabled, state='unavailable', reason='no_scoped_source'):
@@ -66,7 +66,7 @@ def select(*, documents, files, history, github_state, github_reason, search_ena
         entry('read_chat_history', [HISTORY_SCHEMA], history is not None, reason='no_hidden_history'),
         entry('past_chats', list(PAST_CHAT_SCHEMAS), past_chats is not None, reason='past_chats_off'),
         Capability('github', tuple(GITHUB_SCHEMAS), github_state, github_reason),
-        entry('web', [{'type': 'web_search'}], search_enabled,
+        entry('web', [{'type': 'web_search', **({'enable_image_search': True} if image_search else {})}], search_enabled,
               'disabled', 'user_disabled' if web_search == 'off' else 'side_call' if not tools_enabled else
               'partial_search_failure' if search_fallback else 'server_disabled'),
         entry('run_code', [CODE_SCHEMA], code_reason is None,

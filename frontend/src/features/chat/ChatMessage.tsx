@@ -29,9 +29,11 @@ import { useStreamingText } from './useStreamingText';
 import { splitMarkdownBlocks } from '../../shared/markdown/markdownBlocks';
 import { FADE_LIMIT, rehypeFadeWords } from './fadeWords';
 import { healStreamingMarkdown } from './healStreamingMarkdown';
+import WebImages from './WebImages';
+import { joinImageLines, remarkWebImages, webImages, type WebImage } from './webImageData';
 import { NEW_TAB } from '../../shared/ui/newTab';
 
-const MarkdownRuntime = createContext<{ sources: WebSource[]; writing: boolean; user: boolean }>({ sources: [], writing: false, user: false });
+const MarkdownRuntime = createContext<{ sources: WebSource[]; images: Map<string, WebImage>; writing: boolean; user: boolean }>({ sources: [], images: new Map(), writing: false, user: false });
 
 // Stable component identities preserve code collapse/wrap/copy state when a stream ends or sources arrive.
 const MARKDOWN_COMPONENTS: Components = {
@@ -46,6 +48,17 @@ const MARKDOWN_COMPONENTS: Components = {
     if (typeof refs !== 'string') return <cite>{children}</cite>;
     try { return <CitationGroup refs={JSON.parse(refs)} sources={sources} writing={writing} />; }
     catch { return <cite>{children}</cite>; }
+  },
+  figure: function Figure({ node, children }) {
+    const { images, writing } = useContext(MarkdownRuntime);
+    const list = node?.properties?.['dataWebImages'] ?? node?.properties?.['data-web-images'];
+    const open = node?.properties?.['dataWriting'] ?? node?.properties?.['data-writing'];
+    if (typeof list !== 'string') return <figure>{children}</figure>;
+    return <figure className="web-images-figure" data-web-images={list}><WebImages items={JSON.parse(list)} images={images} writing={writing && Boolean(open)} /></figure>;
+  },
+  img: function Image({ src, alt }) {
+    const { images, writing } = useContext(MarkdownRuntime);
+    return typeof src === 'string' ? <WebImages items={[{ url: src, alt: alt ?? '' }]} images={images} writing={writing} inline /> : <>{alt}</>;
   },
   a: function Link({ node, children, href }) {
     const { user } = useContext(MarkdownRuntime);
@@ -106,7 +119,8 @@ export const ChatMessage = memo(function ChatMessage({ message, live, writing, o
   const pendingFormula = useMemo(() => writing && !user ? findPendingFormula(shownContent) : null, [writing, user, shownContent]);
   const renders = useMathRenders(pendingFormula !== null);
   const formula = useMemo(() => closePendingFormula(shownContent, pendingFormula, renders), [shownContent, pendingFormula, renders]);
-  const text = useMemo(() => formula.text ? normalizeMath(formula.text) : "", [formula.text]);
+  const text = useMemo(() => formula.text ? normalizeMath(joinImageLines(formula.text)) : "", [formula.text]);
+  const images = useMemo(() => webImages(message.sources), [message.sources]);
   // Peto chạy xong mà không viết gì (ví dụ được bảo "đừng trả lời"): lượt hoàn tất, chỉ ghi một dòng mờ.
   const silent = message.role === 'assistant' && complete && !live && !writing && !message.content.trim()
     && !message.artifacts?.length;
@@ -114,10 +128,10 @@ export const ChatMessage = memo(function ChatMessage({ message, live, writing, o
   // Marker nguồn còn dở chỉ có thể nằm ở cuối chữ, tức khối cuối: chỉ khối đó nhận `writing`. Các khối trước giữ nguyên
   // plugin khi lượt xong, nên không phải dựng lại.
   const citationPlugins = useMemo(() => ({
-    done: [...remarkPlugins, [remarkCitations, { sources, writing: false }]] as MarkdownPlugins,
-    live: [...remarkPlugins, [remarkCitations, { sources, writing: true }]] as MarkdownPlugins,
+    done: [...remarkPlugins, [remarkCitations, { sources, writing: false }], [remarkWebImages, { writing: false }]] as MarkdownPlugins,
+    live: [...remarkPlugins, [remarkCitations, { sources, writing: true }], [remarkWebImages, { writing: true }]] as MarkdownPlugins,
   }), [remarkPlugins, sources]);
-  const runtime = useMemo(() => ({ sources, writing, user }), [sources, writing, user]);
+  const runtime = useMemo(() => ({ sources, images, writing, user }), [sources, images, writing, user]);
   // Khối cuối có công thức tạm: sau KaTeX, công thức cuối của khối mang lớp `math-growing` (hiện mờ tới khi xong).
   // Hai khối cuối của câu trả lời đang chạy có chữ hiện dần (fadeWords.ts); khối áp chót giữ thêm một nhịp để từ cuối của
   // nó kịp hiện hết.

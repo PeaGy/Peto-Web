@@ -55,6 +55,7 @@ from core.config import (
 )
 from core import config, usage_events
 from core.rate_limit import AdmissionDenied, admission
+from shared.web_images import without_images
 from shared.web_search import normalize_sources, spoken_reply
 from features.chat import conversations as conversation_actions
 from features.chat.history import (
@@ -561,7 +562,7 @@ class _ChatTurn:
             self.sources = normalize_sources([*self.sources, *chunk.sources])
             self.search_started = True
             if log:
-                steps = log.sources(len(self.sources))
+                steps = log.sources(len(without_images(self.sources)))
             return steps + sse({"type": "sources", "sources": self.sources})
         # thinking
         if log:

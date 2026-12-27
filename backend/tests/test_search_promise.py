@@ -52,6 +52,9 @@ def kept(chunks) -> str:
     "I'm checking the chapter now.",
     'Chờ tí mình tra giá mới nhất nha.',
     'Để Peto tìm thử nhé!',
+    # Hỏi Peto có đưa được ảnh ngoài vào chat không (27/12/2026): bộ nhận chỉ cho một chữ giữa "để Peto" và "xem".
+    'Hứ, hỏi cái này mà không kiểm tra trang hướng dẫn thì Peto cũng thành đồ ngốc mất ♡ Để Peto lật docs xem chat có nhét ảnh Google vào được không đã~',
+    'Để mình mở trang hướng dẫn xem đã.',
     'Let me check the latest prices.',
     'I’ll look it up for you.',
 ])
@@ -64,6 +67,8 @@ def test_search_promises_are_recognised(reply):
     'Bạn kiểm tra lại cấu hình rồi chạy lại nhé.',
     'Xin chào! Hôm nay bạn thế nào?',
     'Để xem nào, 2 + 2 = 4.',
+    'Để mình kể bạn nghe chuyện này nha.',
+    'Mở docs ra là thấy ngay cách làm.',
     'You can check the docs later.',
     'Bạn đang tìm bản nào vậy?',          # hỏi lại người dùng
     'Cửa hàng đang mở cửa tới 9 giờ.',

@@ -97,7 +97,7 @@ async def test_required_web_first_and_final_round_publish_exact_tools_and_refuse
         _ = [part async for part in provider.stream(system_prompt='Peto', messages=[], web_search='on')]
     finally:
         request_context.current.reset(token)
-    assert requests[0]['tools'] == [{'type': 'web_search'}]
+    assert requests[0]['tools'] == [{'type': 'web_search', 'enable_image_search': True}]
     assert cap(requests[0], 'clock')['reason'] == 'required_web_first'
     outputs = [item for item in requests[1]['input'] if item.get('type') == 'function_call_output']
     assert json.loads(outputs[-1]['output'])['code'] == 'tool_not_available'
