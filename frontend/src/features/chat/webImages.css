@@ -25,7 +25,8 @@
   .web-image:hover img { transform: scale(1.02); }
 }
 @media (max-width: 720px) {
-  .web-images-grid { aspect-ratio: 4 / 3; }
-  .web-images[data-count="2"] .web-images-grid { aspect-ratio: 3 / 2; }
+  /* Màn hẹp: khung cao như Claude, để ảnh lớn bên trái và hai ảnh nhỏ không bị cắt quá nhiều. */
+  .web-images-grid, .web-images[data-count="2"] .web-images-grid { aspect-ratio: 4 / 3; }
+  .web-images[data-count="3"]:not(.inline) .web-images-grid { aspect-ratio: 5 / 6; }
 }
 :root[data-motion="reduced"] .web-image img { transition: none; transform: none; }

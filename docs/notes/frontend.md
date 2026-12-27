@@ -339,6 +339,13 @@ dislike it reduce it here, like Claude's Appearance → Motion.
   `browser-tests/chat-attachments.spec.ts` cover mixed attachments, long filenames, maximum file count, receipt
   layout stability, editing, refresh, themes and desktop/mobile layout without paid API calls.
 - Photos from the web inside an answer: `features/chat/WebImages.tsx`, described in `chat.md` ("Photos from the web").
+- Swiping in `ChatImageViewer` (2026-12-27): on touch screens the photos next to the current one are rendered in a strip
+  (`.chat-image-strip`) and one finger moves it, for web photos, message images, the composer and the library alike. More
+  than 30% of the width or a quick flick changes the photo, otherwise it springs back; the first and last photos resist. The
+  settling animation (WAAPI, 280 ms) can be caught mid-way. Swiping only works at fit size: a zoomed photo pans. Pinching
+  below fit returns to fit. The stage cancels `touchmove`: without that Chrome starts a fling after a flick and swallows the
+  next tap. Reduced motion follows the finger but does not animate the rest. The phone layout with the
+  caption below (`captioned`) is only for photos that have `origin`; other images keep the toolbar with zoom and download.
 - Clicking a Chat image opens `ChatImageViewer.tsx`, a native modal over the current chat, without changing the URL
   or browser history. Close/Escape restores the trigger's focus without scrolling. The viewer provides original
   image downloads, fit-to-window and 25–800% zoom presets, wheel zoom, mouse drag, two-pointer pinch/pan, and
