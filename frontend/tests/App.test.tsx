@@ -2974,6 +2974,28 @@ describe('gửi tin lúc mất mạng (27/12/2026, theo Claude)', () => {
     await screen.findByText('Nội dung A');
   });
 
+  it('danh sách bên trái cũng tải hỏng thì câu giữa trang vẫn nói về cuộc trò chuyện, không báo thêm', async () => {
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    try {
+      await openApp();
+      vi.mocked(api.getMessages).mockRejectedValueOnce(new TypeError('Failed to fetch')).mockResolvedValue([row('Nội dung A')]);
+      vi.mocked(api.listConversations).mockRejectedValue(new TypeError('Failed to fetch'));
+      cut();
+      fireEvent.click(screen.getByRole('button', { name: 'A', exact: true }));
+      await screen.findByText('Chưa mở được cuộc trò chuyện này.');
+      const list = vi.mocked(api.listConversations);
+      list.mockClear();
+      act(() => { document.dispatchEvent(new Event('visibilitychange')); });
+      await new Promise(resolve => setTimeout(resolve, 50));
+      expect(screen.queryByText(/danh sách hội thoại/)).toBeNull();
+      list.mockResolvedValue({ conversations: [{ id: 'A', title: 'A', updated_at: 1 }], total: 1 } as never);
+      online.mockReturnValue(true);
+      back();
+      await screen.findByText('Nội dung A');
+      expect(list).toHaveBeenCalled();
+    } finally { online.mockRestore(); }
+  });
+
   it('có mạng mà gửi mãi không được thì thôi thử, báo lỗi và trả tin về ô nhắn', async () => {
     vi.mocked(api.sendMessage).mockRejectedValue(new TypeError('Failed to fetch'));
     await openApp();

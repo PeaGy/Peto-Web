@@ -188,6 +188,8 @@ function AppContent() {
   }, [collapsed]);
   const [loadingConversation, setLoadingConversation] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
+  // Riêng với `error`: danh sách bên trái cũng ghi vào `error`, có khi đè lên lý do cuộc này không mở được.
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Conversation | null>(null);
   // Bảng Chia sẻ thả xuống dưới nút Chia sẻ trên thanh trên: top/right là chỗ đặt bảng (4/12/2026).
   const [shareTarget, setShareTarget] = useState<{item:Conversation; top:number; right:number} | null>(null);
@@ -259,7 +261,7 @@ function AppContent() {
   // vị trí (chỉ số dòng) câu hỏi đang được ghim; ``turnRoom`` là khối trống cuối khung (.turn-room) đủ để cuộn câu hỏi
   // lên đỉnh khi câu trả lời còn ngắn. Khối trống giữ sau lượt (như Claude) và được tính lại khi khung đổi cỡ, không
   // đụng tới padding của khung (trên điện thoại padding dưới đi theo chiều cao ô soạn tin); mở cuộc khác thì bỏ.
-  const turnPin = useRef<{ index: number; scrolled: boolean } | null>(null);
+  const turnPin = useRef<{ index: number; scrolled: boolean; top: number } | null>(null);
   const turnRoom = useRef<{ index: number; room: number } | null>(null);
   const turnRoomRef = useRef<HTMLDivElement>(null);
   const wasStreaming = useRef(false);
@@ -474,7 +476,9 @@ function AppContent() {
   useEffect(() => {
     const back = recovery.online && !wasOnline.current;
     wasOnline.current = recovery.online;
-    if (back && loadFailed && conversationIdRef.current) void loadConversation(conversationIdRef.current);
+    if (!back) return;
+    void refreshConversations();
+    if (loadFailed && conversationIdRef.current) void loadConversation(conversationIdRef.current);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- chỉ chạy lúc mạng đổi
   }, [recovery.online]);
 
@@ -548,6 +552,7 @@ function AppContent() {
     }
     if (pin && !pin.scrolled) {
       pin.scrolled = true;
+      pin.top = top;
       nearBottom.current = false;
       container.scrollTo({ top, behavior: isReducedMotion() ? 'instant' : 'smooth' });
     }
@@ -558,7 +563,7 @@ function AppContent() {
     if (started) {
       followPaused.current = false;
       const index = messages.map(message => message.role).lastIndexOf('user');
-      turnPin.current = index >= 0 ? { index, scrolled: false } : null;
+      turnPin.current = index >= 0 ? { index, scrolled: false, top: 0 } : null;
     }
     // Hết lượt thì thôi ghim (tin đồng bộ từ máy khác lại bám đáy như cũ); khối trống và chỗ đang đứng vẫn giữ, không
     // cuộn xuống đáy lần cuối.
@@ -575,13 +580,24 @@ function AppContent() {
   // khi vẽ: lúc lượt xong, hàng nút câu trả lời (82px trên điện thoại) hiện ra, rồi một sự kiện cuộn còn treo từ lần bám
   // đáy trước đo thấy cách đáy 82px (quá ngưỡng 80) nên coi là đã rời đáy, và khung không theo nữa (chat-turn-pin
   // điện thoại hỏng khoảng 1/10 lần).
+  // Lượt đang ghim (27/12/2026): đứng ở chỗ ghim thì đo thật xem câu trả lời đã dài quá màn hình chưa. Trước đó cứ ghim
+  // là coi như đã rời đáy rồi chờ sự kiện cuộn sửa lại; tin đầu của cuộc mới không có gì để cuộn nên nút hiện suốt.
   useLayoutEffect(() => {
+    const container = messagesRef.current, pin = turnPin.current;
+    const measure = () => {
+      if (!container || followPaused.current) return;
+      const near = container.scrollHeight - container.scrollTop - container.clientHeight < 80;
+      nearBottom.current = near;
+      if (showJump === near) setShowJump(!near);
+    };
     if (keepScroll.current) {
       keepScroll.current = false;
+      measure();
       return;
     }
-    if (turnPin.current) {
-      if (!nearBottom.current && !showJump) setShowJump(true);
+    if (pin) {
+      // Đang cuộn tới chỗ ghim, hoặc người dùng đã kéo đi chỗ khác: để sự kiện cuộn lo.
+      if (container && Math.abs(container.scrollTop - pin.top) < 2) measure();
       return;
     }
     if (nearBottom.current) bottomRef.current?.scrollIntoView({ behavior: "instant", block: "end" });
@@ -936,7 +952,7 @@ function AppContent() {
       if (err instanceof UnauthorizedError) return handleUnauthorized();
       setLoadFailed(true);
       // Câu của máy chủ (cuộc đã xóa chẳng hạn) thì giữ; mất mạng thì hiện câu chung ở giữa trang.
-      setError(err instanceof Error && !(err instanceof TypeError) ? err.message : null);
+      setLoadError(err instanceof Error && !(err instanceof TypeError) ? err.message : null);
     } finally {
       if (version === loadVersion.current) {
         setLoadingConversation(false);
@@ -1283,7 +1299,7 @@ function AppContent() {
         onKeyDown={event => { if (/^(Arrow|Page|Home|End| )/.test(event.key)) userScrolled.current = true; }}>
           {loadingConversation && <div className="loading-chat"><LoadingIndicator label="Đang mở hội thoại" /></div>}
           {loadFailed && <div className="loading-chat" role="alert">
-            <p>{error ?? 'Chưa mở được cuộc trò chuyện này.'}</p>
+            <p>{loadError ?? 'Chưa mở được cuộc trò chuyện này.'}</p>
             <button className="load-more" onClick={() => conversationId && void openConversation(conversationId)}>Thử lại</button>
           </div>}
           {emptyChat && (

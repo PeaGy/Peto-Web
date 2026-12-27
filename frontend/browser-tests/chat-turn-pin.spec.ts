@@ -227,3 +227,20 @@ test('mở bàn phím khi đang ở cuối cuộc cũ: tin cuối vẫn thấy; 
   await page.waitForTimeout(300);
   expect(await page.locator('.messages').evaluate(node => node.scrollTop)).toBe(0);
 });
+
+// Trước 27/12/2026 nút hiện suốt ở tin đầu của cuộc mới dù bên dưới không còn gì.
+test('nút xuống cuối chỉ hiện khi câu trả lời đã dài quá màn hình', async ({ page }) => {
+  await setup(page, 90);
+  await page.goto('/');
+  const jump = page.getByRole('button', { name: 'Tin mới nhất', exact: true });
+  await send(page);
+  await expect.poll(async () => (await streamState(page)).sent).toBeGreaterThan(5);
+  await expect(jump).toHaveCount(0);
+  await expect(jump).toBeVisible({ timeout: 15_000 });
+  const gap = await page.locator('.messages').evaluate(box => box.scrollHeight - box.scrollTop - box.clientHeight);
+  expect(gap).toBeGreaterThanOrEqual(80);
+  await expect.poll(async () => (await streamState(page)).done, { timeout: 20_000 }).toBe(true);
+  await expect(jump).toBeVisible();
+  await jump.click();
+  await expect(jump).toHaveCount(0);
+});
