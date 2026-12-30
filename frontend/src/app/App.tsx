@@ -46,6 +46,7 @@ import { useSearchShortcut } from './useSearchShortcut';
 import { useSettingsMenu } from './useSettingsMenu';
 import Composer from "../features/chat/Composer";
 import AiNote from '../features/chat/AiNote';
+import EmojiMenu from '../shared/emoji/EmojiMenu';
 import { useCompact } from '../shared/useCompact';
 import { printConversation, saveConversationMarkdown } from "../features/chat/responseExport";
 import { opensDisclosure } from "../features/chat/disclosure";
@@ -246,6 +247,7 @@ function AppContent() {
   const followPaused = useRef(false);
   const userScrolled = useRef(false);
   const messagesRef = useRef<HTMLDivElement>(null);
+  const editBoxRef = useRef<HTMLTextAreaElement>(null);
   /** Thứ cần mở sau khi tới cuộc trò chuyện (từ Thư viện hay ô Tìm kiếm): một tin nhắn (kèm chữ đã tìm), một tài liệu, trang
    * trống mới, hoặc chữ đặt sẵn vào ô nhắn của cuộc mới. `arrivals` tăng để chạy lại cả khi cuộc đó đang mở sẵn. */
   const [arrivals, setArrivals] = useState(0);
@@ -1316,7 +1318,8 @@ function AppContent() {
               sourcesExpanded={sourcesIndex === index} onOpenSources={openSources} sourceIndex={index}
               actionsDisabled={readOnly || streaming || loadingConversation || loadFailed}
               editor={editTarget?.id === message.id && editTarget ? <form className="inline-message-editor" onSubmit={e => {e.preventDefault(); void submit({target:editTarget,text:editText,inlineEdit:true});}}>
-                <textarea autoFocus aria-label="Sửa tin nhắn" value={editText} onChange={e => setEditText(e.target.value)} rows={Math.min(12,Math.max(3,editText.split('\n').length))} onKeyDown={e => {if(e.key==='Escape') { e.preventDefault(); cancelEdit(); }}}/>
+                <EmojiMenu area={editBoxRef} />
+                <textarea ref={editBoxRef} autoFocus aria-label="Sửa tin nhắn" value={editText} onChange={e => setEditText(e.target.value)} rows={Math.min(12,Math.max(3,editText.split('\n').length))} onKeyDown={e => {if(e.key==='Escape') { e.preventDefault(); cancelEdit(); }}}/>
                 <div><button type="button" onClick={cancelEdit}>Hủy</button><button type="submit" disabled={streaming || (!editText.trim() && !editTarget.attachments?.length)}>Gửi</button></div>
               </form> : undefined}
               live={replyVisible && !replyStopping && index === messages.length - 1}

@@ -338,6 +338,16 @@ dislike it reduce it here, like Claude's Appearance → Motion.
   upload limits, the composer and the payload are unchanged. `MessageAttachments.test.tsx` and the mocked
   `browser-tests/chat-attachments.spec.ts` cover mixed attachments, long filenames, maximum file count, receipt
   layout stability, editing, refresh, themes and desktop/mobile layout without paid API calls.
+- **Emoji suggestions** (`shared/emoji/`, 2026-12-31, branch `emoji-suggest`). Typing `:` and two letters opens a list of up
+  to eight emoji above the box, as measured on claude.ai that day; the owner wanted English codes only. `EmojiMenu` is placed
+  next to any `<textarea>` (the Chat composer and the edit box so far) and listens to it directly, so ↑ ↓ Enter Tab Esc never
+  reach the send or cancel handlers while the list is open. The `:` must be at the start or after a space ("10:30", links
+  and "abc:so" stay plain). Typing the closing `:` of a full code converts it; pasting or undoing does not. Esc keeps the
+  list closed for that code. Insertion uses `execCommand('insertText')`, so Ctrl+Z works.
+  - Vietnamese input: Telex rewrites codes while typing (":heart" becomes ":hẻat", ":wave" ":ưave"). `emojiSearch.typedKeys`
+    works back to the pressed keys. The list closes 60 ms late so it does not blink while UniKey deletes and retypes.
+  - Data: `emojiList.txt` (1,870 emoji, 17 KB compressed) is loaded on the first `:`. Rebuild it with `node ops/emojiList.mjs`.
+    Order and ranking match claude.ai. Emoji newer than version 16 are left out: many machines cannot draw them.
 - Photos from the web inside an answer: `features/chat/WebImages.tsx`, described in `chat.md` ("Photos from the web").
 - Swiping in `ChatImageViewer` (2026-12-27): on touch screens the photos next to the current one are rendered in a strip
   (`.chat-image-strip`) and one finger moves it, for web photos, message images, the composer and the library alike. More

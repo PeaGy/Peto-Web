@@ -1,0 +1,10 @@
+/* Bảng gợi ý emoji (EmojiMenu.tsx). Khung, màu và chuyển động dùng chung .effort-options của các hộp mở từ ô nhắn. */
+.effort-options.emoji-options { width: min(280px, 100%); max-height: none; margin: 0; padding: 5px; list-style: none; transform-origin: bottom left; }
+.effort-options.emoji-options.below { transform-origin: top left; }
+.effort-option.emoji-option { box-sizing: border-box; gap: 10px; height: 32px; padding: 0 9px; border-radius: 9px; user-select: none; -webkit-tap-highlight-color: transparent; }
+.emoji-char { flex: none; width: 20px; font-size: 16px; line-height: 1; text-align: center; }
+.emoji-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Một hàng sáng duy nhất: rê chuột cũng chuyển hàng đang chọn. */
+.effort-option.emoji-option, .effort-option.emoji-option:hover { background: none; }
+.effort-option.emoji-option[aria-selected="true"] { background: color-mix(in srgb, var(--text) 10%, transparent); }
+@media (pointer: coarse) { .effort-option.emoji-option { height: 40px; } }
