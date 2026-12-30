@@ -8,6 +8,7 @@ import { isSpreadsheetFile } from "./attachments";
 import { AttachmentIcon, filePresentation, formatSize, type DraftFile } from "./files";
 import AttachmentRail, { RemoveAttachment } from './AttachmentRail';
 import ChatImageViewer from './ChatImageViewer';
+import EmojiMenu from '../../shared/emoji/EmojiMenu';
 import { recallSent } from './sentHistory';
 import { rememberImage } from './sentImageSize';
 import ChatSettingsMenu from "./ChatSettingsMenu";
@@ -254,6 +255,8 @@ export default function Composer({
             requestAnimationFrame(() => area.setSelectionRange(area.value.length, area.value.length));
           }}
         />
+
+        <EmojiMenu area={textareaRef} />
 
         <div className="composer-bar">
           <div className="composer-tools">
